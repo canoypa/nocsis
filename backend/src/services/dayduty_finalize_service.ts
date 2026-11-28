@@ -80,8 +80,17 @@ const readInputs = async (tx: Transaction, groupId: string) => {
 export const finalizeDayduty = async (
   groupId: string,
   until: string,
-): Promise<number> =>
-  firestore.runTransaction(async (tx) => {
+): Promise<number> => {
+  // 再試行や手での再実行では、書く日がないグループが多い。そのときは最後の日を1件読むだけで終え、名簿などを読まない
+  const last = await groupRef(groupId)
+    .collection("dayduty_days")
+    .orderBy("date", "desc")
+    .limit(1)
+    .get();
+  const lastDate = last.docs[0]?.get("date") as string | undefined;
+  if (lastDate !== undefined && lastDate >= until) return 0;
+
+  return firestore.runTransaction(async (tx) => {
     const { group, students, lastFinalized, turns, ops, rules } =
       await readInputs(tx, groupId);
     if (lastFinalized !== undefined && lastFinalized >= until) return 0;
@@ -137,6 +146,7 @@ export const finalizeDayduty = async (
     writeTurns(changed);
     return days.length;
   });
+};
 
 /**
  * すべてのグループで、昨日までの日直を確定する。確定できなかったグループの ID を返す
