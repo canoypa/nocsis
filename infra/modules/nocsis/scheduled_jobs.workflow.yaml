@@ -1,5 +1,5 @@
 # backend の定期ジョブの Cloud Run Job を、環境変数 JOBS の順に動かす。
-# JOBS は [{name, not_before}] の JSON。not_before (日本時間の HH:MM) が null でなければ、その日のその時刻まで待つ。
+# JOBS は [{name, not_before?}] の JSON。not_before (日本時間の HH:MM) があれば、その日のその時刻まで待つ。
 # 1つの Job が失敗しても残りは動かし、最後に実行を失敗にする。
 main:
   steps:
@@ -14,7 +14,7 @@ main:
           steps:
             - wait:
                 switch:
-                  - condition: ${job.not_before != null}
+                  - condition: ${map.get(job, "not_before") != null}
                     call: wait_until
                     args:
                       hhmm: ${job.not_before}
