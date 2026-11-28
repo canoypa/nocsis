@@ -30,7 +30,7 @@ type Reader = {
   query: (query: Query) => Promise<QuerySnapshot>;
 };
 
-const transactionReader = (tx: Transaction): Reader => ({
+export const transactionReader = (tx: Transaction): Reader => ({
   doc: (ref) => tx.get(ref),
   query: (query) => tx.get(query),
 });
@@ -60,32 +60,42 @@ const daysAfter = (date: string, days: number) =>
   isoDate(DateTime.fromISO(date, { zone: "utc" }).plus({ days }));
 
 /**
- * 計算に使うものをまとめて読む。順番は名簿の出席番号順
+ * 日直を回す順番。帳簿を書く側と読む側で同じ順番を使うよう、ここだけで作る。今は名簿の生徒を出席番号順に並べる
+ */
+export const loadOrder = async (
+  groupId: string,
+  read: Reader,
+): Promise<DaydutyMember[]> => {
+  // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
+  // (group_id, stuNo) はあるので、それで読んで先生は後で外す
+  const classmates = await read.query(
+    firestore
+      .collection("classmates")
+      .where("group_id", "==", groupId)
+      .orderBy("stuNo"),
+  );
+  return classmates.docs
+    .filter((doc) => doc.get("role") === "student")
+    .map((doc) => ({ id: doc.id, name: doc.get("name") as string }));
+};
+
+/**
+ * 計算に使うものをまとめて読む
  */
 const loadInputs = async (groupId: string, read: Reader) => {
   const group = groupRef(groupId);
-  const [groupSnapshot, classmates, first, last, records, rules] =
-    await Promise.all([
+  const [groupSnapshot, order, first, last, records, rules] = await Promise.all(
+    [
       read.doc(group),
-      // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
-      // (group_id, stuNo) はあるので、それで読んで先生は後で外す
-      read.query(
-        firestore
-          .collection("classmates")
-          .where("group_id", "==", groupId)
-          .orderBy("stuNo"),
-      ),
+      loadOrder(groupId, read),
       read.query(group.collection("dayduty_days").orderBy("date").limit(1)),
       read.query(
         group.collection("dayduty_days").orderBy("date", "desc").limit(1),
       ),
       read.query(group.collection("dayduty_records")),
       read.query(group.collection("dayduty_rules")),
-    ]);
-
-  const order = classmates.docs
-    .filter((doc) => doc.get("role") === "student")
-    .map((doc) => ({ id: doc.id, name: doc.get("name") as string }));
+    ],
+  );
 
   return {
     group: groupSnapshot.data(),

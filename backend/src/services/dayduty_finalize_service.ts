@@ -10,7 +10,12 @@ import {
   type DaydutyRule,
   isoDate,
 } from "./dayduty_calc.js";
-import { DaydutyNotConfiguredError, startDateOf } from "./dayduty_service.js";
+import {
+  DaydutyNotConfiguredError,
+  loadOrder,
+  startDateOf,
+  transactionReader,
+} from "./dayduty_service.js";
 
 type Turns = Record<string, number>;
 
@@ -22,17 +27,10 @@ const daysAfter = (date: string, days: number) =>
 
 const readInputs = async (tx: Transaction, groupId: string) => {
   const group = groupRef(groupId);
-  const [groupSnapshot, classmates, last, members, records, rules] =
+  const [groupSnapshot, order, last, members, records, rules] =
     await Promise.all([
       tx.get(group),
-      // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
-      // (group_id, stuNo) はあるので、それで読んで先生は後で外す
-      tx.get(
-        firestore
-          .collection("classmates")
-          .where("group_id", "==", groupId)
-          .orderBy("stuNo"),
-      ),
+      loadOrder(groupId, transactionReader(tx)),
       tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
       tx.get(group.collection("dayduty_members")),
       tx.get(group.collection("dayduty_records")),
@@ -41,9 +39,7 @@ const readInputs = async (tx: Transaction, groupId: string) => {
 
   return {
     group: groupSnapshot.data(),
-    students: classmates.docs
-      .filter((doc) => doc.get("role") === "student")
-      .map((doc) => doc.id),
+    students: order.map((m) => m.id),
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     turns: Object.fromEntries<number>(
       members.docs.map((doc) => [doc.id, doc.get("turns") as number]),
