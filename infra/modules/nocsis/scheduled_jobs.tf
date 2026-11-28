@@ -2,8 +2,8 @@
 # Job ごとに成功・失敗と再試行が残り、コンソールから1つずつ手で動かし直せる。
 # Cloud Scheduler の無料枠に収めるため、Scheduler は Workflow を起動する1本だけにする。
 locals {
-  # Workflow が上から順に動かす。not_before (日本時間の HH:MM) を書いたジョブは、その日のその時刻まで待ってから動かす。
-  # Workflow は 0:00〜not_before の間に起動する前提。
+  # Workflow が上から順に動かす。not_before (日本時間の HH:MM) を書いたジョブは、Workflow を起動した後の
+  # 最初のその時刻まで待ってから動かす。
   # name は Job の名前で、backend の scheduled_jobs_service のジョブの名前と合わせる。
   scheduled_jobs = var.scheduled_jobs_enabled ? [
     # 前日までの日直の帳簿を書く。まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
