@@ -83,7 +83,7 @@ export const finalizeDayduty = async (
   groupId: string,
   until: string,
 ): Promise<number> => {
-  // 呼ばれる回のほとんどは書く日がない。そのときは最後の日を1件読むだけで終え、名簿などを読まない
+  // 再試行や手での再実行では、書く日がないグループが多い。そのときは最後の日を1件読むだけで終え、名簿などを読まない
   const last = await groupRef(groupId)
     .collection("dayduty_days")
     .orderBy("date", "desc")

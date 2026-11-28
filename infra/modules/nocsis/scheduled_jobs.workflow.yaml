@@ -1,0 +1,81 @@
+# backend の定期ジョブの Cloud Run Job を、環境変数 JOBS の順に動かす。
+# JOBS は [{name, not_before}] の JSON。not_before (日本時間の HH:MM) が null でなければ、その日のその時刻まで待つ。
+# 1つの Job が失敗しても残りは動かし、最後に実行を失敗にする。
+main:
+  steps:
+    - init:
+        assign:
+          - jobs: ${json.decode(sys.get_env("JOBS"))}
+          - failed: []
+    - run_all:
+        for:
+          value: job
+          in: ${jobs}
+          steps:
+            - wait:
+                switch:
+                  - condition: ${job.not_before != null}
+                    call: wait_until
+                    args:
+                      hhmm: ${job.not_before}
+            - run:
+                call: run_job
+                args:
+                  name: ${job.name}
+                result: ok
+            - record:
+                switch:
+                  - condition: ${not ok}
+                    assign:
+                      - failed: ${list.concat(failed, job.name)}
+    - finish:
+        switch:
+          - condition: ${len(failed) > 0}
+            raise:
+              message: 失敗した Job があります
+              jobs: ${failed}
+    - done:
+        return: ok
+
+# 日本時間の今日の hhmm まで待つ。過ぎていれば待たない。
+wait_until:
+  params: [hhmm]
+  steps:
+    - target:
+        assign:
+          - today: ${text.substring(time.format(sys.now(), "Asia/Tokyo"), 0, 10)}
+          - until: ${today + "T" + hhmm + ":00+09:00"}
+    - sleep:
+        switch:
+          - condition: ${time.parse(until) > sys.now()}
+            call: sys.sleep_until
+            args:
+              time: ${until}
+
+# Job を動かして終わりを待つ。終わったら true、失敗したら false を返す。
+run_job:
+  params: [name]
+  steps:
+    - run:
+        try:
+          call: googleapis.run.v2.projects.locations.jobs.run
+          args:
+            name: ${"projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/locations/" + sys.get_env("GOOGLE_CLOUD_LOCATION") + "/jobs/" + name}
+            # Job は 600 秒で打ち切り、3回まで再試行する。待つのはその合計より長くする。
+            connector_params:
+              timeout: 3600
+        except:
+          as: e
+          steps:
+            - log:
+                call: sys.log
+                args:
+                  severity: ERROR
+                  json:
+                    message: Job が失敗しました
+                    job: ${name}
+                    error: ${e}
+            - failed:
+                return: false
+    - succeeded:
+        return: true
