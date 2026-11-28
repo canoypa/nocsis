@@ -81,7 +81,10 @@ describe("日直の通知", () => {
     await addClassmate("notify_B", GROUP_ID, { role: "student", stuNo: 2 });
     await addClassmate("notify_T", GROUP_ID, { role: "teacher" });
 
-    await otherGroup.set({ name: "Other Group" });
+    await otherGroup.set({
+      name: "Other Group",
+      dayduty_start_date: "2025-01-01",
+    });
     await addClassmate("notify_X", OTHER_GROUP_ID, {
       role: "student",
       stuNo: 1,

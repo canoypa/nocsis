@@ -1,4 +1,5 @@
 import type {
+  DocumentData,
   DocumentReference,
   DocumentSnapshot,
   Query,
@@ -34,6 +35,24 @@ const transactionReader = (tx: Transaction): Reader => ({
   query: (query) => tx.get(query),
 });
 
+/**
+ * 日直を数え始める日 (YYYY-MM-DD)。開始日は時刻を持つことがあるので、日本時間のその日にする
+ */
+export const startDateOf = (group: DocumentData | undefined): string => {
+  if (!group?.dayduty_start_date) {
+    throw new DaydutyNotConfiguredError("dayduty_start_date is not set");
+  }
+  const start = DateTime.fromISO(group.dayduty_start_date, {
+    zone: AppConfig.TIMEZONE,
+  });
+  if (!start.isValid) {
+    throw new DaydutyNotConfiguredError(
+      "日直開始日のフォーマットが正しくありません",
+    );
+  }
+  return isoDate(start);
+};
+
 const groupRef = (groupId: string) =>
   firestore.collection("groups").doc(groupId);
 
@@ -45,30 +64,35 @@ const daysAfter = (date: string, days: number) =>
  */
 const loadInputs = async (groupId: string, read: Reader) => {
   const group = groupRef(groupId);
-  const [classmates, last, records, rules] = await Promise.all([
-    // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
-    // (group_id, stuNo) はあるので、それで読んで先生は後で外す
-    read.query(
-      firestore
-        .collection("classmates")
-        .where("group_id", "==", groupId)
-        .orderBy("stuNo"),
-    ),
-    read.query(
-      group.collection("dayduty_days").orderBy("date", "desc").limit(1),
-    ),
-    read.query(group.collection("dayduty_records")),
-    read.query(group.collection("dayduty_rules")),
-  ]);
+  const [groupSnapshot, classmates, first, last, records, rules] =
+    await Promise.all([
+      read.doc(group),
+      // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
+      // (group_id, stuNo) はあるので、それで読んで先生は後で外す
+      read.query(
+        firestore
+          .collection("classmates")
+          .where("group_id", "==", groupId)
+          .orderBy("stuNo"),
+      ),
+      read.query(group.collection("dayduty_days").orderBy("date").limit(1)),
+      read.query(
+        group.collection("dayduty_days").orderBy("date", "desc").limit(1),
+      ),
+      read.query(group.collection("dayduty_records")),
+      read.query(group.collection("dayduty_rules")),
+    ]);
 
   const order = classmates.docs
     .filter((doc) => doc.get("role") === "student")
     .map((doc) => ({ id: doc.id, name: doc.get("name") as string }));
 
   return {
+    group: groupSnapshot.data(),
     order,
+    firstFinalized: first.docs[0]?.get("date") as string | undefined,
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
-    ops: records.docs.flatMap((doc) => doc.get("ops") as DaydutyOp[]),
+    ops: records.docs.flatMap((doc) => (doc.get("ops") ?? []) as DaydutyOp[]),
     rules: rules.docs.map((doc) => doc.data() as DaydutyRule),
   };
 };
@@ -85,9 +109,9 @@ const loadTurns = async (groupId: string, read: Reader): Promise<Turns> => {
 /**
  * from から to まで (YYYY-MM-DD、どちらも含む) の日直
  *
- * 確定した日は書いてあるとおりに返し、その先は最後の確定から計算する。何も書かない
- *
- * 最初の確定より前の日は、日直なしとして返す。確定がひとつもなければ、全員 0 回から from の日に始める
+ * 開始日から今の名簿で数える。帳簿に書いた日は書いてあるとおりに返し、その先は最後の帳簿から
+ * 続きを数える。帳簿は数え直さないためと、名簿が変わっても過ぎた日を変えないためにあり、なくても
+ * 名簿が変わっていなければ同じ結果になる。何も書かない
  */
 export const getDayduty = async (
   groupId: string,
@@ -106,7 +130,8 @@ const readDayduty = async (
   to: string,
   read: Reader,
 ): Promise<DaydutyOfDay[]> => {
-  const { order, lastFinalized, ops, rules } = await loadInputs(groupId, read);
+  const { group, order, firstFinalized, lastFinalized, ops, rules } =
+    await loadInputs(groupId, read);
   const orderIds = order.map((m) => m.id);
 
   const members = new Map<string, string[]>();
@@ -136,9 +161,15 @@ const readDayduty = async (
     }
   }
 
-  if (lastFinalized === undefined) {
-    compute({ from, turns: {} }, to);
-  } else if (lastFinalized < to) {
+  // 最初の帳簿より前は、開始日から全員 0 回で数える。帳簿がなくても同じ結果になる
+  const beforeLedger =
+    firstFinalized === undefined || to < firstFinalized
+      ? to
+      : daysAfter(firstFinalized, -1);
+  if (from <= beforeLedger) {
+    compute({ from: startDateOf(group), turns: {} }, beforeLedger);
+  }
+  if (lastFinalized !== undefined && lastFinalized < to) {
     compute(
       {
         from: daysAfter(lastFinalized, 1),

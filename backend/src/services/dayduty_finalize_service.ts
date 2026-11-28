@@ -1,4 +1,4 @@
-import type { DocumentData, Transaction } from "firebase-admin/firestore";
+import type { Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 
@@ -10,7 +10,7 @@ import {
   type DaydutyRule,
   isoDate,
 } from "./dayduty_calc.js";
-import { DaydutyNotConfiguredError } from "./dayduty_service.js";
+import { DaydutyNotConfiguredError, startDateOf } from "./dayduty_service.js";
 
 type Turns = Record<string, number>;
 
@@ -19,24 +19,6 @@ const groupRef = (groupId: string) =>
 
 const daysAfter = (date: string, days: number) =>
   isoDate(DateTime.fromISO(date, { zone: "utc" }).plus({ days }));
-
-/**
- * 日直を数え始める日 (YYYY-MM-DD)。開始日は時刻を持つことがあるので、日本時間のその日にする
- */
-const startDateOf = (group: DocumentData | undefined): string => {
-  if (!group?.dayduty_start_date) {
-    throw new DaydutyNotConfiguredError("dayduty_start_date is not set");
-  }
-  const start = DateTime.fromISO(group.dayduty_start_date, {
-    zone: AppConfig.TIMEZONE,
-  });
-  if (!start.isValid) {
-    throw new DaydutyNotConfiguredError(
-      "日直開始日のフォーマットが正しくありません",
-    );
-  }
-  return isoDate(start);
-};
 
 const readInputs = async (tx: Transaction, groupId: string) => {
   const group = groupRef(groupId);

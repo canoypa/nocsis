@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
-import { getDayduty } from "./dayduty_service.js";
+import { DaydutyNotConfiguredError, getDayduty } from "./dayduty_service.js";
 
 const GROUP_ID = "test_group_1";
 const group = firestore.collection("groups").doc(GROUP_ID);
@@ -18,7 +18,7 @@ const namesOf = (days: Awaited<ReturnType<typeof getDayduty>>) =>
 
 describe("getDayduty", () => {
   beforeEach(async () => {
-    await group.set({ name: "Test Group" });
+    await group.set({ name: "Test Group", dayduty_start_date: "2025-01-01" });
 
     // 出席番号順に並べるのを確かめるため、順不同で入れる
     for (const [stuNo, name] of [
@@ -59,11 +59,25 @@ describe("getDayduty", () => {
     };
   });
 
-  describe("確定した日がない場合", () => {
-    it("全員 0 回から、読む最初の日に出席番号順で始めること", async () => {
-      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-06");
+  describe("帳簿がない場合", () => {
+    it("開始日から全員 0 回で、出席番号順に数えること", async () => {
+      const days = await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06");
 
-      expect(namesOf(days)).toEqual(["A", "B", "C", "D", "A", "B"]);
+      expect(namesOf(days)).toEqual(["C", "D", "A", "B"]);
+    });
+
+    it("開始日より前の日は、日直なしで返されること", async () => {
+      const days = await getDayduty(GROUP_ID, "2024-12-31", "2025-01-01");
+
+      expect(namesOf(days)).toEqual(["", "A"]);
+    });
+
+    it("開始日がなければ、決められないことを知らせること", async () => {
+      await group.set({ name: "Test Group" });
+
+      await expect(
+        getDayduty(GROUP_ID, "2025-01-01", "2025-01-01"),
+      ).rejects.toThrow(DaydutyNotConfiguredError);
     });
 
     it("生徒がいなければ、日直なしで返されること", async () => {
@@ -77,8 +91,9 @@ describe("getDayduty", () => {
     });
   });
 
-  describe("確定した日がある場合", () => {
+  describe("帳簿がある場合", () => {
     beforeEach(async () => {
+      await group.update({ dayduty_start_date: "2026-11-29" });
       // 12/1 に A、12/2 に B が務めた
       await group
         .collection("dayduty_days")
@@ -112,10 +127,10 @@ describe("getDayduty", () => {
       expect(namesOf(days)).toEqual(["A", "B"]);
     });
 
-    it("最初の確定より前の日は、日直なしで返されること", async () => {
-      const days = await getDayduty(GROUP_ID, "2026-11-30", "2026-12-01");
+    it("最初の帳簿より前の日は、開始日から数えること", async () => {
+      const days = await getDayduty(GROUP_ID, "2026-11-28", "2026-12-01");
 
-      expect(namesOf(days)).toEqual(["", "A"]);
+      expect(namesOf(days)).toEqual(["", "A", "B", "A"]);
     });
 
     it("名簿から消えた人は、確定した日にも出さないこと", async () => {
