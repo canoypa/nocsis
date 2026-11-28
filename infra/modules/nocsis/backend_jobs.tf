@@ -18,11 +18,12 @@ resource "google_service_account_iam_member" "backend_jobs_tf_apply" {
   member             = local.tf_apply_member
 }
 
-# Cloud Scheduler の無料枠に収めるため、呼ぶのは毎時の1本だけにし、backend が時刻で仕事を振り分ける。
-resource "google_cloud_scheduler_job" "backend_hourly" {
+# Cloud Scheduler の無料枠に収めるため、呼ぶのは1本だけにし、backend が定期の仕事をまとめて動かす。
+# 仕事はどれも呼ぶ回数に依らず同じ結果になるので、頻度は追いつくまでの待ちと Firestore の読み取りの兼ね合いで決める。
+resource "google_cloud_scheduler_job" "backend_scheduled" {
   count = var.backend_jobs_url == null ? 0 : 1
 
-  name        = "backend-hourly"
+  name        = "backend-scheduled"
   description = "backend の定期の仕事を動かす"
   region      = var.region
   schedule    = "5 * * * *"
@@ -31,14 +32,14 @@ resource "google_cloud_scheduler_job" "backend_hourly" {
   # Hosting の rewrite は Cloud Run への要求を 60 秒で切る。
   attempt_deadline = "60s"
 
-  # 呼び直すと、その時の仕事をもう一度動かす。止まった仕事は、仕事ごとに次の回で追いつく。
+  # 止まった仕事は次の回で追いつくので、呼び直さない。
   retry_config {
     retry_count = 0
   }
 
   http_target {
     http_method = "POST"
-    uri         = "${var.backend_jobs_url}/api/v1/jobs/hourly"
+    uri         = "${var.backend_jobs_url}/api/v1/jobs/run"
 
     oidc_token {
       service_account_email = google_service_account.backend_jobs[0].email
