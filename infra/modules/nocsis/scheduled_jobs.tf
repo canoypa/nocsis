@@ -2,14 +2,14 @@
 # Job ごとに成功・失敗と再試行が残り、コンソールから1つずつ手で動かし直せる。
 # Cloud Scheduler の無料枠に収めるため、Scheduler は Workflow を起動する1本だけにする。
 locals {
-  # Workflow が上から順に動かす。not_before (日本時間の HH:MM) を書いたジョブは、Workflow を起動した後の
-  # 最初のその時刻まで待ってから動かす。
+  # 各ジョブを毎日 at (日本時間の HH:MM) に動かす。時刻は上から順に並べる。
+  # Scheduler は最初のジョブの時刻に Workflow を起動し、Workflow はその回の各ジョブの時刻まで待って順に動かす。
   # name は Job の名前で、backend の scheduled_jobs_service のジョブの名前と合わせる。
   scheduled_jobs = var.scheduled_jobs_enabled ? [
     # 前日までの日直の帳簿を書く。まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
-    { name = "dayduty-finalize" },
+    { name = "dayduty-finalize", at = "00:00" },
     # 今日の日直を Slack で知らせる。グループごとに送った印を残すので、再試行しても二重には送らない
-    { name = "dayduty-notify", not_before = "07:00" },
+    { name = "dayduty-notify", at = "07:00" },
   ] : []
   scheduled_job_names = toset([for job in local.scheduled_jobs : job.name])
 }
@@ -144,7 +144,7 @@ resource "google_cloud_scheduler_job" "scheduled_jobs" {
   name        = "scheduled-jobs"
   description = "backend の定期ジョブの Workflow を起動する"
   region      = var.region
-  schedule    = "0 0 * * *"
+  schedule    = format("%d %d * * *", tonumber(split(":", local.scheduled_jobs[0].at)[1]), tonumber(split(":", local.scheduled_jobs[0].at)[0]))
   time_zone   = "Asia/Tokyo"
 
   # 再試行するのは Workflow の実行を作れなかったときだけ。2つ動いても、ジョブは何度動いても同じ結果になる。
