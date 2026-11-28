@@ -6,7 +6,8 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // Firestore は読み込んだときに接続先を決めるので、エミュレータの指定より後に読み込む。
-const { runScheduledJob } = await import("./services/scheduled_jobs_service.js");
+const { runScheduledJob } =
+  await import("./services/scheduled_jobs_service.js");
 
 const ok = await runScheduledJob(process.argv[2], DateTime.now());
 
