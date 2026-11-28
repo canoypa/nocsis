@@ -1,10 +1,12 @@
 # backend の定期ジョブの Cloud Run Job を、環境変数 JOBS の順に動かす。
-# JOBS は [{name, not_before?}] の JSON。not_before (日本時間の HH:MM) があれば、その日のその時刻まで待つ。
+# JOBS は [{name, not_before?}] の JSON。not_before (日本時間の HH:MM) があれば、Workflow を起動した後の
+# 最初のその時刻まで待つ。起動した時刻には依らない (23:00 に起動すれば翌日のその時刻まで待つ)。
 # 1つの Job が失敗しても残りは動かし、最後に実行を失敗にする。
 main:
   steps:
     - init:
         assign:
+          - started: ${sys.now()}
           - jobs: ${json.decode(sys.get_env("JOBS"))}
           - failed: []
     - run_all:
@@ -15,9 +17,12 @@ main:
             - wait:
                 switch:
                   - condition: ${map.get(job, "not_before") != null}
-                    call: wait_until
-                    args:
-                      hhmm: ${job.not_before}
+                    steps:
+                      - wait_until:
+                          call: wait_until
+                          args:
+                            hhmm: ${job.not_before}
+                            after: ${started}
             - run:
                 call: run_job
                 args:
@@ -26,31 +31,44 @@ main:
             - record:
                 switch:
                   - condition: ${not ok}
-                    assign:
-                      - failed: ${list.concat(failed, job.name)}
+                    steps:
+                      - add_failed:
+                          assign:
+                            - failed: ${list.concat(failed, job.name)}
     - finish:
         switch:
           - condition: ${len(failed) > 0}
-            raise:
-              message: 失敗した Job があります
-              jobs: ${failed}
+            steps:
+              - fail:
+                  raise:
+                    message: 失敗した Job があります
+                    jobs: ${failed}
     - done:
         return: ok
 
-# 日本時間の今日の hhmm まで待つ。過ぎていれば待たない。
+# after (Unix 秒) より後の、最初の日本時間の hhmm まで待つ。前のジョブが長引いて過ぎていれば待たない。
 wait_until:
-  params: [hhmm]
+  params: [hhmm, after]
   steps:
     - target:
         assign:
-          - today: ${text.substring(time.format(sys.now(), "Asia/Tokyo"), 0, 10)}
-          - until: ${today + "T" + hhmm + ":00+09:00"}
+          - day: ${text.substring(time.format(after, "Asia/Tokyo"), 0, 10)}
+          - until: ${time.parse(day + "T" + hhmm + ":00+09:00")}
+    - next_day:
+        switch:
+          - condition: ${until <= after}
+            steps:
+              - tomorrow:
+                  assign:
+                    - until: ${until + 86400}
     - sleep:
         switch:
-          - condition: ${time.parse(until) > sys.now()}
-            call: sys.sleep_until
-            args:
-              time: ${until}
+          - condition: ${until > sys.now()}
+            steps:
+              - sleep_until:
+                  call: sys.sleep_until
+                  args:
+                    time: ${time.format(until)}
 
 # Job を動かして終わりを待つ。終わったら true、失敗したら false を返す。
 run_job:
