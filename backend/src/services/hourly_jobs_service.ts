@@ -2,12 +2,13 @@ import type { DateTime } from "luxon";
 
 import { AppConfig } from "../config/app_config.js";
 import { finalizeAllDayduty } from "./dayduty_finalize_service.js";
+import { notifyAllDayduty } from "./dayduty_notify_service.js";
 
 type HourlyJob = {
   /** 日本時間のこの時に動かす。なければ毎時 */
   hour?: number;
   /** 動かせなかったグループの ID を返す */
-  run: (now: DateTime) => Promise<string[]>;
+  run: (now: DateTime<true>) => Promise<string[]>;
 };
 
 /**
@@ -16,6 +17,7 @@ type HourlyJob = {
 const jobs: Record<string, HourlyJob> = {
   // 何度呼んでも、まだ書いていない日だけを書く。毎時呼んで、止まった回を次の回で追いつく
   "dayduty-finalize": { run: finalizeAllDayduty },
+  "dayduty-notify": { hour: 7, run: notifyAllDayduty },
 };
 
 /**
@@ -23,7 +25,7 @@ const jobs: Record<string, HourlyJob> = {
  *
  * 1つの仕事が失敗しても、ほかの仕事は動かす
  */
-export const runHourlyJobs = async (now: DateTime): Promise<string[]> => {
+export const runHourlyJobs = async (now: DateTime<true>): Promise<string[]> => {
   const hour = now.setZone(AppConfig.TIMEZONE).hour;
   const due = Object.entries(jobs).filter(
     ([, job]) => job.hour === undefined || job.hour === hour,
