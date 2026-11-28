@@ -2,6 +2,8 @@
 # この SA の OIDC トークンで確かめる。SA 自身はプロジェクトの権限を持たない。
 # account_id と audience は backend の AppConfig (JOB_SERVICE_ACCOUNT / JOB_TOKEN_AUDIENCE) と合わせる。
 resource "google_service_account" "backend_jobs" {
+  count = var.backend_jobs_enabled ? 1 : 0
+
   account_id   = "backend-jobs"
   display_name = "backend jobs"
   description  = "Cloud Scheduler が backend のジョブを呼ぶときの OIDC トークンにだけ使う。権限は持たない。"
@@ -9,7 +11,9 @@ resource "google_service_account" "backend_jobs" {
 
 # ジョブを作る tf-apply が、この SA をジョブに付けるのに要る。
 resource "google_service_account_iam_member" "backend_jobs_tf_apply" {
-  service_account_id = google_service_account.backend_jobs.name
+  count = var.backend_jobs_enabled ? 1 : 0
+
+  service_account_id = google_service_account.backend_jobs[0].name
   role               = "roles/iam.serviceAccountUser"
   member             = local.tf_apply_member
 }
@@ -37,7 +41,7 @@ resource "google_cloud_scheduler_job" "backend_hourly" {
     uri         = "${var.backend_url}/api/v1/jobs/hourly"
 
     oidc_token {
-      service_account_email = google_service_account.backend_jobs.email
+      service_account_email = google_service_account.backend_jobs[0].email
       audience              = "nocsis-backend-jobs"
     }
   }
