@@ -23,99 +23,47 @@ const daysAfter = (date: string, days: number) =>
   isoDate(DateTime.fromISO(date, { zone: "utc" }).plus({ days }));
 
 /**
- * 今の式 (開始日からの経過日数を人数で割った余り + 1 番) で、until の日に務めた人と、
- * until を終えた時点の使った番の数を作る
- *
- * until に務めた人までは今の周を使い終えたので 1、ほかは 0。出席番号が 1 から欠けずに並んでいれば、
- * 翌日からの計算は今の式と同じ順に回る。欠けていると今の式と同じ順にならないので、決めない
+ * 日直を数え始める日 (YYYY-MM-DD)。開始日は時刻を持つことがあるので、日本時間のその日にする
  */
-const startFromFormula = (
-  group: DocumentData | undefined,
-  students: readonly { id: string; stuNo: unknown }[],
-  studentCount: number,
-  until: string,
-): { members: string[]; turns: Turns } => {
+const startDateOf = (group: DocumentData | undefined): string => {
   if (!group?.dayduty_start_date) {
     throw new DaydutyNotConfiguredError("dayduty_start_date is not set");
   }
-  const startDate = DateTime.fromISO(group.dayduty_start_date, {
+  const start = DateTime.fromISO(group.dayduty_start_date, {
     zone: AppConfig.TIMEZONE,
   });
-  if (!startDate.isValid) {
+  if (!start.isValid) {
     throw new DaydutyNotConfiguredError(
       "日直開始日のフォーマットが正しくありません",
     );
   }
-  if (students.length === 0) {
-    throw new DaydutyNotConfiguredError("No students found in group");
-  }
-  // 出席番号のない生徒は orderBy で読めないが、今の式の人数には入る
-  if (
-    students.length !== studentCount ||
-    students.some((s, i) => s.stuNo !== i + 1)
-  ) {
-    throw new DaydutyNotConfiguredError(
-      "出席番号が 1 から欠けずに並んでいません",
-    );
-  }
-
-  // 画面は今の時刻で数える。開始日が日付だけなら、その日のどの時刻でも同じになる
-  const elapsed = Math.floor(
-    DateTime.fromISO(until, { zone: AppConfig.TIMEZONE })
-      .diff(startDate)
-      .as("days"),
-  );
-  if (elapsed < 0) {
-    throw new DaydutyNotConfiguredError("日直の開始日より前です");
-  }
-  const position = elapsed % students.length;
-  return {
-    members: [students[position].id],
-    turns: Object.fromEntries(
-      students.map((s, i) => [s.id, i <= position ? 1 : 0]),
-    ),
-  };
+  return isoDate(start);
 };
 
 const readInputs = async (tx: Transaction, groupId: string) => {
   const group = groupRef(groupId);
-  const [
-    groupSnapshot,
-    classmates,
-    studentCount,
-    last,
-    members,
-    records,
-    rules,
-  ] = await Promise.all([
-    tx.get(group),
-    // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
-    // (group_id, stuNo) はあるので、それで読んで先生は後で外す
-    tx.get(
-      firestore
-        .collection("classmates")
-        .where("group_id", "==", groupId)
-        .orderBy("stuNo"),
-    ),
-    tx.get(
-      firestore
-        .collection("classmates")
-        .where("group_id", "==", groupId)
-        .where("role", "==", "student")
-        .count(),
-    ),
-    tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
-    tx.get(group.collection("dayduty_members")),
-    tx.get(group.collection("dayduty_records")),
-    tx.get(group.collection("dayduty_rules")),
-  ]);
+  const [groupSnapshot, classmates, last, members, records, rules] =
+    await Promise.all([
+      tx.get(group),
+      // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
+      // (group_id, stuNo) はあるので、それで読んで先生は後で外す
+      tx.get(
+        firestore
+          .collection("classmates")
+          .where("group_id", "==", groupId)
+          .orderBy("stuNo"),
+      ),
+      tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
+      tx.get(group.collection("dayduty_members")),
+      tx.get(group.collection("dayduty_records")),
+      tx.get(group.collection("dayduty_rules")),
+    ]);
 
   return {
     group: groupSnapshot.data(),
     students: classmates.docs
       .filter((doc) => doc.get("role") === "student")
-      .map((doc) => ({ id: doc.id, stuNo: doc.get("stuNo") as unknown })),
-    studentCount: studentCount.data().count,
+      .map((doc) => doc.id),
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     turns: Object.fromEntries<number>(
       members.docs.map((doc) => [doc.id, doc.get("turns") as number]),
@@ -128,14 +76,15 @@ const readInputs = async (tx: Transaction, groupId: string) => {
 /**
  * 最後に確定した日の翌日から until (YYYY-MM-DD) までを確定する。確定した日の数を返す
  *
- * まだ確定した日がなければ、until の日だけを今の式で書く
+ * まだ確定した日がなければ、開始日から全員 0 回で数え、until の日と全員の使った番の数だけを書く。
+ * 帳簿は数え直さずに続きから始めるためのもので、なくても開始日から数えれば同じ結果になる
  */
 export const finalizeDayduty = async (
   groupId: string,
   until: string,
 ): Promise<number> =>
   firestore.runTransaction(async (tx) => {
-    const { group, students, studentCount, lastFinalized, turns, ops, rules } =
+    const { group, students, lastFinalized, turns, ops, rules } =
       await readInputs(tx, groupId);
     if (lastFinalized !== undefined && lastFinalized >= until) return 0;
 
@@ -155,14 +104,27 @@ export const finalizeDayduty = async (
     };
 
     if (lastFinalized === undefined) {
-      const start = startFromFormula(group, students, studentCount, until);
-      writeDay(until, start.members, start.turns);
-      writeTurns(start.turns);
+      const from = startDateOf(group);
+      if (until < from) return 0;
+      if (students.length === 0) {
+        throw new DaydutyNotConfiguredError("No students found in group");
+      }
+      const counted = computeDayduty({
+        order: students,
+        turns: {},
+        from,
+        to: until,
+        ops,
+        rules,
+      });
+      const last = counted.days[counted.days.length - 1];
+      writeDay(last.date, last.members, counted.turns);
+      writeTurns(counted.turns);
       return 1;
     }
 
     const { days } = computeDayduty({
-      order: students.map((s) => s.id),
+      order: students,
       turns,
       from: daysAfter(lastFinalized, 1),
       to: until,
