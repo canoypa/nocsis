@@ -19,9 +19,8 @@ module "nocsis" {
 
   project_id = "class-clock-40088"
 
-  backend_url = "https://nocsis.app"
-
-  backend_jobs_enabled = true
+  # 日直は帳簿がなくても計算で出せ、帳簿と通知が要るのは本番だけなので、Staging には置かない。
+  backend_jobs_url = "https://nocsis.app"
 
   auth_authorized_domains      = ["class-clock-40088.firebaseapp.com", "class-clock-40088.web.app", "nocsis.app"]
   auth_email_password_required = false
