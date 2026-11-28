@@ -165,41 +165,63 @@ describe("finalizeDayduty", () => {
     expect(await membersOf()).toEqual(["B", "C", "D", "A", "B", "C", "D", "E"]);
   });
 
-  it.each([
-    [
-      "出席番号が欠けている",
-      async () => {
-        await firestore.collection("classmates").doc("C").delete();
-        await addStudent("E", 5);
-      },
-    ],
-    [
-      "出席番号のない生徒がいる",
-      async () => {
-        await firestore.collection("classmates").doc("E").set({
-          group_id: GROUP_ID,
-          role: "student",
-          name: "E",
-          slackUserId: "E",
-        });
-      },
-    ],
-  ])(
-    "%s グループは、今の式と同じ順にならないので決めないこと",
-    async (_, arrange) => {
-      await arrange();
+  it("最初の確定は、開始日からの飛ばした番と選ばれない日も数えること", async () => {
+    await group.collection("dayduty_records").add({
+      created_by: "teacher",
+      created_at: new Date(),
+      ops: [{ date: "2026-11-30", kind: "skip", member: "A", turn: 0 }],
+    });
 
-      await expect(finalizeDayduty(GROUP_ID, "2026-12-01")).rejects.toThrow(
-        DaydutyNotConfiguredError,
-      );
-      expect(await finalizedDays()).toEqual([]);
-    },
-  );
+    await finalizeDayduty(GROUP_ID, "2026-12-01");
 
-  it("開始日より前の日は、決めないこと", async () => {
-    await expect(finalizeDayduty(GROUP_ID, "2026-11-26")).rejects.toThrow(
-      "日直の開始日より前です",
-    );
+    // 2026-11-30 は A を飛ばして B、2026-12-01 は C
+    expect(await finalizedDays()).toEqual([
+      {
+        date: "2026-12-01",
+        members: ["C"],
+        turns: { A: 1, B: 1, C: 1, D: 0 },
+      },
+    ]);
+  });
+
+  it("出席番号が欠けていても、名簿の順に数えること", async () => {
+    await firestore.collection("classmates").doc("C").delete();
+    await addStudent("E", 5);
+
+    await finalizeDayduty(GROUP_ID, "2026-12-02");
+
+    expect(await finalizedDays()).toEqual([
+      {
+        date: "2026-12-02",
+        members: ["D"],
+        turns: { A: 1, B: 1, D: 1, E: 0 },
+      },
+    ]);
+  });
+
+  it("出席番号のない生徒は、順番に入れないこと", async () => {
+    await firestore.collection("classmates").doc("E").set({
+      group_id: GROUP_ID,
+      role: "student",
+      name: "E",
+      slackUserId: "E",
+    });
+
+    await finalizeDayduty(GROUP_ID, "2026-12-04");
+
+    expect(await finalizedDays()).toEqual([
+      {
+        date: "2026-12-04",
+        members: ["A"],
+        turns: { A: 2, B: 1, C: 1, D: 1 },
+      },
+    ]);
+  });
+
+  it("開始日より前の日は、何も書かないこと", async () => {
+    expect(await finalizeDayduty(GROUP_ID, "2026-11-29")).toBe(0);
+
+    expect(await finalizedDays()).toEqual([]);
   });
 
   it("開始日がないグループは、決められないことを知らせること", async () => {

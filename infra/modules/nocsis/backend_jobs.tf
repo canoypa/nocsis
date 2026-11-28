@@ -1,4 +1,4 @@
-# 日直の確定と通知のジョブ。backend は Cloud Run の公開サービスなので、呼び手は backend が
+# backend の定期の仕事。backend は Cloud Run の公開サービスなので、呼び手は backend が
 # この SA の OIDC トークンで確かめる。SA 自身はプロジェクトの権限を持たない。
 # account_id と audience は backend の AppConfig (JOB_SERVICE_ACCOUNT / JOB_TOKEN_AUDIENCE) と合わせる。
 resource "google_service_account" "backend_jobs" {
@@ -14,58 +14,27 @@ resource "google_service_account_iam_member" "backend_jobs_tf_apply" {
   member             = local.tf_apply_member
 }
 
-resource "google_cloud_scheduler_job" "dayduty_finalize" {
-  name        = "dayduty-finalize"
-  description = "昨日までの日直を確定する"
+# Cloud Scheduler の無料枠に収めるため、呼ぶのは毎時の1本だけにし、backend が時刻で仕事を振り分ける。
+resource "google_cloud_scheduler_job" "backend_hourly" {
+  count = var.backend_jobs_enabled ? 1 : 0
+
+  name        = "backend-hourly"
+  description = "backend の定期の仕事を動かす"
   region      = var.region
-  schedule    = "5 0 * * *"
+  schedule    = "5 * * * *"
   time_zone   = "Asia/Tokyo"
 
   # Hosting の rewrite は Cloud Run への要求を 60 秒で切る。
   attempt_deadline = "60s"
 
-  # 確定は日ごとにまだない日だけを書くので、呼び直しても二重に書かない。
-  retry_config {
-    retry_count          = 5
-    min_backoff_duration = "60s"
-    max_backoff_duration = "900s"
-  }
-
-  http_target {
-    http_method = "POST"
-    uri         = "${var.backend_url}/api/v1/jobs/dayduty-finalize"
-
-    oidc_token {
-      service_account_email = google_service_account.backend_jobs.email
-      audience              = "nocsis-backend-jobs"
-    }
-  }
-
-  depends_on = [
-    google_project_service.this,
-    google_project_iam_member.tf_apply,
-    google_service_account_iam_member.backend_jobs_tf_apply,
-  ]
-}
-
-resource "google_cloud_scheduler_job" "dayduty_notify" {
-  name        = "dayduty-notify"
-  description = "今日の日直を Slack で知らせる"
-  region      = var.region
-  schedule    = "0 7 * * *"
-  time_zone   = "Asia/Tokyo"
-
-  # Hosting の rewrite は Cloud Run への要求を 60 秒で切る。
-  attempt_deadline = "60s"
-
-  # 呼び直すと、送れたグループにもう一度送る。送れなかったグループはログに残す。
+  # 呼び直すと、その時の仕事をもう一度動かす。止まった仕事は、仕事ごとに次の回で追いつく。
   retry_config {
     retry_count = 0
   }
 
   http_target {
     http_method = "POST"
-    uri         = "${var.backend_url}/api/v1/jobs/dayduty-notify"
+    uri         = "${var.backend_url}/api/v1/jobs/hourly"
 
     oidc_token {
       service_account_email = google_service_account.backend_jobs.email
@@ -81,8 +50,10 @@ resource "google_cloud_scheduler_job" "dayduty_notify" {
 }
 
 # 通知に使うグループの Slack のトークン。group_* の Secret は Terraform の外で作るので、
-# Secret ごとではなく名前で絞って読ませる。
+# Secret ごとではなく名前で絞って読ませる。通知は定期の仕事からだけ送るので、ジョブを置く環境だけに付ける。
 resource "google_project_iam_member" "backend_runtime_slack_tokens" {
+  count = var.backend_jobs_enabled ? 1 : 0
+
   project = var.project_id
   role    = "roles/secretmanager.secretAccessor"
   member  = google_service_account.this["backend-runtime"].member
