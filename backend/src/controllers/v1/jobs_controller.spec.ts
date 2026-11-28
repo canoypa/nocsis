@@ -13,13 +13,13 @@ vi.mock("../../services/scheduler_token_service.js", () => ({
 const GROUP_ID = "test_group_jobs";
 const group = firestore.collection("groups").doc(GROUP_ID);
 
-const finalize = (token?: string) =>
-  app.request("/api/v1/jobs/dayduty-finalize", {
+const hourly = (token?: string) =>
+  app.request("/api/v1/jobs/hourly", {
     method: "POST",
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 
-describe("POST /jobs/dayduty-finalize", () => {
+describe("POST /jobs/hourly", () => {
   beforeEach(async () => {
     await group.set({ name: "Test Group", dayduty_start_date: "2025-01-01" });
     await firestore.collection("classmates").doc("jobs_student").set({
@@ -42,7 +42,7 @@ describe("POST /jobs/dayduty-finalize", () => {
   });
 
   it("トークンがなければ401が返され、何も書かないこと", async () => {
-    const response = await finalize();
+    const response = await hourly();
 
     expect(response.status).toBe(401);
     expect((await group.collection("dayduty_days").get()).size).toBe(0);
@@ -51,16 +51,16 @@ describe("POST /jobs/dayduty-finalize", () => {
   it("ジョブ用のトークンでなければ401が返され、何も書かないこと", async () => {
     vi.mocked(verifySchedulerToken).mockResolvedValue(false);
 
-    const response = await finalize("user-token");
+    const response = await hourly("user-token");
 
     expect(response.status).toBe(401);
     expect((await group.collection("dayduty_days").get()).size).toBe(0);
   });
 
-  it("ジョブ用のトークンなら、昨日の日直を確定すること", async () => {
+  it("ジョブ用のトークンなら、昨日までの日直を帳簿に書くこと", async () => {
     vi.mocked(verifySchedulerToken).mockResolvedValue(true);
 
-    const response = await finalize("scheduler-token");
+    const response = await hourly("scheduler-token");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ failed: [] });
