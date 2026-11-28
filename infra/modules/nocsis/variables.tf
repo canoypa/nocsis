@@ -14,6 +14,12 @@ variable "backend_url" {
   type        = string
 }
 
+variable "backend_jobs_enabled" {
+  description = "backend の定期の仕事を Cloud Scheduler から呼ぶか。日直は計算だけで出せ、帳簿と通知は本番だけで要る"
+  type        = bool
+  default     = false
+}
+
 variable "auth_authorized_domains" {
   description = "Firebase Auth の承認済みドメイン"
   type        = list(string)
