@@ -9,15 +9,10 @@ variable "region" {
   default     = "asia-northeast1"
 }
 
-variable "backend_url" {
-  description = "backend の API を呼ぶ URL の先頭。Hosting の rewrite を通る (例: https://nocsis.app)"
+variable "backend_jobs_url" {
+  description = "backend の定期の仕事を Cloud Scheduler から呼ぶときの URL の先頭。Hosting の rewrite を通る (例: https://nocsis.app)。null の環境にはジョブを置かない"
   type        = string
-}
-
-variable "backend_jobs_enabled" {
-  description = "backend の定期の仕事を Cloud Scheduler から呼ぶか。日直は計算だけで出せ、帳簿と通知は本番だけで要る"
-  type        = bool
-  default     = false
+  default     = null
 }
 
 variable "auth_authorized_domains" {

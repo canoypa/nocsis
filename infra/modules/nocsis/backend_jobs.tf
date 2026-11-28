@@ -2,7 +2,7 @@
 # この SA の OIDC トークンで確かめる。SA 自身はプロジェクトの権限を持たない。
 # account_id と audience は backend の AppConfig (JOB_SERVICE_ACCOUNT / JOB_TOKEN_AUDIENCE) と合わせる。
 resource "google_service_account" "backend_jobs" {
-  count = var.backend_jobs_enabled ? 1 : 0
+  count = var.backend_jobs_url == null ? 0 : 1
 
   account_id   = "backend-jobs"
   display_name = "backend jobs"
@@ -11,7 +11,7 @@ resource "google_service_account" "backend_jobs" {
 
 # ジョブを作る tf-apply が、この SA をジョブに付けるのに要る。
 resource "google_service_account_iam_member" "backend_jobs_tf_apply" {
-  count = var.backend_jobs_enabled ? 1 : 0
+  count = var.backend_jobs_url == null ? 0 : 1
 
   service_account_id = google_service_account.backend_jobs[0].name
   role               = "roles/iam.serviceAccountUser"
@@ -20,7 +20,7 @@ resource "google_service_account_iam_member" "backend_jobs_tf_apply" {
 
 # Cloud Scheduler の無料枠に収めるため、呼ぶのは毎時の1本だけにし、backend が時刻で仕事を振り分ける。
 resource "google_cloud_scheduler_job" "backend_hourly" {
-  count = var.backend_jobs_enabled ? 1 : 0
+  count = var.backend_jobs_url == null ? 0 : 1
 
   name        = "backend-hourly"
   description = "backend の定期の仕事を動かす"
@@ -38,7 +38,7 @@ resource "google_cloud_scheduler_job" "backend_hourly" {
 
   http_target {
     http_method = "POST"
-    uri         = "${var.backend_url}/api/v1/jobs/hourly"
+    uri         = "${var.backend_jobs_url}/api/v1/jobs/hourly"
 
     oidc_token {
       service_account_email = google_service_account.backend_jobs[0].email
@@ -56,7 +56,7 @@ resource "google_cloud_scheduler_job" "backend_hourly" {
 # 通知に使うグループの Slack のトークン。group_* の Secret は Terraform の外で作るので、
 # Secret ごとではなく名前で絞って読ませる。通知は定期の仕事からだけ送るので、ジョブを置く環境だけに付ける。
 resource "google_project_iam_member" "backend_runtime_slack_tokens" {
-  count = var.backend_jobs_enabled ? 1 : 0
+  count = var.backend_jobs_url == null ? 0 : 1
 
   project = var.project_id
   role    = "roles/secretmanager.secretAccessor"
