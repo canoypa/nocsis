@@ -12,6 +12,8 @@ locals {
     "projects/${var.project_id}/roles/secretConfigManager",
     "projects/${var.project_id}/roles/bucketConfigManager",
     "roles/cloudscheduler.admin",
+    "projects/${var.project_id}/roles/runJobConfigManager",
+    "projects/${var.project_id}/roles/workflowConfigManager",
   ]
 
   # tf-plan も、管理するリソースの設定を読めないと plan が落ちる。
@@ -21,6 +23,7 @@ locals {
   tf_plan_roles = [
     "roles/cloudscheduler.viewer",
     "roles/storage.bucketViewer",
+    "roles/workflows.viewer",
   ]
 }
 

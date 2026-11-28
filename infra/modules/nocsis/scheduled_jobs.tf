@@ -1,0 +1,187 @@
+# backend の定期ジョブ。ジョブごとに Cloud Run Job を置き、1日1回 Workflow が順に動かす。
+# Job ごとに成功・失敗と再試行が残り、コンソールから1つずつ手で動かし直せる。
+# Cloud Scheduler の無料枠に収めるため、Scheduler は Workflow を起動する1本だけにする。
+locals {
+  # Workflow が上から順に動かす。not_before (日本時間の HH:MM) があれば、その時刻まで待ってから動かす。
+  # name は Job の名前で、backend の scheduled_jobs_service のジョブの名前と合わせる。
+  scheduled_jobs = var.scheduled_jobs_enabled ? [
+    # 前日までの日直の帳簿を書く。まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
+    { name = "dayduty-finalize", not_before = null },
+    # 今日の日直を Slack で知らせる。グループごとに送った印を残すので、再試行しても二重には送らない
+    { name = "dayduty-notify", not_before = "07:00" },
+  ] : []
+  scheduled_job_names = toset([for job in local.scheduled_jobs : job.name])
+}
+
+# Scheduler が Workflow を起動するときと、Workflow が Job を動かすときに使う。
+resource "google_service_account" "scheduled_jobs" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  account_id   = "scheduled-jobs"
+  display_name = "scheduled jobs"
+  description  = "Cloud Scheduler が定期ジョブの Workflow を起動し、Workflow が Cloud Run Job を動かすときに使う。Job の起動と、その終わりを待つための読み取りのみ。"
+}
+
+# tf-apply が、Job を backend-runtime で、Workflow と Scheduler をこの SA で動かすように設定するのに要る。
+resource "google_service_account_iam_member" "scheduled_jobs_tf_apply" {
+  for_each = var.scheduled_jobs_enabled ? {
+    "backend-runtime" = google_service_account.this["backend-runtime"].name
+    "scheduled-jobs"  = google_service_account.scheduled_jobs[0].name
+  } : {}
+
+  service_account_id = each.value
+  role               = "roles/iam.serviceAccountUser"
+  member             = local.tf_apply_member
+}
+
+resource "google_project_iam_member" "scheduled_jobs" {
+  for_each = var.scheduled_jobs_enabled ? toset([
+    # Workflows の起動はプロジェクトにしか付けられない。Workflow はこの1つだけ。
+    "roles/workflows.invoker",
+    # Job の起動は Job ごとに付ける。終わりを待つにはプロジェクトの読み取りが要る。
+    "projects/${var.project_id}/roles/runJobWatcher",
+    # 失敗した Job を Workflow の sys.log で残す。
+    "roles/logging.logWriter",
+  ]) : toset([])
+
+  project = var.project_id
+  role    = each.key
+  member  = "serviceAccount:${google_service_account.scheduled_jobs[0].email}"
+
+  depends_on = [google_project_iam_custom_role.this]
+}
+
+# Job は backend と同じイメージで動く。イメージはデプロイが揃えるので、作るときだけ今の backend のものを使う。
+data "google_cloud_run_v2_service" "backend" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  name     = "backend"
+  location = var.region
+}
+
+resource "google_cloud_run_v2_job" "scheduled" {
+  for_each = local.scheduled_job_names
+
+  name     = each.key
+  location = var.region
+
+  # デプロイはこのラベルの Job のイメージを更新する。
+  labels = { image = "backend" }
+
+  template {
+    task_count = 1
+
+    template {
+      service_account = google_service_account.this["backend-runtime"].email
+      # ジョブは何度動いても同じ結果になるので、失敗したら再試行する。
+      max_retries = 3
+      timeout     = "600s"
+
+      containers {
+        image   = data.google_cloud_run_v2_service.backend[0].template[0].containers[0].image
+        command = ["node", "--enable-source-maps", "dist/jobs.js"]
+        args    = [each.key]
+
+        env {
+          name  = "GOOGLE_CLOUD_PROJECT"
+          value = var.project_id
+        }
+
+        resources {
+          limits = {
+            cpu    = "1"
+            memory = "512Mi"
+          }
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [
+      client,
+      client_version,
+      template[0].template[0].containers[0].image,
+    ]
+  }
+
+  depends_on = [
+    google_project_iam_member.tf_apply,
+    google_service_account_iam_member.scheduled_jobs_tf_apply,
+  ]
+}
+
+resource "google_cloud_run_v2_job_iam_member" "scheduled_jobs_invoker" {
+  for_each = local.scheduled_job_names
+
+  name     = google_cloud_run_v2_job.scheduled[each.key].name
+  location = var.region
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.scheduled_jobs[0].email}"
+}
+
+resource "google_workflows_workflow" "scheduled_jobs" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  name            = "scheduled-jobs"
+  description     = "backend の定期ジョブの Cloud Run Job を順に動かす"
+  region          = var.region
+  service_account = google_service_account.scheduled_jobs[0].email
+  source_contents = file("${path.module}/scheduled_jobs.workflow.yaml")
+  user_env_vars   = { JOBS = jsonencode(local.scheduled_jobs) }
+
+  depends_on = [
+    google_project_service.this,
+    google_project_iam_member.tf_apply,
+    google_service_account_iam_member.scheduled_jobs_tf_apply,
+  ]
+}
+
+resource "google_cloud_scheduler_job" "scheduled_jobs" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  name        = "scheduled-jobs"
+  description = "backend の定期ジョブの Workflow を起動する"
+  region      = var.region
+  schedule    = "0 0 * * *"
+  time_zone   = "Asia/Tokyo"
+
+  # 再試行するのは Workflow の実行を作れなかったときだけ。2つ動いても、ジョブは何度動いても同じ結果になる。
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "https://workflowexecutions.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/workflows/${google_workflows_workflow.scheduled_jobs[0].name}/executions"
+
+    oauth_token {
+      service_account_email = google_service_account.scheduled_jobs[0].email
+      scope                 = "https://www.googleapis.com/auth/cloud-platform"
+    }
+  }
+
+  depends_on = [
+    google_project_service.this,
+    google_project_iam_member.tf_apply,
+    google_service_account_iam_member.scheduled_jobs_tf_apply,
+  ]
+}
+
+# 通知に使うグループの Slack のトークン。group_* の Secret は Terraform の外で作るので、
+# Secret ごとではなく名前で絞って読ませる。通知は定期ジョブからだけ送るので、ジョブを置く環境だけに付ける。
+resource "google_project_iam_member" "backend_runtime_slack_tokens" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  project = var.project_id
+  role    = "roles/secretmanager.secretAccessor"
+  member  = google_service_account.this["backend-runtime"].member
+
+  condition {
+    title      = "group-slack-tokens"
+    expression = <<-EOT
+      resource.name.startsWith("projects/${data.google_project.this.number}/secrets/group_") &&
+      resource.name.extract("/secrets/{name}/").endsWith("-slack_token")
+    EOT
+  }
+}

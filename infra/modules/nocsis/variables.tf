@@ -9,10 +9,10 @@ variable "region" {
   default     = "asia-northeast1"
 }
 
-variable "backend_jobs_url" {
-  description = "backend の定期の仕事を Cloud Scheduler から呼ぶときの URL の先頭。Hosting の rewrite を通る (例: https://nocsis.app)。null の環境にはジョブを置かない"
-  type        = string
-  default     = null
+variable "scheduled_jobs_enabled" {
+  description = "backend の定期ジョブ (Cloud Run Job と、それを動かす Workflow・Scheduler) を置くか"
+  type        = bool
+  default     = false
 }
 
 variable "auth_authorized_domains" {

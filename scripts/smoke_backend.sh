@@ -71,4 +71,15 @@ body=$(sed '$d' <<<"$body")
 jq -e '.items | length == 1 and .[0].id == "smoke_group" and .[0].name == "Smoke Group"' \
   <<<"$body" >/dev/null || fail "レスポンスが想定と違います: ${body}"
 
+# 定期ジョブの Cloud Run Job は、同じイメージでエントリポイントだけを替えて動かす。
+if [ -n "${JOBS_IMAGE:-}" ]; then
+  echo "定期ジョブのエントリポイントが動いて終わること"
+  timeout 60 docker run --rm --network host \
+    --env GCLOUD_PROJECT="$PROJECT_ID" \
+    --env FIREBASE_AUTH_EMULATOR_HOST="${AUTH_URL#http://}" \
+    --env FIRESTORE_EMULATOR_HOST="${FIRESTORE_URL#http://}" \
+    "$JOBS_IMAGE" node --enable-source-maps dist/jobs.js dayduty-finalize ||
+    fail "定期ジョブのエントリポイントが失敗しました"
+fi
+
 echo "backend のスモークテストに成功しました"
