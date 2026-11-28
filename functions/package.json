@@ -25,7 +25,7 @@
     "@google-cloud/secret-manager": "^8.0.0",
     "@googleapis/calendar": "^20.2.0",
     "@slack/web-api": "^8.4.0",
-    "cron-parser": "^5.10.6",
+    "cron-parser": "^5.10.7",
     "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0",
     "luxon": "^3.7.2",
