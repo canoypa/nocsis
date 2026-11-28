@@ -79,8 +79,11 @@ describe("日直の通知", () => {
   afterEach(async () => {
     vi.mocked(fetchSecret).mockReset();
     postMessage.mockReset();
-    await group.delete();
-    await otherGroup.delete();
+    for (const ref of [group, otherGroup]) {
+      const marks = await ref.collection("dayduty_notifications").get();
+      for (const doc of marks.docs) await doc.ref.delete();
+      await ref.delete();
+    }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
       await firestore.collection("classmates").doc(id).delete();
     }
@@ -154,8 +157,8 @@ describe("日直の通知", () => {
       postMessage.mock.calls.map(([, args]) => args.channel as string);
 
     it("日本時間の今日の日直を知らせること", async () => {
-      // 日本時間では 2025-01-02
-      await notifyAllDayduty(jst("2025-01-01T15:30:00Z"));
+      // 日本時間では 2025-01-02 の 7:30
+      await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
       expect(channels()).toEqual(
         expect.arrayContaining(["slack_notify_B", "slack_notify_T"]),
@@ -163,10 +166,56 @@ describe("日直の通知", () => {
       expect(channels()).not.toContain("slack_notify_A");
     });
 
+    it("同じ日に何度動いても、1回だけ送ること", async () => {
+      await Promise.all([
+        notifyAllDayduty(jst("2025-01-01T22:30:00Z")),
+        notifyAllDayduty(jst("2025-01-01T22:30:00Z")),
+      ]);
+      await notifyAllDayduty(jst("2025-01-02T03:00:00Z"));
+
+      expect(channels().toSorted()).toEqual([
+        "slack_notify_B",
+        "slack_notify_T",
+        "slack_notify_X",
+      ]);
+    });
+
+    it("誰にも届かなかったグループには、次に動いたときに送り直すこと", async () => {
+      postMessage.mockRejectedValueOnce(new Error("slack error"));
+      postMessage.mockRejectedValueOnce(new Error("slack error"));
+      postMessage.mockRejectedValueOnce(new Error("slack error"));
+
+      const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
+      postMessage.mockClear();
+      await notifyAllDayduty(jst("2025-01-01T23:30:00Z"));
+
+      expect(failed).toEqual(
+        expect.arrayContaining([GROUP_ID, OTHER_GROUP_ID]),
+      );
+      expect(channels().toSorted()).toEqual([
+        "slack_notify_B",
+        "slack_notify_T",
+        "slack_notify_X",
+      ]);
+    });
+
+    it("届いた宛先があるグループには、送り直さないこと", async () => {
+      postMessage.mockImplementation(async (_token: string, args) => {
+        if (args.channel === "slack_notify_B") throw new Error("slack error");
+        return { ok: true };
+      });
+
+      await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
+      postMessage.mockClear();
+      await notifyAllDayduty(jst("2025-01-01T23:30:00Z"));
+
+      expect(postMessage).not.toHaveBeenCalled();
+    });
+
     it("通知を止めたグループには送らないこと", async () => {
       await group.update({ dayduty_notification_enabled: false });
 
-      await notifyAllDayduty(jst("2025-01-01T15:30:00Z"));
+      await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
       expect(channels()).not.toContain("slack_notify_B");
       expect(channels()).toContain("slack_notify_X");
@@ -175,7 +224,7 @@ describe("日直の通知", () => {
     it("日直の開始日がないグループには、送らないこと", async () => {
       await group.set({ name: "Test Group" });
 
-      const failed = await notifyAllDayduty(jst("2025-01-01T15:30:00Z"));
+      const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
       expect(failed).not.toContain(GROUP_ID);
       expect(channels()).not.toContain("slack_notify_B");
@@ -189,7 +238,7 @@ describe("日直の通知", () => {
         return `token:${name}`;
       });
 
-      const failed = await notifyAllDayduty(jst("2025-01-01T15:30:00Z"));
+      const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
       expect(failed).not.toContain(GROUP_ID);
       expect(channels()).toContain("slack_notify_X");
@@ -202,7 +251,7 @@ describe("日直の通知", () => {
         return { ok: true };
       });
 
-      const failed = await notifyAllDayduty(jst("2025-01-01T15:30:00Z"));
+      const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
       expect(failed).toContain(GROUP_ID);
       expect(failed).not.toContain(OTHER_GROUP_ID);
