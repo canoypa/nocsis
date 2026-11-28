@@ -93,7 +93,7 @@ describe("どのグループにも招かれていないアカウント", () => {
         "POST /api/v1/client-errors",
         "POST /api/v1/display-pairings",
         "DELETE /api/v1/display-pairings",
-        "POST /api/v1/jobs/hourly",
+        "POST /api/v1/jobs/run",
         "GET /api/api-spec",
         "GET /api/api-doc",
       ].toSorted(),

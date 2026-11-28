@@ -2,7 +2,7 @@ import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
-import { runHourlyJobs } from "./hourly_jobs_service.js";
+import { runScheduledJobs } from "./scheduled_jobs_service.js";
 import { fetchSecret } from "./secret_manager_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
@@ -29,7 +29,7 @@ const deleteAll = async (query: FirebaseFirestore.Query) => {
   for (const doc of (await query.get()).docs) await doc.ref.delete();
 };
 
-describe("runHourlyJobs", () => {
+describe("runScheduledJobs", () => {
   beforeEach(async () => {
     vi.mocked(fetchSecret).mockResolvedValue("token");
     postMessage.mockResolvedValue({ ok: true });
@@ -58,7 +58,7 @@ describe("runHourlyJobs", () => {
 
   it("日本時間の7時台は、帳簿を書いて日直を知らせること", async () => {
     // 日本時間では 2026-12-02 の 7:05
-    const failed = await runHourlyJobs(at("2026-12-01T22:05:00Z"));
+    const failed = await runScheduledJobs(at("2026-12-01T22:05:00Z"));
 
     expect(failed).toEqual([]);
     expect(channels()).toContain("slack_A");
@@ -67,7 +67,7 @@ describe("runHourlyJobs", () => {
 
   it("ほかの時は、帳簿だけを書き、知らせないこと", async () => {
     // 日本時間では 2026-12-02 の 8:05
-    await runHourlyJobs(at("2026-12-01T23:05:00Z"));
+    await runScheduledJobs(at("2026-12-01T23:05:00Z"));
 
     expect(postMessage).not.toHaveBeenCalled();
     expect((await group.collection("dayduty_days").get()).size).toBe(1);
@@ -76,7 +76,7 @@ describe("runHourlyJobs", () => {
   it("知らせられなかったときは、その仕事を失敗として返し、帳簿は書くこと", async () => {
     postMessage.mockRejectedValue(new Error("slack error"));
 
-    const failed = await runHourlyJobs(at("2026-12-01T22:05:00Z"));
+    const failed = await runScheduledJobs(at("2026-12-01T22:05:00Z"));
 
     expect(failed).toEqual(["dayduty-notify"]);
     expect((await group.collection("dayduty_days").get()).size).toBe(1);
