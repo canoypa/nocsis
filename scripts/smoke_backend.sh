@@ -7,7 +7,7 @@ BACKEND_URL="${BACKEND_URL:-http://127.0.0.1:8080}"
 AUTH_URL="http://${FIREBASE_AUTH_EMULATOR_HOST:-127.0.0.1:9099}"
 FIRESTORE_URL="http://${FIRESTORE_EMULATOR_HOST:-127.0.0.1:8888}"
 PROJECT_ID="${PROJECT_ID:-demo-nocsis}"
-ENDPOINT="${BACKEND_URL}/api/v1/users/me/groups"
+ENDPOINT="${BACKEND_URL}/api/v1/me"
 
 fail() {
   echo "::error::$*" >&2
@@ -63,12 +63,12 @@ firestore_create 'role_bindings' "{
   }
 }"
 
-echo "認証付きで参加グループを取得できること"
+echo "認証付きで所属のグループを取得できること"
 body=$(curl -s -w '\n%{http_code}' -H "Authorization: Bearer ${id_token}" "$ENDPOINT")
 code=$(tail -n1 <<<"$body")
 body=$(sed '$d' <<<"$body")
 [ "$code" = "200" ] || fail "認証付きで ${code} が返りました: ${body}"
-jq -e '.items | length == 1 and .[0].id == "smoke_group" and .[0].name == "Smoke Group"' \
+jq -e '.memberships | length == 1 and .[0].group.id == "smoke_group" and .[0].group.name == "Smoke Group"' \
   <<<"$body" >/dev/null || fail "レスポンスが想定と違います: ${body}"
 
 # 定期ジョブの Cloud Run Job は、同じイメージでエントリポイントだけを替えて動かす。

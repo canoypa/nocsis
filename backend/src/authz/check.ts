@@ -115,13 +115,3 @@ export const permissionsByResource = async (
     ]),
   );
 };
-
-/** permission を持っている、ある型のリソースの ID 一覧 */
-export const resourceIdsWith = async (
-  principal: Principal,
-  permission: Permission,
-  type: ResourceRef["type"],
-): Promise<string[]> =>
-  [...(await permissionsByResource(principal, type))].flatMap(
-    ([id, permissions]) => (permissions.includes(permission) ? [id] : []),
-  );

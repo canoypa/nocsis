@@ -89,7 +89,6 @@ describe("どのグループにも招かれていないアカウント", () => {
       [
         "GET /api/v1/me",
         "PUT /api/v1/me/google-account",
-        "GET /api/v1/users/me/groups",
         "POST /api/v1/client-errors",
         "POST /api/v1/display-pairings",
         "DELETE /api/v1/display-pairings",
@@ -103,11 +102,5 @@ describe("どのグループにも招かれていないアカウント", () => {
     const response = await request("GET", "/api/v1/me");
 
     expect(await response.json()).toEqual({ memberships: [] });
-  });
-
-  it("/v1/users/me/groups はグループを返さない", async () => {
-    const response = await request("GET", "/api/v1/users/me/groups");
-
-    expect(await response.json()).toEqual({ items: [] });
   });
 });

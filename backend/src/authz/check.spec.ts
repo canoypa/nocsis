@@ -2,7 +2,7 @@ import type { DocumentReference } from "firebase-admin/firestore";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
-import { can, permissionsByResource, resourceIdsWith } from "./check.js";
+import { can, permissionsByResource } from "./check.js";
 import { user } from "./principal.js";
 import { group } from "./resource.js";
 
@@ -239,28 +239,5 @@ describe("permissionsByResource", () => {
     const granted = await permissionsByResource(user("test_user_1"), "group");
 
     expect(granted).toEqual(new Map());
-  });
-});
-
-describe("resourceIdsWith", () => {
-  it("permission を含むリソースの ID だけを返すこと", async () => {
-    await addBinding({
-      subject: "user:test_user_1",
-      role: "roles/group.admin",
-      resource: "group:test_group_1",
-    });
-    await addBinding({
-      subject: "user:test_user_1",
-      role: "roles/group.viewer",
-      resource: "group:test_group_2",
-    });
-
-    const ids = await resourceIdsWith(
-      user("test_user_1"),
-      "group.update",
-      "group",
-    );
-
-    expect(ids).toEqual(["test_group_1"]);
   });
 });
