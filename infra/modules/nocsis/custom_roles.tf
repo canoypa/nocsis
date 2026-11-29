@@ -43,11 +43,13 @@ locals {
     }
     # roles/run.admin はサービスの設定と IAM まで変えられる。Job の作成と設定だけを切り出した。
     # Job のイメージは backend と揃えるので、backend のサービスを読む。消す権限は含めない。
+    # Job を作る・変えるときは、作る側がそのイメージを Artifact Registry から読めないと 403 になる。
     runJobConfigManager = {
       title       = "Run job config manager"
-      description = "定期ジョブの Cloud Run Job の作成と設定、誰が起動できるかを管理する。サービスは読むだけで、消す権限は含めない。"
+      description = "定期ジョブの Cloud Run Job の作成と設定、誰が起動できるかを管理する。サービスとイメージは読むだけで、消す権限は含めない。"
       stage       = "GA"
       permissions = [
+        "artifactregistry.repositories.downloadArtifacts",
         "run.jobs.create",
         "run.jobs.get",
         "run.jobs.getIamPolicy",
