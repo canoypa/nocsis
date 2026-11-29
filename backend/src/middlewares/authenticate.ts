@@ -27,7 +27,13 @@ export const authentication = bearerAuth({
         process.env.NODE_ENV === "development" ||
         process.env.NODE_ENV === "production"
       ) {
-        console.warn("ユーザー認証でエラー発生: ", err);
+        console.warn(
+          JSON.stringify({
+            severity: "WARNING",
+            message: `ユーザー認証でエラー発生: ${err}`,
+            code: (err as { code?: unknown }).code,
+          }),
+        );
       }
 
       return false;
