@@ -73,6 +73,16 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
+  # 新しい backend は古い形のデータでも動くように書き、その後で直す。
+  migrate:
+    needs: [deploy_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: Production
+      apply: true
+
   deploy_functions:
     needs: [lint, test, build_functions]
     permissions:

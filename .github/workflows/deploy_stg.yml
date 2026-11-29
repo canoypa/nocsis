@@ -87,6 +87,17 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
+  # 新しい backend は古い形のデータでも動くように書き、その後で直す。
+  # Staging の実データを書き換えるので、functions と同じくテストを待つ。
+  migrate:
+    needs: [test, deploy_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: Staging
+      apply: true
+
   deploy_functions:
     needs: [lint, test, build_functions]
     permissions:

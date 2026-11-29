@@ -13,6 +13,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'google-github-actions/auth@v3.0.0'
         - 'jdx/mise-action@v5.3.0'
+    '.github/workflows/migrate.yml': []
     '.github/workflows/reusable-build_backend.yml':
         - 'actions/checkout@v7.0.1'
         - 'google-github-actions/auth@v3.0.0'
@@ -44,6 +45,9 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.3.0'
+    '.github/workflows/reusable-run_migration.yml':
+        - 'google-github-actions/auth@v3.0.0'
+        - 'google-github-actions/setup-gcloud@v3.0.1'
     '.github/workflows/reusable-test.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'

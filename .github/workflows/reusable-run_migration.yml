@@ -1,0 +1,50 @@
+name: Run Migration
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Deployment environment"
+        required: true
+        type: string
+      apply:
+        description: "false ならドライラン (件数を数えるだけで書かない)"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  migrate:
+    # デプロイからと手動からで、同じ環境のマイグレーションを同時に流さない。
+    concurrency:
+      group: migrate-${{ inputs.environment }}
+      cancel-in-progress: false
+    environment:
+      name: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3.0.1
+      # Job のイメージは、reusable-deploy_backend.yml の Update Jobs が backend と揃える。
+      # ここでは動かして終わりを待ち、成否だけを返す。公開リポジトリの Actions のログは誰でも読めるので、
+      # Job のログはここに出さない。件数は Cloud Logging で見る。
+      - name: Run migrations
+        env:
+          APPLY: ${{ inputs.apply }}
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          args=()
+          if [ "$APPLY" = true ]; then
+            args=(--args=--apply)
+          fi
+          gcloud run jobs execute nocsis-migrate "${args[@]}" \
+            --project "$PROJECT_ID" --region asia-northeast1 --wait
