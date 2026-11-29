@@ -4,8 +4,7 @@ name: Deploy to Staging
 # デプロイ経路を先に通す。デプロイ先は Staging 環境の変数で決まる。
 #
 # build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
-# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先を、backend は
-# リポジトリ変数 STG_* から、frontend は frontend/firebase_config/staging.json から渡す。
+# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先は入力で渡す。
 # デプロイ先と一致しているかは reusable-deploy_frontend.yml の Verify build target が
 # 突き合わせる。
 on:
@@ -18,24 +17,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # backend のビルドは入力が空だと本番の変数にフォールバックする(Production はそれで
-  # 正しい)。staging でフォールバックすると本番の Artifact Registry へ push して
-  # しまうため、ここで未設定を落とす。
-  check_config:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify staging variables
-        env:
-          STG_GCP_PROJECT_ID: ${{ vars.STG_GCP_PROJECT_ID }}
-          STG_GCP_PROJECT_NUMBER: ${{ vars.STG_GCP_PROJECT_NUMBER }}
-        run: |
-          for name in STG_GCP_PROJECT_ID STG_GCP_PROJECT_NUMBER; do
-            [ -n "${!name}" ] || {
-              echo "::error::Actions variable の $name が未設定です。"
-              exit 1
-            }
-          done
-
   # backend と frontend のデプロイは lint と test を待たない。Staging は変更を
   # 確かめる場所なので、待つより先に載せる。Firestore のルールはテストを通る前に
   # 出すと Staging の実データを開けてしまうので、functions のデプロイだけは待つ。
@@ -50,15 +31,14 @@ jobs:
     uses: ./.github/workflows/reusable-test.yml
 
   build_backend:
-    needs: [check_config]
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/reusable-build_backend.yml
     with:
       persist: true
-      project_id: ${{ vars.STG_GCP_PROJECT_ID }}
-      project_number: ${{ vars.STG_GCP_PROJECT_NUMBER }}
+      project_id: nocsis-development
+      project_number: "862064818225"
 
   build_functions:
     permissions:
@@ -68,13 +48,12 @@ jobs:
       persist: true
 
   build_frontend:
-    needs: [check_config]
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-build_frontend.yml
     with:
       persist: true
-      firebase_config: staging
+      firebase_env: staging
       cache: true
 
   deploy_backend:

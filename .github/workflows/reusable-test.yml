@@ -291,12 +291,7 @@ jobs:
             --target=integration_test/app_test.dart \
             -d web-server --browser-name=chrome --headless \
             --profile --wasm \
-            --dart-define=API_BASE_URL=http://localhost:8080 \
-            --dart-define=FIREBASE_API_KEY=dummy \
-            --dart-define=FIREBASE_APP_ID=1:000000000000:web:0000000000000000 \
-            --dart-define=FIREBASE_MESSAGING_SENDER_ID=000000000000 \
-            --dart-define=FIREBASE_PROJECT_ID=demo-nocsis \
-            --dart-define=FIREBASE_AUTH_DOMAIN=localhost
+            --dart-define=API_BASE_URL=http://localhost:8080
       - name: Logs
         if: ${{ !cancelled() }}
         run: tail -n 100 e2e-logs/*.log
