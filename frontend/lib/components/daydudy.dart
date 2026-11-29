@@ -17,7 +17,7 @@ class Daydudy extends ConsumerWidget {
         .watch(daydudyProvider(groupId))
         .maybeWhen(data: (data) => data, orElse: () => null);
 
-    if (daydudy == null) {
+    if (daydudy == null || daydudy.members.isEmpty) {
       return const SizedBox();
     }
 
@@ -25,7 +25,10 @@ class Daydudy extends ConsumerWidget {
       children: [
         Icon(Symbols.person_pin, size: 48.sp),
         const SizedBox(width: 8),
-        Text(daydudy.name, style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          daydudy.members.map((m) => m.name).join('、'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ],
     );
   }
