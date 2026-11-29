@@ -1,0 +1,50 @@
+name: Copy seed calendar IDs to secrets
+
+# 一度きり。Staging environment の変数 SEED_*_CALENDAR_ID の値を、同じ名前の secret に写す。
+# 古い変数は、seed が secret を読むようになった後に Terraform が消す。終わったらこのファイルは消す。
+#
+# 書けるトークン TF_GITHUB_APPLY_TOKEN は Production environment にしかなく、Production には
+# main からしか入れないので、main で流す。公開リポジトリの Actions のログは誰でも読めるため、
+# 値はパイプで渡すだけにして、出さない。
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: Copy seed calendar IDs to secrets
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    environment: Production
+    permissions: {}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Copy
+        run: |
+          set -euo pipefail
+          # 一覧を先に取る。取れなければここで止まる (if の中で失敗すると「ない」と読み違える)。
+          variables=$(gh variable list --env Staging --json name --jq '.[].name')
+          secrets=$(gh secret list --env Staging --json name --jq '.[].name')
+          for name in SEED_CLASSES_CALENDAR_ID SEED_EVENTS_CALENDAR_ID; do
+            # すでにある secret は、画面で直した値かもしれないので上書きしない。
+            if grep -qx "$name" <<<"$secrets"; then
+              echo "$name: secret がすでにあるので、写しません。"
+              continue
+            fi
+            grep -qx "$name" <<<"$variables" || { echo "::error::$name は変数にも secret にもありません。"; exit 1; }
+            value=$(gh variable get "$name" --env Staging)
+            echo "::add-mask::$value"
+            # Terraform が作り直した仮の値は写さない。
+            if [ -z "$value" ] || [ "$value" = "placeholder" ]; then
+              echo "::error::$name の変数に本当の値が入っていません。"
+              exit 1
+            fi
+            printf '%s' "$value" | gh secret set "$name" --env Staging
+            unset value
+            echo "$name: secret に写しました。"
+          done

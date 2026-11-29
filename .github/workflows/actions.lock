@@ -5,6 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/copy_seed_calendar_ids.yml': []
     '.github/workflows/create_release_pr.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/deploy_prod.yml': []
@@ -13,7 +14,6 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'google-github-actions/auth@v3.0.0'
         - 'jdx/mise-action@v5.3.0'
-    '.github/workflows/move_seed_calendar_ids.yml': []
     '.github/workflows/reusable-build_backend.yml':
         - 'actions/checkout@v7.0.1'
         - 'google-github-actions/auth@v3.0.0'
