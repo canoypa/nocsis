@@ -36,7 +36,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "firebase": "^13.4.0",
     "firebase-tools": "^15.37.0",
-    "msw": "^3.0.7",
+    "msw": "^3.0.8",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
