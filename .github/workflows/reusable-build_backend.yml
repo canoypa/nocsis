@@ -16,12 +16,12 @@ on:
       # トークンは attribute.environment 束縛の wlif-deploy を引けるようになり、
       # 下のコメントの分離が崩れる。push 先は呼び出し元が渡す。
       project_id:
-        description: "GCP project to push the image to (defaults to production)"
-        required: false
+        description: "GCP project to push the image to"
+        required: true
         type: string
       project_number:
         description: "GCP project number for Workload Identity Federation"
-        required: false
+        required: true
         type: string
     outputs:
       image:
@@ -39,9 +39,9 @@ jobs:
     outputs:
       image: ${{ steps.push.outputs.digest }}
     env:
-      PROJECT_ID: ${{ inputs.project_id || vars.GCP_PROJECT_ID }}
-      PROJECT_NUMBER: ${{ inputs.project_number || vars.GCP_PROJECT_NUMBER }}
-      IMAGE_REPO: asia-northeast1-docker.pkg.dev/${{ inputs.project_id || vars.GCP_PROJECT_ID }}/cloud-run-source-deploy/backend
+      PROJECT_ID: ${{ inputs.project_id }}
+      PROJECT_NUMBER: ${{ inputs.project_number }}
+      IMAGE_REPO: asia-northeast1-docker.pkg.dev/${{ inputs.project_id }}/cloud-run-source-deploy/backend
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
