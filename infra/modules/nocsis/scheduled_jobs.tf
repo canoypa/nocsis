@@ -8,7 +8,7 @@ locals {
   scheduled_jobs = var.scheduled_jobs_enabled ? [
     # 前日までの日直の帳簿を書く。まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
     { name = "dayduty-finalize", at = "00:00" },
-    # 今日の日直を Slack で知らせる。グループごとに送った印を残すので、再試行しても二重には送らない
+    # 今日の日直を Slack で知らせる。その日に送った相手を残すので、再試行しても同じ人に二重には送らない
     { name = "dayduty-notify", at = "07:00" },
   ] : []
   scheduled_job_names = toset([for job in local.scheduled_jobs : job.name])
@@ -23,16 +23,45 @@ resource "google_service_account" "scheduled_jobs" {
   description  = "Cloud Scheduler が定期ジョブの Workflow を起動し、Workflow が Cloud Run Job を動かすときに使う。Job の起動と、その終わりを待つための読み取りのみ。"
 }
 
-# tf-apply が、Job を backend-runtime で、Workflow と Scheduler をこの SA で動かすように設定するのに要る。
+# Job が実行時に使う。backend の API とは分け、ジョブに要る権限だけを持たせる。
+resource "google_service_account" "jobs_runtime" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  account_id   = "jobs-runtime"
+  display_name = "jobs runtime"
+  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログ、グループごとの Slack トークンのみ。"
+}
+
+resource "google_project_iam_member" "jobs_runtime" {
+  for_each = var.scheduled_jobs_enabled ? toset([
+    "roles/datastore.user",
+    "roles/logging.logWriter",
+  ]) : toset([])
+
+  project = var.project_id
+  role    = each.key
+  member  = google_service_account.jobs_runtime[0].member
+}
+
+# tf-apply が、Job を jobs-runtime で、Workflow と Scheduler を scheduled-jobs で動かすように設定するのに要る。
 resource "google_service_account_iam_member" "scheduled_jobs_tf_apply" {
   for_each = var.scheduled_jobs_enabled ? {
-    "backend-runtime" = google_service_account.this["backend-runtime"].name
-    "scheduled-jobs"  = google_service_account.scheduled_jobs[0].name
+    "jobs-runtime"   = google_service_account.jobs_runtime[0].name
+    "scheduled-jobs" = google_service_account.scheduled_jobs[0].name
   } : {}
 
   service_account_id = each.value
   role               = "roles/iam.serviceAccountUser"
   member             = local.tf_apply_member
+}
+
+# デプロイが Job のイメージを更新すると、Job は jobs-runtime で動く新しい版になる。
+resource "google_service_account_iam_member" "jobs_runtime_wlif_deploy" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  service_account_id = google_service_account.jobs_runtime[0].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.this["wlif-deploy"].member
 }
 
 resource "google_project_iam_member" "scheduled_jobs" {
@@ -73,7 +102,7 @@ resource "google_cloud_run_v2_job" "scheduled" {
     task_count = 1
 
     template {
-      service_account = google_service_account.this["backend-runtime"].email
+      service_account = google_service_account.jobs_runtime[0].email
       # ジョブは何度動いても同じ結果になるので、失敗したら再試行する。
       max_retries = 3
       timeout     = "600s"
@@ -170,13 +199,13 @@ resource "google_cloud_scheduler_job" "scheduled_jobs" {
 }
 
 # 通知に使うグループの Slack のトークン。group_* の Secret は Terraform の外で作るので、
-# Secret ごとではなく名前で絞って読ませる。通知は定期ジョブからだけ送るので、ジョブを置く環境だけに付ける。
-resource "google_project_iam_member" "backend_runtime_slack_tokens" {
+# Secret ごとではなく名前で絞って読ませる。通知は定期ジョブからだけ送るので、Job の SA だけに付ける。
+resource "google_project_iam_member" "jobs_runtime_slack_tokens" {
   count = var.scheduled_jobs_enabled ? 1 : 0
 
   project = var.project_id
   role    = "roles/secretmanager.secretAccessor"
-  member  = google_service_account.this["backend-runtime"].member
+  member  = google_service_account.jobs_runtime[0].member
 
   condition {
     title      = "group-slack-tokens"
