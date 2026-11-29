@@ -66,7 +66,7 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  # 新しい backend は古い形のデータでも動くように書き、その後で直す。
+  # マイグレーションは、両方の形を読めるコードを前のリリースで出してから入れる。
   # 流すのは develop からだけ。ほかのブランチから流すと、書き換えたデータと済みの印が Staging に残り、
   # 別のブランチに切り替えても戻せない。develop に入るものは PR でテストを通っている。
   migrate:
