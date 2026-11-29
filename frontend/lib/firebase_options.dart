@@ -1,4 +1,4 @@
-// 値は --dart-define-from-file で注入する（dart_defines/*.json）。
+// 値は --dart-define-from-file で注入する（デプロイでは firebase_config/*.json）。
 // flutterfire configure で再生成すると値が直接書き戻されるため実行しない。
 // ignore_for_file: lines_longer_than_80_chars, avoid_classes_with_only_static_members
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;

@@ -8,10 +8,11 @@ on:
         required: false
         type: boolean
         default: false
-      firebase_web_config:
-        description: "Firebase web config JSON (defaults to the production one)"
+      firebase_config:
+        description: "frontend/firebase_config/ のどの設定でビルドするか"
         required: false
         type: string
+        default: production
       cache:
         description: "Restore and save the pub and build_runner caches"
         required: false
@@ -70,24 +71,14 @@ jobs:
       - name: Run build_runner
         working-directory: ./frontend
         run: flutter pub run build_runner build
-      # 設定は呼び出し元から渡す。このジョブに environment を宣言すれば環境変数で
-      # 解決できるが、build ジョブが environment を持つと、その OIDC トークンは
-      # attribute.environment 束縛の wlif-deploy を引けるようになる。build に
-      # デプロイ権限を渡さないための境界なので、宣言しない。
       - name: Write Firebase config
         id: config
         working-directory: ./frontend
         env:
-          FIREBASE_WEB_CONFIG: ${{ inputs.firebase_web_config || vars.FIREBASE_WEB_CONFIG }}
+          FIREBASE_CONFIG: ${{ inputs.firebase_config }}
         run: |
           mkdir -p dart_defines
-          printf '%s' "$FIREBASE_WEB_CONFIG" > dart_defines/build.json
-          # Flutter は空の定義ファイルを黙って受け入れるため、設定が空のまま
-          # ビルドが成功しデプロイまで通ってしまう。ここで落とす。
-          jq -e '(.FIREBASE_API_KEY // "") != ""' dart_defines/build.json > /dev/null || {
-            echo "::error::Firebase の web 設定が未設定か不正です。"
-            exit 1
-          }
+          cp "firebase_config/${FIREBASE_CONFIG}.json" dart_defines/build.json
           # デプロイ側が「このビルドが向いている先」と自分のデプロイ先を突き合わせ
           # られるようにする。設定の取得元(呼び出し元の入力)とデプロイ先の解決元
           # (environment の変数)は別なので、ここが唯一の照合点になる。
