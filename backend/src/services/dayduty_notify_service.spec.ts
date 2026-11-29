@@ -82,6 +82,7 @@ describe("日直の通知", () => {
     for (const ref of [group, otherGroup]) {
       const rules = await ref.collection("dayduty_rules").get();
       for (const doc of rules.docs) await doc.ref.delete();
+      await ref.collection("notifications").doc("dayduty").delete();
       await ref.delete();
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
