@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:google_identity_services_web/loader.dart' as gis;
 import 'package:google_identity_services_web/oauth2.dart';
 
-import '../firebase_options.dart';
+import '../firebase_environment.dart';
 
 /// Google ログインに使う OAuth クライアントの ID。プロジェクト ID ごと
 const _clientIds = {
