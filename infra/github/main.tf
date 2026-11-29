@@ -37,17 +37,11 @@ locals {
     "Staging:GCP_PROJECT_NUMBER"    = "862064818225"
   }
 
-  # 値をリポジトリに置かない変数。値は画面で入れ、Terraform は「ある」ことだけを持つ。
-  external_environment_variables = toset([
-    "Staging:SEED_CLASSES_CALENDAR_ID",
-    "Staging:SEED_EVENTS_CALENDAR_ID",
-  ])
-
   # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
   # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
   environment_secrets = {
     Production = ["TF_GITHUB_APPLY_TOKEN"]
-    Staging    = ["SEED_ALLOWED_EMAILS"]
+    Staging    = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
   }
   repository_secrets = ["CREATE_RELEASE_PR_TOKEN", "TF_GITHUB_PLAN_TOKEN"]
 }
@@ -104,20 +98,6 @@ resource "github_actions_environment_variable" "this" {
   environment   = local.environments[split(":", each.key)[0]]
   variable_name = split(":", each.key)[1]
   value         = each.value
-}
-
-resource "github_actions_environment_variable" "external" {
-  for_each = local.external_environment_variables
-
-  repository    = local.repository
-  environment   = local.environments[split(":", each.key)[0]]
-  variable_name = split(":", each.key)[1]
-  # import した後は使わない。消えて作り直すときだけ、この仮の値で作られる。
-  value = "placeholder"
-
-  lifecycle {
-    ignore_changes = [value]
-  }
 }
 
 data "github_actions_environment_secrets" "this" {
