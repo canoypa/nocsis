@@ -98,7 +98,7 @@ resource "time_sleep" "scheduled_jobs_iam" {
 }
 
 # Job は backend と同じイメージで動く。イメージはデプロイが揃えるので、作るときだけ今の backend のものを使う。
-# マイグレーションの Job も使う。
+# scheduled_jobs_enabled で絞らない。マイグレーションの Job は Staging にも置き、これを使うから。
 data "google_cloud_run_v2_service" "backend" {
   name     = "backend"
   location = var.region

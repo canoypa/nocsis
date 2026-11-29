@@ -14,34 +14,20 @@ import { migrationName } from "./migration_files.js";
 
 export type MigrationContext = {
   firestore: Firestore;
-  /** false (ドライラン) なら書かずに数えるだけにする */
   apply: boolean;
 };
 
-/**
- * ログと _migrations に残すのは件数だけ。ドキュメントの中身は返さない
- */
+// 件数のほかを返さない。返したものはそのままログと _migrations に残るので、ドキュメントの中身が出てしまうから。
 export type MigrationCounts = Record<string, number>;
 
-/**
- * 1本のマイグレーション。途中で止まっても流し直せるように、何度流しても同じ結果になるように書く
- */
 export type Migration = (ctx: MigrationContext) => Promise<MigrationCounts>;
 
 const MIGRATIONS_COLLECTION = "_migrations";
 const PAGE_SIZE = 300;
 
 /**
- * query に当たるドキュメントをページに分けて読み、update が返した差分を書く。
- * 読むドキュメントが多くても、一度にメモリに載るのは1ページ分だけにする。
- *
- * update は新しい形になっているドキュメントには undefined を返す。二度流しても書かないので冪等になる。
- * 差分を作るのに他のドキュメントを読んでもよい。
- * 書くときは読んだ時点から変わっていないことを条件にする。動いている backend が間に書き換えたものを、
- * 古い中身から作った差分で上書きしない。その件は失敗になるので、流し直せば今の中身から作り直す。
- *
- * ページに分けるのに、query にドキュメント ID の順と件数を足す。query には等号のフィルタだけを付け、
- * 並べ替えと件数は付けない。不等号や並べ替えがあると、ID の順と合わず Firestore に断られる。
+ * query に不等号のフィルタ・並べ替え・件数を付けない。ページに分けるのにドキュメント ID の順と件数を足すので、
+ * それと合わずに Firestore に断られるから。
  */
 export const updateDocuments = async (
   { firestore, apply }: MigrationContext,
@@ -68,12 +54,14 @@ export const updateDocuments = async (
       const data = await update(doc);
       if (data === undefined) continue;
       counts.matched++;
+      // 読んだ後に変わったドキュメントを上書きしない。動いている backend が間に書いたものを、
+      // 古い中身から作った差分で消してしまうから。
       writer?.update(doc.ref, data, { lastUpdateTime: doc.updateTime }).then(
         () => counts.written++,
         () => failed++,
       );
     }
-    // 次のページを読む前に書き終える。書きかけを溜めない
+    // 書き込みを溜めたまま次のページを読まない。メモリに載るのを1ページ分にするため。
     await writer?.flush();
 
     if (docs.length < PAGE_SIZE) break;
@@ -89,9 +77,6 @@ export const updateDocuments = async (
 
 type MigrationFile = { name: string; file: string };
 
-/**
- * dir にあるマイグレーションを、流す順に返す
- */
 export const listMigrations = async (dir: URL): Promise<MigrationFile[]> =>
   (await readdir(dir))
     .flatMap((file) => {
@@ -110,11 +95,8 @@ const loadMigration = async (dir: URL, file: string): Promise<Migration> => {
   return mod.migrate as Migration;
 };
 
-/**
- * ログに出す失敗の内容。Firestore のエラーの文にはドキュメントのパスが入ることがあるので、コードだけにする。
- * Firestore のエラーのコードは数字。読み込みの失敗 (ERR_MODULE_NOT_FOUND など) のコードは文字列で、
- * 文がないと原因を追えないので残す
- */
+// Firestore のエラー (コードが数字) の文をログに出さない。ドキュメントのパスが入ることがあるから。
+// 読み込みの失敗 (ERR_MODULE_NOT_FOUND など、コードが文字列) の文は消さない。文がないと原因を追えないから。
 const describeError = (err: unknown) => {
   if (
     typeof err === "object" &&
@@ -129,11 +111,7 @@ const describeError = (err: unknown) => {
     : { error: String(err) };
 };
 
-/**
- * dir のマイグレーションのうち、_migrations に記録がないものを名前順に流す。
- * apply のときだけ書き、流し終えたものを _migrations に記録する。ドライランは何も記録しない。
- * 1本でも失敗したら、後のものは前のものに頼っているかもしれないので流さずに false を返す
- */
+// 失敗した後のものを流さない。前のものが書き終えた形を前提にしているかもしれないから。
 export const runMigrations = async (
   firestore: Firestore,
   dir: URL,
@@ -156,7 +134,7 @@ export const runMigrations = async (
       const migrate = await loadMigration(dir, file);
       const counts = await migrate({ firestore, apply });
       console.info("マイグレーションを流しました", { name, apply, ...counts });
-      // create にするのは、同時に2つ流れたときに、後から終えた方を失敗にして気づけるようにするため
+      // 記録を set で書かない。同時に2つ流れたときに、後から終えた方を失敗にして気づくため。
       if (apply) {
         await records
           .doc(name)

@@ -81,9 +81,8 @@ if [ -n "${JOBS_IMAGE:-}" ]; then
     "$JOBS_IMAGE" node --enable-source-maps dist/jobs.js dayduty-finalize ||
     fail "定期ジョブのエントリポイントが失敗しました"
 
-  # マイグレーションも同じイメージで動く。ビルドで別のファイルにしたものを、イメージの中で見つけられること
   for mode in "" --apply; do
-    echo "マイグレーションのエントリポイントが動いて終わること (${mode:-ドライラン})"
+    echo "イメージの中のマイグレーションを見つけて流せること (${mode:-ドライラン})"
     timeout 60 docker run --rm --network host \
       --env GCLOUD_PROJECT="$PROJECT_ID" \
       --env FIRESTORE_EMULATOR_HOST="${FIRESTORE_URL#http://}" \

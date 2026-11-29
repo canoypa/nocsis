@@ -75,7 +75,6 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  # マイグレーションは、両方の形を読めるコードを前のリリースで出してから入れる。
   migrate:
     needs: [deploy_backend]
     permissions:

@@ -4,7 +4,7 @@ import { defineConfig } from "tsup";
 
 import { migrationName } from "./src/services/migration_files.js";
 
-// マイグレーションは migrate.js が dist/migrations/ を見て読むので、1本ずつ別の入口にする。
+// マイグレーションを migrate.js に束ねない。migrate.js は dist/migrations/ のファイルを1本ずつ読むから。
 const migrations = Object.fromEntries(
   readdirSync("src/migrations").flatMap((file) => {
     const name = migrationName(file);

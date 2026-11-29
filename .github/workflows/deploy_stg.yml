@@ -66,9 +66,8 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  # マイグレーションは、両方の形を読めるコードを前のリリースで出してから入れる。
-  # 流すのは develop からだけ。ほかのブランチから流すと、書き換えたデータと済みの印が Staging に残り、
-  # 別のブランチに切り替えても戻せない。develop に入るものは PR でテストを通っている。
+  # develop のほかのブランチからは流さない。書き換えたデータと _migrations の記録が Staging に残り、
+  # 別のブランチを出し直しても戻らないから。
   migrate:
     if: ${{ github.ref == 'refs/heads/develop' }}
     needs: [deploy_backend]

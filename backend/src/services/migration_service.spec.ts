@@ -104,7 +104,6 @@ describe("updateDocuments", () => {
     await expect(
       updateDocuments({ firestore, apply: true }, items, async (doc) => {
         if (doc.id !== "old") return undefined;
-        // 読んだ後、書く前に、動いている backend が書き換えたとする
         await items.doc("old").set({ title: "書き換えた" });
         return { name: doc.get("title") as string };
       }),
@@ -115,7 +114,7 @@ describe("updateDocuments", () => {
 });
 
 describe("runMigrations", () => {
-  it("未実行のものを名前順に流し、記録する", async () => {
+  it("未実行のものを流し、記録する", async () => {
     expect(
       await runMigrations(firestore, fixtures("ok"), { apply: true }),
     ).toBe(true);
@@ -128,7 +127,11 @@ describe("runMigrations", () => {
       "20260101_rename_title",
       "20260102_count",
     ]);
-    // 2本目は1本目の後に流れたので、title の残りを 0 と数えている
+  });
+
+  it("名前順に、前のものが書き終えてから次を流す", async () => {
+    await runMigrations(firestore, fixtures("ok"), { apply: true });
+
     expect((await records.doc("20260102_count").get()).get("counts")).toEqual({
       with_title: 0,
     });

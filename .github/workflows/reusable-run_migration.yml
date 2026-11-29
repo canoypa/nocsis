@@ -17,8 +17,8 @@ permissions: {}
 
 jobs:
   migrate:
-    # 同じ環境で書くものを同時に流さない。GitHub は同じ group の待ちを1件しか持たず、新しく来た方が
-    # 待っていた方を取り消すので、ドライランは別の group にして、デプロイからの書き込みを取り消させない。
+    # ドライランと書き込みを同じ group にしない。GitHub は group の待ちを1件しか持たないので、
+    # 後から来たドライランが、待っているデプロイからの書き込みを取り消してしまうから。
     concurrency:
       group: migrate-${{ inputs.environment }}-${{ inputs.apply && 'apply' || 'dry-run' }}
       cancel-in-progress: false
@@ -35,22 +35,21 @@ jobs:
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
-      # 動かして終わりを待ち、成否だけを返す。公開リポジトリの Actions のログは誰でも読めるので、
-      # Job のログはここに出さない。件数は Cloud Logging で見る。
+      # Job のログを Actions に出さない。公開リポジトリの Actions のログは誰でも読めるから。
       - name: Run migrations
         env:
           APPLY: ${{ inputs.apply }}
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
-          # 初めて Job を置くリリースでは、Terraform の apply とデプロイが並んで走る。
-          # Job ができる前に動かそうとして落ちないよう、できるまで待つ。
+          # Job が見つからなくてもすぐには失敗にしない。Job を初めて置くリリースでは、Terraform の apply と
+          # デプロイが並んで走り、まだ Job ができていないことがあるから。
           found=false
           for _ in $(seq 1 40); do
             if out=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 2>&1); then
               found=true
               break
             fi
-            # まだ無いとき以外 (権限がないなど) は、待っても変わらないのですぐ止める
+            # 見つからないほかのエラー (権限がないなど) では待たない。待っても変わらないから。
             if ! grep -qiE 'NOT_FOUND|cannot find' <<< "$out"; then
               echo "::error::マイグレーションの Job を読めない"
               exit 1
@@ -61,8 +60,8 @@ jobs:
             echo "::error::10 分待ってもマイグレーションの Job ができない。Infra の apply が通ったか確かめてから流し直す"
             exit 1
           fi
-          # Terraform が Job を作ったときのイメージは、デプロイより前の backend のものかもしれない。
-          # 流すマイグレーションが今の backend と揃うよう、動かす前に backend のイメージに合わせる。
+          # デプロイが Job のイメージを揃えたことを当てにしない。Job を初めて置くリリースでは、デプロイが揃えた後に
+          # Terraform が前の backend のイメージで Job を作ることがあるから。
           image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
             --format 'value(spec.template.spec.containers[0].image)')
           gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
