@@ -77,9 +77,10 @@ resource "github_repository_environment" "production" {
 
 # 本番に出せるのは main だけ。ブランチの規則は import に ID が要り、ID は画面にも plan にも出ないので、
 # resource にせず、今ある規則を確かめるだけにする。
+# environment の resource を参照すると、それが変わる plan では読むのが apply まで延びて確かめられない。
 data "github_repository_environment_deployment_policies" "production" {
   repository  = local.repository
-  environment = github_repository_environment.production.environment
+  environment = "Production"
 }
 
 check "production_deploys_only_from_main" {
@@ -132,21 +133,25 @@ data "github_actions_environment_secrets" "this" {
   for_each = local.environment_secrets
 
   name        = local.repository
-  environment = local.environments[each.key]
+  environment = each.key
 }
 
 data "github_actions_secrets" "repository" {
   name = local.repository
 }
 
+locals {
+  missing_secrets = concat(
+    [for name in local.repository_secrets : name if !contains(data.github_actions_secrets.repository.secrets[*].name, name)],
+    flatten([for env, names in local.environment_secrets : [
+      for name in names : "${env}:${name}" if !contains(data.github_actions_environment_secrets.this[env].secrets[*].name, name)
+    ]]),
+  )
+}
+
 check "secrets_exist" {
   assert {
-    condition = alltrue(flatten([
-      [for name in local.repository_secrets : contains(data.github_actions_secrets.repository.secrets[*].name, name)],
-      [for env, names in local.environment_secrets : [
-        for name in names : contains(data.github_actions_environment_secrets.this[env].secrets[*].name, name)
-      ]],
-    ]))
-    error_message = "secret が足りません。名前は locals の repository_secrets と environment_secrets にあります。"
+    condition     = length(local.missing_secrets) == 0
+    error_message = "secret が足りません: ${join(", ", local.missing_secrets)}"
   }
 }
