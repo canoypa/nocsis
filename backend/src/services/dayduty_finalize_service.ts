@@ -1,4 +1,4 @@
-import type { DocumentData, Transaction } from "firebase-admin/firestore";
+import type { Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 
@@ -10,7 +10,12 @@ import {
   type DaydutyRule,
   isoDate,
 } from "./dayduty_calc.js";
-import { DaydutyNotConfiguredError } from "./dayduty_service.js";
+import {
+  DaydutyNotConfiguredError,
+  loadOrder,
+  startDateOf,
+  transactionReader,
+} from "./dayduty_service.js";
 
 type Turns = Record<string, number>;
 
@@ -20,37 +25,12 @@ const groupRef = (groupId: string) =>
 const daysAfter = (date: string, days: number) =>
   isoDate(DateTime.fromISO(date, { zone: "utc" }).plus({ days }));
 
-/**
- * 日直を数え始める日 (YYYY-MM-DD)。開始日は時刻を持つことがあるので、日本時間のその日にする
- */
-const startDateOf = (group: DocumentData | undefined): string => {
-  if (!group?.dayduty_start_date) {
-    throw new DaydutyNotConfiguredError("dayduty_start_date is not set");
-  }
-  const start = DateTime.fromISO(group.dayduty_start_date, {
-    zone: AppConfig.TIMEZONE,
-  });
-  if (!start.isValid) {
-    throw new DaydutyNotConfiguredError(
-      "日直開始日のフォーマットが正しくありません",
-    );
-  }
-  return isoDate(start);
-};
-
 const readInputs = async (tx: Transaction, groupId: string) => {
   const group = groupRef(groupId);
-  const [groupSnapshot, classmates, last, members, records, rules] =
+  const [groupSnapshot, order, last, members, records, rules] =
     await Promise.all([
       tx.get(group),
-      // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
-      // (group_id, stuNo) はあるので、それで読んで先生は後で外す
-      tx.get(
-        firestore
-          .collection("classmates")
-          .where("group_id", "==", groupId)
-          .orderBy("stuNo"),
-      ),
+      loadOrder(groupId, transactionReader(tx)),
       tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
       tx.get(group.collection("dayduty_members")),
       tx.get(group.collection("dayduty_records")),
@@ -59,9 +39,7 @@ const readInputs = async (tx: Transaction, groupId: string) => {
 
   return {
     group: groupSnapshot.data(),
-    students: classmates.docs
-      .filter((doc) => doc.get("role") === "student")
-      .map((doc) => doc.id),
+    students: order.map((m) => m.id),
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     turns: Object.fromEntries<number>(
       members.docs.map((doc) => [doc.id, doc.get("turns") as number]),

@@ -80,6 +80,8 @@ describe("日直の通知", () => {
     vi.mocked(fetchSecret).mockReset();
     postMessage.mockReset();
     for (const ref of [group, otherGroup]) {
+      const rules = await ref.collection("dayduty_rules").get();
+      for (const doc of rules.docs) await doc.ref.delete();
       await ref.collection("notifications").doc("dayduty").delete();
       await ref.delete();
     }
@@ -142,8 +144,12 @@ describe("日直の通知", () => {
     });
 
     it("その日の日直がいなければ、送らないこと", async () => {
-      // 生徒は2番だけなので、1番を探してもいない
-      await firestore.collection("classmates").doc("notify_A").delete();
+      // どの生徒も、どの曜日にも選ばれない
+      for (const member of ["notify_A", "notify_B"]) {
+        await group
+          .collection("dayduty_rules")
+          .add({ member, weekdays: [1, 2, 3, 4, 5, 6, 7] });
+      }
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 
