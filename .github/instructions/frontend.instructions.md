@@ -20,7 +20,7 @@ paths:
 
 ## Firebase の設定は環境ごとに生成する
 
-`lib/firebase_options_<環境>.dart` は `flutterfire configure --project=<project> --platforms=web --out=lib/firebase_options_<環境>.dart` が生成したもので、手で直さない。どれを使うかは `--dart-define=FIREBASE_ENV=` で選び、指定しなければローカルのエミュレータに繋ぐ。`authDomain` の上書きと環境の選択は `lib/firebase_options.dart` にある。
+`lib/firebase_options_<環境>.dart` は `flutterfire configure --project=<project> --platforms=web --out=lib/firebase_options_<環境>.dart` が生成したもので、手で直さない。どれを使うかは `--dart-define=FIREBASE_ENV=` で選ぶ。指定しなければエミュレータ用の demo-nocsis になる (`flutter run` の debug ビルドはエミュレータに繋ぐ)。`authDomain` の上書きと環境の選択は `lib/firebase_options.dart` にある。
 
 ## ダイアログはルートにする
 

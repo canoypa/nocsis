@@ -79,7 +79,8 @@ jobs:
         env:
           FIREBASE_ENV: ${{ inputs.firebase_env }}
         run: |
-          project_id=$(sed -n "s/^ *projectId: '\(.*\)',$/\1/p" "lib/firebase_options_${FIREBASE_ENV}.dart")
+          options="lib/firebase_options_${FIREBASE_ENV}.dart"
+          project_id=$([ -f "$options" ] && sed -n "s/^ *projectId: '\(.*\)',$/\1/p" "$options" | head -n 1)
           [ -n "$project_id" ] || {
             echo "::error::lib/firebase_options_${FIREBASE_ENV}.dart が無いか、projectId が読めません。"
             exit 1

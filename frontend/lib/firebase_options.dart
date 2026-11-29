@@ -4,7 +4,7 @@ import 'firebase_options_production.dart' as production;
 import 'firebase_options_staging.dart' as staging;
 
 /// どの環境の Firebase に繋ぐか。ビルドの `--dart-define=FIREBASE_ENV=` で選ぶ。
-/// 指定が無ければローカルのエミュレータ (`pnpm run emulators:start` の demo-nocsis)。
+/// 指定が無ければエミュレータ用の demo-nocsis。エミュレータに繋ぐのは main.dart (debug ビルドだけ) と e2e のテスト。
 const firebaseEnvironment = String.fromEnvironment('FIREBASE_ENV');
 
 // firebase_options_<環境>.dart は flutterfire configure が生成したもので、手で直さない。
