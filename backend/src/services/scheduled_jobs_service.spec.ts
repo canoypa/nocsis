@@ -68,7 +68,6 @@ describe("runScheduledJob", () => {
     // ほかのテストが残したグループにも書くので、すべてのグループから消す
     await deleteAll(firestore.collectionGroup("dayduty_days"));
     await deleteAll(firestore.collectionGroup("dayduty_members"));
-    await deleteAll(firestore.collectionGroup("dayduty_notifications"));
   });
 
   it("前日までの帳簿を書くこと", async () => {
