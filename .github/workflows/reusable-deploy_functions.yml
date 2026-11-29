@@ -7,14 +7,6 @@ on:
         description: "Deployment environment"
         required: true
         type: string
-      project_id:
-        description: "GCP project to deploy to"
-        required: true
-        type: string
-      project_number:
-        description: "GCP project number for Workload Identity Federation"
-        required: true
-        type: string
 
 permissions: {}
 
@@ -45,9 +37,7 @@ jobs:
       - name: Auth
         uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: projects/${{ inputs.project_number }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
-          service_account: wlif-deploy@${{ inputs.project_id }}.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Deploy Functions and Security Rules
-        env:
-          PROJECT_ID: ${{ inputs.project_id }}
-        run: pnpm firebase deploy --project "$PROJECT_ID" --only functions,firestore:rules,firestore:indexes --force
+        run: pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only functions,firestore:rules,firestore:indexes --force
