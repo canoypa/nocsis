@@ -67,9 +67,11 @@ jobs:
       promote: true
 
   # 新しい backend は古い形のデータでも動くように書き、その後で直す。
-  # Staging の実データを書き換えるので、functions と同じくテストを待つ。
+  # 流すのは develop からだけ。ほかのブランチから流すと、書き換えたデータと済みの印が Staging に残り、
+  # 別のブランチに切り替えても戻せない。develop に入るものは PR でテストを通っている。
   migrate:
-    needs: [test, deploy_backend]
+    if: ${{ github.ref == 'refs/heads/develop' }}
+    needs: [deploy_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
