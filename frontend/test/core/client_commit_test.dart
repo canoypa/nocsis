@@ -13,7 +13,7 @@ void main() {
     baseUrl: Uri.parse('https://nocsis.app'),
     httpClient: MockClient((request) async {
       requests.add(request);
-      return http.Response('{"groups":[]}', 200);
+      return http.Response('{"memberships":[]}', 200);
     }),
     interceptors: [clientCommitInterceptor(commit)],
   );
@@ -22,13 +22,13 @@ void main() {
 
   group('clientCommitInterceptor', () {
     test('ビルドした commit をヘッダーに付ける', () async {
-      await api(commit).apiV1UsersMeGroupsGet();
+      await api(commit).apiV1MeGet();
 
       expect(requests.single.headers['X-Client-Commit'], commit);
     });
 
     test('commit が空のビルドではヘッダーを付けない', () async {
-      await api('').apiV1UsersMeGroupsGet();
+      await api('').apiV1MeGet();
 
       expect(requests.single.headers.containsKey('X-Client-Commit'), isFalse);
     });
