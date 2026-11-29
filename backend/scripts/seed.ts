@@ -43,14 +43,14 @@ if (emulated) {
 const config = emulated
   ? {
       // e2e/fake_external_apis.ts がこの ID ごとに偽の予定を返す。
-      defaultCalendars: { classes: "classes", events: "events" },
+      calendars: { classes: "classes", events: "events" },
       slackEventChannelId: "slack",
       // frontend/integration_test/app_test.dart がこのパスワードでログインする。
       memberPassword: "e2e-password",
     }
   : {
-      // Staging の ID は、手元から set_calendars.ts で入れる。
-      defaultCalendars: { classes: "", events: "" },
+      // Staging の ID は外から来る値なので、手元から set_calendars.ts で入れる。seed は今ある値を残す。
+      calendars: undefined,
       slackEventChannelId: "",
       // パスワードがあると、誰でもテスト用のアカウントでログインして、グループの中を見られる。
       memberPassword: undefined,
@@ -126,19 +126,24 @@ const setMembership = async (uid: string, joined: boolean) => {
 };
 
 const groupRef = firestore.collection("groups").doc(GROUP_ID);
-// 手元から set_calendars.ts で入れたカレンダー ID は、流し直しても残す。
-const existingGroup = (await groupRef.get()).data();
-await groupRef.set({
-  name: "テストグループ",
-  classes_calendar_id:
-    existingGroup?.classes_calendar_id || config.defaultCalendars.classes,
-  events_calendar_id:
-    existingGroup?.events_calendar_id || config.defaultCalendars.events,
-  dayduty_start_date: "2000-01-01",
-  slack_event_channel_id: config.slackEventChannelId,
-  // Slack のトークンが無いので、毎朝の日直通知が落ちる。
-  dayduty_notification_enabled: false,
-  weather_point: { lat: 35.6812, lon: 139.7671 },
+// 読んでから書くまでの間に set_calendars.ts が書いた値を消さないよう、トランザクションにする。
+const calendars = await firestore.runTransaction(async (tx) => {
+  const existing = (await tx.get(groupRef)).data();
+  const calendars = config.calendars ?? {
+    classes: String(existing?.classes_calendar_id ?? ""),
+    events: String(existing?.events_calendar_id ?? ""),
+  };
+  tx.set(groupRef, {
+    name: "テストグループ",
+    classes_calendar_id: calendars.classes,
+    events_calendar_id: calendars.events,
+    dayduty_start_date: "2000-01-01",
+    slack_event_channel_id: config.slackEventChannelId,
+    // Slack のトークンが無いので、毎朝の日直通知が落ちる。
+    dayduty_notification_enabled: false,
+    weather_point: { lat: 35.6812, lon: 139.7671 },
+  });
+  return calendars;
 });
 
 // 1人にしている。日直は日付で回るので、増やすと e2e が表示を確かめる生徒が日によって変わる。
@@ -172,6 +177,13 @@ await Promise.all(
 for (const user of testUsers) {
   await upsertUser(user);
   await setMembership(user.uid, user.joined);
+}
+
+// ID は外から来る値なので出さない。無いことだけを知らせる。
+if (!calendars.classes || !calendars.events) {
+  console.warn(
+    "カレンダー ID がまだ無いので、時間割と行事の画面はエラーになる。手元から set_calendars.ts で入れる。",
+  );
 }
 
 console.log(

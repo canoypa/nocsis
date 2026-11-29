@@ -10,7 +10,8 @@ locals {
     # roles/firebaseauth.admin は Auth の設定まで変えられ、ユーザーも消せる。
     authUserSeeder = {
       title       = "Auth user seeder"
-      description = "テストユーザーの作成と更新、メールからの uid の引き当てのみ。設定とユーザーの削除には触れない。"
+      # get は、Admin SDK の updateUser が更新の後にユーザーを引き直すのに要る。
+      description = "テストユーザーの作成と更新のみ。設定とユーザーの削除には触れない。"
       stage       = "GA"
       permissions = ["firebaseauth.users.create", "firebaseauth.users.get", "firebaseauth.users.update"]
     }
