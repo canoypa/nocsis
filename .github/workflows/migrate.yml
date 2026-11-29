@@ -1,7 +1,9 @@
 name: Migrate Firestore
 
-# マイグレーションはデプロイが流す。これは手で流し直すときと、本番に流す前にドライランで件数を見るときに使う。
-# 流すのは未実行のもの全部で、Job のイメージは最後にデプロイした backend のもの。
+# マイグレーションはデプロイが流す。これは、今デプロイされている backend が流すことになる件数を、
+# ドライランで見るときに使う。書くのはデプロイからだけにする。手から書けると、develop 以外のブランチを
+# Staging に出したときに、そのブランチのマイグレーションで書けてしまう。失敗したものを流し直すときは、
+# デプロイの run の失敗したジョブを流し直す。
 on:
   workflow_dispatch:
     inputs:
@@ -10,11 +12,6 @@ on:
         required: true
         type: choice
         options: [Staging, Production]
-      apply:
-        description: "書き込む (外すとドライランで件数を数えるだけ)"
-        required: false
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -25,4 +22,4 @@ jobs:
     uses: ./.github/workflows/reusable-run_migration.yml
     with:
       environment: ${{ inputs.environment }}
-      apply: ${{ inputs.apply }}
+      apply: false

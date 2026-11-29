@@ -39,6 +39,9 @@ const PAGE_SIZE = 300;
  * 差分を作るのに他のドキュメントを読んでもよい。
  * 書くときは読んだ時点から変わっていないことを条件にする。動いている backend が間に書き換えたものを、
  * 古い中身から作った差分で上書きしない。その件は失敗になるので、流し直せば今の中身から作り直す。
+ *
+ * ページに分けるのに、query にドキュメント ID の順と件数を足す。query には等号のフィルタだけを付け、
+ * 並べ替えと件数は付けない。不等号や並べ替えがあると、ID の順と合わず Firestore に断られる。
  */
 export const updateDocuments = async (
   { firestore, apply }: MigrationContext,
@@ -108,10 +111,17 @@ const loadMigration = async (dir: URL, file: string): Promise<Migration> => {
 };
 
 /**
- * ログに出す失敗の内容。Firestore のエラーの文にはドキュメントのパスが入ることがあるので、コードだけにする
+ * ログに出す失敗の内容。Firestore のエラーの文にはドキュメントのパスが入ることがあるので、コードだけにする。
+ * Firestore のエラーのコードは数字。読み込みの失敗 (ERR_MODULE_NOT_FOUND など) のコードは文字列で、
+ * 文がないと原因を追えないので残す
  */
 const describeError = (err: unknown) => {
-  if (typeof err === "object" && err !== null && "code" in err) {
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    typeof err.code === "number"
+  ) {
     return { code: err.code };
   }
   return err instanceof Error

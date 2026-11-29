@@ -104,7 +104,7 @@ data "google_cloud_run_v2_service" "backend" {
   location = var.region
 
   # tf-apply がサービスを読む権限は、同じ apply で付ける。付ける前の plan で読むと 403 になるので、付いてから読む。
-  depends_on = [time_sleep.scheduled_jobs_iam]
+  depends_on = [time_sleep.scheduled_jobs_iam, time_sleep.migrate_iam]
 }
 
 resource "google_cloud_run_v2_job" "scheduled" {
