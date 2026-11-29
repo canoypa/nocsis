@@ -61,17 +61,22 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
       - name: Deploy Backend
+        env:
+          IMAGE: ${{ inputs.image }}
+          PROJECT_ID: ${{ inputs.project_id }}
         run: |
           gcloud run deploy backend \
-            --image ${{ inputs.image }} \
-            --project ${{ inputs.project_id }} \
+            --image "$IMAGE" \
+            --project "$PROJECT_ID" \
             --region asia-northeast1 \
-            --service-account backend-runtime@${{ inputs.project_id }}.iam.gserviceaccount.com \
-            --update-env-vars GOOGLE_CLOUD_PROJECT=${{ inputs.project_id }} \
+            --service-account "backend-runtime@$PROJECT_ID.iam.gserviceaccount.com" \
+            --update-env-vars "GOOGLE_CLOUD_PROJECT=$PROJECT_ID" \
             --no-traffic
       - name: Set Traffic
         if: ${{ inputs.promote }}
-        run: gcloud run services update-traffic backend --to-latest --project ${{ inputs.project_id }} --region asia-northeast1
+        env:
+          PROJECT_ID: ${{ inputs.project_id }}
+        run: gcloud run services update-traffic backend --to-latest --project "$PROJECT_ID" --region asia-northeast1
       # 定期ジョブの Cloud Run Job は backend と同じイメージで動く。Job は Terraform が作り、
       # イメージだけをここで揃える。Job を置かない環境では、一覧が空なので何もしない。
       - name: Update Jobs
