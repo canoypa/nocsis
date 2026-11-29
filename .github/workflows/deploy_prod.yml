@@ -75,6 +75,15 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
+  migrate:
+    needs: [deploy_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: Production
+      apply: true
+
   deploy_functions:
     needs: [lint, test, build_functions]
     permissions:
