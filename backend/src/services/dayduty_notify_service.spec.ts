@@ -79,7 +79,10 @@ describe("日直の通知", () => {
   afterEach(async () => {
     vi.mocked(fetchSecret).mockReset();
     postMessage.mockReset();
-    for (const ref of [group, otherGroup]) await ref.delete();
+    for (const ref of [group, otherGroup]) {
+      await ref.collection("notifications").doc("dayduty").delete();
+      await ref.delete();
+    }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
       await firestore.collection("classmates").doc(id).delete();
     }

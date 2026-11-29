@@ -30,25 +30,32 @@ const slackToken = async (groupId: string) => {
 };
 
 /**
- * 今日まだ送っていない宛先を、送ったことにして返す。同時に動いても同じ宛先に二重に送らないよう、送る前に書く
- *
- * 送ったかどうかはグループに今日の分だけ持つ。日付が変われば前の日の分は要らないので、書き換える
+ * 日直の通知の、今日送った相手。グループの設定とは分け、通知だけが読み書きする。
+ * 要るのは今日の分だけなので、グループに1件だけ置き、日付が変われば書き換える
+ */
+const notificationRef = (groupId: string) =>
+  firestore
+    .collection("groups")
+    .doc(groupId)
+    .collection("notifications")
+    .doc("dayduty");
+
+/**
+ * 今日まだ送っていない相手 (名簿の ID) を、送ったことにして返す。同時に動いても同じ相手に二重に送らないよう、送る前に書く
  */
 const claimRecipients = (
-  group: DocumentReference,
+  ref: DocumentReference,
   date: string,
   recipients: readonly string[],
 ): Promise<string[]> =>
   firestore.runTransaction(async (tx) => {
-    const notified = (await tx.get(group)).get("dayduty_notified") as
+    const notified = (await tx.get(ref)).data() as
       | { date: string; sent: string[] }
       | undefined;
     const sent = notified?.date === date ? notified.sent : [];
     const pending = recipients.filter((r) => !sent.includes(r));
     if (pending.length > 0) {
-      tx.update(group, {
-        dayduty_notified: { date, sent: [...sent, ...pending] },
-      });
+      tx.set(ref, { date, sent: [...sent, ...pending] });
     }
     return pending;
   });
@@ -56,8 +63,8 @@ const claimRecipients = (
 /**
  * 今日の日直を、その人と先生に Slack で知らせる。日直がいない日は送らない
  *
- * 再試行や手での再実行で何度動いてもよい。今日まだ送っていない宛先にだけ送る。
- * 届かなかった宛先は送っていないことに戻すので、次に動いたときにその宛先にだけ送り直す
+ * 再試行や手での再実行で何度動いてもよい。今日まだ送っていない相手にだけ送る。
+ * 届かなかった相手は送っていないことに戻すので、次に動いたときにその相手にだけ送り直す
  */
 export const notifyDayduty = async (
   groupId: string,
@@ -70,34 +77,35 @@ export const notifyDayduty = async (
     .collection("classmates")
     .where("group_id", "==", groupId)
     .get();
-  const slackUserOf = (doc: FirebaseFirestore.DocumentSnapshot) => {
-    const id = doc.get("slackUserId");
-    return typeof id === "string" && id !== "" ? [id] : [];
-  };
   const memberIds = new Set(members.map((m) => m.id));
-  const recipients = [
-    ...new Set(
-      classmates.docs
-        .filter((doc) => memberIds.has(doc.id) || doc.get("role") === "teacher")
-        .flatMap(slackUserOf),
-    ),
-  ];
+  // 名簿の ID ごとの Slack の ID。Slack の ID がない人には送らない
+  const slackUsers = new Map(
+    classmates.docs
+      .filter((doc) => memberIds.has(doc.id) || doc.get("role") === "teacher")
+      .flatMap((doc) => {
+        const id = doc.get("slackUserId");
+        return typeof id === "string" && id !== ""
+          ? [[doc.id, id] as const]
+          : [];
+      }),
+  );
 
-  // Job は 600 秒で打ち切るので、rate limit の解除は待たない。届かなかった宛先は Job の再試行で送り直す
+  // Job は 600 秒で打ち切るので、rate limit の解除は待たない。届かなかった相手は Job の再試行で送り直す
   const slack = new WebClient(await slackToken(groupId), {
     retryConfig: { retries: 2, factor: 2, minTimeout: 1_000 },
     rejectRateLimitedCalls: true,
     timeout: 10_000,
   });
 
-  const group = firestore.collection("groups").doc(groupId);
+  const ref = notificationRef(groupId);
   const date = isoDate(now.setZone(AppConfig.TIMEZONE));
-  const pending = await claimRecipients(group, date, recipients);
+  const pending = await claimRecipients(ref, date, [...slackUsers.keys()]);
 
   const names = members.map((m) => `${m.name}さん`).join("、");
   const failed: string[] = [];
   await Promise.all(
-    pending.map(async (channel) => {
+    pending.map(async (recipient) => {
+      const channel = slackUsers.get(recipient) as string;
       try {
         await slack.chat.postMessage({
           channel,
@@ -108,18 +116,16 @@ export const notifyDayduty = async (
       } catch (err) {
         console.error("日直の通知を送れませんでした", {
           group: groupId,
-          slackUserId: channel,
+          classmate: recipient,
           err,
         });
-        failed.push(channel);
+        failed.push(recipient);
       }
     }),
   );
   if (failed.length > 0) {
-    await group.update({
-      "dayduty_notified.sent": FieldValue.arrayRemove(...failed),
-    });
-    throw new Error("日直の通知を送れなかった宛先があります");
+    await ref.update({ sent: FieldValue.arrayRemove(...failed) });
+    throw new Error("日直の通知を送れなかった相手がいます");
   }
 };
 
