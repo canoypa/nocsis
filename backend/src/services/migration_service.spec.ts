@@ -52,16 +52,23 @@ describe("migrationName", () => {
     expect(migrationName(file)).toBe(name);
   });
 
+  it.each(["20261129_noop.spec.ts", "20261129_noop.js.map", "helper.ts"])(
+    "%s は流さない",
+    (file) => {
+      expect(migrationName(file)).toBeUndefined();
+    },
+  );
+
   it.each([
-    "20261129_noop.spec.ts",
-    "20261129_noop.js.map",
-    "helper.ts",
-    "2026112_short.ts",
+    "29112026_ddmmyyyy.ts",
+    "261129_yymmdd.ts",
+    "20261329_no_month.ts",
+    "20260230_no_day.ts",
     "20261129_Upper.ts",
     "20261129_a-b.ts",
     "20261129_.ts",
-  ])("%s は流さない", (file) => {
-    expect(migrationName(file)).toBeUndefined();
+  ])("%s はエラーにする", (file) => {
+    expect(() => migrationName(file)).toThrow("YYYYMMDD_name.ts");
   });
 });
 
