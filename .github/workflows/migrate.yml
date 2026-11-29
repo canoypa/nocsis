@@ -1,7 +1,7 @@
 name: Migrate Firestore
 
-# 手からはドライランだけにし、書く入力を持たせない。develop のほかのブランチを Staging に出しているときに
-# 書けると、そのブランチのマイグレーションが Staging のデータを書き換えるから。
+# このワークフローはドライラン専用。手から書けるようにすると、develop 以外のブランチを Staging に
+# 出しているときに、そのブランチのマイグレーションが Staging のデータを書き換えてしまう。
 on:
   workflow_dispatch:
     inputs:

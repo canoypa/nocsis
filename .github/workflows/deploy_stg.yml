@@ -66,8 +66,8 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  # develop のほかのブランチからは流さない。書き換えたデータと _migrations の記録が Staging に残り、
-  # 別のブランチを出し直しても戻らないから。
+  # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
+  # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
   migrate:
     if: ${{ github.ref == 'refs/heads/develop' }}
     needs: [deploy_backend]

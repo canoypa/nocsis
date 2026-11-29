@@ -1,6 +1,6 @@
-# 定期ジョブと違い、本番だけに置かない。Staging で先に流して確かめるから。
+# 定期ジョブは本番だけだが、マイグレーションは Staging で先に流して確かめるので、Staging にも置く。
 
-# backend の実行用の SA を使い回さない。マイグレーションに要るのは Firestore とログだけだから。
+# マイグレーションに必要なのは Firestore とログだけなので、backend とは別の SA にして権限を絞る。
 resource "google_service_account" "migrate_runtime" {
   account_id   = "migrate-runtime"
   display_name = "migrate runtime"
@@ -18,7 +18,7 @@ resource "google_project_iam_member" "migrate_runtime" {
   member  = google_service_account.migrate_runtime.member
 }
 
-# Job を動かす権限はここで付けない。wlif-deploy はプロジェクトの roles/run.developer で持っているから。
+# Job を実行する権限は、wlif-deploy がプロジェクトの roles/run.developer で持っているので、ここでは付けない。
 resource "google_service_account_iam_member" "migrate_runtime_users" {
   for_each = {
     "tf-apply"    = local.tf_apply_member
@@ -30,7 +30,7 @@ resource "google_service_account_iam_member" "migrate_runtime_users" {
   member             = each.value
 }
 
-# 権限を付けた直後に Job を作らない。IAM の変更は効くまで少しかかり、403 になるから。
+# IAM の変更は反映まで少し時間がかかり、付けた直後に Job を作ると 403 になる。そのため Job を作る前に待つ。
 resource "time_sleep" "migrate_iam" {
   create_duration = "120s"
 
@@ -45,7 +45,7 @@ resource "google_cloud_run_v2_job" "migrate" {
   name     = "nocsis-migrate"
   location = var.region
 
-  # ラベルを外さない。デプロイはこのラベルの Job のイメージを backend に揃えるから。
+  # デプロイは、このラベルが付いた Job のイメージを backend と同じものに更新する。
   labels = { image = "backend" }
 
   template {
@@ -53,14 +53,15 @@ resource "google_cloud_run_v2_job" "migrate" {
 
     template {
       service_account = google_service_account.migrate_runtime.email
-      # 自動で流し直さない。同じ原因でまた失敗するので、人が直してから流すから。
+      # 失敗しても自動では再実行しない。同じ原因でまた失敗するだけなので、原因を直してから流し直す。
       max_retries = 0
       timeout     = "1800s"
 
       containers {
         image   = data.google_cloud_run_v2_service.backend.template[0].containers[0].image
         command = ["node", "--enable-source-maps", "dist/migrate.js"]
-        # --apply を持たせない。コンソールからそのまま動かしたときに書かないようにするため。
+        # コンソールからそのまま実行しても書き込まないように、--apply は付けない。
+        # 書くときは Actions が --apply を渡して実行する。
 
         env {
           name  = "GOOGLE_CLOUD_PROJECT"
