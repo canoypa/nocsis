@@ -17,7 +17,7 @@ terraform show -json "$PLAN" | jq -r '
       attrs: (if .change.actions == ["update"] then
         (.change.before // {}) as $b | (.change.after // {}) as $a
         | (.change.after_unknown // {}) as $u
-        | [($a + $u) | keys[] | select($a[.] != $b[.] or $u[.] != null)]
+        | [($a + $u) | keys[] | select($a[.] != $b[.] or ($u[.] // false | [.. | select(. == true)] | length > 0))]
         else [] end)}] as $changes
   | if ($changes | length) == 0 then "変更なし"
     else ($changes[] | "- `\(.actions | join("/"))` \(.address)"
