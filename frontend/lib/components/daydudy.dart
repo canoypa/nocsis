@@ -21,13 +21,21 @@ class Daydudy extends ConsumerWidget {
       return const SizedBox();
     }
 
+    final style = Theme.of(context).textTheme.titleMedium;
+
     return Row(
       children: [
         Icon(Symbols.person_pin, size: 48.sp),
         const SizedBox(width: 8),
-        Text(
-          daydudy.members.map((m) => m.name).join('、'),
-          style: Theme.of(context).textTheme.titleMedium,
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final member in daydudy.members)
+                Text(member.name, style: style),
+            ],
+          ),
         ),
       ],
     );

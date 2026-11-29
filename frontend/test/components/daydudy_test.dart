@@ -53,7 +53,7 @@ void main() {
     expect(find.text('テスト 太郎'), findsOneWidget);
   });
 
-  testWidgets('日直が2人の日は、2人とも出す', (tester) async {
+  testWidgets('日直が2人の日は、1人ずつ行を分けて出す', (tester) async {
     await pumpDaydudy(
       tester,
       const Dayduty(
@@ -65,7 +65,8 @@ void main() {
       ),
     );
 
-    expect(find.text('テスト 太郎、テスト 花子'), findsOneWidget);
+    expect(find.text('テスト 太郎'), findsOneWidget);
+    expect(find.text('テスト 花子'), findsOneWidget);
   });
 
   testWidgets('日直がいない日は、何も出さない', (tester) async {
