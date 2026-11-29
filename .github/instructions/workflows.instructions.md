@@ -12,7 +12,7 @@ paths:
 
 `reusable-build_*.yml` が `environment` を持つと、その OIDC トークンが `attribute.environment` に束縛された `wlif-deploy` を引けるようになる。つまりビルドジョブがデプロイ権限に届く。両者を分ける境界はここにしかない。
 
-その結果、ビルドの向き先は environment の変数から解決できない。呼び出し元が入力で渡し、渡された向き先とデプロイ先が一致しているかはデプロイ側の `Verify image target` / `Verify build target` が突き合わせる。
+向き先の project はビルドもデプロイも呼び出し元が入力で渡す。ビルドの向き先とデプロイ先が一致しているかは、デプロイ側の `Verify image target` / `Verify build target` が突き合わせる。デプロイ権限をその environment のジョブに限っているのは WIF の束縛で、デプロイ先を間違えて渡しても認証で落ちる。
 
 ## デプロイ経路自身が lint / test を待つ
 

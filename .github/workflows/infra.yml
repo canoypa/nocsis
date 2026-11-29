@@ -89,6 +89,9 @@ jobs:
     defaults:
       run:
         working-directory: infra/${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      PROJECT_ID: ${{ github.ref_name == 'main' && 'class-clock-40088' || 'nocsis-development' }}
+      PROJECT_NUMBER: ${{ github.ref_name == 'main' && '219141289630' || '862064818225' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -99,8 +102,8 @@ jobs:
       - name: Auth
         uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
-          service_account: tf-apply@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: tf-apply@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
       - name: Init
         run: terraform init -input=false -lockfile=readonly
       - name: Plan

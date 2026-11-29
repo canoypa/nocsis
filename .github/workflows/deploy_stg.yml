@@ -1,11 +1,10 @@
 name: Deploy to Staging
 
 # 特定のブランチに依存しない。任意のブランチから手動で流して、本番と同じ
-# デプロイ経路を先に通す。デプロイ先は Staging 環境の変数で決まる。
+# デプロイ経路を先に通す。
 #
-# build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
-# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先は入力で渡す。
-# デプロイ先と一致しているかは reusable-deploy_frontend.yml の Verify build target が
+# ビルドとデプロイの向き先は、どちらもここから入力で渡す。ビルドの向き先と
+# デプロイ先が一致しているかは、デプロイ側の Verify image target / Verify build target が
 # 突き合わせる。
 on:
   workflow_dispatch:
@@ -63,6 +62,8 @@ jobs:
     uses: ./.github/workflows/reusable-deploy_backend.yml
     with:
       environment: Staging
+      project_id: nocsis-development
+      project_number: "862064818225"
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
@@ -74,6 +75,8 @@ jobs:
     uses: ./.github/workflows/reusable-deploy_functions.yml
     with:
       environment: Staging
+      project_id: nocsis-development
+      project_number: "862064818225"
 
   deploy_frontend:
     needs: [build_frontend, deploy_backend]
@@ -83,4 +86,6 @@ jobs:
     uses: ./.github/workflows/reusable-deploy_frontend.yml
     with:
       environment: Staging
+      project_id: nocsis-development
+      project_number: "862064818225"
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}

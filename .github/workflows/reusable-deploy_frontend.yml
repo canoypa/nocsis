@@ -7,6 +7,14 @@ on:
         description: "Deployment environment"
         required: true
         type: string
+      project_id:
+        description: "GCP project to deploy to"
+        required: true
+        type: string
+      project_number:
+        description: "GCP project number for Workload Identity Federation"
+        required: true
+        type: string
       expect_project_id:
         description: "Firebase project the downloaded build points at"
         required: false
@@ -43,12 +51,12 @@ jobs:
           path: ./frontend/source-maps
       # ビルドの向き先はデプロイ先と同じでなければならない。違えば、staging の
       # Hosting に本番を向いたアプリが載る(逆も同じ)。設定はビルド側の入力、
-      # デプロイ先は environment の変数で決まるため、両者は自動では一致しない。
+      # デプロイ先はこちらの入力で決まるため、両者は自動では一致しない。
       - name: Verify build target
         if: ${{ inputs.expect_project_id }}
         env:
           BUILT_FOR: ${{ inputs.expect_project_id }}
-          DEPLOY_TO: ${{ vars.GCP_PROJECT_ID }}
+          DEPLOY_TO: ${{ inputs.project_id }}
         run: |
           [ "$BUILT_FOR" = "$DEPLOY_TO" ] || {
             echo "::error::ビルドは $BUILT_FOR 向けですが、デプロイ先は $DEPLOY_TO です。"
@@ -57,8 +65,8 @@ jobs:
       - name: Auth
         uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
-          service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ inputs.project_number }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-deploy@${{ inputs.project_id }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
       # Hosting より先に置く。後にすると、新しい版で起きたエラーが届いたときにまだ無く、
@@ -69,7 +77,7 @@ jobs:
       - name: Upload source maps
         continue-on-error: true
         env:
-          BUCKET: ${{ vars.GCP_PROJECT_ID }}-frontend-source-maps
+          BUCKET: ${{ inputs.project_id }}-frontend-source-maps
           COMMIT: ${{ github.sha }}
         run: |
           gcloud storage cp --no-clobber \
@@ -78,5 +86,5 @@ jobs:
             "gs://$BUCKET/$COMMIT/"
       - name: Deploy
         env:
-          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          PROJECT_ID: ${{ inputs.project_id }}
         run: pnpm firebase deploy --project "$PROJECT_ID" --only hosting

@@ -7,6 +7,14 @@ on:
         description: "Deployment environment"
         required: true
         type: string
+      project_id:
+        description: "GCP project to deploy to"
+        required: true
+        type: string
+      project_number:
+        description: "GCP project number for Workload Identity Federation"
+        required: true
+        type: string
       image:
         description: "Image built by reusable-build_backend.yml"
         required: true
@@ -30,13 +38,13 @@ jobs:
       id-token: write
     runs-on: ubuntu-latest
     steps:
-      # イメージの push 先はビルド側の入力、デプロイ先は environment の変数で
-      # 決まるため、両者は自動では一致しない。別プロジェクトのイメージを渡された
+      # イメージの push 先はビルド側の入力、デプロイ先はこちらの入力で決まるため、
+      # 両者は自動では一致しない。別プロジェクトのイメージを渡された
       # まま進むと、デプロイ先から引けない参照で落ちるか、意図しない実体が載る。
       - name: Verify image target
         env:
           IMAGE: ${{ inputs.image }}
-          DEPLOY_TO: ${{ vars.GCP_PROJECT_ID }}
+          DEPLOY_TO: ${{ inputs.project_id }}
         run: |
           case "$IMAGE" in
             */"$DEPLOY_TO"/*) ;;
@@ -48,29 +56,29 @@ jobs:
       - name: Auth
         uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
-          service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ inputs.project_number }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-deploy@${{ inputs.project_id }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
       - name: Deploy Backend
         run: |
           gcloud run deploy backend \
             --image ${{ inputs.image }} \
-            --project ${{ vars.GCP_PROJECT_ID }} \
+            --project ${{ inputs.project_id }} \
             --region asia-northeast1 \
-            --service-account backend-runtime@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com \
-            --update-env-vars GOOGLE_CLOUD_PROJECT=${{ vars.GCP_PROJECT_ID }} \
+            --service-account backend-runtime@${{ inputs.project_id }}.iam.gserviceaccount.com \
+            --update-env-vars GOOGLE_CLOUD_PROJECT=${{ inputs.project_id }} \
             --no-traffic
       - name: Set Traffic
         if: ${{ inputs.promote }}
-        run: gcloud run services update-traffic backend --to-latest --project ${{ vars.GCP_PROJECT_ID }} --region asia-northeast1
+        run: gcloud run services update-traffic backend --to-latest --project ${{ inputs.project_id }} --region asia-northeast1
       # 定期ジョブの Cloud Run Job は backend と同じイメージで動く。Job は Terraform が作り、
       # イメージだけをここで揃える。Job を置かない環境では、一覧が空なので何もしない。
       - name: Update Jobs
         if: ${{ inputs.promote }}
         env:
           IMAGE: ${{ inputs.image }}
-          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          PROJECT_ID: ${{ inputs.project_id }}
         run: |
           jobs=$(gcloud run jobs list --project "$PROJECT_ID" --region asia-northeast1 \
             --filter 'metadata.labels.image=backend' --format 'value(metadata.name)')

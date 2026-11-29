@@ -71,8 +71,8 @@ jobs:
         working-directory: ./frontend
         run: flutter pub run build_runner build
       # デプロイ側が「このビルドが向いている先」と自分のデプロイ先を突き合わせ
-      # られるようにする。設定の取得元(呼び出し元の入力)とデプロイ先の解決元
-      # (environment の変数)は別なので、ここが唯一の照合点になる。
+      # られるようにする。設定 (firebase_env) とデプロイ先 (project_id) は別の入力で
+      # 渡るので、ここが唯一の照合点になる。
       - name: Resolve Firebase project
         id: config
         working-directory: ./frontend

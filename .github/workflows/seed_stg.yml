@@ -21,6 +21,9 @@ concurrency:
 jobs:
   seed:
     environment: Staging
+    env:
+      PROJECT_ID: nocsis-development
+      PROJECT_NUMBER: "862064818225"
     permissions:
       contents: read
       id-token: write
@@ -40,11 +43,11 @@ jobs:
       - name: Auth
         uses: google-github-actions/auth@v3.0.0
         with:
-          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
-          service_account: wlif-seed@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-seed@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
       - name: Seed
         env:
-          GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          GOOGLE_CLOUD_PROJECT: ${{ env.PROJECT_ID }}
           SEED_CLASSES_CALENDAR_ID: ${{ vars.SEED_CLASSES_CALENDAR_ID }}
           SEED_EVENTS_CALENDAR_ID: ${{ vars.SEED_EVENTS_CALENDAR_ID }}
           SEED_ALLOWED_EMAILS: ${{ secrets.SEED_ALLOWED_EMAILS }}
