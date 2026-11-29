@@ -13,10 +13,11 @@ export default defineConfig({
       // api.json の差分チェックで確かめる。
       // ソースマップのワーカーは別のスレッドで動き、v8 のカバレッジに乗らない。
       // client_error_service のテストがワーカーを通して確かめる。
-      // 定期ジョブのエントリポイントは終了コードを返すだけで、中身は scheduled_jobs_service のテストで確かめる。
+      // 定期ジョブとマイグレーションのエントリポイントは終了コードを返すだけで、中身は各サービスのテストで確かめる。
       exclude: [
         "src/main.ts",
         "src/jobs.ts",
+        "src/migrate.ts",
         "src/generate_openapi_spec.ts",
         "src/services/source_map_worker.ts",
       ],
