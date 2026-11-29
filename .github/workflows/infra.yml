@@ -95,7 +95,8 @@ jobs:
           GITHUB_TOKEN: ${{ matrix.dir == 'github' && secrets.TF_GITHUB_PLAN_TOKEN || '' }}
         run: terraform plan -input=false -lock=false -out=tfplan > /dev/null
       - name: Summarize
-        run: ../summarize.sh tfplan "${{ matrix.dir }}" >> "$GITHUB_STEP_SUMMARY"
+        # Summary はログからも読めるように、同じものを出す。値は含まない。
+        run: ../summarize.sh tfplan "${{ matrix.dir }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   apply:
     if: ${{ github.event_name == 'push' }}
@@ -128,7 +129,7 @@ jobs:
       - name: Plan
         run: terraform plan -input=false -out=tfplan > /dev/null
       - name: Summarize
-        run: ../summarize.sh tfplan "${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+        run: ../summarize.sh tfplan "${{ github.ref_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Apply
         run: terraform apply -input=false tfplan > /dev/null
 
@@ -177,7 +178,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
         run: terraform plan -input=false -out=tfplan > /dev/null
       - name: Summarize
-        run: ../summarize.sh tfplan github >> "$GITHUB_STEP_SUMMARY"
+        run: ../summarize.sh tfplan github | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Apply
         env:
           GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}

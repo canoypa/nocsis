@@ -23,4 +23,8 @@ terraform show -json "$PLAN" | jq -r '
     else ($changes[] | "- `\(.actions | join("/"))` \(.address)"
       + (if (.attrs | length) > 0 then " (\(.attrs | join(", ")))" else "" end))
     end'
+# check ブロックが通らなかったものを出す。plan の本文は捨てているので、ここでしか見えない。
+terraform show -json "$PLAN" | jq -r '
+  [.checks[]? | select(.status != "pass") | "- check `\(.address.to_display)`: \(.status)"]
+  | if length > 0 then "", .[] else empty end'
 echo
