@@ -61,6 +61,7 @@ jobs:
     uses: ./.github/workflows/reusable-build_frontend.yml
     with:
       persist: true
+      firebase_config: production
 
   deploy_backend:
     needs: [lint, test, build_backend]

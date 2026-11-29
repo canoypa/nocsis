@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 呼び出し先は入力が空だと本番の変数にフォールバックする(Production はそれで
+  # backend のビルドは入力が空だと本番の変数にフォールバックする(Production はそれで
   # 正しい)。staging でフォールバックすると本番の Artifact Registry へ push して
   # しまうため、ここで未設定を落とす。
   check_config:

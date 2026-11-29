@@ -10,9 +10,8 @@ on:
         default: false
       firebase_config:
         description: "frontend/firebase_config/ のどの設定でビルドするか"
-        required: false
+        required: true
         type: string
-        default: production
       cache:
         description: "Restore and save the pub and build_runner caches"
         required: false
@@ -79,6 +78,12 @@ jobs:
         run: |
           mkdir -p dart_defines
           cp "firebase_config/${FIREBASE_CONFIG}.json" dart_defines/build.json
+          # Flutter は定義の足りないファイルを黙って受け入れるため、キーの書き損じが
+          # あってもビルドが成功しデプロイまで通ってしまう。ここで落とす。
+          jq -e 'all(.FIREBASE_API_KEY, .FIREBASE_APP_ID, .FIREBASE_MESSAGING_SENDER_ID, .FIREBASE_PROJECT_ID, .FIREBASE_AUTH_DOMAIN; (. // "") != "")' dart_defines/build.json > /dev/null || {
+            echo "::error::firebase_config/${FIREBASE_CONFIG}.json に必須のキーが足りません。"
+            exit 1
+          }
           # デプロイ側が「このビルドが向いている先」と自分のデプロイ先を突き合わせ
           # られるようにする。設定の取得元(呼び出し元の入力)とデプロイ先の解決元
           # (environment の変数)は別なので、ここが唯一の照合点になる。
