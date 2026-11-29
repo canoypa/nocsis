@@ -19,8 +19,8 @@ resource "google_project_iam_member" "migrate_runtime" {
   member  = google_service_account.migrate_runtime.member
 }
 
-# tf-apply が Job を migrate-runtime で動くように設定するのに、マイグレーションを流す Actions が Job の
-# イメージを更新して migrate-runtime で動く新しい版を作るのに要る。
+# tf-apply が Job を migrate-runtime で動くように設定するのに、デプロイが Job のイメージを
+# 更新して migrate-runtime で動く新しい版を作るのに要る。
 # Job を動かす権限は、wlif-deploy がプロジェクトの roles/run.developer で持っている。
 resource "google_service_account_iam_member" "migrate_runtime_users" {
   for_each = {
@@ -48,6 +48,9 @@ resource "time_sleep" "migrate_iam" {
 resource "google_cloud_run_v2_job" "migrate" {
   name     = "nocsis-migrate"
   location = var.region
+
+  # デプロイはこのラベルの Job のイメージを更新する。
+  labels = { image = "backend" }
 
   template {
     task_count = 1
