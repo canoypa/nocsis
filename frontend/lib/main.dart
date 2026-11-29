@@ -15,7 +15,7 @@ import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/themes/app.dart';
 
-import 'firebase_options.dart';
+import 'firebase_environment.dart';
 
 void main() {
   final reporter = ErrorReporter(
