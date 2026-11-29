@@ -21,27 +21,13 @@ class Daydudy extends ConsumerWidget {
       return const SizedBox();
     }
 
-    final style = Theme.of(context).textTheme.titleMedium!;
-    // アイコンは1人目の行の高さの中に置き、何人いても1行目の横に来るようにする
-    final lineHeight = style.fontSize! * (style.height ?? 1);
-
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: lineHeight,
-          child: Center(child: Icon(Symbols.person_pin, size: 48.sp)),
-        ),
+        Icon(Symbols.person_pin, size: 48.sp),
         const SizedBox(width: 8),
-        Flexible(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final member in daydudy.members)
-                Text(member.name, style: style),
-            ],
-          ),
+        Text(
+          daydudy.members.map((member) => member.name).join('、'),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
       ],
     );
