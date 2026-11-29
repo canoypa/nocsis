@@ -21,15 +21,3 @@ import {
   to       = github_actions_environment_variable.external[each.key]
   id       = "nocsis:${each.key}"
 }
-
-import {
-  for_each = local.environment_secrets
-  to       = github_actions_environment_secret.this[each.key]
-  id       = "nocsis:${each.key}"
-}
-
-import {
-  for_each = local.repository_secrets
-  to       = github_actions_secret.this[each.key]
-  id       = "nocsis:${each.key}"
-}

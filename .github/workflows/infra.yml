@@ -78,8 +78,12 @@ jobs:
           prefix=$(sed -n 's/^ *prefix *= *"\(.*\)"/\1/p' main.tf)
           state="gs://$bucket/${prefix:+$prefix/}default.tfstate"
           # バケットが読めないときは落とす。空の state で plan すると全部 create に見えて紛らわしい。
-          gcloud storage ls "gs://$bucket" > /dev/null
-          if ! gcloud storage objects describe "$state" > /dev/null 2>&1; then
+          objects=$(gcloud storage ls "gs://$bucket")
+          # prefix の下にまだ何も無いと、その ls は落ちる。あるときだけ中を見る。
+          if [ -n "$prefix" ] && grep -qx "gs://$bucket/$prefix/" <<< "$objects"; then
+            objects=$(gcloud storage ls "gs://$bucket/$prefix/")
+          fi
+          if ! grep -qx "$state" <<< "$objects"; then
             printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
             echo "::notice::$state がまだ無いため、空の state に対して plan する"
           fi

@@ -43,31 +43,59 @@ locals {
     "Staging:SEED_EVENTS_CALENDAR_ID",
   ])
 
-  # secret も名前だけを持つ。値は画面で入れる。
-  environment_secrets = toset([
-    "Staging:SEED_ALLOWED_EMAILS",
-  ])
-  repository_secrets = toset([
-    "CREATE_RELEASE_PR_TOKEN",
-  ])
+  # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
+  # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
+  environment_secrets = {
+    Production = ["TF_GITHUB_APPLY_TOKEN"]
+    Staging    = ["SEED_ALLOWED_EMAILS"]
+  }
+  repository_secrets = ["CREATE_RELEASE_PR_TOKEN", "TF_GITHUB_PLAN_TOKEN"]
 }
 
 data "github_user" "canoypa" {
   username = "canoypa"
 }
 
+# 書かない項目は provider の既定値に戻るので、既定値と同じものも書く。
 resource "github_repository_environment" "production" {
-  repository  = local.repository
-  environment = "Production"
+  repository          = local.repository
+  environment         = "Production"
+  wait_timer          = 0
+  can_admins_bypass   = true
+  prevent_self_review = false
 
   reviewers {
     users = [data.github_user.canoypa.id]
   }
+
+  # 書かないと、どのブランチからでもデプロイできるようになる。
+  deployment_branch_policy {
+    protected_branches     = false
+    custom_branch_policies = true
+  }
 }
 
-resource "github_repository_environment" "staging" {
+# 本番に出せるのは main だけ。ブランチの規則は import に ID が要り、ID は画面にも plan にも出ないので、
+# resource にせず、今ある規則を確かめるだけにする。
+data "github_repository_environment_deployment_policies" "production" {
   repository  = local.repository
-  environment = "Staging"
+  environment = github_repository_environment.production.environment
+}
+
+check "production_deploys_only_from_main" {
+  assert {
+    condition     = data.github_repository_environment_deployment_policies.production.policies == tolist([{ type = "branch", pattern = "main" }])
+    error_message = "Production にデプロイできるブランチが main だけになっていません。"
+  }
+}
+
+# Deploy to Staging は任意のブランチから流すので、ブランチを絞らない。
+resource "github_repository_environment" "staging" {
+  repository          = local.repository
+  environment         = "Staging"
+  wait_timer          = 0
+  can_admins_bypass   = true
+  prevent_self_review = false
 }
 
 locals {
@@ -100,30 +128,25 @@ resource "github_actions_environment_variable" "external" {
   }
 }
 
-# import した secret の値は state に入らない。Terraform からは値を書かない。
-# remote_updated_at は Terraform が「効かない」と警告するが、provider のドキュメントが画面で値を
-# 変えた secret を作り直さないための書き方として挙げているので残す。
-resource "github_actions_environment_secret" "this" {
+data "github_actions_environment_secrets" "this" {
   for_each = local.environment_secrets
 
-  repository  = local.repository
-  environment = local.environments[split(":", each.key)[0]]
-  secret_name = split(":", each.key)[1]
-  value       = "placeholder"
-
-  lifecycle {
-    ignore_changes = [value, value_encrypted, remote_updated_at]
-  }
+  name        = local.repository
+  environment = local.environments[each.key]
 }
 
-resource "github_actions_secret" "this" {
-  for_each = local.repository_secrets
+data "github_actions_secrets" "repository" {
+  name = local.repository
+}
 
-  repository  = local.repository
-  secret_name = each.key
-  value       = "placeholder"
-
-  lifecycle {
-    ignore_changes = [value, value_encrypted, remote_updated_at]
+check "secrets_exist" {
+  assert {
+    condition = alltrue(flatten([
+      [for name in local.repository_secrets : contains(data.github_actions_secrets.repository.secrets[*].name, name)],
+      [for env, names in local.environment_secrets : [
+        for name in names : contains(data.github_actions_environment_secrets.this[env].secrets[*].name, name)
+      ]],
+    ]))
+    error_message = "secret が足りません。名前は locals の repository_secrets と environment_secrets にあります。"
   }
 }
