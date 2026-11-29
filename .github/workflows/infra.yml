@@ -30,11 +30,11 @@ jobs:
       matrix:
         include:
           - dir: staging
-            project_id_var: STG_GCP_PROJECT_ID
-            project_number_var: STG_GCP_PROJECT_NUMBER
+            project_id: nocsis-development
+            project_number: "862064818225"
           - dir: production
-            project_id_var: GCP_PROJECT_ID
-            project_number_var: GCP_PROJECT_NUMBER
+            project_id: class-clock-40088
+            project_number: "219141289630"
     permissions:
       contents: read
       id-token: write
@@ -43,8 +43,8 @@ jobs:
       run:
         working-directory: infra/${{ matrix.dir }}
     env:
-      PROJECT_ID: ${{ vars[matrix.project_id_var] }}
-      PROJECT_NUMBER: ${{ vars[matrix.project_number_var] }}
+      PROJECT_ID: ${{ matrix.project_id }}
+      PROJECT_NUMBER: ${{ matrix.project_number }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
