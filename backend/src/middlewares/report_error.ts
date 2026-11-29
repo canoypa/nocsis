@@ -1,21 +1,21 @@
 import { inspect } from "node:util";
 
 import type { Context, ErrorHandler } from "hono";
-import { HTTPException } from "hono/http-exception";
 import { routePath } from "hono/route";
 
 const REPORTED_ERROR_EVENT =
   "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent";
 
-const STACK_FRAME = /\n\s+at /;
+// `    at fn (file:line:col)` と、関数名の無い `    at file:line:col`
+const STACK_FRAME = /^\s+at (?:(.+?) \()?(.+?):(\d+):\d+\)?$/m;
 
-const stackOf = (error: unknown): string =>
-  error instanceof Error ? (error.stack ?? String(error)) : inspect(error);
+const stackOf = (value: unknown): string =>
+  value instanceof Error ? (value.stack ?? String(value)) : inspect(value);
 
 const causesOf = (error: unknown): string[] => {
   const causes: string[] = [];
   let cause = error instanceof Error ? error.cause : undefined;
-  while (cause !== undefined && causes.length < 5) {
+  while (cause != null && causes.length < 5) {
     causes.push(stackOf(cause));
     cause = cause instanceof Error ? cause.cause : undefined;
   }
@@ -25,11 +25,13 @@ const causesOf = (error: unknown): string[] => {
 /**
  * Error Reporting が拾う形で、1行の JSON にして書く
  *
- * console.error(error) のままだと、Cloud Logging が改行ごとに別のエントリーに分ける
+ * console.error(error) のままだと、Cloud Logging が改行ごとに別のエントリーに分ける。
+ * reportLocation をスタックの解析に任せないのは、スタックの無いエラーや、ZodError のように複数行のメッセージを持つエラーも載せるため
  */
 const report = (error: unknown, c: Context) => {
   const message = stackOf(error);
   const route = routePath(c);
+  const frame = STACK_FRAME.exec(message);
 
   console.log(
     JSON.stringify({
@@ -42,15 +44,17 @@ const report = (error: unknown, c: Context) => {
       },
       context: {
         httpRequest: { method: c.req.method, url: route },
-        ...(STACK_FRAME.test(message)
-          ? {}
+        reportLocation: frame
+          ? {
+              filePath: frame[2],
+              lineNumber: Number(frame[3]),
+              functionName: frame[1] ?? "<anonymous>",
+            }
           : {
-              reportLocation: {
-                filePath: "unknown",
-                lineNumber: 0,
-                functionName: `${c.req.method} ${route}`,
-              },
-            }),
+              filePath: "unknown",
+              lineNumber: 0,
+              functionName: `${c.req.method} ${route}`,
+            },
       },
       causes: causesOf(error),
     }),
@@ -58,10 +62,9 @@ const report = (error: unknown, c: Context) => {
 };
 
 export const reportError: ErrorHandler = (error, c) => {
-  if (error instanceof HTTPException) {
-    if (error.status >= 500) report(error, c);
-
+  if ("getResponse" in error) {
     const res = error.getResponse();
+    if (res.status >= 500) report(error, c);
     return c.newResponse(res.body, res);
   }
 

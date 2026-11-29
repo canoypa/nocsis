@@ -18,11 +18,14 @@ const app = new Hono()
     error.stack = "TypeError: fetch failed";
     throw error;
   })
+  .get("/multiline", () => {
+    throw new Error("1行目\n2行目");
+  })
   .get("/not-found", () => {
     throw new HTTPException(404, { message: "ない" });
   })
   .get("/server-error", () => {
-    throw new HTTPException(500, { message: "見つからない" });
+    throw new HTTPException(500, { message: "サーバーで失敗した" });
   });
 app.onError(reportError);
 
@@ -57,7 +60,11 @@ describe("reportError", () => {
       context: { httpRequest: { method: "GET", url: "/groups/:id/broken" } },
     });
     expect(entry.message).toMatch(/^Error: 壊れた\n\s+at /);
-    expect(entry.context.reportLocation).toBeUndefined();
+    expect(entry.context.reportLocation).toEqual({
+      filePath: expect.stringContaining("report_error.spec.ts"),
+      lineNumber: 14,
+      functionName: expect.any(String),
+    });
     expect(entry.causes).toEqual([
       expect.stringMatching(/^Error: 元の原因\n\s+at /),
     ]);
@@ -75,13 +82,25 @@ describe("reportError", () => {
     });
   });
 
+  it("複数行のメッセージでも、最初のフレームを reportLocation に入れること", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await app.request("/multiline");
+
+    const [entry] = reportedErrors(log);
+    expect(entry.message).toMatch(/^Error: 1行目\n2行目\n\s+at /);
+    expect(entry.context.reportLocation.filePath).toContain(
+      "report_error.spec.ts",
+    );
+  });
+
   it("5xx の HTTPException は、そのレスポンスを返して報告すること", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
     const res = await app.request("/server-error");
 
     expect(res.status).toBe(500);
-    expect(await res.text()).toBe("見つからない");
+    expect(await res.text()).toBe("サーバーで失敗した");
     expect(reportedErrors(log)).toHaveLength(1);
   });
 
