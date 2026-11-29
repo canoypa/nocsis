@@ -1,0 +1,104 @@
+# backend の定期ジョブの Cloud Run Job を、環境変数 JOBS の順に動かす。
+# JOBS は [{name, at}] の JSON。at は日本時間の HH:MM で、上から順に並ぶ。
+# 起動したら、最初のジョブの次の at を1日の始まりに決め、各ジョブはそこから最初の at まで待って動かす。
+# 起動が少し遅れても (10 分まで) その回とみなす。23:00 に起動すれば、翌日の分を動かす。
+# 1つの Job が失敗しても残りは動かし、最後に実行を失敗にする。
+main:
+  steps:
+    - init:
+        assign:
+          - jobs: ${json.decode(sys.get_env("JOBS"))}
+          - failed: []
+    - cycle:
+        call: next_at
+        args:
+          hhmm: ${jobs[0].at}
+          from: ${sys.now() - 600}
+        result: cycle_start
+    - run_all:
+        for:
+          value: job
+          in: ${jobs}
+          steps:
+            - target:
+                call: next_at
+                args:
+                  hhmm: ${job.at}
+                  from: ${cycle_start}
+                result: until
+            - wait:
+                switch:
+                  - condition: ${until > sys.now()}
+                    steps:
+                      - sleep_until:
+                          call: sys.sleep_until
+                          args:
+                            time: ${time.format(until)}
+            - run:
+                call: run_job
+                args:
+                  name: ${job.name}
+                result: ok
+            - record:
+                switch:
+                  - condition: ${not ok}
+                    steps:
+                      - add_failed:
+                          assign:
+                            - failed: ${list.concat(failed, job.name)}
+    - finish:
+        switch:
+          - condition: ${len(failed) > 0}
+            steps:
+              - fail:
+                  raise:
+                    message: 失敗した Job があります
+                    jobs: ${failed}
+    - done:
+        return: ok
+
+# from (Unix 秒) 以後で最初の、日本時間の hhmm を Unix 秒で返す。
+next_at:
+  params: [hhmm, from]
+  steps:
+    - same_day:
+        assign:
+          - day: ${text.substring(time.format(from, "Asia/Tokyo"), 0, 10)}
+          - at: ${time.parse(day + "T" + hhmm + ":00+09:00")}
+    - next_day:
+        switch:
+          - condition: ${at < from}
+            steps:
+              - tomorrow:
+                  assign:
+                    - at: ${at + 86400}
+    - done:
+        return: ${at}
+
+# Job を動かして終わりを待つ。終わったら true、失敗したら false を返す。
+run_job:
+  params: [name]
+  steps:
+    - run:
+        try:
+          call: googleapis.run.v2.projects.locations.jobs.run
+          args:
+            name: ${"projects/" + sys.get_env("GOOGLE_CLOUD_PROJECT_ID") + "/locations/" + sys.get_env("GOOGLE_CLOUD_LOCATION") + "/jobs/" + name}
+            # Job は 600 秒で打ち切り、3回まで再試行する。待つのはその合計より長くする。
+            connector_params:
+              timeout: 3600
+        except:
+          as: e
+          steps:
+            - log:
+                call: sys.log
+                args:
+                  severity: ERROR
+                  json:
+                    message: Job が失敗しました
+                    job: ${name}
+                    error: ${e}
+            - failed:
+                return: false
+    - succeeded:
+        return: true

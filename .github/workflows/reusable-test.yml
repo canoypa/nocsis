@@ -136,6 +136,8 @@ jobs:
             --env FIRESTORE_EMULATOR_HOST=127.0.0.1:8888 \
             backend:smoke
       - name: Smoke test
+        env:
+          JOBS_IMAGE: backend:smoke
         run: pnpm exec firebase emulators:exec --only auth,firestore --project demo-nocsis 'bash scripts/smoke_backend.sh'
       - name: Backend logs
         if: ${{ !cancelled() }}
@@ -278,7 +280,7 @@ jobs:
           timeout 60 bash -c 'until curl -sf http://127.0.0.1:8888/ > /dev/null && curl -sf http://127.0.0.1:9099/ > /dev/null; do sleep 1; done'
           FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8888 \
             pnpm --dir backend exec tsx scripts/seed.ts
-          timeout 60 bash -c 'until curl -s -o /dev/null http://127.0.0.1:8080/api/v1/users/me/groups; do sleep 1; done'
+          timeout 60 bash -c 'until curl -s -o /dev/null http://127.0.0.1:8080/api/v1/me; do sleep 1; done'
       # 本番と同じ --wasm の profile ビルドで回す。debug にしないのは、本番と別の
       # コンパイラ (DDC) で作られたアプリを検査することになるため。
       - name: E2E
@@ -289,12 +291,7 @@ jobs:
             --target=integration_test/app_test.dart \
             -d web-server --browser-name=chrome --headless \
             --profile --wasm \
-            --dart-define=API_BASE_URL=http://localhost:8080 \
-            --dart-define=FIREBASE_API_KEY=dummy \
-            --dart-define=FIREBASE_APP_ID=1:000000000000:web:0000000000000000 \
-            --dart-define=FIREBASE_MESSAGING_SENDER_ID=000000000000 \
-            --dart-define=FIREBASE_PROJECT_ID=demo-nocsis \
-            --dart-define=FIREBASE_AUTH_DOMAIN=localhost
+            --dart-define=API_BASE_URL=http://localhost:8080
       - name: Logs
         if: ${{ !cancelled() }}
         run: tail -n 100 e2e-logs/*.log

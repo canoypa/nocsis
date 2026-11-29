@@ -150,7 +150,13 @@ eventsRoutes.get(
         isAllDay: !item.start?.dateTime, // dateTimeがない場合は終日イベント
       });
       if (!result.success) {
-        console.warn("イベントを返せないので除きます:", item.id, result.error);
+        console.warn(
+          JSON.stringify({
+            severity: "WARNING",
+            message: `イベントを返せないので除きます: ${item.id}`,
+            error: result.error.message,
+          }),
+        );
         return [];
       }
       return [result.data];

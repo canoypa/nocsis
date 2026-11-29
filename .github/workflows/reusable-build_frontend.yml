@@ -8,9 +8,9 @@ on:
         required: false
         type: boolean
         default: false
-      firebase_web_config:
-        description: "Firebase web config JSON (defaults to the production one)"
-        required: false
+      firebase_env:
+        description: "どの環境の Firebase に繋ぐか (frontend/lib/firebase_options_<env>.dart)"
+        required: true
         type: string
       cache:
         description: "Restore and save the pub and build_runner caches"
@@ -70,28 +70,21 @@ jobs:
       - name: Run build_runner
         working-directory: ./frontend
         run: flutter pub run build_runner build
-      # 設定は呼び出し元から渡す。このジョブに environment を宣言すれば環境変数で
-      # 解決できるが、build ジョブが environment を持つと、その OIDC トークンは
-      # attribute.environment 束縛の wlif-deploy を引けるようになる。build に
-      # デプロイ権限を渡さないための境界なので、宣言しない。
-      - name: Write Firebase config
+      # デプロイ側が「このビルドが向いている先」と自分のデプロイ先を突き合わせ
+      # られるようにする。設定の取得元(呼び出し元の入力)とデプロイ先の解決元
+      # (environment の変数)は別なので、ここが唯一の照合点になる。
+      - name: Resolve Firebase project
         id: config
         working-directory: ./frontend
         env:
-          FIREBASE_WEB_CONFIG: ${{ inputs.firebase_web_config || vars.FIREBASE_WEB_CONFIG }}
+          FIREBASE_ENV: ${{ inputs.firebase_env }}
         run: |
-          mkdir -p dart_defines
-          printf '%s' "$FIREBASE_WEB_CONFIG" > dart_defines/build.json
-          # Flutter は空の定義ファイルを黙って受け入れるため、設定が空のまま
-          # ビルドが成功しデプロイまで通ってしまう。ここで落とす。
-          jq -e '(.FIREBASE_API_KEY // "") != ""' dart_defines/build.json > /dev/null || {
-            echo "::error::Firebase の web 設定が未設定か不正です。"
+          options="lib/firebase_options_${FIREBASE_ENV}.dart"
+          project_id=$([ -f "$options" ] && sed -n "s/^ *projectId: '\(.*\)',$/\1/p" "$options" | head -n 1)
+          [ -n "$project_id" ] || {
+            echo "::error::lib/firebase_options_${FIREBASE_ENV}.dart が無いか、projectId が読めません。"
             exit 1
           }
-          # デプロイ側が「このビルドが向いている先」と自分のデプロイ先を突き合わせ
-          # られるようにする。設定の取得元(呼び出し元の入力)とデプロイ先の解決元
-          # (environment の変数)は別なので、ここが唯一の照合点になる。
-          project_id=$(jq -er '.FIREBASE_PROJECT_ID' dart_defines/build.json)
           echo "project_id=$project_id" >> "$GITHUB_OUTPUT"
       # 教室画面が version.json の build_number と埋め込んだ BUILD_NUMBER を比べて
       # 自分でリロードする。run_attempt を混ぜないのは、ジョブの再実行だけで全端末が
@@ -102,11 +95,12 @@ jobs:
       - name: Build
         working-directory: ./frontend
         env:
+          FIREBASE_ENV: ${{ inputs.firebase_env }}
           BUILD_NUMBER: ${{ github.run_id }}
           BUILD_COMMIT: ${{ github.sha }}
         run: >-
           flutter build web --wasm --source-maps
-          --dart-define-from-file=dart_defines/build.json
+          --dart-define=FIREBASE_ENV="$FIREBASE_ENV"
           --build-name=0.0.0
           --build-number="$BUILD_NUMBER"
           --dart-define=BUILD_NUMBER="$BUILD_NUMBER"

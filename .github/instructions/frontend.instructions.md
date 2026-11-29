@@ -18,9 +18,9 @@ paths:
 
 入力の `swagger/api.json` は backend が生成したものなので、ここを直しても次の生成で戻る。
 
-## 実行には dart_defines が要る
+## Firebase の設定は環境ごとに生成する
 
-`flutter run --dart-define-from-file=dart_defines/build.json`。このファイルは ignore 済み。`firebase_options.dart` は値を `String.fromEnvironment` で読む形に手で書き換えてあるので、`flutterfire configure` を実行すると値が直接書き戻されてこの仕組みが壊れる。
+`lib/firebase_options_<環境>.dart` は `flutterfire configure --project=<project> --platforms=web --out=lib/firebase_options_<環境>.dart` が生成したもので、手で直さない。どれを使うかは `--dart-define=FIREBASE_ENV=` で選ぶ。指定しなければエミュレータ用の demo-nocsis になる (`flutter run` の debug ビルドはエミュレータに繋ぐ)。`authDomain` の上書きと環境の選択は、手で書いた `lib/firebase_environment.dart` にある。
 
 ## ダイアログはルートにする
 

@@ -23,22 +23,6 @@ resource "google_secret_manager_secret" "this" {
   }
 }
 
-# 使わなくなった Secret は Terraform の管理から外すだけにし、Secret 自体はコンソールで消す。
-# prevent_destroy は for_each の一部だけ外せず、Terraform の SA には消す権限も持たせていない。
-# TODO: 両方の環境で apply したら moved と removed を消す。残すと同じ名前を secrets に戻せない。
-moved {
-  from = google_secret_manager_secret.this["OPENWEATHERMAP_TOKEN"]
-  to   = google_secret_manager_secret.retired["OPENWEATHERMAP_TOKEN"]
-}
-
-removed {
-  from = google_secret_manager_secret.retired
-
-  lifecycle {
-    destroy = false
-  }
-}
-
 # 読める人は binding で全員を書く。member 単位にすると、手で足した人が残り続ける。
 resource "google_secret_manager_secret_iam_binding" "accessor" {
   for_each = var.secrets

@@ -12,4 +12,7 @@ resource "google_firebase_hosting_custom_domain" "this" {
   project       = var.project_id
   site_id       = google_firebase_hosting_site.default.site_id
   custom_domain = each.key
+
+  # DNS レコードは Terraform の外 (Cloudflare) で、作った後に手で登録する。apply ではその登録を待たない。
+  wait_dns_verification = false
 }
