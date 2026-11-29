@@ -34,14 +34,26 @@ jobs:
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
-      # Job のイメージは、reusable-deploy_backend.yml の Update Jobs が backend と揃える。
-      # ここでは動かして終わりを待ち、成否だけを返す。公開リポジトリの Actions のログは誰でも読めるので、
+      # 動かして終わりを待ち、成否だけを返す。公開リポジトリの Actions のログは誰でも読めるので、
       # Job のログはここに出さない。件数は Cloud Logging で見る。
       - name: Run migrations
         env:
           APPLY: ${{ inputs.apply }}
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
+          # 初めて Job を置くリリースでは、Terraform の apply とデプロイが並んで走る。
+          # Job ができる前に動かそうとして落ちないよう、できるまで待つ。
+          for _ in $(seq 1 40); do
+            if gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 > /dev/null 2>&1; then
+              break
+            fi
+            sleep 15
+          done
+          # Terraform が Job を作ったときのイメージは、デプロイより前の backend のものかもしれない。
+          # 流すマイグレーションが今の backend と揃うよう、動かす前に backend のイメージに合わせる。
+          image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
+            --format 'value(spec.template.spec.containers[0].image)')
+          gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
           args=()
           if [ "$APPLY" = true ]; then
             args=(--args=--apply)
