@@ -2,8 +2,8 @@ name: Seed Staging
 
 # Staging に架空のデータを入れる (backend/scripts/seed.ts)。何度流しても同じ状態になる。
 #
-# 公開リポジトリの Actions のログは誰でも読めるので、メールアドレスは Staging environment の
-# secret から渡し、seed も件数しか出さない。
+# 公開リポジトリの Actions のログは誰でも読めるので、メールアドレスとカレンダーの ID は
+# Staging environment の secret から渡し、seed も件数しか出さない。
 on:
   workflow_dispatch:
     inputs:
@@ -45,8 +45,8 @@ jobs:
       - name: Seed
         env:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
-          SEED_CLASSES_CALENDAR_ID: ${{ vars.SEED_CLASSES_CALENDAR_ID }}
-          SEED_EVENTS_CALENDAR_ID: ${{ vars.SEED_EVENTS_CALENDAR_ID }}
+          SEED_CLASSES_CALENDAR_ID: ${{ secrets.SEED_CLASSES_CALENDAR_ID }}
+          SEED_EVENTS_CALENDAR_ID: ${{ secrets.SEED_EVENTS_CALENDAR_ID }}
           SEED_ALLOWED_EMAILS: ${{ secrets.SEED_ALLOWED_EMAILS }}
           SEED_JOIN_ALLOWED_USERS: ${{ inputs.join_allowed_users }}
         run: pnpm exec tsx scripts/seed.ts
