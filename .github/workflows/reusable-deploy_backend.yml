@@ -64,3 +64,16 @@ jobs:
       - name: Set Traffic
         if: ${{ inputs.promote }}
         run: gcloud run services update-traffic backend --to-latest --project ${{ vars.GCP_PROJECT_ID }} --region asia-northeast1
+      # 定期ジョブの Cloud Run Job は backend と同じイメージで動く。Job は Terraform が作り、
+      # イメージだけをここで揃える。Job を置かない環境では、一覧が空なので何もしない。
+      - name: Update Jobs
+        if: ${{ inputs.promote }}
+        env:
+          IMAGE: ${{ inputs.image }}
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          jobs=$(gcloud run jobs list --project "$PROJECT_ID" --region asia-northeast1 \
+            --filter 'metadata.labels.image=backend' --format 'value(metadata.name)')
+          for job in $jobs; do
+            gcloud run jobs update "$job" --image "$IMAGE" --project "$PROJECT_ID" --region asia-northeast1
+          done

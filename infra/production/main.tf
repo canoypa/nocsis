@@ -19,6 +19,9 @@ module "nocsis" {
 
   project_id = "class-clock-40088"
 
+  # 日直は帳簿がなくても計算で出せ、帳簿と通知が要るのは本番だけなので、Staging には置かない。
+  scheduled_jobs_enabled = true
+
   auth_authorized_domains      = ["class-clock-40088.firebaseapp.com", "class-clock-40088.web.app", "nocsis.app"]
   auth_email_password_required = false
   auth_google_client_id        = "219141289630-1duqb26tbk7dte61804hjqg64qmhfsc2.apps.googleusercontent.com"

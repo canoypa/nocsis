@@ -30,6 +30,7 @@ locals {
     "source.googleapis.com",
     "storage.googleapis.com",
     "sts.googleapis.com",
+    "workflows.googleapis.com",
   ], var.extra_services))
 }
 
