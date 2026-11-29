@@ -82,11 +82,18 @@ resource "google_project_iam_member" "scheduled_jobs" {
 }
 
 # IAM の変更は、付けてから効くまで少しかかる。付けた直後に Job・Workflow・Scheduler を作ると 403 になるので、
-# 作る前に待つ。待つのはこれを作るときだけで、以後の apply では待たない。
+# 作る前に待つ。待つのはこれを作るときと、tf-apply のロールの権限が変わったときだけ。
 resource "time_sleep" "scheduled_jobs_iam" {
   count = var.scheduled_jobs_enabled ? 1 : 0
 
   create_duration = "120s"
+
+  # tf-apply のロールの権限を足したときも、効くまで待ってから Job などを作る・変える。
+  triggers = {
+    tf_apply_permissions = join(",", flatten([
+      for name in ["runJobConfigManager", "workflowConfigManager"] : local.custom_roles[name].permissions
+    ]))
+  }
 
   depends_on = [
     google_project_iam_member.tf_apply,
