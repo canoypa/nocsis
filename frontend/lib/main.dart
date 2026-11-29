@@ -47,7 +47,7 @@ Future<void> _main(ErrorReporter reporter) async {
   usePathUrlStrategy();
 
   // Firebase の初期化と、初回の認証状態の取得を待つ
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+  await Firebase.initializeApp(options: firebaseOptions)
       .then((_) => FirebaseAuth.instance.authStateChanges().first);
 
   // DateTime の日本語フォーマット初期化

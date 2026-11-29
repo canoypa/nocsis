@@ -35,7 +35,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/reusable-build_frontend.yml
     with:
-      firebase_config: production
+      firebase_env: production
       cache: true
 
   # レスポンスの項目を外す・任意にするなどの変更は、開いたままの古い画面を壊す。

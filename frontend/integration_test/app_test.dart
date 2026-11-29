@@ -38,9 +38,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await Firebase.initializeApp(options: firebaseOptions);
     await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
     await initializeDateFormatting('ja_JP');
     // ログイン画面は Google のポップアップしか持たず、ブラウザ自動操作では通せない。
