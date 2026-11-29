@@ -80,10 +80,8 @@ describe("日直の通知", () => {
     vi.mocked(fetchSecret).mockReset();
     postMessage.mockReset();
     for (const ref of [group, otherGroup]) {
-      for (const sub of ["dayduty_rules", "dayduty_notifications"]) {
-        const docs = await ref.collection(sub).get();
-        for (const doc of docs.docs) await doc.ref.delete();
-      }
+      const rules = await ref.collection("dayduty_rules").get();
+      for (const doc of rules.docs) await doc.ref.delete();
       await ref.delete();
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
@@ -205,17 +203,32 @@ describe("日直の通知", () => {
       ]);
     });
 
-    it("届いた宛先があるグループには、送り直さないこと", async () => {
+    it("届かなかった宛先にだけ、次に動いたときに送り直すこと", async () => {
       postMessage.mockImplementation(async (_token: string, args) => {
         if (args.channel === "slack_notify_B") throw new Error("slack error");
         return { ok: true };
       });
 
-      await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
-      postMessage.mockClear();
+      const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
+      postMessage.mockReset();
+      postMessage.mockResolvedValue({ ok: true });
       await notifyAllDayduty(jst("2025-01-01T23:30:00Z"));
 
-      expect(postMessage).not.toHaveBeenCalled();
+      expect(failed).toContain(GROUP_ID);
+      expect(channels()).toEqual(["slack_notify_B"]);
+    });
+
+    it("次の日は、また送ること", async () => {
+      await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
+      postMessage.mockClear();
+      // 日本時間では 2025-01-03 の 7:30。3日目なので A
+      await notifyAllDayduty(jst("2025-01-02T22:30:00Z"));
+
+      expect(channels().toSorted()).toEqual([
+        "slack_notify_A",
+        "slack_notify_T",
+        "slack_notify_X",
+      ]);
     });
 
     it("通知を止めたグループには送らないこと", async () => {
