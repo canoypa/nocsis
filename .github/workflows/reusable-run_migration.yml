@@ -49,16 +49,11 @@ jobs:
             fi
             sleep 15
           done
-          # Job のイメージはデプロイが backend と揃える。初めて Job を置くリリースでは、Job ができる前に
-          # デプロイが揃え終わり、古いイメージのまま残ることがある。古いマイグレーションで流さないよう止める。
-          backend=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
+          # Terraform が Job を作ったときのイメージは、デプロイより前の backend のものかもしれない。
+          # 流すマイグレーションが今の backend と揃うよう、動かす前に backend のイメージに合わせる。
+          image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
             --format 'value(spec.template.spec.containers[0].image)')
-          job=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
-            --format 'value(spec.template.spec.template.spec.containers[0].image)')
-          if [ "$job" != "$backend" ]; then
-            echo "::error::マイグレーションの Job のイメージが backend と違う。Deploy をもう一度流して揃えてから流し直す。"
-            exit 1
-          fi
+          gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
           args=()
           if [ "$APPLY" = true ]; then
             args=(--args=--apply)
