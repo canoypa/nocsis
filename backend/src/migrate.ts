@@ -3,10 +3,11 @@ if (process.env.NODE_ENV !== "production") {
   process.env.FIRESTORE_EMULATOR_HOST ??= "localhost:8888";
 }
 
-// 引数を取り違えて書いてしまわないように、知らない引数では動かさない。既定はドライラン
+// 受け付ける引数は --apply だけで、渡さなければドライラン。--aply のような打ち間違いを
+// 無視すると、書いたつもりでドライランだけが終わるので、ほかの引数が来たら何もせずに止める。
 const args = process.argv.slice(2);
 if (args.some((arg) => arg !== "--apply")) {
-  console.error("知らない引数です。書くときは --apply だけを渡します", {
+  console.error("--apply のほかの引数は受け付けません", {
     args,
   });
   process.exit(2);
@@ -16,7 +17,7 @@ if (args.some((arg) => arg !== "--apply")) {
 const { firestore } = await import("./clients/firebase.js");
 const { runMigrations } = await import("./services/migration_service.js");
 
-// マイグレーションはビルドで1本ずつ別のファイルになり、この隣の migrations/ に並ぶ。
+// ビルドすると、このファイルは dist/migrate.js に、マイグレーションは1本ずつ dist/migrations/ に出る。
 const ok = await runMigrations(
   firestore,
   new URL("./migrations/", import.meta.url),
