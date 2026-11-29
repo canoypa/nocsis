@@ -8,7 +8,7 @@ locals {
   scheduled_jobs = var.scheduled_jobs_enabled ? [
     # 前日までの日直の帳簿を書く。まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
     { name = "dayduty-finalize", at = "00:00" },
-    # 今日の日直を Slack で知らせる。グループごとに送った印を残すので、再試行しても二重には送らない
+    # 今日の日直を Slack で知らせる。その日に送った相手を残すので、再試行しても同じ人に二重には送らない
     { name = "dayduty-notify", at = "07:00" },
   ] : []
   scheduled_job_names = toset([for job in local.scheduled_jobs : job.name])
@@ -29,7 +29,7 @@ resource "google_service_account" "jobs_runtime" {
 
   account_id   = "jobs-runtime"
   display_name = "jobs runtime"
-  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログのみ。"
+  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログ、グループごとの Slack トークンのみ。"
 }
 
 resource "google_project_iam_member" "jobs_runtime" {
@@ -199,13 +199,13 @@ resource "google_cloud_scheduler_job" "scheduled_jobs" {
 }
 
 # 通知に使うグループの Slack のトークン。group_* の Secret は Terraform の外で作るので、
-# Secret ごとではなく名前で絞って読ませる。通知は定期ジョブからだけ送るので、ジョブを置く環境だけに付ける。
-resource "google_project_iam_member" "backend_runtime_slack_tokens" {
+# Secret ごとではなく名前で絞って読ませる。通知は定期ジョブからだけ送るので、Job の SA だけに付ける。
+resource "google_project_iam_member" "jobs_runtime_slack_tokens" {
   count = var.scheduled_jobs_enabled ? 1 : 0
 
   project = var.project_id
   role    = "roles/secretmanager.secretAccessor"
-  member  = google_service_account.this["backend-runtime"].member
+  member  = google_service_account.jobs_runtime[0].member
 
   condition {
     title      = "group-slack-tokens"
