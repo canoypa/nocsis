@@ -79,6 +79,22 @@ resource "google_project_iam_member" "scheduled_jobs" {
   depends_on = [google_project_iam_custom_role.this]
 }
 
+# IAM の変更は、付けてから効くまで少しかかる。付けた直後に Job・Workflow・Scheduler を作ると 403 になるので、
+# 作る前に待つ。待つのはこれを作るときだけで、以後の apply では待たない。
+resource "time_sleep" "scheduled_jobs_iam" {
+  count = var.scheduled_jobs_enabled ? 1 : 0
+
+  create_duration = "120s"
+
+  depends_on = [
+    google_project_iam_member.tf_apply,
+    google_service_account_iam_member.scheduled_jobs_tf_apply,
+    google_service_account_iam_member.jobs_runtime_wlif_deploy,
+    google_project_iam_member.jobs_runtime,
+    google_project_iam_member.scheduled_jobs,
+  ]
+}
+
 # Job は backend と同じイメージで動く。イメージはデプロイが揃えるので、作るときだけ今の backend のものを使う。
 data "google_cloud_run_v2_service" "backend" {
   count = var.scheduled_jobs_enabled ? 1 : 0
@@ -133,10 +149,7 @@ resource "google_cloud_run_v2_job" "scheduled" {
     ]
   }
 
-  depends_on = [
-    google_project_iam_member.tf_apply,
-    google_service_account_iam_member.scheduled_jobs_tf_apply,
-  ]
+  depends_on = [time_sleep.scheduled_jobs_iam]
 }
 
 resource "google_cloud_run_v2_job_iam_member" "scheduled_jobs_invoker" {
@@ -160,8 +173,7 @@ resource "google_workflows_workflow" "scheduled_jobs" {
 
   depends_on = [
     google_project_service.this,
-    google_project_iam_member.tf_apply,
-    google_service_account_iam_member.scheduled_jobs_tf_apply,
+    time_sleep.scheduled_jobs_iam,
   ]
 }
 
@@ -191,7 +203,6 @@ resource "google_cloud_scheduler_job" "scheduled_jobs" {
 
   depends_on = [
     google_project_service.this,
-    google_project_iam_member.tf_apply,
-    google_service_account_iam_member.scheduled_jobs_tf_apply,
+    time_sleep.scheduled_jobs_iam,
   ]
 }
