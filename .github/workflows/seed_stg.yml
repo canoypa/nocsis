@@ -2,15 +2,10 @@ name: Seed Staging
 
 # Staging に架空のデータを入れる (backend/scripts/seed.ts)。何度流しても同じ状態になる。
 #
-# 公開リポジトリの Actions のログは誰でも読めるので、メールアドレスは Staging environment の
-# secret から渡し、seed も件数しか出さない。
+# 入れるのはコードで決まるものだけ。カレンダーの ID と本物のアカウントの所属は外から来る値で、
+# 公開リポジトリの Actions のログは誰でも読めるので、手元から set_calendars.ts と grant.ts で入れる。
 on:
   workflow_dispatch:
-    inputs:
-      join_allowed_users:
-        description: "SEED_ALLOWED_EMAILS のアカウントをテストグループに所属させる (外すと未参加の画面を確かめられる)"
-        type: boolean
-        default: true
 
 permissions: {}
 
@@ -48,8 +43,4 @@ jobs:
       - name: Seed
         env:
           GOOGLE_CLOUD_PROJECT: ${{ env.PROJECT_ID }}
-          SEED_CLASSES_CALENDAR_ID: ${{ vars.SEED_CLASSES_CALENDAR_ID }}
-          SEED_EVENTS_CALENDAR_ID: ${{ vars.SEED_EVENTS_CALENDAR_ID }}
-          SEED_ALLOWED_EMAILS: ${{ secrets.SEED_ALLOWED_EMAILS }}
-          SEED_JOIN_ALLOWED_USERS: ${{ inputs.join_allowed_users }}
         run: pnpm exec tsx scripts/seed.ts

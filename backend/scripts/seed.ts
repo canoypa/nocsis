@@ -5,7 +5,9 @@
 //     FIRESTORE_EMULATOR_HOST=127.0.0.1:8888 pnpm exec tsx scripts/seed.ts
 // Staging: Actions の「Seed Staging」から流す。
 //
-// 公開リポジトリの Actions のログは誰でも読めるので、メールアドレスや uid はログに出さない。
+// 入れるのはコードで決まる架空のデータだけ。外から来る中身 (Staging のカレンダー ID と、
+// 本物のアカウントの所属) は set_calendars.ts と grant.ts を手元から流して入れる。
+// seed はそれらに触らないので、流し直しても残る。
 import assert from "node:assert";
 
 import { initializeApp } from "firebase-admin/app";
@@ -38,38 +40,21 @@ if (emulated) {
   );
 }
 
-const required = (name: string): string => {
-  const value = env[name]?.trim();
-  assert(value, `${name} が設定されていません`);
-  return value;
-};
-
-const parseEmails = (value: string) =>
-  value
-    .split(/[\s,]+/)
-    .map((email) => email.trim())
-    .filter((email) => email.length > 0);
-
 const config = emulated
   ? {
       // e2e/fake_external_apis.ts がこの ID ごとに偽の予定を返す。
-      classesCalendarId: "classes",
-      eventsCalendarId: "events",
+      defaultCalendars: { classes: "classes", events: "events" },
       slackEventChannelId: "slack",
       // frontend/integration_test/app_test.dart がこのパスワードでログインする。
       memberPassword: "e2e-password",
-      allowedEmails: parseEmails(env.SEED_ALLOWED_EMAILS ?? ""),
     }
   : {
-      classesCalendarId: required("SEED_CLASSES_CALENDAR_ID"),
-      eventsCalendarId: required("SEED_EVENTS_CALENDAR_ID"),
+      // Staging の ID は、手元から set_calendars.ts で入れる。
+      defaultCalendars: { classes: "", events: "" },
       slackEventChannelId: "",
       // パスワードがあると、誰でもテスト用のアカウントでログインして、グループの中を見られる。
       memberPassword: undefined,
-      allowedEmails: parseEmails(required("SEED_ALLOWED_EMAILS")),
     };
-// 外すと、グループに参加していない画面を確かめられる。
-const joinAllowedUsers = env.SEED_JOIN_ALLOWED_USERS !== "false";
 
 const app = initializeApp({ projectId });
 const auth = getAuth(app);
@@ -140,34 +125,21 @@ const setMembership = async (uid: string, joined: boolean) => {
   });
 };
 
-// エラーの文言にメールアドレスが入りうるので、コードだけを返す。
-const findUidByEmail = async (email: string) => {
-  try {
-    const user = await auth.getUserByEmail(email);
-    // 誰でもサインアップできるので、確かめていないアドレスは他人が先に登録したものかもしれない
-    return user.emailVerified ? user.uid : undefined;
-  } catch (error) {
-    const code = errorCode(error);
-    if (code === "auth/user-not-found") return undefined;
-    throw new Error(`ユーザーを引けませんでした (${code ?? "unknown"})`, {
-      cause: error,
-    });
-  }
-};
-
-await firestore
-  .collection("groups")
-  .doc(GROUP_ID)
-  .set({
-    name: "テストグループ",
-    classes_calendar_id: config.classesCalendarId,
-    events_calendar_id: config.eventsCalendarId,
-    dayduty_start_date: "2000-01-01",
-    slack_event_channel_id: config.slackEventChannelId,
-    // Slack のトークンが無いので、毎朝の日直通知が落ちる。
-    dayduty_notification_enabled: false,
-    weather_point: { lat: 35.6812, lon: 139.7671 },
-  });
+const groupRef = firestore.collection("groups").doc(GROUP_ID);
+// 手元から set_calendars.ts で入れたカレンダー ID は、流し直しても残す。
+const existingGroup = (await groupRef.get()).data();
+await groupRef.set({
+  name: "テストグループ",
+  classes_calendar_id:
+    existingGroup?.classes_calendar_id || config.defaultCalendars.classes,
+  events_calendar_id:
+    existingGroup?.events_calendar_id || config.defaultCalendars.events,
+  dayduty_start_date: "2000-01-01",
+  slack_event_channel_id: config.slackEventChannelId,
+  // Slack のトークンが無いので、毎朝の日直通知が落ちる。
+  dayduty_notification_enabled: false,
+  weather_point: { lat: 35.6812, lon: 139.7671 },
+});
 
 // 1人にしている。日直は日付で回るので、増やすと e2e が表示を確かめる生徒が日によって変わる。
 const classmates = [{ stuNo: 1, name: "テスト 太郎" }];
@@ -202,21 +174,11 @@ for (const user of testUsers) {
   await setMembership(user.uid, user.joined);
 }
 
-let allowedUsersFound = 0;
-for (const email of config.allowedEmails) {
-  const uid = await findUidByEmail(email);
-  if (!uid) continue;
-  allowedUsersFound++;
-  await setMembership(uid, joinAllowedUsers);
-}
-
 console.log(
   [
     `groups: 1`,
     `classmates: ${classmates.length}`,
     `test users: ${testUsers.length}`,
-    `allowed emails: ${config.allowedEmails.length}`,
-    `allowed users ${joinAllowedUsers ? "joined" : "left"}: ${allowedUsersFound}/${config.allowedEmails.length}`,
   ].join("\n"),
 );
 
