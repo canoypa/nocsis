@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:google_identity_services_web/loader.dart' as gis;
 import 'package:google_identity_services_web/oauth2.dart';
 
-const _projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+import '../firebase_environment.dart';
 
 /// Google ログインに使う OAuth クライアントの ID。プロジェクト ID ごと
 const _clientIds = {
@@ -23,9 +23,9 @@ Future<void> loadGoogleAccountPicker() =>
 /// Google アカウントを選んでもらい、そのアカウントのアクセストークンを返す。
 /// 閉じられたら null
 Future<String?> pickGoogleAccountToken() {
-  final clientId = _clientIds[_projectId];
+  final clientId = _clientIds[firebaseOptions.projectId];
   if (clientId == null) {
-    throw StateError('$_projectId の OAuth クライアントがありません');
+    throw StateError('${firebaseOptions.projectId} の OAuth クライアントがありません');
   }
 
   final completer = Completer<String?>();

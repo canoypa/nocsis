@@ -5,7 +5,7 @@ name: Deploy to Staging
 #
 # build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
 # 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先を、backend は
-# リポジトリ変数 STG_* から、frontend は frontend/firebase_config/staging.json から渡す。
+# リポジトリ変数 STG_* から、frontend は入力の firebase_env で渡す。
 # デプロイ先と一致しているかは reusable-deploy_frontend.yml の Verify build target が
 # 突き合わせる。
 on:
@@ -74,7 +74,7 @@ jobs:
     uses: ./.github/workflows/reusable-build_frontend.yml
     with:
       persist: true
-      firebase_config: staging
+      firebase_env: staging
       cache: true
 
   deploy_backend:

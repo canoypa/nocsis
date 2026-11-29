@@ -1,8 +1,0 @@
-{
-  "FIREBASE_API_KEY": "AIzaSyBKHOca1w-VXLSnbG_tBeRHuU1pxB_dA94",
-  "FIREBASE_APP_ID": "1:862064818225:web:9404bc7b2416d9deb83d10",
-  "FIREBASE_MESSAGING_SENDER_ID": "862064818225",
-  "FIREBASE_PROJECT_ID": "nocsis-development",
-  "FIREBASE_AUTH_DOMAIN": "stg.nocsis.app",
-  "FIREBASE_STORAGE_BUCKET": "nocsis-development.firebasestorage.app"
-}
