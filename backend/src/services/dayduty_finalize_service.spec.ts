@@ -114,22 +114,27 @@ describe("finalizeDayduty", () => {
     expect(await finalizedDays()).toEqual(before);
   });
 
-  it("同時に走っても、同じ日を二重に書かないこと", async () => {
-    await finalizeDayduty(GROUP_ID, "2026-12-01");
+  // エミュレータは、ぶつかったトランザクションを待たせてから再試行させるので、5 秒を超えることがある
+  it(
+    "同時に走っても、同じ日を二重に書かないこと",
+    { timeout: 20_000 },
+    async () => {
+      await finalizeDayduty(GROUP_ID, "2026-12-01");
 
-    await Promise.all([
-      finalizeDayduty(GROUP_ID, "2026-12-04"),
-      finalizeDayduty(GROUP_ID, "2026-12-04"),
-    ]);
+      await Promise.all([
+        finalizeDayduty(GROUP_ID, "2026-12-04"),
+        finalizeDayduty(GROUP_ID, "2026-12-04"),
+      ]);
 
-    expect((await finalizedDays()).map((d) => d.members.join(""))).toEqual([
-      "B",
-      "C",
-      "D",
-      "A",
-    ]);
-    expect(await storedTurns()).toEqual({ A: 2, B: 1, C: 1, D: 1 });
-  });
+      expect((await finalizedDays()).map((d) => d.members.join(""))).toEqual([
+        "B",
+        "C",
+        "D",
+        "A",
+      ]);
+      expect(await storedTurns()).toEqual({ A: 2, B: 1, C: 1, D: 1 });
+    },
+  );
 
   it("確定した日は、開始日からの経過日数で決めていたときと同じ人になること", async () => {
     await finalizeDayduty(GROUP_ID, "2026-12-01");
