@@ -6,6 +6,18 @@ import {
   runScheduledJob,
   UnknownScheduledJobError,
 } from "./scheduled_jobs_service.js";
+import { fetchSecret } from "./secret_manager_service.js";
+
+const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
+
+// Slack と Secret Manager は外のサービス。Secret Manager を msw で返すと
+// Firestore エミュレータ (gRPC) が止まるので、ここでは結果だけを差し替える
+vi.mock("@slack/web-api", () => ({
+  WebClient: class {
+    chat = { postMessage: (args: unknown) => postMessage(args) };
+  },
+}));
+vi.mock("./secret_manager_service.js", () => ({ fetchSecret: vi.fn() }));
 
 const { override } = vi.hoisted(() => ({
   override: { finalize: undefined as (() => Promise<string[]>) | undefined },
@@ -37,12 +49,15 @@ const deleteAll = async (query: FirebaseFirestore.Query) => {
 
 describe("runScheduledJob", () => {
   beforeEach(async () => {
+    vi.mocked(fetchSecret).mockResolvedValue("token");
+    postMessage.mockResolvedValue({ ok: true });
     await group.set({ name: "Test Group", dayduty_start_date: "2026-11-30" });
     await firestore.collection("classmates").doc("scheduled_A").set({
       group_id: GROUP_ID,
       role: "student",
       stuNo: 1,
       name: "A",
+      slackUserId: "slack_A",
     });
   });
 
@@ -53,6 +68,7 @@ describe("runScheduledJob", () => {
     // ほかのテストが残したグループにも書くので、すべてのグループから消す
     await deleteAll(firestore.collectionGroup("dayduty_days"));
     await deleteAll(firestore.collectionGroup("dayduty_members"));
+    await deleteAll(firestore.collectionGroup("notifications"));
   });
 
   it("前日までの帳簿を書くこと", async () => {
@@ -108,5 +124,17 @@ describe("runScheduledJob", () => {
     await expect(
       runScheduledJob(undefined, at("2026-12-01T22:00:00Z")),
     ).rejects.toThrow(UnknownScheduledJobError);
+  });
+
+  it("日直を知らせるジョブは、何度動かしても1回だけ知らせること", async () => {
+    for (let i = 0; i < 3; i++) {
+      expect(
+        await runScheduledJob("dayduty-notify", at("2026-12-01T22:00:00Z")),
+      ).toBe(true);
+    }
+
+    expect(postMessage.mock.calls.map(([args]) => args.channel)).toEqual([
+      "slack_A",
+    ]);
   });
 });
