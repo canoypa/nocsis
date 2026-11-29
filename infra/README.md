@@ -42,7 +42,7 @@ GitHub の設定を読み書きするトークンは、リポジトリの owner 
 | secret | 置き場所 | 権限 (Repository permissions) |
 | --- | --- | --- |
 | `TF_GITHUB_PLAN_TOKEN` | リポジトリの secret | Actions / Environments / Secrets を Read-only |
-| `TF_GITHUB_APPLY_TOKEN` | Production environment の secret | Actions を Read-only、Administration / Environments / Secrets を Read and write |
+| `TF_GITHUB_APPLY_TOKEN` | Production environment の secret | Actions / Secrets を Read-only、Administration / Environments を Read and write |
 
 ## 手元で plan を見る
 
