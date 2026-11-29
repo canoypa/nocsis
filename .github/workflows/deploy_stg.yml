@@ -4,9 +4,10 @@ name: Deploy to Staging
 # デプロイ経路を先に通す。デプロイ先は Staging 環境の変数で決まる。
 #
 # build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
-# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先をリポジトリ変数
-# STG_* から渡す。デプロイ先と一致しているかは reusable-deploy_frontend.yml の
-# Verify build target が突き合わせる。
+# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先を、backend は
+# リポジトリ変数 STG_* から、frontend は frontend/firebase_config/staging.json から渡す。
+# デプロイ先と一致しているかは reusable-deploy_frontend.yml の Verify build target が
+# 突き合わせる。
 on:
   workflow_dispatch:
 
@@ -17,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 呼び出し先は入力が空だと本番の変数にフォールバックする(Production はそれで
+  # backend のビルドは入力が空だと本番の変数にフォールバックする(Production はそれで
   # 正しい)。staging でフォールバックすると本番の Artifact Registry へ push して
   # しまうため、ここで未設定を落とす。
   check_config:
@@ -27,9 +28,8 @@ jobs:
         env:
           STG_GCP_PROJECT_ID: ${{ vars.STG_GCP_PROJECT_ID }}
           STG_GCP_PROJECT_NUMBER: ${{ vars.STG_GCP_PROJECT_NUMBER }}
-          STG_FIREBASE_WEB_CONFIG: ${{ vars.STG_FIREBASE_WEB_CONFIG }}
         run: |
-          for name in STG_GCP_PROJECT_ID STG_GCP_PROJECT_NUMBER STG_FIREBASE_WEB_CONFIG; do
+          for name in STG_GCP_PROJECT_ID STG_GCP_PROJECT_NUMBER; do
             [ -n "${!name}" ] || {
               echo "::error::Actions variable の $name が未設定です。"
               exit 1
@@ -74,7 +74,7 @@ jobs:
     uses: ./.github/workflows/reusable-build_frontend.yml
     with:
       persist: true
-      firebase_web_config: ${{ vars.STG_FIREBASE_WEB_CONFIG }}
+      firebase_config: staging
       cache: true
 
   deploy_backend:
