@@ -30,6 +30,3 @@ terraform show -json "$PLAN" | jq -r '
       + ([.instances[]?.problems[]?.message] | if length > 0 then " (\(join("; ")))" else "" end)]
   | if length > 0 then "", .[] else empty end'
 echo
-# 一時的: environment の取り込み前の値を見る (公開してよい値だけ)。合わせ終えたら消す。
-terraform show -json "$PLAN" | jq -c '.resource_changes[]? | select(.type == "github_repository_environment")
-  | {address, before: (.change.before | {prevent_self_review, reviewers, can_admins_bypass, wait_timer, deployment_branch_policy})}'

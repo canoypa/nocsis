@@ -2,7 +2,7 @@
 #
 # environment は Staging と Production の両方がこのリポジトリにあるので、GCP のプロジェクトごとの
 # root には分けず、ここで1つにまとめて持つ。apply は main の Production のジョブだけが流す。
-# develop で流せると、Production の承認を通らずに Production の保護を緩められる。
+# develop で流せると、main を通らずに Production の保護を緩められる。
 terraform {
   required_version = ">= 1.10"
 
@@ -52,21 +52,13 @@ locals {
   repository_secrets = ["CREATE_RELEASE_PR_TOKEN", "TF_GITHUB_PLAN_TOKEN"]
 }
 
-data "github_user" "canoypa" {
-  username = "canoypa"
-}
-
-# 書かない項目は provider の既定値に戻るので、既定値と同じものも書く。
+# 書かない項目は provider の既定値に戻るので、既定値と同じものも書く。prevent_self_review は
+# 承認者を置かないと GitHub が値を返さないので書かない。
 resource "github_repository_environment" "production" {
-  repository          = local.repository
-  environment         = "Production"
-  wait_timer          = 0
-  can_admins_bypass   = true
-  prevent_self_review = false
-
-  reviewers {
-    users = [data.github_user.canoypa.id]
-  }
+  repository        = local.repository
+  environment       = "Production"
+  wait_timer        = 0
+  can_admins_bypass = true
 
   # 書かないと、どのブランチからでもデプロイできるようになる。
   deployment_branch_policy {
@@ -92,11 +84,10 @@ check "production_deploys_only_from_main" {
 
 # Deploy to Staging は任意のブランチから流すので、ブランチを絞らない。
 resource "github_repository_environment" "staging" {
-  repository          = local.repository
-  environment         = "Staging"
-  wait_timer          = 0
-  can_admins_bypass   = true
-  prevent_self_review = false
+  repository        = local.repository
+  environment       = "Staging"
+  wait_timer        = 0
+  can_admins_bypass = true
 }
 
 locals {

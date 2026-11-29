@@ -133,8 +133,8 @@ jobs:
       - name: Apply
         run: terraform apply -input=false tfplan > /dev/null
 
-  # GitHub の environment は Staging と Production の両方を持つので、Production の承認を通る
-  # main でだけ流す。develop で流せると、Production の承認なしに Production の保護を緩められる。
+  # GitHub の environment は Staging と Production の両方を持つので、main でだけ流す。
+  # develop で流せると、main を通らずに Production の保護を緩められる。
   apply_github:
     if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
     needs: apply
