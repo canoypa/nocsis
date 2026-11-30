@@ -145,10 +145,13 @@ export const removeMembers = (
 
     const leftDate = today();
     for (const id of removing) {
+      // 日直の帳簿や記録が ID で指すので、行は残す。抜けた後に使わない個人情報は消す。
       // 出席番号を残すと、今いる生徒と番号が重なる。left_date を知らない版も、stuNo の無い行は並べない
       tx.update(firestore.collection(CLASSMATES).doc(id), {
         left_date: leftDate,
         stuNo: FieldValue.delete(),
+        name: FieldValue.delete(),
+        slackUserId: FieldValue.delete(),
       });
     }
     return renumber(

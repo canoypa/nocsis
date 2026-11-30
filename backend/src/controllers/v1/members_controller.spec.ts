@@ -326,14 +326,16 @@ describe("生徒", () => {
       ]);
     });
 
-    it("行は残し、抜けた日に今日を書いて出席番号を外す", async () => {
+    it("行は残し、抜けた日に今日を書いて、出席番号と名前と Slack の ID を外す", async () => {
       const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
 
       const before = today();
       await remove([one.id]);
 
       const doc = await one.get();
-      expect(doc.get("name")).toBe("生徒 一郎");
+      expect(doc.exists).toBe(true);
+      expect(doc.get("name")).toBeUndefined();
+      expect(doc.get("slackUserId")).toBeUndefined();
       expect([before, today()]).toContain(doc.get("left_date"));
       expect(doc.get("stuNo")).toBeUndefined();
     });
