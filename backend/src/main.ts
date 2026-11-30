@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 
+import { connectFirestoreAhead } from "./clients/firebase.js";
 import { generateOpenapiSpec } from "./generate_openapi_spec.js";
 import { app } from "./routes.js";
 
@@ -17,3 +18,6 @@ serve({
   fetch: app.fetch,
   port,
 });
+
+// 待ち受けの開始はこれを待たない。待つと起動がその分延びるだけになる
+void connectFirestoreAhead();
