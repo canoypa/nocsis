@@ -3,7 +3,7 @@ import { describeRoute, resolver, validator } from "hono-openapi";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
-import { collection } from "../../clients/collections.js";
+import { firestore } from "../../clients/firebase.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
   type AuthorizedEnv,
@@ -12,7 +12,6 @@ import {
 } from "../../middlewares/authorize.js";
 import { groupSchema } from "../../resources/v1/groups.js";
 import { weatherDataSchema } from "../../resources/v1/weather_data.js";
-import * as schema from "../../schema/firestore.js";
 import {
   fetchWeather,
   getWeatherNameByCode,
@@ -53,7 +52,10 @@ weatherRoutes.get(
     const groupId = c.req.param("groupId");
 
     // binding が残ったまま、グループが消えていることがある
-    const groupSnapshot = await collection(schema.groups).doc(groupId).get();
+    const groupSnapshot = await firestore
+      .collection("groups")
+      .doc(groupId)
+      .get();
     if (!groupSnapshot.exists) {
       throw new HTTPException(404, { message: "グループが存在しません。" });
     }

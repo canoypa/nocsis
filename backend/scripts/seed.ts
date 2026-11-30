@@ -76,9 +76,7 @@ const auth = getAuth(app);
 const firestore = getFirestore(app);
 
 // src の Firestore クライアントは既定のアプリを使い回す。上で作ったアプリを使わせるため、作った後に読む。
-const { grant } = await import("../src/authz/binding.js");
-const { collection } = await import("../src/clients/collections.js");
-const schema = await import("../src/schema/firestore.js");
+const { COLLECTION: BINDINGS, grant } = await import("../src/authz/binding.js");
 const { subject, user } = await import("../src/authz/principal.js");
 const { group, serialize } = await import("../src/authz/resource.js");
 
@@ -127,7 +125,8 @@ const upsertUser = async ({
 const setMembership = async (uid: string, joined: boolean) => {
   if (!joined) {
     // 未参加の画面を確かめるので、ロールを問わずこのグループへの付与を全部外す
-    const bindings = await collection(schema.role_bindings)
+    const bindings = await firestore
+      .collection(BINDINGS)
       .where("subject", "==", subject(user(uid)))
       .where("resource", "==", serialize(group(GROUP_ID)))
       .get();
@@ -156,7 +155,8 @@ const findUidByEmail = async (email: string) => {
   }
 };
 
-await collection(schema.groups)
+await firestore
+  .collection("groups")
   .doc(GROUP_ID)
   .set({
     name: "テストグループ",

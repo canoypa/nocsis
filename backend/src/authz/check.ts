@@ -1,5 +1,5 @@
-import { collection } from "../clients/collections.js";
-import * as schema from "../schema/firestore.js";
+import { firestore } from "../clients/firebase.js";
+import { COLLECTION } from "./binding.js";
 import { type Principal, subject } from "./principal.js";
 import { ancestors, type ResourceRef, serialize } from "./resource.js";
 import {
@@ -34,7 +34,8 @@ export const can = async (
   // Firestore の `in` は 30 要素まで。チェーンは当面1〜2要素
   const chain = ancestors(resource).map(serialize);
 
-  const snapshot = await collection(schema.role_bindings)
+  const snapshot = await firestore
+    .collection(COLLECTION)
     .where("subject", "==", subject(principal))
     .where("resource", "in", chain)
     .get();
@@ -57,7 +58,7 @@ export const can = async (
   );
 
   return granting
-    ? { allowed: true, via: `${schema.role_bindings.path}/${granting.id}` }
+    ? { allowed: true, via: `${COLLECTION}/${granting.id}` }
     : { allowed: false, reason: "insufficient_permission" };
 };
 
@@ -72,7 +73,8 @@ export const permissionsByResource = async (
   principal: Principal,
   type: ResourceRef["type"],
 ): Promise<Map<string, Permission[]>> => {
-  const snapshot = await collection(schema.role_bindings)
+  const snapshot = await firestore
+    .collection(COLLECTION)
     .where("subject", "==", subject(principal))
     .select("role", "resource")
     .get();

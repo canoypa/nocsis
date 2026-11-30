@@ -17,8 +17,6 @@ const { revoke } = await import("../src/authz/binding.js");
 const { user } = await import("../src/authz/principal.js");
 const { group } = await import("../src/authz/resource.js");
 const { firestore } = await import("../src/clients/firebase.js");
-const { collection } = await import("../src/clients/collections.js");
-const schema = await import("../src/schema/firestore.js");
 
 const result = await revoke({
   principal: user(uid),
@@ -32,7 +30,7 @@ if (result === "deleted") {
   );
 } else {
   // 打ち間違えた ID でも「ありません」になり、外せたと取り違える
-  const groupExists = (await collection(schema.groups).doc(groupId).get())
+  const groupExists = (await firestore.collection("groups").doc(groupId).get())
     .exists;
   console.info(
     `${target} に ${subject} / ${role} / ${resource} はありません。${groupExists ? "" : "グループもありません。"}`,

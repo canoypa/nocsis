@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
-import { role_bindings } from "../schema/firestore.js";
-import { bindingId, grant, revoke } from "./binding.js";
+import { bindingId, COLLECTION, grant, revoke } from "./binding.js";
 import { user } from "./principal.js";
 import { group } from "./resource.js";
 
-const bindings = firestore.collection(role_bindings.path);
+const bindings = firestore.collection(COLLECTION);
 
 const clear = async () => {
   const snapshot = await bindings.get();

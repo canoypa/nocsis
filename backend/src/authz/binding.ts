@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 
 import { FieldValue } from "firebase-admin/firestore";
 
-import { collection } from "../clients/collections.js";
 import { firestore } from "../clients/firebase.js";
 import { isAlreadyExists } from "../clients/firestore_errors.js";
-import * as schema from "../schema/firestore.js";
 import { type Principal, subject } from "./principal.js";
 import { type ResourceRef, type ResourceType, serialize } from "./resource.js";
 import { ROLES, type RoleName } from "./roles.js";
+
+export const COLLECTION = "role_bindings";
 
 /**
  * binding は「誰に・どのロールを・どのリソースに」の3つ組。
@@ -90,9 +90,9 @@ export const bindingDoc = <R extends ResourceRef>(params: {
   }
 
   return {
-    ref: collection(schema.role_bindings).doc(
-      bindingId(subjectKey, role, resourceKey),
-    ),
+    ref: firestore
+      .collection(COLLECTION)
+      .doc(bindingId(subjectKey, role, resourceKey)),
     data: {
       subject: subjectKey,
       role,
@@ -117,7 +117,8 @@ export const revoke = async (params: {
 
   assertScope(role, resource);
 
-  const snapshot = await collection(schema.role_bindings)
+  const snapshot = await firestore
+    .collection(COLLECTION)
     .where("subject", "==", subject(principal))
     .where("role", "==", role)
     .where("resource", "==", serialize(resource))
