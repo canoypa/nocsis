@@ -33,7 +33,7 @@ void main() {
         ],
         child: MaterialApp(
           home: ScreenUtilInit(
-            builder: (_, _) => const Scaffold(body: Daydudy()),
+            builder: (_, _) => const Scaffold(body: Daydudy(below: SizedBox())),
           ),
         ),
       ),
@@ -133,6 +133,7 @@ void main() {
           names: names,
           style: const TextStyle(fontSize: 16),
           iconSize: 16,
+          below: const SizedBox(),
         ),
       ),
     );

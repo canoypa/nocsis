@@ -16,11 +16,7 @@ class HomeInfo extends StatelessWidget {
         Align(alignment: Alignment.topLeft, child: WeatherInfo()),
         Align(
           alignment: Alignment.bottomLeft,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [Daydudy(), Clock()],
-          ),
+          child: Daydudy(below: Clock()),
         ),
       ],
     );

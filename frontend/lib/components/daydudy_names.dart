@@ -10,11 +10,13 @@ class DaydudyNames extends StatefulWidget {
     required this.names,
     required this.style,
     required this.iconSize,
+    required this.below,
   });
 
   final List<String> names;
   final TextStyle style;
   final double iconSize;
+  final Widget below;
 
   static const still = Duration(seconds: 3);
   static const change = Duration(milliseconds: 700);
@@ -97,12 +99,11 @@ class _DaydudyNamesState extends State<DaydudyNames>
     );
   }
 
-  // 1人の日にも点の行の高さをとっておかないと、2人以上の日と名前の位置が変わってしまう。
   Widget _layout({required Widget name, required double dot, Widget? dots}) {
     const spacing = 8.0;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: dot,
       children: [
         Row(
           spacing: spacing,
@@ -116,9 +117,20 @@ class _DaydudyNamesState extends State<DaydudyNames>
             name,
           ],
         ),
-        Padding(
-          padding: EdgeInsetsDirectional.only(start: widget.iconSize + spacing),
-          child: SizedBox(height: dot, width: double.infinity, child: dots),
+        // 名前と時計のあいだに点の行を足すと、2人以上の日だけ名前が上がるか、1人の日にも空きを足すことになる。
+        // 時計の枠は数字の上が空いているので、点はそこに重ねて置いている。
+        Stack(
+          children: [
+            widget.below,
+            if (dots != null)
+              PositionedDirectional(
+                top: dot,
+                start: widget.iconSize + spacing,
+                end: 0,
+                height: dot,
+                child: dots,
+              ),
+          ],
         ),
       ],
     );

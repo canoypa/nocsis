@@ -8,7 +8,9 @@ import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])
 class Daydudy extends ConsumerWidget {
-  const Daydudy({super.key});
+  const Daydudy({super.key, required this.below});
+
+  final Widget below;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,13 +20,14 @@ class Daydudy extends ConsumerWidget {
         .maybeWhen(data: (data) => data, orElse: () => null);
 
     if (daydudy == null || daydudy.members.isEmpty) {
-      return const SizedBox();
+      return below;
     }
 
     return DaydudyNames(
       names: daydudy.members.map((member) => member.name).toList(),
       style: Theme.of(context).textTheme.titleMedium!,
       iconSize: 48.sp,
+      below: below,
     );
   }
 }
