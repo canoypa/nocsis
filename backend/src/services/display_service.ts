@@ -1,29 +1,28 @@
+import assert from "node:assert";
 import { randomInt } from "node:crypto";
 
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
-
 import {
-  COLLECTION as BINDINGS,
-  bindingDoc,
-  revoke,
-} from "../authz/binding.js";
+  type DocumentReference,
+  type DocumentSnapshot,
+  FieldValue,
+  Timestamp,
+} from "firebase-admin/firestore";
+
+import { bindingDoc, revoke } from "../authz/binding.js";
 import { subject, user } from "../authz/principal.js";
 import { group } from "../authz/resource.js";
+import { collection } from "../clients/collections.js";
 import { auth, firestore } from "../clients/firebase.js";
 import { isAlreadyExists } from "../clients/firestore_errors.js";
-
-/** 期限切れの行は Firestore の TTL（expires_at）が消す */
-export const PAIRINGS = "display_pairings";
-/** コードを外した回数。呼び出した人ごと。期限切れの行は TTL（expires_at）が消す */
-export const FAILURES = "display_pairing_failures";
+import * as schema from "../schema/firestore.js";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 /** 10分に10回まで。100万通りを当てるには、1日で0.15%ほどしか試せない */
 const FAILURE_LIMIT = 10;
 const FAILURE_WINDOW_MS = 10 * 60 * 1000;
 
-const displays = (groupId: string) =>
-  firestore.collection("groups").doc(groupId).collection("displays");
+const displays = (groupId: string) => collection(schema.displays, { groupId });
+const pairings = () => collection(schema.display_pairings);
 
 export type Display = {
   id: string;
@@ -32,14 +31,19 @@ export type Display = {
   removed_at: string | null;
 };
 
-const toDisplay = (doc: FirebaseFirestore.DocumentSnapshot): Display => ({
-  id: doc.id,
-  name: doc.get("name"),
-  created_at: (doc.get("created_at") as Timestamp).toDate().toISOString(),
-  removed_at:
-    (doc.get("removed_at") as Timestamp | undefined)?.toDate().toISOString() ??
-    null,
-});
+const toDisplay = (
+  doc: DocumentSnapshot<schema.Doc<typeof schema.displays>>,
+): Display => {
+  const data = doc.data();
+  // 書いた直後か、あると確かめたドキュメントだけを渡す
+  assert(data, `ディスプレイ ${doc.id} がありません`);
+  return {
+    id: doc.id,
+    name: data.name,
+    created_at: data.created_at.toDate().toISOString(),
+    removed_at: data.removed_at?.toDate().toISOString() ?? null,
+  };
+};
 
 /**
  * 端末用のコードを発行する。1台につき使えるコードは1つだけにし、前のコードは消す。
@@ -55,17 +59,16 @@ export const issuePairing = async (
   // 6桁は100万通りなので、使用中のコードとはまず重ならない。重なったら引き直す
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
-    const ref = firestore.collection(PAIRINGS).doc(code);
+    const ref = pairings().doc(code);
 
     try {
       await firestore.runTransaction(async (tx) => {
         // 前のコードを消すのも同じトランザクションで。外でやると、同時に呼ばれたときに2つ残る
-        const previous = await tx.get(
-          firestore.collection(PAIRINGS).where("uid", "==", uid),
-        );
+        const previous = await tx.get(pairings().where("uid", "==", uid));
         const existing = await tx.get(ref);
 
-        if (existing.exists && isLive(existing)) {
+        const data = existing.data();
+        if (data !== undefined && isLive(data)) {
           throw new CodeInUse();
         }
 
@@ -94,21 +97,21 @@ export const cancelPairing = async (
 ): Promise<"cancelled" | "registered"> => {
   const registered = await firestore.runTransaction(async (tx) => {
     const bindings = await tx.get(
-      firestore.collection(BINDINGS).where("subject", "==", subject(user(uid))),
+      collection(schema.role_bindings).where(
+        "subject",
+        "==",
+        subject(user(uid)),
+      ),
     );
     // グループが消えても付与が残っていることがある。それは登録とみなさない
     const groups = bindings.docs.map((doc) =>
-      firestore.doc(
-        `groups/${String(doc.get("resource")).replace(/^group:/, "")}`,
-      ),
+      collection(schema.groups).doc(doc.data().resource.replace(/^group:/, "")),
     );
     const existing = groups.length > 0 ? await tx.getAll(...groups) : [];
     if (existing.some((snapshot) => snapshot.exists)) return true;
 
-    const pairings = await tx.get(
-      firestore.collection(PAIRINGS).where("uid", "==", uid),
-    );
-    for (const doc of pairings.docs) tx.delete(doc.ref);
+    const issued = await tx.get(pairings().where("uid", "==", uid));
+    for (const doc of issued.docs) tx.delete(doc.ref);
     for (const doc of bindings.docs) tx.delete(doc.ref);
 
     return false;
@@ -125,8 +128,8 @@ export const cancelPairing = async (
   return "cancelled";
 };
 
-const isLive = (doc: FirebaseFirestore.DocumentSnapshot) =>
-  (doc.get("expires_at") as Timestamp).toMillis() > Date.now();
+const isLive = (data: { expires_at: Timestamp }) =>
+  data.expires_at.toMillis() > Date.now();
 
 class CodeInUse extends Error {}
 
@@ -145,19 +148,19 @@ export const registerDisplay = async (params: {
   name?: string;
 }): Promise<RegisterResult> => {
   const { callerUid, groupId, code, name } = params;
-  const failureRef = firestore.collection(FAILURES).doc(callerUid);
+  const failureRef = collection(schema.display_pairing_failures).doc(callerUid);
 
   if (await tooManyFailures(failureRef)) {
     return { ok: false, reason: "too_many_attempts" };
   }
 
-  const pairingRef = firestore.collection(PAIRINGS).doc(code);
+  const pairingRef = pairings().doc(code);
 
   const uid = await firestore.runTransaction(async (tx) => {
-    const pairing = await tx.get(pairingRef);
-    if (!pairing.exists || !isLive(pairing)) return undefined;
+    const pairing = (await tx.get(pairingRef)).data();
+    if (pairing === undefined || !isLive(pairing)) return undefined;
 
-    const uid: string = pairing.get("uid");
+    const { uid } = pairing;
     const binding = bindingDoc({
       principal: user(uid),
       role: "roles/group.display",
@@ -175,10 +178,7 @@ export const registerDisplay = async (params: {
     tx.delete(pairingRef);
     tx.set(displays(groupId).doc(uid), {
       name:
-        name ||
-        defaultDisplayName(
-          others?.map((doc) => doc.get("name") as string) ?? [],
-        ),
+        name || defaultDisplayName(others?.map((doc) => doc.data().name) ?? []),
       created_at: Timestamp.now(),
     });
     if (!existingBinding.exists) tx.create(binding.ref, binding.data);
@@ -214,21 +214,22 @@ export const defaultDisplayName = (names: string[]): string => {
   return `ディスプレイ ${n}`;
 };
 
-const tooManyFailures = async (ref: FirebaseFirestore.DocumentReference) => {
-  const snapshot = await ref.get();
+type Failure = schema.Doc<typeof schema.display_pairing_failures>;
+type FailureRef = DocumentReference<Failure, Failure>;
+
+const tooManyFailures = async (ref: FailureRef) => {
+  const failure = (await ref.get()).data();
 
   return (
-    snapshot.exists &&
-    isLive(snapshot) &&
-    (snapshot.get("count") as number) >= FAILURE_LIMIT
+    failure !== undefined && isLive(failure) && failure.count >= FAILURE_LIMIT
   );
 };
 
-const recordFailure = (ref: FirebaseFirestore.DocumentReference) =>
+const recordFailure = (ref: FailureRef) =>
   firestore.runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref);
+    const failure = (await tx.get(ref)).data();
 
-    if (snapshot.exists && isLive(snapshot)) {
+    if (failure !== undefined && isLive(failure)) {
       tx.update(ref, { count: FieldValue.increment(1) });
     } else {
       tx.set(ref, {
@@ -287,14 +288,10 @@ export const removeDisplay = async (params: {
   await ref.delete();
 
   // 外した端末のコードが残っていると、消したアカウントがまた登録されてしまう
-  const pairings = await firestore
-    .collection(PAIRINGS)
-    .where("uid", "==", displayId)
-    .get();
-  await Promise.all(pairings.docs.map((doc) => doc.ref.delete()));
+  const issued = await pairings().where("uid", "==", displayId).get();
+  await Promise.all(issued.docs.map((doc) => doc.ref.delete()));
 
-  const remaining = await firestore
-    .collection(BINDINGS)
+  const remaining = await collection(schema.role_bindings)
     .where("subject", "==", subject(user(displayId)))
     .limit(1)
     .get();

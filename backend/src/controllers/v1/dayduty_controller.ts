@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
+import { collection } from "../../clients/collections.js";
 import { AppConfig } from "../../config/app_config.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
@@ -16,6 +16,7 @@ import {
   daydutyQuerySchema,
   daydutyResponseSchema,
 } from "../../resources/v1/dayduty.js";
+import * as schema from "../../schema/firestore.js";
 import { getDaydutyOfDay } from "../../services/dayduty_service.js";
 
 export const daydutRoutes = new Hono<AuthorizedEnv>();
@@ -66,10 +67,7 @@ daydutRoutes.get(
     const { date } = c.req.valid("query");
 
     // binding が残ったまま、グループが消えていることがある
-    const groupSnapshot = await firestore
-      .collection("groups")
-      .doc(groupId)
-      .get();
+    const groupSnapshot = await collection(schema.groups).doc(groupId).get();
     if (!groupSnapshot.exists) {
       throw new HTTPException(404, { message: "グループが存在しません。" });
     }

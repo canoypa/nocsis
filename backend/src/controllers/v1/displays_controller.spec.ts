@@ -13,7 +13,10 @@ import { user } from "../../authz/principal.js";
 import { group } from "../../authz/resource.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
-import { FAILURES, PAIRINGS } from "../../services/display_service.js";
+import {
+  display_pairing_failures,
+  display_pairings,
+} from "../../schema/firestore.js";
 
 const GROUP_ID = "test_group_displays";
 
@@ -39,8 +42,8 @@ const clearCollection = async (path: string) => {
 
 afterEach(async () => {
   await clearBindings();
-  await clearCollection(PAIRINGS);
-  await clearCollection(FAILURES);
+  await clearCollection(display_pairings.path);
+  await clearCollection(display_pairing_failures.path);
   await clearCollection(`groups/${GROUP_ID}/displays`);
 });
 
@@ -204,7 +207,7 @@ describe("教室ディスプレイ", () => {
     it("期限の切れたコードは 404 になること", async () => {
       const { code } = await issue();
       await firestore
-        .collection(PAIRINGS)
+        .collection(display_pairings.path)
         .doc(code)
         .update({ expires_at: Timestamp.fromMillis(Date.now() - 1000) });
 
@@ -221,7 +224,8 @@ describe("教室ディスプレイ", () => {
 
       expect((await register(code)).status).toBe(403);
       expect(
-        (await firestore.collection(PAIRINGS).doc(code).get()).exists,
+        (await firestore.collection(display_pairings.path).doc(code).get())
+          .exists,
       ).toBe(true);
     });
 

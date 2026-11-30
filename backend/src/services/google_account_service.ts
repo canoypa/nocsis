@@ -3,8 +3,10 @@ import assert from "node:assert";
 import { FieldValue } from "firebase-admin/firestore";
 import { OAuth2Client } from "google-auth-library";
 
-import { auth, firestore } from "../clients/firebase.js";
+import { collection } from "../clients/collections.js";
+import { auth } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
+import * as schema from "../schema/firestore.js";
 
 const GOOGLE_PROVIDER_ID = "google.com";
 
@@ -52,9 +54,6 @@ export type ReplaceGoogleAccountResult =
   | { ok: true }
   | { ok: false; reason: "linked_to_another_user" | "in_progress" };
 
-/** 差し替えの途中で止まったときに、元の Google アカウントを付け直せるよう控えておく */
-const SWAP_COLLECTION = "googleAccountSwaps";
-
 const isAuthError = (err: unknown, ...codes: string[]) =>
   err instanceof Error && "code" in err && codes.includes(String(err.code));
 
@@ -100,7 +99,7 @@ export const replaceGoogleAccount = async (
     email: linked.email,
   };
 
-  const swapRef = firestore.collection(SWAP_COLLECTION).doc(uid);
+  const swapRef = collection(schema.google_account_swaps).doc(uid);
   if (previous) {
     // 同じユーザーの差し替えが重なると、互いの外す・付けるが入り混じる。
     // 元に戻せなかった記録が残っているときも、付け直すまで進めない
@@ -175,7 +174,7 @@ const restoreGoogleAccount = async (
   console.log(
     JSON.stringify({
       severity: "ERROR",
-      message: `Google アカウントを元に戻せなかった。${SWAP_COLLECTION} の記録から付け直す`,
+      message: `Google アカウントを元に戻せなかった。${schema.google_account_swaps.path} の記録から付け直す`,
       uid,
       linkError: String(linkError),
       restoreError: String(lastError),

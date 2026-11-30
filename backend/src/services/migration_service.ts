@@ -10,6 +10,8 @@ import {
   type UpdateData,
 } from "firebase-admin/firestore";
 
+import { converter } from "../clients/collections.js";
+import * as schema from "../schema/firestore.js";
 import { migrationName } from "./migration_files.js";
 
 export type MigrationContext = {
@@ -22,7 +24,6 @@ export type MigrationCounts = Record<string, number>;
 
 export type Migration = (ctx: MigrationContext) => Promise<MigrationCounts>;
 
-const MIGRATIONS_COLLECTION = "_migrations";
 const PAGE_SIZE = 300;
 
 /**
@@ -119,7 +120,9 @@ export const runMigrations = async (
   { apply }: { apply: boolean },
 ): Promise<boolean> => {
   const migrations = await listMigrations(dir);
-  const records = firestore.collection(MIGRATIONS_COLLECTION);
+  const records = firestore
+    .collection(schema.migrations.path)
+    .withConverter(converter(schema.migrations));
   const done = new Set(
     (await records.select().get()).docs.map((doc) => doc.id),
   );

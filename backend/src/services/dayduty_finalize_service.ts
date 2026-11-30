@@ -2,8 +2,10 @@ import type { Transaction } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 
+import { collection } from "../clients/collections.js";
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
+import * as schema from "../schema/firestore.js";
 import {
   computeDayduty,
   type DaydutyOp,
@@ -19,33 +21,33 @@ import {
 
 type Turns = Record<string, number>;
 
-const groupRef = (groupId: string) =>
-  firestore.collection("groups").doc(groupId);
-
 const daysAfter = (date: string, days: number) =>
   isoDate(DateTime.fromISO(date, { zone: "utc" }).plus({ days }));
 
 const readInputs = async (tx: Transaction, groupId: string) => {
-  const group = groupRef(groupId);
   const [groupSnapshot, order, last, members, records, rules] =
     await Promise.all([
-      tx.get(group),
+      tx.get(collection(schema.groups).doc(groupId)),
       loadOrder(groupId, transactionReader(tx)),
-      tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
-      tx.get(group.collection("dayduty_members")),
-      tx.get(group.collection("dayduty_records")),
-      tx.get(group.collection("dayduty_rules")),
+      tx.get(
+        collection(schema.dayduty_days, { groupId })
+          .orderBy("date", "desc")
+          .limit(1),
+      ),
+      tx.get(collection(schema.dayduty_members, { groupId })),
+      tx.get(collection(schema.dayduty_records, { groupId })),
+      tx.get(collection(schema.dayduty_rules, { groupId })),
     ]);
 
   return {
     group: groupSnapshot.data(),
     students: order.map((m) => m.id),
-    lastFinalized: last.docs[0]?.get("date") as string | undefined,
+    lastFinalized: last.docs[0]?.data().date,
     turns: Object.fromEntries<number>(
-      members.docs.map((doc) => [doc.id, doc.get("turns") as number]),
+      members.docs.map((doc) => [doc.id, doc.data().turns]),
     ),
-    ops: records.docs.flatMap((doc) => (doc.get("ops") ?? []) as DaydutyOp[]),
-    rules: rules.docs.map((doc) => doc.data() as DaydutyRule),
+    ops: records.docs.flatMap((doc): DaydutyOp[] => doc.data().ops ?? []),
+    rules: rules.docs.map((doc): DaydutyRule => doc.data()),
   };
 };
 
@@ -60,12 +62,11 @@ export const finalizeDayduty = async (
   until: string,
 ): Promise<number> => {
   // 再試行や手での再実行では、書く日がないグループが多い。そのときは最後の日を1件読むだけで終え、名簿などを読まない
-  const last = await groupRef(groupId)
-    .collection("dayduty_days")
+  const last = await collection(schema.dayduty_days, { groupId })
     .orderBy("date", "desc")
     .limit(1)
     .get();
-  const lastDate = last.docs[0]?.get("date") as string | undefined;
+  const lastDate = last.docs[0]?.data().date;
   if (lastDate !== undefined && lastDate >= until) return 0;
 
   return firestore.runTransaction(async (tx) => {
@@ -73,9 +74,8 @@ export const finalizeDayduty = async (
       await readInputs(tx, groupId);
     if (lastFinalized !== undefined && lastFinalized >= until) return 0;
 
-    const ref = groupRef(groupId);
     const writeDay = (date: string, members: string[], changed: Turns) => {
-      tx.create(ref.collection("dayduty_days").doc(date), {
+      tx.create(collection(schema.dayduty_days, { groupId }).doc(date), {
         date,
         members,
         turns: changed,
@@ -84,7 +84,9 @@ export const finalizeDayduty = async (
     };
     const writeTurns = (changed: Turns) => {
       for (const [id, value] of Object.entries(changed)) {
-        tx.set(ref.collection("dayduty_members").doc(id), { turns: value });
+        tx.set(collection(schema.dayduty_members, { groupId }).doc(id), {
+          turns: value,
+        });
       }
     };
 
@@ -131,7 +133,7 @@ export const finalizeDayduty = async (
  */
 export const finalizeAllDayduty = async (now: DateTime): Promise<string[]> => {
   const yesterday = isoDate(now.setZone(AppConfig.TIMEZONE).minus({ days: 1 }));
-  const groups = await firestore.collection("groups").select().get();
+  const groups = await collection(schema.groups).select().get();
 
   const failed: string[] = [];
   for (const group of groups.docs) {

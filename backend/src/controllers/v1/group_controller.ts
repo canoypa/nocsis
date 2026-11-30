@@ -3,7 +3,7 @@ import { describeRoute, resolver, validator } from "hono-openapi";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
+import { collection } from "../../clients/collections.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
   type AuthorizedEnv,
@@ -11,6 +11,7 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import { groupName, groupSchema } from "../../resources/v1/groups.js";
+import * as schema from "../../schema/firestore.js";
 
 export const groupRoutes = new Hono<AuthorizedEnv>();
 
@@ -69,10 +70,7 @@ groupRoutes
       const groupId = c.req.param("id");
 
       // binding が残ったまま、グループが消えていることがある
-      const groupSnapshot = await firestore
-        .collection("groups")
-        .doc(groupId)
-        .get();
+      const groupSnapshot = await collection(schema.groups).doc(groupId).get();
       if (!groupSnapshot.exists) {
         throw new HTTPException(404, { message: "グループが存在しません。" });
       }
@@ -123,7 +121,7 @@ groupRoutes
       const groupId = c.req.param("id");
       const data = c.req.valid("json");
 
-      const groupRef = firestore.collection("groups").doc(groupId);
+      const groupRef = collection(schema.groups).doc(groupId);
 
       // binding が残ったまま、グループが消えていることがある
       const groupSnapshot = await groupRef.get();

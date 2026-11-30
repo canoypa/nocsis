@@ -7,7 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
+import { collection } from "../../clients/collections.js";
 import { AppConfig } from "../../config/app_config.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
@@ -16,6 +16,7 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import { eventSchema } from "../../resources/v1/events.js";
+import * as schema from "../../schema/firestore.js";
 import { fetchGoogleCalendarEvents } from "../../services/google_calendar_service.js";
 
 const toEventTime = (time: CalendarV3.Schema$EventDateTime | undefined) =>
@@ -108,10 +109,7 @@ eventsRoutes.get(
     }
 
     // binding が残ったまま、グループが消えていることがある
-    const groupSnapshot = await firestore
-      .collection("groups")
-      .doc(groupId)
-      .get();
+    const groupSnapshot = await collection(schema.groups).doc(groupId).get();
     if (!groupSnapshot.exists) {
       throw new HTTPException(404, { message: "グループが存在しません。" });
     }

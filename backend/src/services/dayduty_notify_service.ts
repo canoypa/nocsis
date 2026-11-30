@@ -1,10 +1,11 @@
 import { WebClient } from "@slack/web-api";
 import { FieldValue } from "firebase-admin/firestore";
-import type { DocumentReference } from "firebase-admin/firestore";
 import type { DateTime } from "luxon";
 
+import { collection } from "../clients/collections.js";
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
+import * as schema from "../schema/firestore.js";
 import { isoDate } from "./dayduty_calc.js";
 import {
   DaydutyNotConfiguredError,
@@ -34,24 +35,18 @@ const slackToken = async (groupId: string) => {
  * 要るのは今日の分だけなので、グループに1件だけ置き、日付が変われば書き換える
  */
 const notificationRef = (groupId: string) =>
-  firestore
-    .collection("groups")
-    .doc(groupId)
-    .collection("notifications")
-    .doc("dayduty");
+  collection(schema.notifications, { groupId }).doc("dayduty");
 
 /**
  * 今日まだ送っていない相手 (名簿の ID) を、送ったことにして返す。同時に動いても同じ相手に二重に送らないよう、送る前に書く
  */
 const claimRecipients = (
-  ref: DocumentReference,
+  ref: ReturnType<typeof notificationRef>,
   date: string,
   recipients: readonly string[],
 ): Promise<string[]> =>
   firestore.runTransaction(async (tx) => {
-    const notified = (await tx.get(ref)).data() as
-      | { date: string; sent: string[] }
-      | undefined;
+    const notified = (await tx.get(ref)).data();
     const sent = notified?.date === date ? notified.sent : [];
     const pending = recipients.filter((r) => !sent.includes(r));
     if (pending.length > 0) {
@@ -138,13 +133,13 @@ export const notifyAllDayduty = async (
   const today = now.setZone(AppConfig.TIMEZONE);
   if (!today.isValid)
     throw new Error(`無効な日時です: ${today.invalidExplanation}`);
-  const groups = await firestore.collection("groups").get();
+  const groups = await collection(schema.groups).get();
 
   // 日直の開始日がないグループは、日直を使っていない
   const targets = groups.docs.filter(
     (group) =>
-      group.get("dayduty_notification_enabled") !== false &&
-      Boolean(group.get("dayduty_start_date")),
+      group.data().dayduty_notification_enabled !== false &&
+      Boolean(group.data().dayduty_start_date),
   );
   const results = await Promise.all(
     targets.map(async (group) => {

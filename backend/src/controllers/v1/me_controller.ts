@@ -5,6 +5,7 @@ import type { z } from "zod";
 
 import { permissionsByResource } from "../../authz/check.js";
 import { user } from "../../authz/principal.js";
+import { collection } from "../../clients/collections.js";
 import { firestore } from "../../clients/firebase.js";
 import {
   type AuthenticatedEnv,
@@ -13,6 +14,7 @@ import {
 } from "../../middlewares/authenticate.js";
 import { skipAuthorization } from "../../middlewares/authorize.js";
 import { googleAccountPutJsonSchema, meSchema } from "../../resources/v1/me.js";
+import * as schema from "../../schema/firestore.js";
 import {
   replaceGoogleAccount,
   verifyGoogleAccessToken,
@@ -62,7 +64,7 @@ meRoutes.get(
     const snapshots = await firestore.getAll(
       ...[...granted.keys()]
         .toSorted()
-        .map((id) => firestore.collection("groups").doc(id)),
+        .map((id) => collection(schema.groups).doc(id)),
       { fieldMask: ["name"] },
     );
 
