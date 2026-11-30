@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
-import { DaydutyNotConfiguredError, getDayduty } from "./dayduty_service.js";
+import {
+  DaydutyNotConfiguredError,
+  getDayduty,
+  GroupNotFoundError,
+} from "./dayduty_service.js";
 
 const GROUP_ID = "test_group_1";
 const group = firestore.collection("groups").doc(GROUP_ID);
@@ -78,6 +82,14 @@ describe("getDayduty", () => {
       await expect(
         getDayduty(GROUP_ID, "2025-01-01", "2025-01-01"),
       ).rejects.toThrow(DaydutyNotConfiguredError);
+    });
+
+    it("グループがなければ、ないことを知らせること", async () => {
+      await group.delete();
+
+      await expect(
+        getDayduty(GROUP_ID, "2025-01-01", "2025-01-01"),
+      ).rejects.toThrow(GroupNotFoundError);
     });
 
     it("生徒がいなければ、日直なしで返されること", async () => {
