@@ -13,4 +13,10 @@ describe("collection", () => {
       "groups/g1/displays",
     );
   });
+
+  it("親のドキュメントの ID がなければ、参照を作らない", () => {
+    const def: schema.CollectionDef = schema.displays;
+
+    expect(() => collection(def, {})).toThrow(/groupId/);
+  });
 });

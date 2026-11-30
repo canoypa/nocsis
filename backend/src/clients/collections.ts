@@ -1,3 +1,5 @@
+import assert from "node:assert";
+
 import type {
   CollectionReference,
   DocumentData,
@@ -14,9 +16,12 @@ type Params<Path extends string> =
     ? Name | Params<Rest>
     : never;
 
-type ParamsArg<Path extends string> = [Params<Path>] extends [never]
-  ? []
-  : [params: Record<Params<Path>, string>];
+// パスが string まで広がった定義では、要る ID が型から分からないので、params を求める
+type ParamsArg<Path extends string> = string extends Path
+  ? [params: Record<string, string>]
+  : [Params<Path>] extends [never]
+    ? []
+    : [params: Record<Params<Path>, string>];
 
 /**
  * 定義の型で読み書きする converter。collection() を使えないとき (別の Firestore に繋ぐとき) に使う
@@ -46,7 +51,10 @@ export const collection = <
   const [first, ...rest] = def.path.split("/");
   let ref: CollectionReference = firestore.collection(first);
   for (let i = 0; i < rest.length; i += 2) {
-    ref = ref.doc(ids[rest[i].slice(1, -1)]).collection(rest[i + 1]);
+    const name = rest[i].slice(1, -1);
+    const id = ids[name];
+    assert(id, `${def.path} の ${name} がありません`);
+    ref = ref.doc(id).collection(rest[i + 1]);
   }
 
   return ref.withConverter(converter(def));

@@ -1,7 +1,7 @@
 // Firestore に置くデータの定義。コレクションと項目の一覧はこのファイルで見る。
 //
 // clients/collections.ts の collection() で、この定義から型の付いた参照を作る。
-// その参照では、定義にない項目は型エラーで書けない。
+// その参照に項目を直接書くと、定義にない項目は型エラーになる。
 //
 // TODO: 名簿 (classmates) はまだ定義していない。https://github.com/canoypa/nocsis/issues/1746
 import { type DocumentData, Timestamp } from "firebase-admin/firestore";
@@ -60,8 +60,9 @@ export const groups = define({
         lon: z.number().meta({ description: "経度" }),
       })
       .meta({ description: "天気を取る地点" }),
-    dayduty_start_date: isoDate.optional().meta({
-      description: "日直を数え始める日。ないグループは日直を使わない",
+    dayduty_start_date: z.string().optional().meta({
+      description:
+        "日直を数え始める日。ISO 8601 の日付か日時 (日時なら日本時間のその日)。ないグループは日直を使わない",
     }),
     dayduty_notification_enabled: z
       .boolean()

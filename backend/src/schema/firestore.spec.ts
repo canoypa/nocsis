@@ -19,6 +19,9 @@ const fieldsOf = (type: z.ZodType, prefix = ""): [string, z.ZodType][] => {
   if (type instanceof z.ZodArray) {
     return fieldsOf(type.element as z.ZodType, `${prefix}[].`);
   }
+  if (type instanceof z.ZodRecord) {
+    return fieldsOf(type.valueType as z.ZodType, `${prefix}{}.`);
+  }
   if (type instanceof z.ZodUnion) {
     return (type.options as z.ZodType[]).flatMap((option) =>
       fieldsOf(option, prefix),
