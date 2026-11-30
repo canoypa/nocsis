@@ -34,10 +34,11 @@ class _DaydudyRotationState extends State<DaydudyRotation>
   void didUpdateWidget(DaydudyRotation oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.names, widget.names)) {
+      // value を変えると止まるので、0 に戻してから回し直す。
       _controller
         ..duration = _cycle
+        ..value = 0
         ..repeat();
-      _controller.value = 0;
     }
   }
 
@@ -51,13 +52,16 @@ class _DaydudyRotationState extends State<DaydudyRotation>
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final style = widget.style;
+    final textScaler = MediaQuery.textScalerOf(context);
     // 印の点の大きさ。今の人の丸は名前1文字ぶん (点6つ分) の長さ。
-    final dot = style.fontSize! / 6;
-    final lineHeight = (TextPainter(
+    final dot = textScaler.scale(style.fontSize!) / 6;
+    final painter = TextPainter(
       text: TextSpan(text: '山', style: style),
       textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout()).height;
+      textScaler: textScaler,
+    )..layout();
+    final lineHeight = painter.height;
+    painter.dispose();
 
     return AnimatedBuilder(
       animation: _controller,

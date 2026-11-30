@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/daydudy.dart';
+import 'package:nocsis/components/daydudy_rotation.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -123,5 +124,25 @@ void main() {
     await pumpDaydudy(tester, const Dayduty(name: '', members: []));
 
     expect(find.byType(Text), findsNothing);
+  });
+
+  testWidgets('日直が替わった日も、新しい日直を1人ずつ替えて出す', (tester) async {
+    Widget rotation(List<String> names) => MaterialApp(
+      home: Scaffold(
+        body: DaydudyRotation(
+          names: names,
+          style: const TextStyle(fontSize: 16),
+        ),
+      ),
+    );
+    await tester.pumpWidget(rotation(['テスト 太郎', 'テスト 花子']));
+    await tester.pump(const Duration(seconds: 1));
+
+    // 0時に次の日の日直を読み直したとき
+    await tester.pumpWidget(rotation(['テスト 次郎', 'テスト 三郎']));
+    expect(find.text('テスト 次郎'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 3700));
+    expect(find.text('テスト 三郎'), findsOneWidget);
   });
 }
