@@ -61,6 +61,8 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       _rows = rows;
       _column = layout.column;
       _hasHeader = layout.hasHeader;
+      // 送り直す前の失敗より、今の名簿の問題を見せる
+      _error = null;
     });
   }
 

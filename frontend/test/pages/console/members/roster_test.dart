@@ -23,6 +23,19 @@ void main() {
         ['1', '生徒, "一郎"'],
       ]);
     });
+
+    test('" で囲んだ欄の中の改行は、行の区切りにしない', () {
+      expect(parseRoster('1,生徒 一郎,"備考\n続き"\n2,生徒 二郎,'), [
+        ['1', '生徒 一郎', '備考\n続き'],
+        ['2', '生徒 二郎', ''],
+      ]);
+    });
+
+    test('区切りの後の空白に続く " も、囲みとして扱う', () {
+      expect(parseRoster('1, "生徒, 一郎"'), [
+        ['1', '生徒, 一郎'],
+      ]);
+    });
   });
 
   group('guessRosterLayout', () {
@@ -37,6 +50,12 @@ void main() {
 
       expect(guessRosterLayout(rows), (column: 1, hasHeader: false));
     });
+
+    test('全角の数字の列も番号とみなす', () {
+      final rows = parseRoster('１\t生徒 一郎\n２\t生徒 二郎');
+
+      expect(guessRosterLayout(rows), (column: 1, hasHeader: false));
+    });
   });
 
   test('rosterNames は見出しと空の欄を除いて、上から順に返す', () {
@@ -48,5 +67,11 @@ void main() {
   test('firstInvalidName は 51文字の名前を返す', () {
     expect(firstInvalidName(['生徒 一郎', 'あ' * 51]), 'あ' * 51);
     expect(firstInvalidName(['👨‍👩‍👧' * 50]), isNull);
+  });
+
+  test('firstInvalidName は、結合文字を重ねた長すぎる名前を返す', () {
+    final name = 'a${'\u0301' * 500}';
+
+    expect(firstInvalidName([name]), name);
   });
 }

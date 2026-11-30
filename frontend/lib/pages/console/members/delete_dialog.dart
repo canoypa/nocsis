@@ -19,7 +19,13 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
   bool _submitting = false;
   String? _error;
 
-  Future<void> _submit(Set<String> ids) async {
+  /// 開いたときに選んでいた人。消し終えて閉じるまでの間に、選択が空になっても書き換えない
+  late final List<Member> _targets = selectedMembers(
+    ref.read(membersProvider(widget.groupId)).value ?? const [],
+    ref.read(memberDeleteSelectionProvider(widget.groupId)) ?? const {},
+  );
+
+  Future<void> _submit() async {
     setState(() {
       _submitting = true;
       _error = null;
@@ -30,7 +36,7 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersDeletePost(
         groupId: widget.groupId,
-        body: MembersDeleteJson(ids: ids.toList()),
+        body: MembersDeleteJson(ids: [for (final m in _targets) m.id]),
       );
       succeeded = response.isSuccessful;
     } catch (_) {
@@ -64,13 +70,7 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final selection =
-        ref.watch(memberDeleteSelectionProvider(widget.groupId)) ?? const {};
-    final names = [
-      for (final member
-          in ref.watch(membersProvider(widget.groupId)).value ?? <Member>[])
-        if (selection.contains(member.id)) member.name,
-    ];
+    final names = [for (final member in _targets) member.name];
     final colorScheme = Theme.of(context).colorScheme;
 
     return AlertDialog(
@@ -94,9 +94,7 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
           child: const Text('キャンセル'),
         ),
         TextButton(
-          onPressed: _submitting || names.isEmpty
-              ? null
-              : () => _submit(selection),
+          onPressed: _submitting || names.isEmpty ? null : _submit,
           child: const Text('削除'),
         ),
       ],

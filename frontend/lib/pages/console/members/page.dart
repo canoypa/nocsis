@@ -41,10 +41,16 @@ class ConsoleMemberPage extends ConsumerWidget {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: selection == null
-                        ? _Actions(groupId: groupId)
+                        ? _Actions(
+                            groupId: groupId,
+                            canDelete: members.value?.isNotEmpty ?? false,
+                          )
                         : _DeleteActions(
                             groupId: groupId,
-                            selection: selection,
+                            count: selectedMembers(
+                              members.value ?? const [],
+                              selection,
+                            ).length,
                           ),
                   ),
                 ),
@@ -71,7 +77,10 @@ class ConsoleMemberPage extends ConsumerWidget {
 class _Actions extends ConsumerWidget {
   final String groupId;
 
-  const _Actions({required this.groupId});
+  /// 生徒がいないときや読み込めていないときは、選ぶ相手がいないので削除のモードに入れない
+  final bool canDelete;
+
+  const _Actions({required this.groupId, required this.canDelete});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,8 +118,11 @@ class _Actions extends ConsumerWidget {
             foregroundColor: colorScheme.error,
             side: BorderSide(color: colorScheme.error),
           ),
-          onPressed: () =>
-              ref.read(memberDeleteSelectionProvider(groupId).notifier).start(),
+          onPressed: canDelete
+              ? () => ref
+                    .read(memberDeleteSelectionProvider(groupId).notifier)
+                    .start()
+              : null,
           icon: icon(Symbols.delete),
           label: const Text('削除'),
         ),
@@ -121,9 +133,11 @@ class _Actions extends ConsumerWidget {
 
 class _DeleteActions extends ConsumerWidget {
   final String groupId;
-  final Set<String> selection;
 
-  const _DeleteActions({required this.groupId, required this.selection});
+  /// 選んでいる人のうち、今の一覧にいる人数
+  final int count;
+
+  const _DeleteActions({required this.groupId, required this.count});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -139,15 +153,13 @@ class _DeleteActions extends ConsumerWidget {
           tooltip: 'キャンセル',
           icon: const Icon(Symbols.close),
         ),
-        Expanded(
-          child: Text('${selection.length}人を選択中', style: textTheme.titleMedium),
-        ),
+        Expanded(child: Text('$count人を選択中', style: textTheme.titleMedium)),
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
           ),
-          onPressed: selection.isEmpty
+          onPressed: count == 0
               ? null
               : () => DeleteMembersDialogRoute(groupId).push(context),
           icon: const Icon(Symbols.delete),
@@ -285,36 +297,50 @@ class _MemberList extends ConsumerStatefulWidget {
 class _MemberListState extends ConsumerState<_MemberList> {
   late List<Member> _members = widget.members;
 
+  /// 保存を待っている並べ替え。続けて並べ替えたときに、前の保存を追い越して送らないよう順に送る
+  Future<void> _saving = Future.value();
+  var _pending = 0;
+
   @override
   void didUpdateWidget(_MemberList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.members != oldWidget.members) _members = widget.members;
+    // 保存の途中に読み直した一覧は、画面の順より古い
+    if (_pending == 0 && widget.members != oldWidget.members) {
+      _members = widget.members;
+    }
   }
 
-  Future<void> _reorder(int oldIndex, int newIndex) async {
+  void _reorder(int oldIndex, int newIndex) {
     final reordered = [..._members];
     final moved = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, moved);
     setState(() => _members = reordered);
 
+    _pending++;
+    _saving = _saving.then((_) => _save(reordered));
+  }
+
+  Future<void> _save(List<Member> order) async {
     final messenger = ScaffoldMessenger.of(context);
     bool succeeded;
     try {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersOrderPut(
         groupId: widget.groupId,
-        body: MembersOrderJson(ids: reordered.map((m) => m.id).toList()),
+        body: MembersOrderJson(ids: order.map((m) => m.id).toList()),
       );
       succeeded = response.isSuccessful;
     } catch (_) {
       succeeded = false;
     }
+    _pending--;
     if (!mounted) return;
 
     if (!succeeded) {
       messenger.showSnackBar(const SnackBar(content: Text('並べ替えを保存できませんでした。')));
     }
-    ref.invalidate(membersProvider(widget.groupId));
+    // 送り終えてから読み直す。途中で読み直すと、画面が前の順に戻る
+    if (_pending == 0) ref.invalidate(membersProvider(widget.groupId));
   }
 
   @override
@@ -329,6 +355,10 @@ class _MemberListState extends ConsumerState<_MemberList> {
       color: colorScheme.onSurfaceVariant,
     );
 
+    final selectedCount = selection == null
+        ? 0
+        : selectedMembers(_members, selection).length;
+    final allSelected = selectedCount == _members.length;
     final heading = ColoredBox(
       color: colorScheme.surfaceContainerLow,
       child: _TableRow(
@@ -337,16 +367,14 @@ class _MemberListState extends ConsumerState<_MemberList> {
             ? null
             : Checkbox(
                 tristate: true,
-                value: selection.isEmpty
+                value: selectedCount == 0
                     ? false
-                    : selection.length == _members.length
+                    : allSelected
                     ? true
                     : null,
                 // 一部だけ選んでいるときは、すべて選ぶ
                 onChanged: (_) => notifier.selectAll(
-                  selection.length == _members.length
-                      ? const []
-                      : _members.map((m) => m.id),
+                  allSelected ? const [] : _members.map((m) => m.id),
                 ),
               ),
         number: Text('番号', style: headingStyle),

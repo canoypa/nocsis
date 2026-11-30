@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/providers/members.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -239,6 +242,69 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'CSV インポート'), findsOneWidget);
   });
 
+  testWidgets('選んだ後にいなくなった人は、数えず送らない', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response(200, const Members(items: [])));
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.pump();
+    await tester.tap(find.text('生徒 一郎'));
+    await tester.tap(find.text('生徒 三郎'));
+    await tester.pump();
+    // 別の人が生徒 三郎を消し、一覧を読み直した
+    givenMembers(['生徒 一郎', '生徒 二郎']);
+    container.invalidate(membersProvider('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1人を選択中'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await tester.pumpAndSettle();
+    expect(find.text('1人を削除しますか？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '削除'));
+    await tester.pumpAndSettle();
+
+    final body =
+        verify(
+              () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as MembersDeleteJson;
+    expect(body.ids, ['m1']);
+  });
+
+  testWidgets('見出しのチェックボックスで、全員を選んで外す', (tester) async {
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(find.text('3人を選択中'), findsOneWidget);
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(find.text('0人を選択中'), findsOneWidget);
+  });
+
+  testWidgets('生徒がいなければ、削除のモードに入れない', (tester) async {
+    givenMembers([]);
+    await pumpApp(tester, _path);
+
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '削除'))
+          .onPressed,
+      isNull,
+    );
+  });
+
   testWidgets('削除のモードはキャンセルで抜け、何も消さない', (tester) async {
     await pumpApp(tester, _path);
 
@@ -283,6 +349,48 @@ void main() {
             ).captured.single
             as MembersOrderJson;
     expect(body.ids, ['m2', 'm3', 'm1']);
+  });
+
+  testWidgets('続けて並べ替えると、前の保存を待ってから最後の順を送る', (tester) async {
+    final first = Completer<chopper.Response<Members>>();
+    final sent = <List<String>>[];
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersOrderPut(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) {
+      final body = invocation.namedArguments[#body] as MembersOrderJson;
+      sent.add(body.ids);
+      return sent.length == 1
+          ? first.future
+          : Future.value(_response(200, const Members(items: [])));
+    });
+    await pumpApp(tester, _path);
+
+    Future<void> dragFirstDown() async {
+      final handle = find.byIcon(Symbols.drag_indicator).first;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 200));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    await dragFirstDown();
+    await dragFirstDown();
+    expect(sent, [
+      ['m2', 'm3', 'm1'],
+    ]);
+
+    first.complete(_response(200, const Members(items: [])));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      ['m2', 'm3', 'm1'],
+      ['m3', 'm1', 'm2'],
+    ]);
   });
 
   testWidgets('名前を変更のダイアログで、名前を送る', (tester) async {

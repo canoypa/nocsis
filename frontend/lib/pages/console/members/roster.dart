@@ -1,29 +1,36 @@
 import 'package:nocsis/pages/console/members/member_name.dart';
 
 /// 貼り付けた名簿や CSV を表にする。Excel からコピーした名簿はタブ区切りなので、
-/// タブがあればタブで、なければカンマで分ける。空の行は飛ばす
+/// タブがあればタブで、なければカンマで分ける。空の行は飛ばす。
+///
+/// `"` で囲んだ欄の中の区切り・改行と、`""` (`"` そのもの) を扱う。
+/// 囲みの中の改行で行を分けないよう、行と欄を1回の走査で分ける
 List<List<String>> parseRoster(String text) {
-  final lines = text
-      .replaceAll('\r\n', '\n')
-      .replaceAll('\r', '\n')
-      .split('\n')
-      .where((line) => line.trim().isNotEmpty)
-      .toList();
-  final delimiter = lines.any((line) => line.contains('\t')) ? '\t' : ',';
+  final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final delimiter = normalized.contains('\t') ? '\t' : ',';
 
-  return [for (final line in lines) _splitLine(line, delimiter)];
-}
-
-/// `"` で囲んだ欄の中の区切りと、`""` (`"` そのもの) を扱う
-List<String> _splitLine(String line, String delimiter) {
-  final cells = <String>[];
+  final rows = <List<String>>[];
+  var cells = <String>[];
   final cell = StringBuffer();
   var quoted = false;
 
-  for (var i = 0; i < line.length; i++) {
-    final char = line[i];
+  void endCell() {
+    cells.add(cell.toString().trim());
+    cell.clear();
+  }
+
+  void endRow() {
+    endCell();
+    if (cells.any((c) => c.isNotEmpty)) rows.add(cells);
+    cells = [];
+  }
+
+  for (var i = 0; i < normalized.length; i++) {
+    final char = normalized[i];
     if (quoted) {
-      if (char == '"' && i + 1 < line.length && line[i + 1] == '"') {
+      if (char == '"' &&
+          i + 1 < normalized.length &&
+          normalized[i + 1] == '"') {
         cell.write('"');
         i++;
       } else if (char == '"') {
@@ -31,18 +38,21 @@ List<String> _splitLine(String line, String delimiter) {
       } else {
         cell.write(char);
       }
-    } else if (char == '"' && cell.isEmpty) {
+    } else if (char == '"' && cell.toString().trim().isEmpty) {
+      // 区切りの後の空白は囲みの外なので捨てる
+      cell.clear();
       quoted = true;
     } else if (char == delimiter) {
-      cells.add(cell.toString().trim());
-      cell.clear();
+      endCell();
+    } else if (char == '\n') {
+      endRow();
     } else {
       cell.write(char);
     }
   }
-  cells.add(cell.toString().trim());
+  endRow();
 
-  return cells;
+  return rows;
 }
 
 const _nameHeaders = {'氏名', '名前', '生徒名', 'name'};
@@ -61,12 +71,15 @@ const _nameHeaders = {'氏名', '名前', '生徒名', 'name'};
   final columns = rows.map((row) => row.length).reduce((a, b) => a > b ? a : b);
   for (var column = 0; column < columns; column++) {
     final isNumbers = rows.every(
-      (row) => column >= row.length || int.tryParse(row[column]) != null,
+      (row) => column >= row.length || _isNumber(row[column]),
     );
     if (!isNumbers) return (column: column, hasHeader: false);
   }
   return (column: 0, hasHeader: false);
 }
+
+/// 学校の名簿は番号が全角のこともある
+bool _isNumber(String cell) => RegExp(r'^[0-9０-９]+$').hasMatch(cell);
 
 /// 名簿から、名前の列を上から順に取り出す。空の欄は飛ばす
 List<String> rosterNames(
