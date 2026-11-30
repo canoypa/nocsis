@@ -25,19 +25,13 @@ class HomeInfo extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DaydudyName(iconSize: iconSize),
-                // 名前と時計のあいだに点の行を足すと、2人以上の日だけ名前が上がるか、1人の日にも空きをとることになる。
-                // 時計の枠は数字の上が空いているので、点はそこに重ねている。
-                Stack(
-                  children: [
-                    const Clock(),
-                    PositionedDirectional(
-                      top: 0,
-                      start: iconSize + DaydudyName.iconGap,
-                      end: 0,
-                      child: const DaydudyDots(),
-                    ),
-                  ],
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: iconSize + DaydudyName.iconGap,
+                  ),
+                  child: const DaydudyDots(),
                 ),
+                const Clock(),
               ],
             ),
           ),
