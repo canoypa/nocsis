@@ -3,10 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 2人以上の日の日直。名前を1人ずつ出し、名前の下に何人目かの印を出す。
-///
-/// 1人を [still] 見せ、[change] かけて次の人へ替わる。人数で時間は変えない。
-/// 名前は M3 の fade through で替わる。印は点が人数ぶん並び、今の人は名前1文字ぶんの横長の丸で、見せている間に満ちていく。
 class DaydudyRotation extends StatefulWidget {
   const DaydudyRotation({super.key, required this.names, required this.style});
 
@@ -34,7 +30,6 @@ class _DaydudyRotationState extends State<DaydudyRotation>
   void didUpdateWidget(DaydudyRotation oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.names, widget.names)) {
-      // value を変えると止まるので、0 に戻してから回し直す。
       _controller
         ..duration = _cycle
         ..value = 0
@@ -53,7 +48,6 @@ class _DaydudyRotationState extends State<DaydudyRotation>
     final colorScheme = Theme.of(context).colorScheme;
     final style = widget.style;
     final textScaler = MediaQuery.textScalerOf(context);
-    // 印の点の大きさ。今の人の丸は名前1文字ぶん (点6つ分) の長さ。
     final dot = textScaler.scale(style.fontSize!) / 6;
     final painter = TextPainter(
       text: TextSpan(text: '山', style: style),
@@ -75,7 +69,7 @@ class _DaydudyRotationState extends State<DaydudyRotation>
               opacity: step.nameOpacity,
               child: Text(widget.names[step.shown], style: style, maxLines: 1),
             ),
-            // 名前と時計の間の空きに重ねる。1人の日と行の高さを変えない。
+            // Column に積まない。積むと1人の日より行が高くなり、下の時計が動く。
             Positioned(
               left: 0,
               right: 0,
@@ -98,7 +92,6 @@ class _DaydudyRotationState extends State<DaydudyRotation>
   }
 }
 
-/// ある時刻の、何人目を見せているか・次へどれだけ移ったか。
 class _Step {
   const _Step({
     required this.current,
@@ -110,7 +103,7 @@ class _Step {
   });
 
   factory _Step.at(Duration elapsed, int count) {
-    // 境目で人と替わり具合がずれないよう、整数のマイクロ秒で割る。
+    // 秒の小数で割らない。替わり目ちょうどの時刻に、見せる人と切り替えの進み具合が食い違う。
     final still = DaydudyRotation.still.inMicroseconds;
     final change = DaydudyRotation.change.inMicroseconds;
     final micros = elapsed.inMicroseconds;
@@ -127,7 +120,6 @@ class _Step {
         nameOpacity: 1,
       );
     }
-    // fade through: 替わる時間の初めの 3 割で今の名前が消え、残りで次の名前が出る。
     const fadeOut = 0.3;
     final t = (phase - still) / change;
     return _Step(
@@ -144,28 +136,19 @@ class _Step {
     );
   }
 
-  /// 今の人
   final int current;
 
-  /// 次の人
   final int next;
 
-  /// 今の人の丸の満ち具合 (0〜1)
   final double fill;
 
-  /// 次の人へ移った割合 (0〜1)。見せている間は 0。
   final double progress;
 
-  /// 名前を出している人
   final int shown;
 
   final double nameOpacity;
 }
 
-/// 何人目かの印。
-///
-/// 行に入る数の枠を窓にして並べる。入りきらない日は、丸が窓の真ん中の枠まで来たら列が流れる。
-/// 点は今の人から遠ざかるほど小さい ([_slotScale])。
 class _DotsPainter extends CustomPainter {
   _DotsPainter({
     required this.count,
@@ -191,9 +174,8 @@ class _DotsPainter extends CustomPainter {
     final k = step.progress;
     final idx = step.current;
     final next = step.next;
-    // 替わる間に、今の人の丸の色はトラックの色へ移る。
     final leaving = Color.lerp(active, track, k)!;
-    // 窓は枠の数で決める (丸1つと点 slots-1 個)。端で点が切れないよう、行の幅の余りは右に残す。
+    // 行の幅いっぱいには並べない。端の点が途中で欠ける。
     final slots = math.max(
       1,
       ((size.width + gap - (pill - d)) / pitch).floor(),
@@ -229,8 +211,7 @@ class _DotsPainter extends CustomPainter {
     );
 
     if (next == 0 && maxScroll > 0) {
-      // 入りきらない日の、最後から最初への戻り。窓の枠の並びは戻る前も後も同じなので、枠ごとに形を移す。
-      // 右端の丸が縮んで点になり、左端の点が伸びて丸になる。列を消して出し直さない。
+      // 並びを消して出し直さない。突然切り替わって見える。
       double before(int j) =>
           j == slots - 1 ? pill : d * _edgeScale(d / 2 + j * pitch, 2, d);
       double after(int j) =>
@@ -253,7 +234,6 @@ class _DotsPainter extends CustomPainter {
       return;
     }
 
-    // 今の人の丸は縮み、次の人の点が伸びて丸になる。
     double widthOf(int i) =>
         i == idx ? _lerp(pill, d, k) : (i == next ? _lerp(d, pill, k) : d);
     final position = idx + k;
@@ -261,9 +241,6 @@ class _DotsPainter extends CustomPainter {
       0.0,
       maxScroll.toDouble(),
     );
-    // 端が今の人からどれだけ離れたか (0〜2)。流れる日だけ小さくする。
-    // 流れは遠くへ離れていく表現なので、流れる前から離れていく。丸が真ん中の2つ前の枠から進むごとに左端が1段ずつ小さくなる。
-    // 右も同じで、流れが止まった後、丸が右へ進むごとに右端が1段ずつ戻る。
     final rest = maxScroll / pitch;
     final farLeft = maxScroll == 0
         ? 0.0
@@ -277,7 +254,7 @@ class _DotsPainter extends CustomPainter {
       final width = widthOf(i);
       var cx = left + width / 2;
       left += width + gap;
-      // 窓を出ていく点・入ってくる点は、窓の端の1枠外まで描く (端に留まって 0 まで縮む)。
+      // 並びの端で切り取らない。点が途中で欠けて見える。
       if (cx <= d / 2 - pitch || cx >= windowWidth - d / 2 + pitch) continue;
       double w, h;
       if (width > d) {
@@ -305,10 +282,7 @@ class _DotsPainter extends CustomPainter {
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
-/// 端から [slot] 枠目 (0 が端) の点の大きさ。[far] はその側の端が今の人から離れた段数 (0〜2)。
-///
-/// 大きさは 1・3/4・1/2 の3つだけ (それより細かい違いは見分けられない)。
-/// 止まっているときはいつも端に向かって小さく、どの替わりでも1つの点は1段までしか変わらない。
+// 3段より細かくしない。違いが見分けられない。
 const _slotScales = [
   [1.0, 1.0],
   [0.75, 1.0],
@@ -322,7 +296,6 @@ double _slotScale(int slot, double far) {
   return _lerp(_slotScales[i][slot], _slotScales[i + 1][slot], f - i);
 }
 
-/// 点の中心から窓の端までの距離 [edge] での大きさ。枠の間は連続につなぎ、端の枠より外は 0 まで縮む。
 double _edgeScale(double edge, double far, double dot) {
   final pitch = dot * 2;
   final u = ((edge - dot / 2) / pitch).clamp(-1.0, 2.0);

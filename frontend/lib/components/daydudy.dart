@@ -29,7 +29,8 @@ class Daydudy extends ConsumerWidget {
     return Row(
       spacing: 8,
       children: [
-        // 和文の字面は行の中心より下にあるので、アイコンを少し下げてそろえる。
+        // 中央そろえのままにしない。和文の字面が下に寄っているぶん、アイコンが上がって見える。
+        // ベースラインでそろえても、アイコンはさらに上がる。
         Transform.translate(
           offset: Offset(0, iconSize / 24),
           child: Icon(Symbols.person_pin, size: iconSize),
