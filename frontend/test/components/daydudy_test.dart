@@ -53,7 +53,35 @@ void main() {
     expect(find.text('テスト 太郎'), findsOneWidget);
   });
 
-  testWidgets('日直が2人の日は、2人とも出す', (tester) async {
+  testWidgets('日直が2人以上の日は、1人ずつ3秒見せて順に替わる', (tester) async {
+    await pumpDaydudy(
+      tester,
+      const Dayduty(
+        name: '',
+        members: [
+          Dayduty$Members$Item(id: 's1', name: 'テスト 太郎'),
+          Dayduty$Members$Item(id: 's2', name: 'テスト 花子'),
+          Dayduty$Members$Item(id: 's3', name: 'テスト 次郎'),
+        ],
+      ),
+    );
+
+    expect(find.text('テスト 太郎'), findsOneWidget);
+    expect(find.text('テスト 花子'), findsNothing);
+
+    // 3秒見せ、0.7秒かけて替わる
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(find.text('テスト 太郎'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('テスト 花子'), findsOneWidget);
+    expect(find.text('テスト 太郎'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 3700));
+    expect(find.text('テスト 次郎'), findsOneWidget);
+  });
+
+  testWidgets('最後の人の次は、最初の人に戻る', (tester) async {
     await pumpDaydudy(
       tester,
       const Dayduty(
@@ -65,7 +93,30 @@ void main() {
       ),
     );
 
-    expect(find.text('テスト 太郎、テスト 花子'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 3700));
+    expect(find.text('テスト 花子'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 3700));
+    expect(find.text('テスト 太郎'), findsOneWidget);
+    expect(find.text('テスト 花子'), findsNothing);
+  });
+
+  testWidgets('替わり目ちょうどの時刻でも、その時の人を出す', (tester) async {
+    await pumpDaydudy(
+      tester,
+      Dayduty(
+        name: '',
+        members: [
+          for (var i = 0; i < 12; i++)
+            Dayduty$Members$Item(id: 's$i', name: 'テスト $i'),
+        ],
+      ),
+    );
+
+    // 11人目に替わり終わった時刻
+    await tester.pump(const Duration(seconds: 37));
+
+    expect(find.text('テスト 10'), findsOneWidget);
   });
 
   testWidgets('日直がいない日は、何も出さない', (tester) async {
