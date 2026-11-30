@@ -8,6 +8,7 @@ import {
   it,
   vi,
 } from "vitest";
+
 import { type LoginResult, login } from "../tests/helpers/users.js";
 import { auth, firestore } from "./clients/firebase.js";
 import { declarationOf } from "./middlewares/authorize.js";
@@ -83,18 +84,17 @@ describe("どのグループにも招かれていないアカウント", () => {
       routesByDeclaration()
         .filter(({ kind }) => kind === "skip")
         .map(({ route }) => route)
-        .sort(),
+        .toSorted(),
     ).toEqual(
       [
         "GET /api/v1/me",
         "PUT /api/v1/me/google-account",
-        "GET /api/v1/users/me/groups",
         "POST /api/v1/client-errors",
         "POST /api/v1/display-pairings",
         "DELETE /api/v1/display-pairings",
         "GET /api/api-spec",
         "GET /api/api-doc",
-      ].sort(),
+      ].toSorted(),
     );
   });
 
@@ -102,11 +102,5 @@ describe("どのグループにも招かれていないアカウント", () => {
     const response = await request("GET", "/api/v1/me");
 
     expect(await response.json()).toEqual({ memberships: [] });
-  });
-
-  it("/v1/users/me/groups はグループを返さない", async () => {
-    const response = await request("GET", "/api/v1/users/me/groups");
-
-    expect(await response.json()).toEqual({ items: [] });
   });
 });

@@ -64,3 +64,16 @@ jobs:
       - name: Set Traffic
         if: ${{ inputs.promote }}
         run: gcloud run services update-traffic backend --to-latest --project ${{ vars.GCP_PROJECT_ID }} --region asia-northeast1
+      # ラベル image=backend が付いた Job のイメージを、すべて backend と同じものにする。
+      # Job を足してもここを変えなくてよいように、名前では指定しない。
+      - name: Update Jobs
+        if: ${{ inputs.promote }}
+        env:
+          IMAGE: ${{ inputs.image }}
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          jobs=$(gcloud run jobs list --project "$PROJECT_ID" --region asia-northeast1 \
+            --filter 'metadata.labels.image=backend' --format 'value(metadata.name)')
+          for job in $jobs; do
+            gcloud run jobs update "$job" --image "$IMAGE" --project "$PROJECT_ID" --region asia-northeast1
+          done

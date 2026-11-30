@@ -26,7 +26,7 @@ const toMembers = (docs: FirebaseFirestore.QueryDocumentSnapshot[]): Member[] =>
       number: doc.get("stuNo") as number,
       name: doc.get("name") as string,
     }))
-    .sort((a, b) => a.number - b.number);
+    .toSorted((a, b) => a.number - b.number);
 
 /** ids の順に 1 から振り直す。番号が変わる行だけ書く */
 const renumber = (

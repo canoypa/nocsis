@@ -1,10 +1,12 @@
 import assert from "node:assert";
+
 import type { calendar_v3 as CalendarV3 } from "@googleapis/calendar";
 import { Hono } from "hono";
-import { HTTPException } from "hono/http-exception";
 import { describeRoute, resolver, validator } from "hono-openapi";
+import { HTTPException } from "hono/http-exception";
 import { DateTime } from "luxon";
 import { z } from "zod";
+
 import { firestore } from "../../clients/firebase.js";
 import { AppConfig } from "../../config/app_config.js";
 import { authentication } from "../../middlewares/authenticate.js";
@@ -148,7 +150,13 @@ eventsRoutes.get(
         isAllDay: !item.start?.dateTime, // dateTimeがない場合は終日イベント
       });
       if (!result.success) {
-        console.warn("イベントを返せないので除きます:", item.id, result.error);
+        console.warn(
+          JSON.stringify({
+            severity: "WARNING",
+            message: `イベントを返せないので除きます: ${item.id}`,
+            error: result.error.message,
+          }),
+        );
         return [];
       }
       return [result.data];

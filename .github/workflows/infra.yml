@@ -1,7 +1,7 @@
 name: Infra
 
 # Terraform (infra/) を PR で plan し、マージで apply する。
-# develop → Staging、main → Production。
+# develop → Staging、main → Production。GitHub の設定 (infra/github) は main でだけ apply する。
 #
 # 公開リポジトリの Actions のログと artifact は誰でも読めるため、plan / apply の
 # 本文は出さない。出すのは「どのリソースをどう変えるか」の一覧だけ。
@@ -30,11 +30,15 @@ jobs:
       matrix:
         include:
           - dir: staging
-            project_id_var: STG_GCP_PROJECT_ID
-            project_number_var: STG_GCP_PROJECT_NUMBER
+            project_id: nocsis-development
+            project_number: "862064818225"
           - dir: production
-            project_id_var: GCP_PROJECT_ID
-            project_number_var: GCP_PROJECT_NUMBER
+            project_id: class-clock-40088
+            project_number: "219141289630"
+          # state は本番のバケットにある。
+          - dir: github
+            project_id: class-clock-40088
+            project_number: "219141289630"
     permissions:
       contents: read
       id-token: write
@@ -43,8 +47,8 @@ jobs:
       run:
         working-directory: infra/${{ matrix.dir }}
     env:
-      PROJECT_ID: ${{ vars[matrix.project_id_var] }}
-      PROJECT_NUMBER: ${{ vars[matrix.project_number_var] }}
+      PROJECT_ID: ${{ matrix.project_id }}
+      PROJECT_NUMBER: ${{ matrix.project_number }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -57,23 +61,42 @@ jobs:
         with:
           workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
           service_account: tf-plan@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Check GitHub token
+        if: ${{ matrix.dir == 'github' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_PLAN_TOKEN }}
+        run: |
+          [ -n "$GITHUB_TOKEN" ] || {
+            echo "::error::リポジトリの secret TF_GITHUB_PLAN_TOKEN がありません。"
+            exit 1
+          }
       # 最初の apply までは state が無い。gcs backend は無い state を init 時に作ろうとするが、
       # tf-plan に書き込み権限は渡さない。その間は空の state (= 何も無い) に対して plan する。
       - name: Use empty state until the first apply
         run: |
           bucket=$(sed -n 's/^ *bucket *= *"\(.*\)"/\1/p' main.tf)
+          prefix=$(sed -n 's/^ *prefix *= *"\(.*\)"/\1/p' main.tf)
+          state="gs://$bucket/${prefix:+$prefix/}default.tfstate"
           # バケットが読めないときは落とす。空の state で plan すると全部 create に見えて紛らわしい。
           objects=$(gcloud storage ls "gs://$bucket")
-          if ! grep -qx "gs://$bucket/default.tfstate" <<< "$objects"; then
+          # prefix の下にまだ何も無いと、その ls は落ちる。あるときだけ中を見る。
+          if [ -n "$prefix" ] && grep -qx "gs://$bucket/$prefix/" <<< "$objects"; then
+            objects=$(gcloud storage ls "gs://$bucket/$prefix/")
+          fi
+          if ! grep -qx "$state" <<< "$objects"; then
             printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
-            echo "::notice::gs://$bucket に state がまだ無いため、空の state に対して plan する"
+            echo "::notice::$state がまだ無いため、空の state に対して plan する"
           fi
       - name: Init
         run: terraform init -input=false -lockfile=readonly
       - name: Plan
+        env:
+          # 読むだけの fine-grained PAT。書けるトークンは Production の apply にだけ渡す。
+          GITHUB_TOKEN: ${{ matrix.dir == 'github' && secrets.TF_GITHUB_PLAN_TOKEN || '' }}
         run: terraform plan -input=false -lock=false -out=tfplan > /dev/null
       - name: Summarize
-        run: ../summarize.sh tfplan "${{ matrix.dir }}" >> "$GITHUB_STEP_SUMMARY"
+        # Summary はログからも読めるように、同じものを出す。値は含まない。
+        run: ../summarize.sh tfplan "${{ matrix.dir }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   apply:
     if: ${{ github.event_name == 'push' }}
@@ -106,6 +129,57 @@ jobs:
       - name: Plan
         run: terraform plan -input=false -out=tfplan > /dev/null
       - name: Summarize
-        run: ../summarize.sh tfplan "${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+        run: ../summarize.sh tfplan "${{ github.ref_name }}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Apply
+        run: terraform apply -input=false tfplan > /dev/null
+
+  # GitHub の environment は Staging と Production の両方を持つので、main でだけ流す。
+  # develop で流せると、main を通らずに Production の保護を緩められる。
+  apply_github:
+    if: ${{ github.event_name == 'push' && github.ref_name == 'main' }}
+    needs: apply
+    environment:
+      name: Production
+    concurrency:
+      group: infra-apply-github
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/github
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Setup Terraform
+        uses: jdx/mise-action@v5.3.0
+        with:
+          install_args: terraform
+      - name: Check GitHub token
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
+        run: |
+          [ -n "$GITHUB_TOKEN" ] || {
+            echo "::error::Production environment の secret TF_GITHUB_APPLY_TOKEN がありません。"
+            exit 1
+          }
+      # state の置き場所 (本番のバケット) に書くため、本番の tf-apply を借りる。
+      - name: Auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: tf-apply@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Init
+        run: terraform init -input=false -lockfile=readonly
+      - name: Plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
+        run: terraform plan -input=false -out=tfplan > /dev/null
+      - name: Summarize
+        run: ../summarize.sh tfplan github | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Apply
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
         run: terraform apply -input=false tfplan > /dev/null

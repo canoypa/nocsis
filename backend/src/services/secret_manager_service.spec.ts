@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import {
   externalApiServer,
   SECRET_MANAGER_ACCESS_URL,
@@ -86,6 +87,16 @@ describe("fetchSecret", () => {
       );
 
       expect(requests).toHaveLength(1);
+    });
+  });
+
+  describe("キャッシュを使わない場合", () => {
+    it("毎回 API を呼び、後の読み出しにもキャッシュを残さないこと", async () => {
+      await fetchSecret("test-secret", { cache: false });
+      await fetchSecret("test-secret", { cache: false });
+      await fetchSecret("test-secret");
+
+      expect(requests).toHaveLength(3);
     });
   });
 

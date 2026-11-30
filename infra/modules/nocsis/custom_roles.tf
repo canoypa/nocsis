@@ -41,6 +41,43 @@ locals {
         "storage.buckets.update",
       ]
     }
+    # roles/run.admin はサービスの設定と IAM まで変えられる。Job の作成と設定だけを切り出した。
+    # Job のイメージは backend と揃えるので、backend のサービスを読む。消す権限は含めない。
+    # Job を作る・変えるときは、作る側がそのイメージを Artifact Registry から読めないと 403 になる。
+    runJobConfigManager = {
+      title       = "Run job config manager"
+      description = "定期ジョブの Cloud Run Job の作成と設定、誰が起動できるかを管理する。サービスとイメージは読むだけで、消す権限は含めない。"
+      stage       = "GA"
+      permissions = [
+        "artifactregistry.repositories.downloadArtifacts",
+        "run.jobs.create",
+        "run.jobs.get",
+        "run.jobs.getIamPolicy",
+        "run.jobs.setIamPolicy",
+        "run.jobs.update",
+        "run.operations.get",
+        "run.services.get",
+      ]
+    }
+    # Workflow が Job の終わりを待つのに要る。Job の起動は Job ごとに roles/run.invoker で付ける。
+    runJobWatcher = {
+      title       = "Run job watcher"
+      description = "Cloud Run Job の実行の終わりを待つための、操作と実行の読み取りのみ。"
+      stage       = "GA"
+      permissions = ["run.executions.get", "run.operations.get"]
+    }
+    # roles/workflows.editor は実行まで作れる。消す権限は含めない。
+    workflowConfigManager = {
+      title       = "Workflow config manager"
+      description = "定期ジョブの Workflow の作成と設定のみ。実行と、消す権限は含めない。"
+      stage       = "GA"
+      permissions = [
+        "workflows.operations.get",
+        "workflows.workflows.create",
+        "workflows.workflows.get",
+        "workflows.workflows.update",
+      ]
+    }
     # roles/firebaseauth.admin は Auth の設定まで変えられる。
     authUserRemover = {
       title       = "Auth user remover"

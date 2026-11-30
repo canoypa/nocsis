@@ -1,10 +1,12 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { openAPIRouteHandler } from "hono-openapi";
+import { cors } from "hono/cors";
+
 import { v1Routes } from "./controllers/v1_controller.js";
 import { skipAuthorization } from "./middlewares/authorize.js";
 import { CLIENT_COMMIT_HEADER, logRequest } from "./middlewares/log_request.js";
+import { reportError } from "./middlewares/report_error.js";
 
 const allowHeaders = ["Content-Type", "Authorization", CLIENT_COMMIT_HEADER];
 
@@ -29,6 +31,7 @@ app.use(
 );
 
 app.use("/*", logRequest);
+app.onError(reportError);
 
 app.route("/v1", v1Routes);
 

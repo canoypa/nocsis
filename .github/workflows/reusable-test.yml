@@ -136,6 +136,8 @@ jobs:
             --env FIRESTORE_EMULATOR_HOST=127.0.0.1:8888 \
             backend:smoke
       - name: Smoke test
+        env:
+          JOBS_IMAGE: backend:smoke
         run: pnpm exec firebase emulators:exec --only auth,firestore --project demo-nocsis 'bash scripts/smoke_backend.sh'
       - name: Backend logs
         if: ${{ !cancelled() }}
@@ -153,6 +155,14 @@ jobs:
         uses: jdx/mise-action@v5.3.0
         with:
           install_args: flutter
+      # mise が展開した SDK では、flutter_tools の pubspec.yaml の更新時刻が pubspec.lock より新しくなる。
+      # lock の更新時刻を新しくしないと、flutter は同梱のコンパイル済みの flutter tool を古いと見てコンパイルし直す。
+      # 同梱の pub パッケージはまとめて取り込ませず、要るものだけ pub get に取らせる。
+      - name: Use bundled flutter tool
+        run: |
+          flutter_root="$(mise where flutter)"
+          touch -c "$flutter_root/packages/flutter_tools/pubspec.lock"
+          rm -rf "$flutter_root/.pub-preload-cache"
       - name: Setup pub cache
         uses: actions/cache@v6.1.0
         with:
@@ -213,6 +223,14 @@ jobs:
         uses: jdx/mise-action@v5.3.0
         with:
           install_args: node pnpm java flutter
+      # mise が展開した SDK では、flutter_tools の pubspec.yaml の更新時刻が pubspec.lock より新しくなる。
+      # lock の更新時刻を新しくしないと、flutter は同梱のコンパイル済みの flutter tool を古いと見てコンパイルし直す。
+      # 同梱の pub パッケージはまとめて取り込ませず、要るものだけ pub get に取らせる。
+      - name: Use bundled flutter tool
+        run: |
+          flutter_root="$(mise where flutter)"
+          touch -c "$flutter_root/packages/flutter_tools/pubspec.lock"
+          rm -rf "$flutter_root/.pub-preload-cache"
       - name: Get pnpm store directory
         id: pnpm-cache
         run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
@@ -262,7 +280,7 @@ jobs:
           timeout 60 bash -c 'until curl -sf http://127.0.0.1:8888/ > /dev/null && curl -sf http://127.0.0.1:9099/ > /dev/null; do sleep 1; done'
           FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8888 \
             pnpm --dir backend exec tsx scripts/seed.ts
-          timeout 60 bash -c 'until curl -s -o /dev/null http://127.0.0.1:8080/api/v1/users/me/groups; do sleep 1; done'
+          timeout 60 bash -c 'until curl -s -o /dev/null http://127.0.0.1:8080/api/v1/me; do sleep 1; done'
       # 本番と同じ --wasm の profile ビルドで回す。debug にしないのは、本番と別の
       # コンパイラ (DDC) で作られたアプリを検査することになるため。
       - name: E2E
@@ -273,12 +291,7 @@ jobs:
             --target=integration_test/app_test.dart \
             -d web-server --browser-name=chrome --headless \
             --profile --wasm \
-            --dart-define=API_BASE_URL=http://localhost:8080 \
-            --dart-define=FIREBASE_API_KEY=dummy \
-            --dart-define=FIREBASE_APP_ID=1:000000000000:web:0000000000000000 \
-            --dart-define=FIREBASE_MESSAGING_SENDER_ID=000000000000 \
-            --dart-define=FIREBASE_PROJECT_ID=demo-nocsis \
-            --dart-define=FIREBASE_AUTH_DOMAIN=localhost
+            --dart-define=API_BASE_URL=http://localhost:8080
       - name: Logs
         if: ${{ !cancelled() }}
         run: tail -n 100 e2e-logs/*.log

@@ -9,6 +9,12 @@ variable "region" {
   default     = "asia-northeast1"
 }
 
+variable "scheduled_jobs_enabled" {
+  description = "backend の定期ジョブ (Cloud Run Job と、それを動かす Workflow・Scheduler) を置くか"
+  type        = bool
+  default     = false
+}
+
 variable "auth_authorized_domains" {
   description = "Firebase Auth の承認済みドメイン"
   type        = list(string)

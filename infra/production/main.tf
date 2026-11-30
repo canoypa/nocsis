@@ -19,6 +19,9 @@ module "nocsis" {
 
   project_id = "class-clock-40088"
 
+  # 日直は帳簿がなくても計算で出せ、帳簿と通知が要るのは本番だけなので、Staging には置かない。
+  scheduled_jobs_enabled = true
+
   auth_authorized_domains      = ["class-clock-40088.firebaseapp.com", "class-clock-40088.web.app", "nocsis.app"]
   auth_email_password_required = false
   auth_google_client_id        = "219141289630-1duqb26tbk7dte61804hjqg64qmhfsc2.apps.googleusercontent.com"
@@ -31,7 +34,6 @@ module "nocsis" {
 
   secrets = {
     "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime"]
-    "OPENWEATHERMAP_TOKEN" = ["backend-runtime"]
   }
 
   # events-reader が Google カレンダーを読む。
@@ -40,8 +42,6 @@ module "nocsis" {
 
   # 使っていない API。止める順序は services.tf のコメントを読む。
   retiring_services = [
-    # bigquery と一緒に止まる。次のリリースで外す。残したまま apply すると bigquery ごと有効に戻る。
-    "bigquerystorage.googleapis.com",
     "fcm.googleapis.com",
     "fcmregistrations.googleapis.com",
     "firebaseinstallations.googleapis.com",
