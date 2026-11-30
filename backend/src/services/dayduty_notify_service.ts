@@ -8,6 +8,7 @@ import { AppConfig } from "../config/app_config.js";
 import { isoDate } from "./dayduty_calc.js";
 import {
   DaydutyNotConfiguredError,
+  GroupNotFoundError,
   getDaydutyOfDay,
 } from "./dayduty_service.js";
 import { fetchSecret } from "./secret_manager_service.js";
@@ -154,6 +155,8 @@ export const notifyAllDayduty = async (
       } catch (err) {
         if (
           err instanceof DaydutyNotConfiguredError ||
+          // 一覧を読んでから通知するまでの間に、グループが消えることがある
+          err instanceof GroupNotFoundError ||
           err instanceof SlackNotConfiguredError
         ) {
           console.warn("日直を知らせられないグループを飛ばしました", {
