@@ -10,10 +10,15 @@ const memberName = z
   .string()
   .trim()
   .min(1)
+  // 結合文字を重ねると、1文字に見えるまま長くできる
+  .max(500)
   .refine(withinMemberNameLength, "名前は50文字まで");
 
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
+
+/** 一度に並べ替え・削除できる人数。Firestore の1トランザクションで書ける件数 */
+const MEMBER_IDS_LIMIT = 500;
 
 export const memberSchema = z
   .object({
@@ -60,6 +65,7 @@ export const memberPatchJsonSchema = z
 const memberIds = z
   .array(z.string())
   .min(1)
+  .max(MEMBER_IDS_LIMIT)
   .refine((ids) => new Set(ids).size === ids.length, "ID が重なっている");
 
 export const membersOrderJsonSchema = z

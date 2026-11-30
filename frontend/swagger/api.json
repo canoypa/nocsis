@@ -409,7 +409,8 @@
             "type": "array",
             "items": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 500
             },
             "description": "名前。50文字まで。この順で末尾に加える"
           }
@@ -424,6 +425,7 @@
         "properties": {
           "ids": {
             "minItems": 1,
+            "maxItems": 500,
             "type": "array",
             "items": {
               "type": "string"
@@ -441,6 +443,7 @@
         "properties": {
           "ids": {
             "minItems": 1,
+            "maxItems": 500,
             "type": "array",
             "items": {
               "type": "string"
@@ -459,6 +462,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 500,
             "description": "名前。50文字まで"
           }
         },
