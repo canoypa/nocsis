@@ -14,7 +14,7 @@ locals {
     "roles/cloudscheduler.admin",
     "projects/${var.project_id}/roles/runJobConfigManager",
     "projects/${var.project_id}/roles/workflowConfigManager",
-    "roles/monitoring.uptimeCheckConfigEditor",
+    "projects/${var.project_id}/roles/uptimeCheckConfigManager",
   ]
 
   # tf-plan も、管理するリソースの設定を読めないと plan が落ちる。

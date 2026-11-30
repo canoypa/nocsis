@@ -20,7 +20,7 @@ output "import_ids" {
       ], k)
     }
     # 取り込みの後に足した API は除く。まだ無効な環境で取り込もうとすると plan が落ちる。
-    services          = { for s in setsubtract(local.services, ["clouderrorreporting.googleapis.com", "workflows.googleapis.com"]) : s => "${var.project_id}/${s}" }
+    services          = { for s in setsubtract(local.services, ["clouderrorreporting.googleapis.com", "monitoring.googleapis.com", "workflows.googleapis.com"]) : s => "${var.project_id}/${s}" }
     retiring_services = { for s in var.retiring_services : s => "${var.project_id}/${s}" }
     audit_log_configs = {
       for s, _ in var.audit_log_configs : s => "${var.project_id} ${s}" if s == "storage.googleapis.com"
