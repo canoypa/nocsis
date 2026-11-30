@@ -4,20 +4,26 @@ import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-class DaydudyRotation extends StatefulWidget {
-  const DaydudyRotation({super.key, required this.names, required this.child});
+class DaydudyNames extends StatefulWidget {
+  const DaydudyNames({
+    super.key,
+    required this.names,
+    required this.style,
+    required this.iconSize,
+  });
 
   final List<String> names;
-  final Widget child;
+  final TextStyle style;
+  final double iconSize;
 
   static const still = Duration(seconds: 3);
   static const change = Duration(milliseconds: 700);
 
   @override
-  State<DaydudyRotation> createState() => _DaydudyRotationState();
+  State<DaydudyNames> createState() => _DaydudyNamesState();
 }
 
-class _DaydudyRotationState extends State<DaydudyRotation>
+class _DaydudyNamesState extends State<DaydudyNames>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -25,7 +31,7 @@ class _DaydudyRotationState extends State<DaydudyRotation>
   );
 
   Duration get _cycle =>
-      (DaydudyRotation.still + DaydudyRotation.change) * widget.names.length;
+      (DaydudyNames.still + DaydudyNames.change) * widget.names.length;
 
   @override
   void initState() {
@@ -34,7 +40,7 @@ class _DaydudyRotationState extends State<DaydudyRotation>
   }
 
   @override
-  void didUpdateWidget(DaydudyRotation oldWidget) {
+  void didUpdateWidget(DaydudyNames oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.names, widget.names)) _start();
   }
@@ -54,121 +60,63 @@ class _DaydudyRotationState extends State<DaydudyRotation>
 
   @override
   Widget build(BuildContext context) {
-    return _DaydudyScope(
-      names: widget.names,
-      controller: _controller,
-      child: widget.child,
-    );
-  }
-}
+    final style = widget.style;
+    if (widget.names.length == 1) {
+      return _layout(name: Text(widget.names.single, style: style));
+    }
 
-class _DaydudyScope extends InheritedWidget {
-  const _DaydudyScope({
-    required this.names,
-    required this.controller,
-    required super.child,
-  });
-
-  final List<String> names;
-  final AnimationController controller;
-
-  _Step get step =>
-      _Step.at(controller.duration! * controller.value, names.length);
-
-  static _DaydudyScope of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_DaydudyScope>()!;
-
-  @override
-  bool updateShouldNotify(_DaydudyScope oldWidget) =>
-      !listEquals(oldWidget.names, names);
-}
-
-TextStyle _nameStyle(BuildContext context) =>
-    Theme.of(context).textTheme.titleMedium!;
-
-double _dotSize(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(_nameStyle(context).fontSize!) / 6;
-
-class DaydudyName extends StatelessWidget {
-  const DaydudyName({super.key, required this.iconSize});
-
-  final double iconSize;
-
-  static const iconGap = 8.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = _DaydudyScope.of(context);
-    final names = scope.names;
-    final style = _nameStyle(context);
-
-    if (names.isEmpty) return const SizedBox();
-    if (names.length == 1) return _row(Text(names.single, style: style));
-
-    return AnimatedBuilder(
-      animation: scope.controller,
-      builder: (context, _) {
-        final step = scope.step;
-        return _row(
-          Expanded(
-            child: Opacity(
-              opacity: step.nameOpacity,
-              child: Text(names[step.shown], style: style, maxLines: 1),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _row(Widget name) {
-    return Row(
-      spacing: iconGap,
-      children: [
-        // 中央そろえのままでは、和文の字面が下に寄っているぶんアイコンが上がって見えるので、上に余白をとって少し下げている。
-        // ベースラインでそろえると、アイコンはさらに上がってしまう。
-        Padding(
-          padding: EdgeInsets.only(top: iconSize / 12),
-          child: Icon(Symbols.person_pin, size: iconSize),
-        ),
-        name,
-      ],
-    );
-  }
-}
-
-class DaydudyDots extends StatelessWidget {
-  const DaydudyDots({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final scope = _DaydudyScope.of(context);
-    if (scope.names.length < 2) return const SizedBox();
-
-    final dot = _dotSize(context);
+    final dot = MediaQuery.textScalerOf(context).scale(style.fontSize!) / 6;
     final colorScheme = Theme.of(context).colorScheme;
-    // 点の高さだけの行にすると、上下に並ぶものと詰まって見えるので、文字の行と同じように上下に余白を含めている。
-    return SizedBox(
-      height: dot * 3,
-      width: double.infinity,
-      child: Center(
-        child: SizedBox(
-          height: dot,
-          width: double.infinity,
-          child: AnimatedBuilder(
-            animation: scope.controller,
-            builder: (context, _) => CustomPaint(
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final step = _Step.at(_cycle * _controller.value, widget.names.length);
+        return _layout(
+          name: Opacity(
+            opacity: step.nameOpacity,
+            child: Text(widget.names[step.shown], style: style, maxLines: 1),
+          ),
+          dots: SizedBox(
+            height: dot,
+            width: double.infinity,
+            child: CustomPaint(
               painter: _DotsPainter(
-                count: scope.names.length,
-                step: scope.step,
+                count: widget.names.length,
+                step: step,
                 dot: dot,
                 active: colorScheme.primary,
                 track: colorScheme.outline,
               ),
             ),
           ),
+          spacing: dot,
+        );
+      },
+    );
+  }
+
+  Widget _layout({required Widget name, Widget? dots, double spacing = 0}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      spacing: 8,
+      children: [
+        Text.rich(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Icon(Symbols.person_pin, size: widget.iconSize),
+          ),
+          style: widget.style,
         ),
-      ),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: spacing,
+            children: [name, ?dots],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -185,8 +133,8 @@ class _Step {
 
   factory _Step.at(Duration elapsed, int count) {
     // 秒を小数で割ると、替わり目ちょうどの時刻に見せる人と切り替えの進み具合が食い違うので、整数のマイクロ秒で割っている。
-    final still = DaydudyRotation.still.inMicroseconds;
-    final change = DaydudyRotation.change.inMicroseconds;
+    final still = DaydudyNames.still.inMicroseconds;
+    final change = DaydudyNames.change.inMicroseconds;
     final micros = elapsed.inMicroseconds;
     final index = (micros ~/ (still + change)) % count;
     final phase = micros % (still + change);
