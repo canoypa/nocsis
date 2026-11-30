@@ -2,6 +2,8 @@
 //
 // backend は clients/collections.ts の collection() でこの定義から参照を作り、読み書きの型にする。
 // 定義にない項目は型エラーで書けない。
+//
+// TODO: 名簿 (classmates) はまだ定義していない。https://github.com/canoypa/nocsis/issues/1746
 import { type DocumentData, Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 

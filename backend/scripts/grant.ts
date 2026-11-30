@@ -17,9 +17,11 @@ const { grant } = await import("../src/authz/binding.js");
 const { user } = await import("../src/authz/principal.js");
 const { group } = await import("../src/authz/resource.js");
 const { firestore } = await import("../src/clients/firebase.js");
+const { collection } = await import("../src/clients/collections.js");
+const schema = await import("../src/schema/firestore.js");
 
 // 打ち間違えた ID に付与して「付与しました」と出ると、本来のグループに付いていないことに気づけない。
-const groupSnapshot = await firestore.collection("groups").doc(groupId).get();
+const groupSnapshot = await collection(schema.groups).doc(groupId).get();
 if (!groupSnapshot.exists) {
   await firestore.terminate();
   console.error(`${target} にグループがありません: ${resource}`);

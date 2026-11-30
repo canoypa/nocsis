@@ -104,9 +104,13 @@ export const cancelPairing = async (
       ),
     );
     // グループが消えても付与が残っていることがある。それは登録とみなさない
-    const groups = bindings.docs.map((doc) =>
-      collection(schema.groups).doc(doc.data().resource.replace(/^group:/, "")),
-    );
+    const groups = bindings.docs.flatMap((doc) => {
+      // 定義は読むときに検査しないので、手で入れた行に resource がないこともある
+      const { resource } = doc.data() as { resource?: unknown };
+      return typeof resource === "string"
+        ? [collection(schema.groups).doc(resource.replace(/^group:/, ""))]
+        : [];
+    });
     const existing = groups.length > 0 ? await tx.getAll(...groups) : [];
     if (existing.some((snapshot) => snapshot.exists)) return true;
 
