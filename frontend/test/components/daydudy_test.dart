@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/daydudy.dart';
-import 'package:nocsis/components/daydudy_names.dart';
+import 'package:nocsis/components/daydudy_rotation.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -33,7 +33,13 @@ void main() {
         ],
         child: MaterialApp(
           home: ScreenUtilInit(
-            builder: (_, _) => const Scaffold(body: Daydudy(below: SizedBox())),
+            builder: (_, _) => const Scaffold(
+              body: Daydudy(
+                child: Column(
+                  children: [DaydudyName(iconSize: 16), DaydudyDots()],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -128,12 +134,12 @@ void main() {
 
   testWidgets('日直が替わった日も、新しい日直を1人ずつ替えて出す', (tester) async {
     Widget rotation(List<String> names) => MaterialApp(
-      home: Scaffold(
-        body: DaydudyNames(
-          names: names,
-          style: const TextStyle(fontSize: 16),
-          iconSize: 16,
-          below: const SizedBox(),
+      home: ScreenUtilInit(
+        builder: (_, _) => Scaffold(
+          body: DaydudyRotation(
+            names: names,
+            child: const DaydudyName(iconSize: 16),
+          ),
         ),
       ),
     );
