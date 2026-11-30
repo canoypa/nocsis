@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
 import { auth, firestore } from "../../clients/firebase.js";
+import { AppConfig } from "../../config/app_config.js";
 import { app } from "../../routes.js";
 
 const GROUP_ID = "test_group_members";
@@ -41,17 +42,15 @@ const seedStudent = (groupId: string, stuNo: number, name: string) =>
     slackUserId: `U${stuNo}`,
   });
 
-const seedLeftStudent = (groupId: string, stuNo: number, name: string) =>
+const seedLeftStudent = (groupId: string, name: string) =>
   firestore.collection("classmates").add({
     group_id: groupId,
     role: "student",
-    stuNo,
     name,
-    slackUserId: `U${stuNo}`,
     left_date: "2026-04-01",
   });
 
-const today = () => DateTime.now().setZone("Asia/Tokyo").toISODate();
+const today = () => DateTime.now().setZone(AppConfig.TIMEZONE).toISODate();
 
 afterEach(async () => {
   await clearBindings();
@@ -92,7 +91,7 @@ describe("生徒", () => {
       await seedStudent(GROUP_ID, 2, "生徒 二郎");
       await seedStudent(GROUP_ID, 1, "生徒 一郎");
       await seedStudent(OTHER_GROUP_ID, 1, "別の生徒");
-      await seedLeftStudent(GROUP_ID, 3, "抜けた 三郎");
+      await seedLeftStudent(GROUP_ID, "抜けた 三郎");
       await firestore.collection("classmates").add({
         group_id: GROUP_ID,
         role: "teacher",
@@ -132,16 +131,17 @@ describe("生徒", () => {
 
   describe("POST", () => {
     it("入った日に今日を書く", async () => {
+      const before = today();
       const response = await add(["生徒 一郎"]);
 
       const { items } = (await response.json()) as { items: Member[] };
       const doc = await firestore.doc(`classmates/${items[0].id}`).get();
-      expect(doc.get("joined_date")).toBe(today());
+      expect([before, today()]).toContain(doc.get("joined_date"));
     });
 
-    it("抜けた生徒の番号は数えず、今いる生徒の続きで振る", async () => {
+    it("抜けた生徒がいても、今いる生徒の続きで振る", async () => {
       await seedStudent(GROUP_ID, 1, "生徒 一郎");
-      await seedLeftStudent(GROUP_ID, 2, "抜けた 二郎");
+      await seedLeftStudent(GROUP_ID, "抜けた 二郎");
 
       const response = await add(["生徒 三郎"]);
 
@@ -220,7 +220,7 @@ describe("生徒", () => {
     });
 
     it("抜けた生徒は 404 を返す", async () => {
-      const ref = await seedLeftStudent(GROUP_ID, 1, "抜けた 一郎");
+      const ref = await seedLeftStudent(GROUP_ID, "抜けた 一郎");
 
       const response = await request(`${path}/${ref.id}`, adminLogin.idToken, {
         method: "PATCH",
@@ -283,7 +283,7 @@ describe("生徒", () => {
 
     it("抜けた生徒を並べなくてよい", async () => {
       const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
-      await seedLeftStudent(GROUP_ID, 2, "抜けた 二郎");
+      await seedLeftStudent(GROUP_ID, "抜けた 二郎");
       const three = await seedStudent(GROUP_ID, 2, "生徒 三郎");
 
       const response = await reorder([three.id, one.id]);
@@ -326,18 +326,20 @@ describe("生徒", () => {
       ]);
     });
 
-    it("行は残し、抜けた日に今日を書く", async () => {
+    it("行は残し、抜けた日に今日を書いて出席番号を外す", async () => {
       const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
 
+      const before = today();
       await remove([one.id]);
 
       const doc = await one.get();
       expect(doc.get("name")).toBe("生徒 一郎");
-      expect(doc.get("left_date")).toBe(today());
+      expect([before, today()]).toContain(doc.get("left_date"));
+      expect(doc.get("stuNo")).toBeUndefined();
     });
 
     it("抜けた生徒は 404 を返し、抜けた日を書き換えない", async () => {
-      const one = await seedLeftStudent(GROUP_ID, 1, "抜けた 一郎");
+      const one = await seedLeftStudent(GROUP_ID, "抜けた 一郎");
 
       const response = await remove([one.id]);
 

@@ -1,3 +1,4 @@
+import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
@@ -127,7 +128,7 @@ export const reorderMembers = (
   });
 
 /**
- * 抜けた日を書き、残りを詰めて振り直す。抜けた生徒の出席番号は抜けたときのまま残す。
+ * 抜けた日を書き、残りを詰めて振り直す。
  * グループにいない ID があれば、何もせずに "not_found" を返す
  */
 export const removeMembers = (
@@ -144,8 +145,10 @@ export const removeMembers = (
 
     const leftDate = today();
     for (const id of removing) {
+      // 出席番号を残すと、今いる生徒と番号が重なる。left_date を知らない版も、stuNo の無い行は並べない
       tx.update(firestore.collection(CLASSMATES).doc(id), {
         left_date: leftDate,
+        stuNo: FieldValue.delete(),
       });
     }
     return renumber(

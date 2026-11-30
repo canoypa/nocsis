@@ -146,7 +146,8 @@ membersRoutes
   .post(
     "/:groupId/members/delete",
     describeRoute({
-      description: "生徒を削除し、残りの出席番号を詰めて振り直す",
+      description:
+        "生徒を名簿から外し、残りの出席番号を詰めて振り直す。外した生徒は抜けた日を付けて残す",
       responses: {
         200: membersResponse("削除した後の全員"),
         400: { description: "Bad Request" },
