@@ -1,9 +1,16 @@
+import { DateTime } from "luxon";
+
 import { firestore } from "../clients/firebase.js";
+import { AppConfig } from "../config/app_config.js";
+import { isoDate } from "./dayduty_calc.js";
 
 /**
  * 生徒は classmates に、出席番号 stuNo を付けて持つ。
  * 日直の計算が stuNo を 1 から数えるので、並べ替えや削除のたびに 1 から詰めて振り直す。
  * 先生 (role が teacher) も同じコレクションにいるが、ここでは扱わない。
+ *
+ * 入った日 joined_date と抜けた日 left_date (YYYY-MM-DD) を持つ。削除しても行は消さず、抜けた日を書く。
+ * 入った日がない生徒は、最初からいたとして扱う。
  */
 const CLASSMATES = "classmates";
 
@@ -19,8 +26,15 @@ const studentsOf = (groupId: string) =>
     .where("group_id", "==", groupId)
     .where("role", "==", "student");
 
+/** 名簿に今いるか。抜けた生徒は、一覧にも日直にも出さない */
+export const isEnrolled = (doc: FirebaseFirestore.DocumentSnapshot) =>
+  doc.get("left_date") === undefined;
+
+const today = () => isoDate(DateTime.now().setZone(AppConfig.TIMEZONE));
+
 const toMembers = (docs: FirebaseFirestore.QueryDocumentSnapshot[]): Member[] =>
   docs
+    .filter(isEnrolled)
     .map((doc) => ({
       id: doc.id,
       number: doc.get("stuNo") as number,
@@ -54,6 +68,7 @@ export const addMembers = (
   firestore.runTransaction(async (tx) => {
     const current = toMembers((await tx.get(studentsOf(groupId))).docs);
     const last = current.at(-1)?.number ?? 0;
+    const joinedDate = today();
 
     return names.map((name, index) => {
       const ref = firestore.collection(CLASSMATES).doc();
@@ -63,6 +78,7 @@ export const addMembers = (
         role: "student",
         stuNo: number,
         name,
+        joined_date: joinedDate,
       });
       return { id: ref.id, number, name };
     });
@@ -79,7 +95,8 @@ export const renameMember = (
     if (
       !doc.exists ||
       doc.get("group_id") !== groupId ||
-      doc.get("role") !== "student"
+      doc.get("role") !== "student" ||
+      !isEnrolled(doc)
     ) {
       return null;
     }
@@ -109,7 +126,10 @@ export const reorderMembers = (
     return renumber(tx, ordered);
   });
 
-/** 消したあと、残りを詰めて振り直す。グループにいない ID があれば、消さずに "not_found" を返す */
+/**
+ * 抜けた日を書き、残りを詰めて振り直す。抜けた生徒の出席番号は抜けたときのまま残す。
+ * グループにいない ID があれば、何もせずに "not_found" を返す
+ */
 export const removeMembers = (
   groupId: string,
   ids: string[],
@@ -122,8 +142,11 @@ export const removeMembers = (
       return "not_found";
     }
 
+    const leftDate = today();
     for (const id of removing) {
-      tx.delete(firestore.collection(CLASSMATES).doc(id));
+      tx.update(firestore.collection(CLASSMATES).doc(id), {
+        left_date: leftDate,
+      });
     }
     return renumber(
       tx,

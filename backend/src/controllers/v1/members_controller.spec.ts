@@ -1,4 +1,5 @@
 import type { UserRecord } from "firebase-admin/auth";
+import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
@@ -40,6 +41,18 @@ const seedStudent = (groupId: string, stuNo: number, name: string) =>
     slackUserId: `U${stuNo}`,
   });
 
+const seedLeftStudent = (groupId: string, stuNo: number, name: string) =>
+  firestore.collection("classmates").add({
+    group_id: groupId,
+    role: "student",
+    stuNo,
+    name,
+    slackUserId: `U${stuNo}`,
+    left_date: "2026-04-01",
+  });
+
+const today = () => DateTime.now().setZone("Asia/Tokyo").toISODate();
+
 afterEach(async () => {
   await clearBindings();
   await clearClassmates();
@@ -79,6 +92,7 @@ describe("生徒", () => {
       await seedStudent(GROUP_ID, 2, "生徒 二郎");
       await seedStudent(GROUP_ID, 1, "生徒 一郎");
       await seedStudent(OTHER_GROUP_ID, 1, "別の生徒");
+      await seedLeftStudent(GROUP_ID, 3, "抜けた 三郎");
       await firestore.collection("classmates").add({
         group_id: GROUP_ID,
         role: "teacher",
@@ -117,6 +131,24 @@ describe("生徒", () => {
   });
 
   describe("POST", () => {
+    it("入った日に今日を書く", async () => {
+      const response = await add(["生徒 一郎"]);
+
+      const { items } = (await response.json()) as { items: Member[] };
+      const doc = await firestore.doc(`classmates/${items[0].id}`).get();
+      expect(doc.get("joined_date")).toBe(today());
+    });
+
+    it("抜けた生徒の番号は数えず、今いる生徒の続きで振る", async () => {
+      await seedStudent(GROUP_ID, 1, "生徒 一郎");
+      await seedLeftStudent(GROUP_ID, 2, "抜けた 二郎");
+
+      const response = await add(["生徒 三郎"]);
+
+      const { items } = (await response.json()) as { items: Member[] };
+      expect(items.map(({ number }) => number)).toEqual([2]);
+    });
+
     it("末尾の番号の続きで、名前の順に加える", async () => {
       await seedStudent(GROUP_ID, 1, "生徒 一郎");
 
@@ -187,6 +219,18 @@ describe("生徒", () => {
       });
     });
 
+    it("抜けた生徒は 404 を返す", async () => {
+      const ref = await seedLeftStudent(GROUP_ID, 1, "抜けた 一郎");
+
+      const response = await request(`${path}/${ref.id}`, adminLogin.idToken, {
+        method: "PATCH",
+        body: { name: "書き換え" },
+      });
+
+      expect(response.status).toBe(404);
+      expect((await ref.get()).get("name")).toBe("抜けた 一郎");
+    });
+
     it("別のグループの生徒は 404 を返す", async () => {
       const ref = await seedStudent(OTHER_GROUP_ID, 1, "別の生徒");
 
@@ -237,6 +281,20 @@ describe("生徒", () => {
       ]);
     });
 
+    it("抜けた生徒を並べなくてよい", async () => {
+      const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+      await seedLeftStudent(GROUP_ID, 2, "抜けた 二郎");
+      const three = await seedStudent(GROUP_ID, 2, "生徒 三郎");
+
+      const response = await reorder([three.id, one.id]);
+
+      expect(response.status).toBe(200);
+      expect((await list()).map(({ name }) => name)).toEqual([
+        "生徒 三郎",
+        "生徒 一郎",
+      ]);
+    });
+
     it("ID が重なっていたら 400 を返す", async () => {
       const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
 
@@ -268,6 +326,25 @@ describe("生徒", () => {
       ]);
     });
 
+    it("行は残し、抜けた日に今日を書く", async () => {
+      const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+
+      await remove([one.id]);
+
+      const doc = await one.get();
+      expect(doc.get("name")).toBe("生徒 一郎");
+      expect(doc.get("left_date")).toBe(today());
+    });
+
+    it("抜けた生徒は 404 を返し、抜けた日を書き換えない", async () => {
+      const one = await seedLeftStudent(GROUP_ID, 1, "抜けた 一郎");
+
+      const response = await remove([one.id]);
+
+      expect(response.status).toBe(404);
+      expect((await one.get()).get("left_date")).toBe("2026-04-01");
+    });
+
     it("グループにいない ID があれば、何も消さずに 404 を返す", async () => {
       const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
       const other = await seedStudent(OTHER_GROUP_ID, 1, "別の生徒");
@@ -276,7 +353,7 @@ describe("生徒", () => {
 
       expect(response.status).toBe(404);
       expect((await list()).map(({ name }) => name)).toEqual(["生徒 一郎"]);
-      expect((await other.get()).exists).toBe(true);
+      expect((await other.get()).get("left_date")).toBeUndefined();
     });
   });
 });
