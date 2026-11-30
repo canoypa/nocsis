@@ -83,15 +83,10 @@ export const loadOrder = async (
 /**
  * 計算に使うものをまとめて読む
  */
-const loadInputs = async (
-  groupId: string,
-  from: string,
-  to: string,
-  read: Reader,
-) => {
+const loadInputs = async (groupId: string, read: Reader) => {
   const group = groupRef(groupId);
-  const [groupSnapshot, order, first, last, records, rules, finalized] =
-    await Promise.all([
+  const [groupSnapshot, order, first, last, records, rules] = await Promise.all(
+    [
       read.doc(group),
       loadOrder(groupId, read),
       read.query(group.collection("dayduty_days").orderBy("date").limit(1)),
@@ -100,14 +95,8 @@ const loadInputs = async (
       ),
       read.query(group.collection("dayduty_records")),
       read.query(group.collection("dayduty_rules")),
-      // 最後の帳簿の日付を待ってから読むと、1往復増える。帳簿の無い範囲は空で返る
-      read.query(
-        group
-          .collection("dayduty_days")
-          .where("date", ">=", from)
-          .where("date", "<=", to),
-      ),
-    ]);
+    ],
+  );
   if (!groupSnapshot.exists) {
     throw new GroupNotFoundError(`group ${groupId} does not exist`);
   }
@@ -119,10 +108,6 @@ const loadInputs = async (
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     ops: records.docs.flatMap((doc) => (doc.get("ops") ?? []) as DaydutyOp[]),
     rules: rules.docs.map((doc) => doc.data() as DaydutyRule),
-    finalized: finalized.docs.map((doc) => ({
-      date: doc.get("date") as string,
-      members: doc.get("members") as string[],
-    })),
   };
 };
 
@@ -159,8 +144,8 @@ const readDayduty = async (
   to: string,
   read: Reader,
 ): Promise<DaydutyOfDay[]> => {
-  const { group, order, firstFinalized, lastFinalized, ops, rules, finalized } =
-    await loadInputs(groupId, from, to, read);
+  const { group, order, firstFinalized, lastFinalized, ops, rules } =
+    await loadInputs(groupId, read);
   const orderIds = order.map((m) => m.id);
 
   const members = new Map<string, string[]>();
@@ -178,8 +163,16 @@ const readDayduty = async (
     }
   };
 
-  for (const day of finalized) {
-    members.set(day.date, day.members);
+  if (lastFinalized !== undefined && from <= lastFinalized) {
+    const snapshot = await read.query(
+      groupRef(groupId)
+        .collection("dayduty_days")
+        .where("date", ">=", from)
+        .where("date", "<=", to),
+    );
+    for (const doc of snapshot.docs) {
+      members.set(doc.get("date"), doc.get("members"));
+    }
   }
 
   // 最初の帳簿より前は、開始日から全員 0 回で数える。帳簿がなくても同じ結果になる
