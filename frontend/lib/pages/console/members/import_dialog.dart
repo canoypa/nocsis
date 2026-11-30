@@ -117,7 +117,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
               onPressed: () => closeDialog(context),
               icon: const Icon(Symbols.close),
             ),
-            title: const Text('まとめて追加'),
+            title: const Text('CSV インポート'),
             actions: [
               TextButton(
                 onPressed: _canSubmit ? _submit : null,
@@ -135,7 +135,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     }
 
     return AlertDialog(
-      title: const Text('まとめて追加'),
+      title: const Text('CSV インポート'),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(child: content),

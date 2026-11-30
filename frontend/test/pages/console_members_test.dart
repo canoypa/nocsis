@@ -106,13 +106,15 @@ void main() {
     await pumpApp(tester, _path);
 
     expect(currentLocation(), _path);
-    final names = tester
-        .widgetList<ListTile>(find.byType(ListTile))
-        .map(
-          (tile) => ((tile.title! as Text).data, (tile.leading! as Text).data),
-        )
-        .toList();
-    expect(names, [('生徒 一郎', '1'), ('生徒 二郎', '2'), ('生徒 三郎', '3')]);
+    // 上から順に、同じ高さに番号と名前が並ぶ
+    double top(String text) => tester.getCenter(find.text(text)).dy;
+    final rows = [
+      (top('1'), top('生徒 一郎')),
+      (top('2'), top('生徒 二郎')),
+      (top('3'), top('生徒 三郎')),
+    ];
+    expect(rows.map((r) => r.$1), rows.map((r) => r.$2));
+    expect(rows.map((r) => r.$1).toList(), [...rows.map((r) => r.$1)]..sort());
   });
 
   testWidgets('いなければ、まだいないと出す', (tester) async {
@@ -150,7 +152,7 @@ void main() {
     expect(find.text('メンバーを追加'), findsNothing);
   });
 
-  testWidgets('まとめて追加は、貼り付けた名簿の名前の列を、上から順に送る', (tester) async {
+  testWidgets('CSV インポートは、貼り付けた名簿の名前の列を、上から順に送る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -184,7 +186,7 @@ void main() {
     expect(body.names, ['生徒 四郎', '生徒 五郎']);
   });
 
-  testWidgets('51文字の名前があれば、まとめて追加できない', (tester) async {
+  testWidgets('51文字の名前があれば、CSV インポートできない', (tester) async {
     await pumpApp(tester, '$_path/import');
 
     await tester.enterText(
@@ -215,7 +217,7 @@ void main() {
     await tester.tap(find.text('生徒 一郎'));
     await tester.tap(find.text('生徒 三郎'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, '2人を削除'));
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
     await tester.pumpAndSettle();
 
     expect(find.text('2人を削除しますか？'), findsOneWidget);
@@ -234,7 +236,7 @@ void main() {
             as MembersDeleteJson;
     expect(body.ids, unorderedEquals(['m1', 'm3']));
     // 削除のモードを抜ける
-    expect(find.widgetWithText(OutlinedButton, 'まとめて追加'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'CSV インポート'), findsOneWidget);
   });
 
   testWidgets('削除のモードはキャンセルで抜け、何も消さない', (tester) async {
@@ -245,7 +247,7 @@ void main() {
     await tester.tap(find.byTooltip('キャンセル'));
     await tester.pump();
 
-    expect(find.widgetWithText(OutlinedButton, 'まとめて追加'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'CSV インポート'), findsOneWidget);
     verifyNever(
       () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
         groupId: any(named: 'groupId'),
