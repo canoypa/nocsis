@@ -1,40 +1,55 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-class DaydudyRotation extends StatefulWidget {
-  const DaydudyRotation({super.key, required this.names, required this.style});
+class DaydudyNames extends StatefulWidget {
+  const DaydudyNames({
+    super.key,
+    required this.names,
+    required this.style,
+    required this.iconSize,
+  });
 
   final List<String> names;
   final TextStyle style;
+  final double iconSize;
 
   static const still = Duration(seconds: 3);
   static const change = Duration(milliseconds: 700);
 
   @override
-  State<DaydudyRotation> createState() => _DaydudyRotationState();
+  State<DaydudyNames> createState() => _DaydudyNamesState();
 }
 
-class _DaydudyRotationState extends State<DaydudyRotation>
+class _DaydudyNamesState extends State<DaydudyNames>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: _cycle,
-  )..repeat();
+  );
 
   Duration get _cycle =>
-      (DaydudyRotation.still + DaydudyRotation.change) * widget.names.length;
+      (DaydudyNames.still + DaydudyNames.change) * widget.names.length;
 
   @override
-  void didUpdateWidget(DaydudyRotation oldWidget) {
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(DaydudyNames oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!listEquals(oldWidget.names, widget.names)) {
-      _controller
-        ..duration = _cycle
-        ..value = 0
-        ..repeat();
-    }
+    if (!listEquals(oldWidget.names, widget.names)) _start();
+  }
+
+  void _start() {
+    _controller
+      ..duration = _cycle
+      ..value = 0;
+    if (widget.names.length > 1) _controller.repeat();
   }
 
   @override
@@ -45,49 +60,67 @@ class _DaydudyRotationState extends State<DaydudyRotation>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final style = widget.style;
-    final textScaler = MediaQuery.textScalerOf(context);
-    final dot = textScaler.scale(style.fontSize!) / 6;
-    final painter = TextPainter(
-      text: TextSpan(text: '山', style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: textScaler,
-    )..layout();
-    final lineHeight = painter.height;
-    painter.dispose();
+    final dot = MediaQuery.textScalerOf(context).scale(style.fontSize!) / 6;
 
+    if (widget.names.length == 1) {
+      return _layout(
+        name: Text(widget.names.single, style: style),
+        dot: dot,
+      );
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final step = _Step.at(_cycle * _controller.value, widget.names.length);
-        return Stack(
-          clipBehavior: Clip.none,
-          fit: StackFit.passthrough,
-          children: [
-            Opacity(
+        return _layout(
+          name: Expanded(
+            child: Opacity(
               opacity: step.nameOpacity,
               child: Text(widget.names[step.shown], style: style, maxLines: 1),
             ),
-            // Column に積まない。積むと1人の日より行が高くなり、下の時計が動く。
-            Positioned(
-              left: 0,
-              right: 0,
-              top: lineHeight + dot,
-              height: dot,
-              child: CustomPaint(
-                painter: _DotsPainter(
-                  count: widget.names.length,
-                  step: step,
-                  dot: dot,
-                  active: colorScheme.primary,
-                  track: colorScheme.outline,
-                ),
-              ),
+          ),
+          dot: dot,
+          dots: CustomPaint(
+            painter: _DotsPainter(
+              count: widget.names.length,
+              step: step,
+              dot: dot,
+              active: colorScheme.primary,
+              track: colorScheme.outline,
             ),
-          ],
+          ),
         );
       },
+    );
+  }
+
+  // 1人の日にも点の行の高さをとっておかないと、2人以上の日と名前の位置が変わってしまう。
+  Widget _layout({required Widget name, required double dot, Widget? dots}) {
+    const spacing = 8.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: dot,
+      children: [
+        Row(
+          spacing: spacing,
+          children: [
+            // 中央そろえのままでは、和文の字面が下に寄っているぶんアイコンが上がって見えるので、少し下げている。
+            // ベースラインでそろえると、アイコンはさらに上がってしまう。
+            Transform.translate(
+              offset: Offset(0, widget.iconSize / 24),
+              child: Icon(Symbols.person_pin, size: widget.iconSize),
+            ),
+            name,
+          ],
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: widget.iconSize + spacing),
+          child: SizedBox(height: dot, width: double.infinity, child: dots),
+        ),
+      ],
     );
   }
 }
@@ -103,9 +136,9 @@ class _Step {
   });
 
   factory _Step.at(Duration elapsed, int count) {
-    // 秒の小数で割らない。替わり目ちょうどの時刻に、見せる人と切り替えの進み具合が食い違う。
-    final still = DaydudyRotation.still.inMicroseconds;
-    final change = DaydudyRotation.change.inMicroseconds;
+    // 秒を小数で割ると、替わり目ちょうどの時刻に見せる人と切り替えの進み具合が食い違うので、整数のマイクロ秒で割っている。
+    final still = DaydudyNames.still.inMicroseconds;
+    final change = DaydudyNames.change.inMicroseconds;
     final micros = elapsed.inMicroseconds;
     final index = (micros ~/ (still + change)) % count;
     final phase = micros % (still + change);
@@ -175,7 +208,7 @@ class _DotsPainter extends CustomPainter {
     final idx = step.current;
     final next = step.next;
     final leaving = Color.lerp(active, track, k)!;
-    // 行の幅いっぱいには並べない。端の点が途中で欠ける。
+    // 行の幅いっぱいに並べると端の点が途中で欠けるので、点がちょうど収まる幅で区切り、余りは右に空けている。
     final slots = math.max(
       1,
       ((size.width + gap - (pill - d)) / pitch).floor(),
@@ -211,7 +244,7 @@ class _DotsPainter extends CustomPainter {
     );
 
     if (next == 0 && maxScroll > 0) {
-      // 並びを消して出し直さない。突然切り替わって見える。
+      // 並びを消して出し直すと突然切り替わって見えるので、同じ位置の点どうしで形を移している。
       double before(int j) =>
           j == slots - 1 ? pill : d * _edgeScale(d / 2 + j * pitch, 2, d);
       double after(int j) =>
@@ -254,7 +287,7 @@ class _DotsPainter extends CustomPainter {
       final width = widthOf(i);
       var cx = left + width / 2;
       left += width + gap;
-      // 並びの端で切り取らない。点が途中で欠けて見える。
+      // 並びの端で切り取ると点が途中で欠けて見えるので、端に留めたまま縮めている。
       if (cx <= d / 2 - pitch || cx >= windowWidth - d / 2 + pitch) continue;
       double w, h;
       if (width > d) {
@@ -282,7 +315,7 @@ class _DotsPainter extends CustomPainter {
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
-// 3段より細かくしない。違いが見分けられない。
+// 大きさを3段より細かく分けても見分けられないので、3段にしている。
 const _slotScales = [
   [1.0, 1.0],
   [0.75, 1.0],
