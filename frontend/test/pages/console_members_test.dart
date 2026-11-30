@@ -242,7 +242,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(OutlinedButton, 'キャンセル'));
+    await tester.tap(find.byTooltip('キャンセル'));
     await tester.pump();
 
     expect(find.widgetWithText(OutlinedButton, 'まとめて追加'), findsOneWidget);

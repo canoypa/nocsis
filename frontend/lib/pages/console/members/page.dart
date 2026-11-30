@@ -112,7 +112,13 @@ class _DeleteActions extends ConsumerWidget {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        IconButton(
+          onPressed: notifier.cancel,
+          tooltip: 'キャンセル',
+          icon: const Icon(Symbols.close),
+        ),
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: colorScheme.error,
@@ -128,7 +134,6 @@ class _DeleteActions extends ConsumerWidget {
           onPressed: () => notifier.selectAll(members.map((m) => m.id)),
           child: const Text('すべて選択'),
         ),
-        OutlinedButton(onPressed: notifier.cancel, child: const Text('キャンセル')),
       ],
     );
   }
