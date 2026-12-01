@@ -121,10 +121,6 @@ resource "google_cloud_run_v2_job" "scheduled" {
   name     = each.key
   location = var.region
 
-  # Job は状態を持たず、消えても apply で同じものを作り直せる。守ると、作るのが途中で失敗して
-  # tainted になったとき、作り直すために消せず apply が止まる。
-  deletion_protection = false
-
   # デプロイはこのラベルの Job のイメージを更新する。
   labels = { image = "backend" }
 
