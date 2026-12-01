@@ -15,6 +15,12 @@ variable "scheduled_jobs_enabled" {
   default     = false
 }
 
+variable "uptime_check_host" {
+  description = "外から定期的に health を叩き、backend のインスタンスを落とさせないためのホスト。null なら置かない"
+  type        = string
+  default     = null
+}
+
 variable "auth_authorized_domains" {
   description = "Firebase Auth の承認済みドメイン"
   type        = list(string)
