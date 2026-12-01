@@ -65,8 +65,7 @@ jobs:
       persist: true
       firebase_env: production
 
-  # マイグレーションは、新しい版のためにデータの形を整える。切り替える前に、これから出す版で流し、
-  # 失敗したら切り替えない。
+  # deploy_backend の後にしない。後だと、マイグレーションが失敗しても新しい版に切り替わった後になる。
   migrate:
     needs: [lint, test, build_backend]
     permissions:
