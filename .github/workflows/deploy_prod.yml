@@ -67,13 +67,24 @@ jobs:
 
   # アプリはインフラの上に乗るので、apply が通ってから出す。
   infra:
-    needs: check_branch
+    needs: [lint, test]
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/reusable-infra_apply.yml
     with:
       environment: Production
+
+  # GitHub の設定はアプリが乗るものではないので、アプリのデプロイはこれを待たない。
+  infra_github:
+    needs: infra
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-infra_apply.yml
+    with:
+      environment: Production
+      github: true
 
   migrate:
     needs: [lint, test, infra, build_backend]

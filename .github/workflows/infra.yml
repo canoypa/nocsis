@@ -11,6 +11,7 @@ on:
       - "infra/**"
       - "mise.toml"
       - ".github/workflows/infra.yml"
+      - ".github/workflows/reusable-infra_apply.yml"
 
 permissions: {}
 
