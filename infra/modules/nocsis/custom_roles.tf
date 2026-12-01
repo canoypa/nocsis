@@ -90,6 +90,25 @@ locals {
         "monitoring.uptimeCheckConfigs.update",
       ]
     }
+    # roles/artifactregistry.repoAdmin はイメージを直接消せる。リポジトリの作成と設定だけを切り出した。
+    # 設定には消す決まりも含むので、決まりを通してイメージを消すことはできる。
+    artifactRegistryRepoManager = {
+      title       = "Artifact Registry repository manager"
+      description = "Artifact Registry のリポジトリの作成と設定 (消す決まりを含む) のみ。イメージを読み書きする権限と、リポジトリやイメージを直接消す権限は含めない。"
+      stage       = "GA"
+      permissions = [
+        "artifactregistry.repositories.create",
+        "artifactregistry.repositories.get",
+        "artifactregistry.repositories.update",
+      ]
+    }
+    # roles/artifactregistry.reader はイメージも引けるので、plan にはリポジトリの設定を読むだけを切り出した。
+    artifactRegistryRepoViewer = {
+      title       = "Artifact Registry repository viewer"
+      description = "Artifact Registry のリポジトリの設定を読むのみ。イメージは引けない。"
+      stage       = "GA"
+      permissions = ["artifactregistry.repositories.get"]
+    }
     # roles/firebaseauth.admin は Auth の設定まで変えられる。
     authUserRemover = {
       title       = "Auth user remover"
