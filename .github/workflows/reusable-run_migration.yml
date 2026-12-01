@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      image:
+        description: "書き込むときに流すイメージ (digest)。ドライランは、Job が今指している版で流す"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -35,10 +40,25 @@ jobs:
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
+      # 書き込みは戻せないので、デプロイ側の同じ確かめを待たずに、流す前に突き合わせる。
+      - name: Verify image target
+        if: ${{ inputs.apply }}
+        env:
+          IMAGE: ${{ inputs.image }}
+          DEPLOY_TO: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          case "$IMAGE" in
+            */"$DEPLOY_TO"/*) ;;
+            *)
+              echo "::error::イメージ $IMAGE は $DEPLOY_TO のレジストリのものではありません。"
+              exit 1
+              ;;
+          esac
       # 公開リポジトリなので、Actions のログは誰でも読める。Job のログはここに出さず、Cloud Logging で見る。
       - name: Run migrations
         env:
           APPLY: ${{ inputs.apply }}
+          IMAGE: ${{ inputs.image }}
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           # Job を初めて置くリリースでは、Terraform の apply とデプロイが同時に走るので、この時点で Job が
@@ -60,14 +80,34 @@ jobs:
             echo "::error::10 分待ってもマイグレーションの Job ができない。Infra の apply が通ったか確かめてから流し直す"
             exit 1
           fi
-          # Job を初めて置くリリースでは、デプロイがイメージを揃えた後に Terraform が Job を作ることがあり、
-          # そのときの Job は前の backend のイメージで動く。そのため、流す前にもう一度 backend のイメージに揃える。
-          image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
-            --format 'value(spec.template.spec.containers[0].image)')
-          gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
           args=()
           if [ "$APPLY" = true ]; then
+            if [ -z "$IMAGE" ]; then
+              echo "::error::書き込むときは、流すイメージを渡す"
+              exit 1
+            fi
+            gcloud run jobs update nocsis-migrate --image "$IMAGE" --project "$PROJECT_ID" --region asia-northeast1
+            image="$IMAGE"
             args=(--args=--apply)
+          else
+            # ドライランは Job のイメージを書き換えない。書き換えると、同時に走るデプロイの書き込みが、
+            # 揃えた後に古い版へ戻されて流れることがある。
+            image=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
+              --format 'value(spec.template.spec.template.spec.containers[0].image)')
+            service_image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
+              --format 'value(spec.template.spec.containers[0].image)')
+            if [ "$image" != "$service_image" ]; then
+              echo "::error::マイグレーションの Job が backend と違う版を指している。デプロイの途中なら終わるのを待ち、そうでなければ (デプロイや Infra の apply が途中で落ちたなど) デプロイを流し直してから流す"
+              exit 1
+            fi
           fi
           gcloud run jobs execute nocsis-migrate "${args[@]}" \
             --project "$PROJECT_ID" --region asia-northeast1 --wait
+          # Infra の apply は、plan の時点の古いイメージで Job を書き戻すことがある。実行の側は中身の digest を
+          # 持ち、ここで比べる digest と違うので、Job のほうが流している間も揃えた版のままだったかで確かめる。
+          now=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
+            --format 'value(spec.template.spec.template.spec.containers[0].image)')
+          if [ "$now" != "$image" ]; then
+            echo "::error::流している間に Job のイメージが変わったので、どの版で流れたか分からない。もう一度流す"
+            exit 1
+          fi

@@ -15,6 +15,7 @@ locals {
     "projects/${var.project_id}/roles/runJobConfigManager",
     "projects/${var.project_id}/roles/workflowConfigManager",
     "projects/${var.project_id}/roles/uptimeCheckConfigManager",
+    "projects/${var.project_id}/roles/artifactRegistryRepoManager",
   ]
 
   # tf-plan も、管理するリソースの設定を読めないと plan が落ちる。
@@ -26,6 +27,7 @@ locals {
     "roles/storage.bucketViewer",
     "roles/workflows.viewer",
     "roles/monitoring.uptimeCheckConfigViewer",
+    "projects/${var.project_id}/roles/artifactRegistryRepoViewer",
   ]
 }
 
@@ -47,4 +49,6 @@ resource "google_project_iam_member" "tf_plan" {
   project = var.project_id
   role    = each.key
   member  = local.tf_plan_member
+
+  depends_on = [google_project_iam_custom_role.this]
 }
