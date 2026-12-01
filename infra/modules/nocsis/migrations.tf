@@ -45,6 +45,10 @@ resource "google_cloud_run_v2_job" "migrate" {
   name     = "nocsis-migrate"
   location = var.region
 
+  # Job は状態を持たず、消えても apply で同じものを作り直せる。守ると、作るのが途中で失敗して
+  # tainted になったとき、作り直すために消せず apply が止まる。
+  deletion_protection = false
+
   # デプロイは、このラベルが付いた Job のイメージを backend と同じものに更新する。
   labels = { image = "backend" }
 
