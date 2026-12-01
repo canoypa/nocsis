@@ -90,6 +90,19 @@ locals {
         "monitoring.uptimeCheckConfigs.update",
       ]
     }
+    # roles/artifactregistry.writer はイメージの push まで含む。タグの付け替えだけを切り出した。
+    imageTagMover = {
+      title       = "Image tag mover"
+      description = "Artifact Registry のイメージにタグを付ける・付け替えるのみ。イメージを push する権限と、直接消す権限は含めない。"
+      stage       = "GA"
+      permissions = [
+        "artifactregistry.repositories.get",
+        "artifactregistry.tags.create",
+        "artifactregistry.tags.get",
+        "artifactregistry.tags.update",
+        "artifactregistry.versions.get",
+      ]
+    }
     # roles/firebaseauth.admin は Auth の設定まで変えられる。
     authUserRemover = {
       title       = "Auth user remover"
