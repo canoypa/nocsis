@@ -29,6 +29,8 @@ jobs:
       cancel-in-progress: false
     environment:
       name: ${{ inputs.environment }}
+      # Deployments の記録は、画面を出す frontend のデプロイだけが作る。
+      deployment: false
     permissions:
       id-token: write
     runs-on: ubuntu-latest

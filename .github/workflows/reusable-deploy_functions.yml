@@ -14,6 +14,8 @@ jobs:
   deploy:
     environment:
       name: ${{ inputs.environment }}
+      # Deployments の記録は、画面を出す frontend のデプロイだけが作る。
+      deployment: false
     permissions:
       contents: read
       id-token: write

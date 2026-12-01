@@ -102,6 +102,8 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     environment:
       name: ${{ github.ref_name == 'main' && 'Production' || 'Staging' }}
+      # Deployments の記録は、画面を出す frontend のデプロイだけが作る。
+      deployment: false
     concurrency:
       group: infra-apply-${{ github.ref_name }}
       cancel-in-progress: false
@@ -140,6 +142,8 @@ jobs:
     needs: apply
     environment:
       name: Production
+      # Deployments の記録は、画面を出す frontend のデプロイだけが作る。
+      deployment: false
     concurrency:
       group: infra-apply-github
       cancel-in-progress: false
