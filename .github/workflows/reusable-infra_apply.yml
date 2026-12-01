@@ -1,0 +1,101 @@
+name: Apply Infra
+
+# Terraform (infra/) を apply する。デプロイのワークフローが、アプリを出す前に流す。
+# GitHub の設定 (infra/github) は Production でだけ apply する。
+#
+# 公開リポジトリの Actions のログと artifact は誰でも読めるため、apply の本文は出さない。
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Deployment environment"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  apply:
+    environment:
+      name: ${{ inputs.environment }}
+    concurrency:
+      group: infra-apply-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/${{ inputs.environment == 'Production' && 'production' || 'staging' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Setup Terraform
+        uses: jdx/mise-action@v5.3.0
+        with:
+          install_args: terraform
+      - name: Auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: tf-apply@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Init
+        run: terraform init -input=false -lockfile=readonly
+      - name: Plan
+        run: terraform plan -input=false -out=tfplan > /dev/null
+      - name: Summarize
+        run: ../summarize.sh tfplan "${{ inputs.environment }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Apply
+        run: terraform apply -input=false tfplan > /dev/null
+
+  # GitHub の environment は Staging と Production の両方を持つので、Production のときだけ流す。
+  # Staging で流せると、main を通らずに Production の保護を緩められる。
+  apply_github:
+    if: ${{ inputs.environment == 'Production' }}
+    needs: apply
+    environment:
+      name: Production
+    concurrency:
+      group: infra-apply-github
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/github
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Setup Terraform
+        uses: jdx/mise-action@v5.3.0
+        with:
+          install_args: terraform
+      - name: Check GitHub token
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
+        run: |
+          [ -n "$GITHUB_TOKEN" ] || {
+            echo "::error::Production environment の secret TF_GITHUB_APPLY_TOKEN がありません。"
+            exit 1
+          }
+      # state の置き場所 (本番のバケット) に書くため、本番の tf-apply を借りる。
+      - name: Auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: tf-apply@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Init
+        run: terraform init -input=false -lockfile=readonly
+      - name: Plan
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
+        run: terraform plan -input=false -out=tfplan > /dev/null
+      - name: Summarize
+        run: ../summarize.sh tfplan github | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Apply
+        env:
+          GITHUB_TOKEN: ${{ secrets.TF_GITHUB_APPLY_TOKEN }}
+        run: terraform apply -input=false tfplan > /dev/null

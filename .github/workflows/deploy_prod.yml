@@ -65,8 +65,18 @@ jobs:
       persist: true
       firebase_env: production
 
+  # アプリはインフラの上に乗るので、apply が通ってから出す。
+  infra:
+    needs: check_branch
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-infra_apply.yml
+    with:
+      environment: Production
+
   migrate:
-    needs: [lint, test, build_backend]
+    needs: [lint, test, infra, build_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
@@ -86,7 +96,7 @@ jobs:
       promote: true
 
   deploy_functions:
-    needs: [lint, test, build_functions]
+    needs: [lint, test, infra, build_functions]
     permissions:
       contents: read
       id-token: write
