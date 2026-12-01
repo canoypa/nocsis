@@ -1,0 +1,23 @@
+name: Migrate Firestore
+
+# このワークフローはドライラン専用。手から書けるようにすると、develop 以外のブランチを Staging に
+# 出しているときに、そのブランチのマイグレーションが Staging のデータを書き換えてしまう。
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "流す環境"
+        required: true
+        type: choice
+        options: [Staging, Production]
+
+permissions: {}
+
+jobs:
+  migrate:
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: ${{ inputs.environment }}
+      apply: false

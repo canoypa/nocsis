@@ -78,6 +78,18 @@ locals {
         "workflows.workflows.update",
       ]
     }
+    # roles/monitoring.uptimeCheckConfigEditor は消す権限を含む。消す権限は含めない。
+    uptimeCheckConfigManager = {
+      title       = "Uptime check config manager"
+      description = "稼働時間チェックの作成と設定のみ。消す権限は含めない。"
+      stage       = "GA"
+      permissions = [
+        "monitoring.uptimeCheckConfigs.create",
+        "monitoring.uptimeCheckConfigs.get",
+        "monitoring.uptimeCheckConfigs.list",
+        "monitoring.uptimeCheckConfigs.update",
+      ]
+    }
     # roles/firebaseauth.admin は Auth の設定まで変えられる。
     authUserRemover = {
       title       = "Auth user remover"

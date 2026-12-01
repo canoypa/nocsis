@@ -80,6 +80,19 @@ if [ -n "${JOBS_IMAGE:-}" ]; then
     --env FIRESTORE_EMULATOR_HOST="${FIRESTORE_URL#http://}" \
     "$JOBS_IMAGE" node --enable-source-maps dist/jobs.js dayduty-finalize ||
     fail "定期ジョブのエントリポイントが失敗しました"
+
+  for mode in "" --apply; do
+    echo "イメージの中のマイグレーションを見つけて流せること (${mode:-ドライラン})"
+    timeout 60 docker run --rm --network host \
+      --env GCLOUD_PROJECT="$PROJECT_ID" \
+      --env FIRESTORE_EMULATOR_HOST="${FIRESTORE_URL#http://}" \
+      "$JOBS_IMAGE" node --enable-source-maps dist/migrate.js ${mode:+"$mode"} ||
+      fail "マイグレーションのエントリポイントが失敗しました (${mode:-ドライラン})"
+  done
+  curl -sf -H 'Authorization: Bearer owner' \
+    "${FIRESTORE_URL}/v1/projects/${PROJECT_ID}/databases/(default)/documents/_migrations" |
+    jq -e '.documents | length > 0' >/dev/null ||
+    fail "--apply で流したマイグレーションが _migrations に記録されていません"
 fi
 
 echo "backend のスモークテストに成功しました"

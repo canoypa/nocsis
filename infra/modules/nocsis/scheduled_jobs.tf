@@ -105,14 +105,14 @@ resource "time_sleep" "scheduled_jobs_iam" {
 }
 
 # Job は backend と同じイメージで動く。イメージはデプロイが揃えるので、作るときだけ今の backend のものを使う。
+# マイグレーションの Job は Staging にも置き、ここで読んだ backend のイメージを使う。
+# そのため scheduled_jobs_enabled では絞らない。
 data "google_cloud_run_v2_service" "backend" {
-  count = var.scheduled_jobs_enabled ? 1 : 0
-
   name     = "backend"
   location = var.region
 
   # tf-apply がサービスを読む権限は、同じ apply で付ける。付ける前の plan で読むと 403 になるので、付いてから読む。
-  depends_on = [time_sleep.scheduled_jobs_iam]
+  depends_on = [time_sleep.scheduled_jobs_iam, time_sleep.migrate_iam]
 }
 
 resource "google_cloud_run_v2_job" "scheduled" {
@@ -134,7 +134,7 @@ resource "google_cloud_run_v2_job" "scheduled" {
       timeout     = "600s"
 
       containers {
-        image   = data.google_cloud_run_v2_service.backend[0].template[0].containers[0].image
+        image   = data.google_cloud_run_v2_service.backend.template[0].containers[0].image
         command = ["node", "--enable-source-maps", "dist/jobs.js"]
         args    = [each.key]
 
