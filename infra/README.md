@@ -53,3 +53,19 @@ cd infra/staging
 terraform init
 terraform plan -lock=false
 ```
+
+## apply が作りかけのリソースで止まったとき
+
+作るのが途中で失敗したリソースは、state に tainted で残る。次の apply はそれを消して作り直そうとするが、tf-apply には消す権限を持たせていない (Cloud Run の Job は `deletion_protection` でも止まる) ので、そこで止まり続ける。
+
+実物ができていて使えるなら、作り直さずに untaint する。CI には untaint する手段がないので、state を書ける owner が手元で流す。
+
+```sh
+cd infra/production
+terraform init
+terraform untaint <リソースのアドレス>
+```
+
+実物が使えないなら、コンソールで消してから `terraform state rm <リソースのアドレス>` し、次の apply で作らせる。
+
+どちらも、そのあと止まった Infra の run を再実行する。
