@@ -17,6 +17,7 @@ output "import_ids" {
         "projects/${var.project_id}/roles/authUserRemover serviceAccount:backend-runtime@${var.project_id}.iam.gserviceaccount.com",
         "projects/${var.project_id}/roles/authUserRemover serviceAccount:functions-runtime@${var.project_id}.iam.gserviceaccount.com",
         "projects/${var.project_id}/roles/authUserUpdater serviceAccount:backend-runtime@${var.project_id}.iam.gserviceaccount.com",
+        "projects/${var.project_id}/roles/imageTagMover serviceAccount:wlif-deploy@${var.project_id}.iam.gserviceaccount.com",
       ], k)
     }
     # 取り込みの後に足した API は除く。まだ無効な環境で取り込もうとすると plan が落ちる。
