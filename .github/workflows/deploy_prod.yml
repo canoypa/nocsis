@@ -65,8 +65,20 @@ jobs:
       persist: true
       firebase_env: production
 
-  deploy_backend:
+  # マイグレーションは、新しい版のためにデータの形を整える。切り替える前に、これから出す版で流し、
+  # 失敗したら切り替えない。
+  migrate:
     needs: [lint, test, build_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: Production
+      apply: true
+      image: ${{ needs.build_backend.outputs.image }}
+
+  deploy_backend:
+    needs: [lint, test, build_backend, migrate]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
@@ -74,15 +86,6 @@ jobs:
       environment: Production
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
-
-  migrate:
-    needs: [deploy_backend]
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/reusable-run_migration.yml
-    with:
-      environment: Production
-      apply: true
 
   deploy_functions:
     needs: [lint, test, build_functions]

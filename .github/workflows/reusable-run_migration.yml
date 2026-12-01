@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      image:
+        description: "流すイメージ (digest)。空なら、backend のサービスが今使っているイメージで流す"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -39,6 +44,7 @@ jobs:
       - name: Run migrations
         env:
           APPLY: ${{ inputs.apply }}
+          IMAGE: ${{ inputs.image }}
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           # Job を初めて置くリリースでは、Terraform の apply とデプロイが同時に走るので、この時点で Job が
@@ -60,10 +66,13 @@ jobs:
             echo "::error::10 分待ってもマイグレーションの Job ができない。Infra の apply が通ったか確かめてから流し直す"
             exit 1
           fi
-          # Job を初めて置くリリースでは、デプロイがイメージを揃えた後に Terraform が Job を作ることがあり、
-          # そのときの Job は前の backend のイメージで動く。そのため、流す前にもう一度 backend のイメージに揃える。
-          image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
-            --format 'value(spec.template.spec.containers[0].image)')
+          # Job のイメージは Terraform やほかのデプロイが変えていることがあるので、流す前に揃える。
+          # デプロイからは、これから切り替える版を渡される。手で流すときは、今動いている版で流す。
+          image="$IMAGE"
+          if [ -z "$image" ]; then
+            image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
+              --format 'value(spec.template.spec.containers[0].image)')
+          fi
           gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
           args=()
           if [ "$APPLY" = true ]; then

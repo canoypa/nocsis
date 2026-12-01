@@ -56,8 +56,25 @@ jobs:
       firebase_env: staging
       cache: true
 
-  deploy_backend:
+  # マイグレーションは、新しい版のためにデータの形を整える。切り替える前に、これから出す版で流し、
+  # 失敗したら切り替えない。
+  # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
+  # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
+  migrate:
+    if: ${{ github.ref == 'refs/heads/develop' }}
     needs: [build_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: Staging
+      apply: true
+      image: ${{ needs.build_backend.outputs.image }}
+
+  deploy_backend:
+    needs: [build_backend, migrate]
+    # develop 以外では migrate を飛ばすので、飛ばしたときも出す。
+    if: ${{ !cancelled() && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
@@ -65,18 +82,6 @@ jobs:
       environment: Staging
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
-
-  # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
-  # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
-  migrate:
-    if: ${{ github.ref == 'refs/heads/develop' }}
-    needs: [deploy_backend]
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/reusable-run_migration.yml
-    with:
-      environment: Staging
-      apply: true
 
   deploy_functions:
     needs: [lint, test, build_functions]
@@ -89,6 +94,8 @@ jobs:
 
   deploy_frontend:
     needs: [build_frontend, deploy_backend]
+    # 既定の条件は、飛ばした migrate を祖先に持つと、このジョブも飛ばす。
+    if: ${{ !cancelled() && needs.build_frontend.result == 'success' && needs.deploy_backend.result == 'success' }}
     permissions:
       contents: read
       id-token: write
