@@ -92,13 +92,14 @@ jobs:
           if [ "$APPLY" = true ]; then
             args=(--args=--apply)
           fi
-          execution=$(gcloud run jobs execute nocsis-migrate "${args[@]}" \
-            --project "$PROJECT_ID" --region asia-northeast1 --wait --format 'value(metadata.name)')
+          gcloud run jobs execute nocsis-migrate "${args[@]}" \
+            --project "$PROJECT_ID" --region asia-northeast1 --wait
           # ドライランと書き込みは concurrency の group が別なので、揃えてから流すまでの間に、もう一方が
-          # Job のイメージを変えることがある。違う版で流れていたら、マイグレーションは済んでいない。
-          ran=$(gcloud run jobs executions describe "$execution" --project "$PROJECT_ID" --region asia-northeast1 \
-            --format 'value(spec.template.spec.containers[0].image)')
-          if [ "$ran" != "$image" ]; then
-            echo "::error::マイグレーションが別のイメージで流れた。もう一度流す"
+          # Job のイメージを変えることがある。変えられていたら、違う版で流れたかもしれず、マイグレーションは
+          # 済んだと言えない。実行の側のイメージは、まとめ (index) ではなく中身の digest になるので比べられない。
+          now=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
+            --format 'value(spec.template.spec.template.spec.containers[0].image)')
+          if [ "$now" != "$image" ]; then
+            echo "::error::流している間に Job のイメージが変わった。もう一度流す"
             exit 1
           fi
