@@ -90,10 +90,11 @@ locals {
         "monitoring.uptimeCheckConfigs.update",
       ]
     }
-    # roles/artifactregistry.repoAdmin はイメージを消せる。リポジトリの作成と設定だけを切り出した。消す権限は含めない。
+    # roles/artifactregistry.repoAdmin はイメージを直接消せる。リポジトリの作成と設定だけを切り出した。
+    # 設定には消す決まりも含むので、決まりを通してイメージを消すことはできる。
     artifactRegistryRepoManager = {
       title       = "Artifact Registry repository manager"
-      description = "Artifact Registry のリポジトリの作成と設定 (消す決まりを含む) のみ。イメージを読み書きする権限と、消す権限は含めない。"
+      description = "Artifact Registry のリポジトリの作成と設定 (消す決まりを含む) のみ。イメージを読み書きする権限と、リポジトリやイメージを直接消す権限は含めない。"
       stage       = "GA"
       permissions = [
         "artifactregistry.repositories.create",
