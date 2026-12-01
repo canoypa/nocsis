@@ -4,7 +4,7 @@ resource "google_monitoring_uptime_check_config" "backend" {
   count = var.uptime_check_host == null ? 0 : 1
 
   display_name = "backend health"
-  # 15 分空くとインスタンスが落ちる。選べるのは 1・5・10・15 分だけ
+  # 空いたインスタンスは長くて 15 分ほどで落ちる。選べるのは 1・5・10・15 分だけ
   period  = "600s"
   timeout = "10s"
 

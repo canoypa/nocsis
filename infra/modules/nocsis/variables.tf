@@ -16,6 +16,7 @@ variable "scheduled_jobs_enabled" {
 }
 
 variable "uptime_check_host" {
+  # tf-apply には稼働時間チェックを消す権限がない。変えるときや外すときは、先にコンソールでチェックを消す
   description = "外から定期的に health を叩き、backend のインスタンスを落とさせないためのホスト。null なら置かない"
   type        = string
   default     = null
