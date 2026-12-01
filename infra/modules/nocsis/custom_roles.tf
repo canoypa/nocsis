@@ -91,14 +91,18 @@ locals {
       ]
     }
     # roles/artifactregistry.writer はイメージの push まで含む。タグの付け替えだけを切り出した。
+    # Artifact Registry の API (gcloud artifacts docker tags add) で付け替える。docker push や crane は
+    # push の権限が要るので使えない。gcloud は付け替えで古いタグを消して作り直すことがあるので、タグを消す権限も含める。
     imageTagMover = {
       title       = "Image tag mover"
-      description = "Artifact Registry のイメージにタグを付ける・付け替えるのみ。イメージを push する権限と、直接消す権限は含めない。"
+      description = "Artifact Registry のイメージにタグを付ける・付け替えるのみ。イメージを push する権限と、イメージを消す権限は含めない。"
       stage       = "GA"
       permissions = [
         "artifactregistry.repositories.get",
         "artifactregistry.tags.create",
+        "artifactregistry.tags.delete",
         "artifactregistry.tags.get",
+        "artifactregistry.tags.list",
         "artifactregistry.tags.update",
         "artifactregistry.versions.get",
       ]
