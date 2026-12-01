@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      image:
+        description: "流すイメージ (digest)。空なら、backend のサービスが今使っているイメージで流す"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -35,10 +40,25 @@ jobs:
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
+      # 書き込みは戻せないので、デプロイ側の同じ確かめを待たずに、流す前に突き合わせる。
+      - name: Verify image target
+        if: ${{ inputs.image != '' }}
+        env:
+          IMAGE: ${{ inputs.image }}
+          DEPLOY_TO: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          case "$IMAGE" in
+            */"$DEPLOY_TO"/*) ;;
+            *)
+              echo "::error::イメージ $IMAGE は $DEPLOY_TO のレジストリのものではありません。"
+              exit 1
+              ;;
+          esac
       # 公開リポジトリなので、Actions のログは誰でも読める。Job のログはここに出さず、Cloud Logging で見る。
       - name: Run migrations
         env:
           APPLY: ${{ inputs.apply }}
+          IMAGE: ${{ inputs.image }}
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           # Job を初めて置くリリースでは、Terraform の apply とデプロイが同時に走るので、この時点で Job が
@@ -60,14 +80,25 @@ jobs:
             echo "::error::10 分待ってもマイグレーションの Job ができない。Infra の apply が通ったか確かめてから流し直す"
             exit 1
           fi
-          # Job を初めて置くリリースでは、デプロイがイメージを揃えた後に Terraform が Job を作ることがあり、
-          # そのときの Job は前の backend のイメージで動く。そのため、流す前にもう一度 backend のイメージに揃える。
-          image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
-            --format 'value(spec.template.spec.containers[0].image)')
+          # Job のイメージは Terraform やほかのデプロイが変えていることがあるので、流す前に揃える。
+          # デプロイからは、これから切り替える版を渡される。手で流すときは、今動いている版で流す。
+          image="$IMAGE"
+          if [ -z "$image" ]; then
+            image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
+              --format 'value(spec.template.spec.containers[0].image)')
+          fi
           gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
           args=()
           if [ "$APPLY" = true ]; then
             args=(--args=--apply)
           fi
-          gcloud run jobs execute nocsis-migrate "${args[@]}" \
-            --project "$PROJECT_ID" --region asia-northeast1 --wait
+          execution=$(gcloud run jobs execute nocsis-migrate "${args[@]}" \
+            --project "$PROJECT_ID" --region asia-northeast1 --wait --format 'value(metadata.name)')
+          # ドライランと書き込みは concurrency の group が別なので、揃えてから流すまでの間に、もう一方が
+          # Job のイメージを変えることがある。違う版で流れていたら、マイグレーションは済んでいない。
+          ran=$(gcloud run jobs executions describe "$execution" --project "$PROJECT_ID" --region asia-northeast1 \
+            --format 'value(spec.template.spec.containers[0].image)')
+          if [ "$ran" != "$image" ]; then
+            echo "::error::マイグレーションが別のイメージで流れた。もう一度流す"
+            exit 1
+          fi
