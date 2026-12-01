@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       image:
-        description: "流すイメージ (digest)。空なら、backend のサービスが今使っているイメージで流す"
+        description: "書き込むときに流すイメージ (digest)。ドライランは、Job が今指している版で流す"
         required: false
         type: string
         default: ""
@@ -80,26 +80,25 @@ jobs:
             echo "::error::10 分待ってもマイグレーションの Job ができない。Infra の apply が通ったか確かめてから流し直す"
             exit 1
           fi
-          # Job のイメージは Terraform やほかのデプロイが変えていることがあるので、流す前に揃える。
-          # デプロイからは、これから切り替える版を渡される。手で流すときは、今動いている版で流す。
-          image="$IMAGE"
-          if [ -z "$image" ]; then
-            image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
-              --format 'value(spec.template.spec.containers[0].image)')
-          fi
-          gcloud run jobs update nocsis-migrate --image "$image" --project "$PROJECT_ID" --region asia-northeast1
           args=()
           if [ "$APPLY" = true ]; then
+            if [ -z "$IMAGE" ]; then
+              echo "::error::書き込むときは、流すイメージを渡す"
+              exit 1
+            fi
+            gcloud run jobs update nocsis-migrate --image "$IMAGE" --project "$PROJECT_ID" --region asia-northeast1
             args=(--args=--apply)
+          else
+            # ドライランは Job のイメージを書き換えない。書き換えると、同時に走るデプロイの書き込みが、
+            # 揃えた後に古い版へ戻されて流れることがある。
+            job_image=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
+              --format 'value(spec.template.spec.template.spec.containers[0].image)')
+            service_image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
+              --format 'value(spec.template.spec.containers[0].image)')
+            if [ "$job_image" != "$service_image" ]; then
+              echo "::error::マイグレーションの Job が backend と違う版を指している。デプロイの途中か、デプロイが途中で落ちている。デプロイが終わってから流し直す"
+              exit 1
+            fi
           fi
           gcloud run jobs execute nocsis-migrate "${args[@]}" \
             --project "$PROJECT_ID" --region asia-northeast1 --wait
-          # ドライランと書き込みは concurrency の group が別なので、揃えてから流すまでの間に、もう一方が
-          # Job のイメージを変えることがある。変えられていたら、違う版で流れたかもしれず、マイグレーションは
-          # 済んだと言えない。実行の側のイメージは、まとめ (index) ではなく中身の digest になるので比べられない。
-          now=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
-            --format 'value(spec.template.spec.template.spec.containers[0].image)')
-          if [ "$now" != "$image" ]; then
-            echo "::error::流している間に Job のイメージが変わった。もう一度流す"
-            exit 1
-          fi
