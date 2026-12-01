@@ -4,6 +4,7 @@ resource "google_artifact_registry_repository" "images" {
   repository_id = "cloud-run-source-deploy"
   location      = var.region
   format        = "DOCKER"
+  description   = "Cloud Run Source Deployments"
 
   cleanup_policy_dry_run = false
 
