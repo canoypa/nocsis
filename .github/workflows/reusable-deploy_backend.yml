@@ -83,4 +83,12 @@ jobs:
         if: ${{ inputs.promote }}
         env:
           IMAGE: ${{ inputs.image }}
-        run: gcloud artifacts docker tags add "$IMAGE" "${IMAGE%@*}:running" --quiet
+        run: |
+          case "$IMAGE" in
+            *@sha256:*) ;;
+            *)
+              echo "::error::イメージ $IMAGE が digest で指されていないので、タグを付ける先が決まらない"
+              exit 1
+              ;;
+          esac
+          gcloud artifacts docker tags add "$IMAGE" "${IMAGE%@*}:running" --quiet
