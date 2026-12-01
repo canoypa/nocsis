@@ -5,6 +5,8 @@ locals {
   project_roles = {
     "serviceAccount:wlif-deploy@${var.project_id}.iam.gserviceaccount.com" = [
       "projects/${var.project_id}/roles/authConfigDeployer",
+      # 今動いている版にタグを付け替え、置き場の決まりで消えないようにする。
+      "projects/${var.project_id}/roles/imageTagMover",
       "projects/${var.project_id}/roles/runIamSetter",
       "roles/cloudbuild.builds.editor",
       "roles/cloudfunctions.developer",
