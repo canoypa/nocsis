@@ -42,7 +42,7 @@ jobs:
         uses: google-github-actions/setup-gcloud@v3.0.1
       # 書き込みは戻せないので、デプロイ側の同じ確かめを待たずに、流す前に突き合わせる。
       - name: Verify image target
-        if: ${{ inputs.image != '' }}
+        if: ${{ inputs.apply }}
         env:
           IMAGE: ${{ inputs.image }}
           DEPLOY_TO: ${{ vars.GCP_PROJECT_ID }}
@@ -87,18 +87,27 @@ jobs:
               exit 1
             fi
             gcloud run jobs update nocsis-migrate --image "$IMAGE" --project "$PROJECT_ID" --region asia-northeast1
+            image="$IMAGE"
             args=(--args=--apply)
           else
             # ドライランは Job のイメージを書き換えない。書き換えると、同時に走るデプロイの書き込みが、
             # 揃えた後に古い版へ戻されて流れることがある。
-            job_image=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
+            image=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
               --format 'value(spec.template.spec.template.spec.containers[0].image)')
             service_image=$(gcloud run services describe backend --project "$PROJECT_ID" --region asia-northeast1 \
               --format 'value(spec.template.spec.containers[0].image)')
-            if [ "$job_image" != "$service_image" ]; then
-              echo "::error::マイグレーションの Job が backend と違う版を指している。デプロイの途中か、デプロイが途中で落ちている。デプロイが終わってから流し直す"
+            if [ "$image" != "$service_image" ]; then
+              echo "::error::マイグレーションの Job が backend と違う版を指している。デプロイの途中なら終わるのを待ち、そうでなければ (デプロイや Infra の apply が途中で落ちたなど) デプロイを流し直してから流す"
               exit 1
             fi
           fi
           gcloud run jobs execute nocsis-migrate "${args[@]}" \
             --project "$PROJECT_ID" --region asia-northeast1 --wait
+          # Infra の apply は、plan の時点の古いイメージで Job を書き戻すことがある。実行の側は中身の digest を
+          # 持ち、ここで比べる digest と違うので、Job のほうが流している間も揃えた版のままだったかで確かめる。
+          now=$(gcloud run jobs describe nocsis-migrate --project "$PROJECT_ID" --region asia-northeast1 \
+            --format 'value(spec.template.spec.template.spec.containers[0].image)')
+          if [ "$now" != "$image" ]; then
+            echo "::error::流している間に Job のイメージが変わったので、どの版で流れたか分からない。もう一度流す"
+            exit 1
+          fi
