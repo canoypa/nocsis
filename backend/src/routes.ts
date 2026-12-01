@@ -35,6 +35,13 @@ app.onError(reportError);
 
 app.route("/v1", v1Routes);
 
+// 認証も Firestore も使わない。外から定期的に叩かれるたびに、検証や読み取りの料金をかけない
+app.get(
+  "/health",
+  skipAuthorization("外から叩いて動いているかを見るだけで、リソースを扱わない"),
+  (c) => c.text("OK"),
+);
+
 if (process.env.NODE_ENV !== "production") {
   const devOnly = skipAuthorization(
     "本番では登録しない、API の説明だけのページ",

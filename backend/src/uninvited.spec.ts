@@ -94,6 +94,7 @@ describe("どのグループにも招かれていないアカウント", () => {
         "DELETE /api/v1/display-pairings",
         "GET /api/api-spec",
         "GET /api/api-doc",
+        "GET /api/health",
       ].toSorted(),
     );
   });
