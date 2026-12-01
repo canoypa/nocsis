@@ -65,7 +65,6 @@ jobs:
       persist: true
       firebase_env: production
 
-  # deploy_backend の後にしない。後だと、マイグレーションが失敗しても新しい版に切り替わった後になる。
   migrate:
     needs: [lint, test, build_backend]
     permissions:

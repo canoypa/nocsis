@@ -56,7 +56,6 @@ jobs:
       firebase_env: staging
       cache: true
 
-  # deploy_backend の後にしない。後だと、マイグレーションが失敗しても新しい版に切り替わった後になる。
   # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
   # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
   migrate:
