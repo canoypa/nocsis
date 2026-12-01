@@ -253,13 +253,14 @@ class _Preview extends ConsumerWidget {
               for (final (index, name) in names.indexed)
                 ListTile(
                   dense: true,
+                  // 詰めた行の名前は小さい字になるので、番号も同じ大きさにそろえる
                   leading: Text(
                     '${start + index}',
-                    style: textTheme.bodyLarge?.copyWith(
+                    style: textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  title: Text(name),
+                  title: Text(name, style: textTheme.bodyMedium),
                 ),
             ],
           ),
