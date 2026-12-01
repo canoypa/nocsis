@@ -5,6 +5,7 @@ output "project_number" {
 # 取り込みの import ブロック用。取り込みが済んだら、各環境の imports.tf と一緒に消す。
 output "import_ids" {
   value = {
+    images           = "projects/${var.project_id}/locations/${var.region}/repositories/cloud-run-source-deploy"
     service_accounts = { for id, _ in local.service_accounts : id => "projects/${var.project_id}/serviceAccounts/${id}@${var.project_id}.iam.gserviceaccount.com" }
     # 取り込みの時点で GCP にあったロールだけ。
     custom_roles = { for id in ["authConfigDeployer", "runIamSetter", "claudeConfigReader"] : id => "projects/${var.project_id}/roles/${id}" }
