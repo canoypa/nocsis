@@ -77,3 +77,10 @@ jobs:
           for job in $jobs; do
             gcloud run jobs update "$job" --image "$IMAGE" --project "$PROJECT_ID" --region asia-northeast1
           done
+      # 置き場は1日で古い版を消し、running の付いた版だけを残す。Job は実行のたびにイメージを引くので、
+      # トラフィックと Job を揃え終わってから付け替える。途中で落ちたら、タグは前の版に残る。
+      - name: Mark running image
+        if: ${{ inputs.promote }}
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: gcloud artifacts docker tags add "$IMAGE" "${IMAGE%@*}:running" --quiet
