@@ -56,16 +56,17 @@ terraform plan -lock=false
 
 ## apply が作りかけのリソースで止まったとき
 
-作るのが途中で失敗したリソースは、state に tainted で残る。次の apply はそれを消して作り直そうとするが、tf-apply には消す権限を持たせていない (Cloud Run の Job は `deletion_protection` でも止まる) ので、そこで止まり続ける。
+作るのが途中で失敗したリソースは、state に tainted で残り、次の apply はそれを消して作り直そうとする。tf-apply に消す権限を持たせていないリソース (Cloud Run の Job、Secret、稼働時間チェックなど) は、そこで止まり続ける。Cloud Run の Job は `deletion_protection` でも止まる。
 
-実物ができていて使えるなら、作り直さずに untaint する。CI には untaint する手段がないので、state を書ける owner が手元で流す。
+実物ができていて使えるなら、作り直さずに untaint する。CI には untaint する手段がないので、state を書ける owner が手元で流す。止まった Infra のジョブの環境 (`staging` / `production` / `github`) のディレクトリで流す。アドレスは、シェルに角かっこと引用符を崩されないように単一引用符で囲む。
 
 ```sh
-cd infra/production
+cd infra/<環境>
 terraform init
-terraform untaint <リソースのアドレス>
+terraform untaint '<リソースのアドレス>'
+# 例: terraform untaint 'module.nocsis.google_cloud_run_v2_job.scheduled["dayduty-notify"]'
 ```
 
-実物が使えないなら、コンソールで消してから `terraform state rm <リソースのアドレス>` し、次の apply で作らせる。
+実物が使えないなら、コンソールで消してから `terraform state rm '<リソースのアドレス>'` し、次の apply で作らせる。
 
 どちらも、そのあと止まった Infra の run を再実行する。
