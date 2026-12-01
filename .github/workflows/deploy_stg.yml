@@ -3,8 +3,8 @@ name: Deploy to Staging
 # 特定のブランチに依存しない。任意のブランチから手動で流して、本番と同じ
 # デプロイ経路を先に通す。デプロイ先は Staging 環境の変数で決まる。
 #
-# build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
-# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先は入力で渡す。
+# build と push のジョブは environment を宣言できないため(宣言するとデプロイ権限に
+# 届く。理由は reusable-push_backend.yml のコメント)、向き先は入力で渡す。
 # デプロイ先と一致しているかは reusable-deploy_frontend.yml の Verify build target が
 # 突き合わせる。
 on:
@@ -33,10 +33,17 @@ jobs:
   build_backend:
     permissions:
       contents: read
-      id-token: write
     uses: ./.github/workflows/reusable-build_backend.yml
     with:
       persist: true
+      project_id: nocsis-development
+
+  push_backend:
+    needs: [build_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-push_backend.yml
+    with:
       project_id: nocsis-development
       project_number: "862064818225"
 
@@ -57,13 +64,13 @@ jobs:
       cache: true
 
   deploy_backend:
-    needs: [build_backend]
+    needs: [push_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
     with:
       environment: Staging
-      image: ${{ needs.build_backend.outputs.image }}
+      image: ${{ needs.push_backend.outputs.image }}
       promote: true
 
   # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、

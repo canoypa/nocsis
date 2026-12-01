@@ -41,10 +41,17 @@ jobs:
     needs: check_branch
     permissions:
       contents: read
-      id-token: write
     uses: ./.github/workflows/reusable-build_backend.yml
     with:
       persist: true
+      project_id: class-clock-40088
+
+  push_backend:
+    needs: [lint, test, build_backend]
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-push_backend.yml
+    with:
       project_id: class-clock-40088
       project_number: "219141289630"
 
@@ -66,13 +73,13 @@ jobs:
       firebase_env: production
 
   deploy_backend:
-    needs: [lint, test, build_backend]
+    needs: [push_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
     with:
       environment: Production
-      image: ${{ needs.build_backend.outputs.image }}
+      image: ${{ needs.push_backend.outputs.image }}
       promote: true
 
   migrate:

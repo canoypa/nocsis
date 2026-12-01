@@ -1,0 +1,64 @@
+name: Push Backend
+
+# reusable-build_backend.yml がビルドしたイメージを、Artifact Registry に push する。
+# 置き場は最新の版だけを残すので、呼び出し元はテストが通り、デプロイすると決まってから呼ぶ。
+
+on:
+  workflow_call:
+    inputs:
+      # environment は宣言しない。宣言すると、その OIDC トークンは attribute.environment 束縛の
+      # wlif-deploy を引けるようになる。push 先は呼び出し元が渡す。
+      project_id:
+        description: "GCP project to push the image to"
+        required: true
+        type: string
+      project_number:
+        description: "GCP project number for Workload Identity Federation"
+        required: true
+        type: string
+    outputs:
+      image:
+        description: "Pushed image reference (digest)"
+        value: ${{ jobs.push.outputs.image }}
+
+permissions: {}
+
+jobs:
+  push:
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.push.outputs.digest }}
+    env:
+      PROJECT_ID: ${{ inputs.project_id }}
+      PROJECT_NUMBER: ${{ inputs.project_number }}
+      IMAGE: asia-northeast1-docker.pkg.dev/${{ inputs.project_id }}/cloud-run-source-deploy/backend:${{ github.sha }}
+    steps:
+      - name: Download image
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: backend-image
+      - name: Load image
+        run: gunzip -c backend-image.tar.gz | docker load
+      # デプロイ用の SA を使わない。このジョブがするのは image の push だけで、
+      # デプロイ権限は要らない。WIF の条件はリポジトリ単位でブランチを見ないため、
+      # ここで deploy 用 SA を引くと任意のブランチから本番デプロイ権限が取れる。
+      - name: Auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-build@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v3.0.1
+      - name: Configure Docker credentials
+        run: gcloud auth configure-docker "${IMAGE%%/*}" --quiet
+      # deploy にはタグではなくダイジェストを渡す。タグは可変で、同じ SHA を
+      # ビルドする run が並行すると上書きし合う(base image が動くタグなので
+      # 同じ SHA でも中身は変わりうる)。ゲートが検証した実体をそのまま deploy
+      # させるには、内容で一意な参照でなければならない。
+      - name: Push image
+        id: push
+        run: |
+          docker push "$IMAGE"
+          echo "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"

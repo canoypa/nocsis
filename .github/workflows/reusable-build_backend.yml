@@ -8,25 +8,16 @@ on:
   workflow_call:
     inputs:
       persist:
-        description: "Keep the built image beyond this job (pushes to Artifact Registry)"
+        description: "Keep the built image for reusable-push_backend.yml (as an Actions artifact)"
         required: false
         type: boolean
         default: false
       # environment は宣言しない。build ジョブが environment を持つと、その OIDC
-      # トークンは attribute.environment 束縛の wlif-deploy を引けるようになり、
-      # 下のコメントの分離が崩れる。push 先は呼び出し元が渡す。
+      # トークンは attribute.environment 束縛の wlif-deploy を引けるようになる。
       project_id:
-        description: "GCP project to push the image to"
+        description: "GCP project the image will be pushed to"
         required: true
         type: string
-      project_number:
-        description: "GCP project number for Workload Identity Federation"
-        required: true
-        type: string
-    outputs:
-      image:
-        description: "Built image reference (empty unless persist is true)"
-        value: ${{ jobs.build.outputs.image }}
 
 permissions: {}
 
@@ -34,45 +25,28 @@ jobs:
   build:
     permissions:
       contents: read
-      id-token: write
     runs-on: ubuntu-latest
-    outputs:
-      image: ${{ steps.push.outputs.digest }}
     env:
-      PROJECT_ID: ${{ inputs.project_id }}
-      PROJECT_NUMBER: ${{ inputs.project_number }}
-      IMAGE_REPO: asia-northeast1-docker.pkg.dev/${{ inputs.project_id }}/cloud-run-source-deploy/backend
+      IMAGE: asia-northeast1-docker.pkg.dev/${{ inputs.project_id }}/cloud-run-source-deploy/backend:${{ github.sha }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
-      - name: Resolve image tag
-        run: echo "IMAGE=${IMAGE_REPO}:${GITHUB_SHA}" >> "$GITHUB_ENV"
       - name: Build image
         # Cloud Run は amd64 イメージのみ動かせる。runner が amd64 でなくなったら、
         # 黙って動かないイメージを積むのではなくここで落とす(QEMU は用意しない)。
         run: docker build --platform linux/amd64 --tag "$IMAGE" ./backend
-      # デプロイ用の SA を使わない。このジョブがするのは image の push だけで、
-      # デプロイ権限は要らない。WIF の条件はリポジトリ単位でブランチを見ないため、
-      # ここで deploy 用 SA を引くと任意のブランチから本番デプロイ権限が取れる。
-      - name: Auth
+      # ここでは push しない。置き場は最新の版だけを残すので、テストが落ちてデプロイされない版を
+      # push すると、トラフィックを受けている版が最新でなくなり消える。push は reusable-push_backend.yml が
+      # テストの通った後に行う。
+      - name: Save image
         if: ${{ inputs.persist }}
-        uses: google-github-actions/auth@v3.0.0
+        run: docker save "$IMAGE" | gzip > backend-image.tar.gz
+      - name: Upload image
+        if: ${{ inputs.persist }}
+        uses: actions/upload-artifact@v7.0.2
         with:
-          workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
-          service_account: wlif-build@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
-      - name: Set up Cloud SDK
-        if: ${{ inputs.persist }}
-        uses: google-github-actions/setup-gcloud@v3.0.1
-      - name: Configure Docker credentials
-        if: ${{ inputs.persist }}
-        run: gcloud auth configure-docker "${IMAGE_REPO%%/*}" --quiet
-      # deploy にはタグではなくダイジェストを渡す。タグは可変で、同じ SHA を
-      # ビルドする run が並行すると上書きし合う(base image が動くタグなので
-      # 同じ SHA でも中身は変わりうる)。ゲートが検証した実体をそのまま deploy
-      # させるには、内容で一意な参照でなければならない。
-      - name: Push image
-        id: push
-        if: ${{ inputs.persist }}
-        run: |
-          docker push "$IMAGE"
-          echo "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")" >> "$GITHUB_OUTPUT"
+          name: backend-image
+          path: backend-image.tar.gz
+          # 同じ実行の push でだけ使う。
+          retention-days: 1
+          if-no-files-found: error
