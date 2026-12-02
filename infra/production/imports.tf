@@ -81,3 +81,8 @@ import {
   to       = module.nocsis.google_project_iam_audit_config.this[each.key]
   id       = each.value
 }
+
+import {
+  to = module.nocsis.google_artifact_registry_repository.images
+  id = module.nocsis.import_ids.images
+}
