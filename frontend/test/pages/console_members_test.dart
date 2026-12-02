@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/pages/console/members/text_file.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
@@ -27,6 +29,8 @@ const _path = '/groups/g1/console/member';
 void main() {
   late MockApi mockApi;
   late ProviderContainer container;
+  TextFile? pickedFile;
+  final savedFiles = <TextFile>[];
   late List<Member> members;
 
   void givenMembers(List<String> names) {
@@ -44,6 +48,8 @@ void main() {
   });
 
   setUp(() {
+    pickedFile = null;
+    savedFiles.clear();
     SharedPreferences.setMockInitialValues({});
     mockApi = MockApi();
     givenMembers(['生徒 一郎', '生徒 二郎', '生徒 三郎']);
@@ -70,6 +76,10 @@ void main() {
         // モックユーザーのアバターは外部の画像で、テストでは読み込めずに失敗する
         authProvider.overrideWith((ref) => const Stream.empty()),
         apiClientProvider.overrideWith((ref) async => mockApi),
+        textFilePickerProvider.overrideWithValue(
+          ({required accept}) async => pickedFile,
+        ),
+        textFileSaverProvider.overrideWithValue(savedFiles.add),
       ],
       retry: (_, _) => null,
     );
@@ -95,6 +105,13 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+  }
+
+  /// CSV で一括追加するダイアログで、このファイルを選んだことにする
+  Future<void> loadRoster(WidgetTester tester, String text) async {
+    pickedFile = (name: '名簿.csv', text: text);
+    await tester.tap(find.text('CSV ファイルを選択'));
     await tester.pumpAndSettle();
   }
 
@@ -162,6 +179,171 @@ void main() {
     expect(find.text('メンバーを追加'), findsNothing);
   });
 
+  testWidgets('CSV で一括追加は、「名前」の列を上から順に送る', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer(
+      (_) async => _response(
+        201,
+        const Members(
+          items: [
+            Member(id: 'm4', number: 4, name: '生徒 四郎'),
+            Member(id: 'm5', number: 5, name: '生徒 五郎'),
+          ],
+        ),
+      ),
+    );
+    await pumpApp(tester, '$_path/import');
+    expect(currentLocation(), '$_path/import');
+    expect(find.text('CSV ファイルを選択'), findsOneWidget);
+
+    await loadRoster(tester, '番号,名前\n1,生徒 四郎\n2,生徒 五郎');
+
+    // 中身が入ったら、ファイルを選ぶ枠は引っ込めて一覧を見せる
+    expect(find.text('CSV ファイルを選択'), findsNothing);
+    // 今いる3人の続きの番号で見せる
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.pumpAndSettle();
+
+    final body =
+        verify(
+              () => mockApi.apiV1GroupsGroupIdMembersPost(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as MembersCreateJson;
+    expect(body.names, ['生徒 四郎', '生徒 五郎']);
+  });
+
+  testWidgets('CSV を渡す前は、選ぶボタンと、ドロップできることを出す', (tester) async {
+    await pumpApp(tester, '$_path/import');
+
+    expect(find.text('CSV ファイルを選択'), findsOneWidget);
+    // 読む前は押せない
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('テンプレートは、名前の見出しだけの CSV', (tester) async {
+    await pumpApp(tester, '$_path/import');
+
+    await tester.tap(find.text('テンプレートをダウンロード'));
+    await tester.pumpAndSettle();
+
+    expect(savedFiles.single.name, 'メンバー.csv');
+    expect(savedFiles.single.text, '名前\r\n');
+  });
+
+  /// クリップボードにこの文字を入れておく
+  void setClipboard(WidgetTester tester, String text) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async =>
+          call.method == 'Clipboard.getData' ? {'text': text} : null,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+  }
+
+  testWidgets('Ctrl+V で、表計算ソフトからコピーした表を読む', (tester) async {
+    setClipboard(tester, '名前\n生徒 四郎\n');
+    await pumpApp(tester, '$_path/import');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(find.text('生徒 四郎'), findsOneWidget);
+  });
+
+  testWidgets('「変更」で選んだファイルに入れ替える', (tester) async {
+    await pumpApp(tester, '$_path/import');
+    await loadRoster(tester, '名前\n生徒 四郎');
+
+    pickedFile = (name: '直した名簿.csv', text: '名前\n生徒 五郎');
+    await tester.tap(find.text('変更'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('直した名簿.csv'), findsOneWidget);
+    expect(find.text('生徒 五郎'), findsOneWidget);
+    expect(find.text('生徒 四郎'), findsNothing);
+  });
+
+  testWidgets('「変更」でファイルを選ばずに閉じたら、今のファイルのまま', (tester) async {
+    await pumpApp(tester, '$_path/import');
+    await loadRoster(tester, '名前\n生徒 四郎');
+
+    pickedFile = null;
+    await tester.tap(find.text('変更'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('名簿.csv'), findsOneWidget);
+    expect(find.text('生徒 四郎'), findsOneWidget);
+  });
+
+  testWidgets('51文字の名前があれば、追加できない', (tester) async {
+    await pumpApp(tester, '$_path/import');
+
+    await loadRoster(tester, '名前\n生徒 四郎\n${'あ' * 51}');
+
+    expect(find.text('名前は50文字までです。'), findsOneWidget);
+
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('「氏名」の列は、初めから名前に使う', (tester) async {
+    await pumpApp(tester, '$_path/import');
+
+    await loadRoster(tester, '番号,氏名\n1,生徒 四郎');
+
+    expect(find.text('生徒 四郎'), findsOneWidget);
+    expect(find.text('追加するメンバー（1人）'), findsOneWidget);
+  });
+
+  testWidgets('「名前」の列が無ければ、そう出して追加できない', (tester) async {
+    await pumpApp(tester, '$_path/import');
+
+    await loadRoster(tester, '番号,生徒\n1,生徒 四郎');
+
+    expect(find.text('「名前」の列がありません。'), findsOneWidget);
+    expect(find.text('生徒 四郎'), findsNothing);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('見出しだけのファイルなら、名前が入った行が無いと出す', (tester) async {
+    await pumpApp(tester, '$_path/import');
+
+    await loadRoster(tester, '名前,Slack アカウント\r\n');
+
+    expect(find.text('「名前」が入った行がありません。'), findsOneWidget);
+  });
+
   testWidgets('削除のモードで選んだ人を、確かめてから削除する', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
@@ -195,7 +377,7 @@ void main() {
             as MembersDeleteJson;
     expect(body.ids, unorderedEquals(['m1', 'm3']));
     // 削除のモードを抜ける
-    expect(find.text('追加'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'CSV で一括追加'), findsOneWidget);
   });
 
   testWidgets('選んだ後にいなくなった人は、数えず送らない', (tester) async {
@@ -269,7 +451,7 @@ void main() {
     await tester.tap(find.byTooltip('キャンセル'));
     await tester.pump();
 
-    expect(find.text('追加'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'CSV で一括追加'), findsOneWidget);
     verifyNever(
       () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
         groupId: any(named: 'groupId'),
