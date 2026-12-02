@@ -1,4 +1,3 @@
-import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
@@ -142,7 +141,8 @@ export const removeMembers = (
   ids: string[],
 ): Promise<Member[] | "not_found"> =>
   firestore.runTransaction(async (tx) => {
-    const current = toMembers((await tx.get(studentsOf(groupId))).docs);
+    const students = (await tx.get(studentsOf(groupId))).docs;
+    const current = toMembers(students);
     const removing = new Set(ids);
     const links = await tx.get(
       firestore.collection(MEMBER_LINKS).where("group_id", "==", groupId),
@@ -153,14 +153,16 @@ export const removeMembers = (
     }
 
     const leftDate = today();
-    for (const id of removing) {
-      // 日直の帳簿や記録が ID で指すので、行は残す。抜けた後に使わない個人情報は消す。
-      // 出席番号を残すと、今いる生徒と番号が重なる。left_date を知らない版も、stuNo の無い行は並べない
-      tx.update(firestore.collection(CLASSMATES).doc(id), {
+    for (const doc of students.filter((doc) => removing.has(doc.id))) {
+      // 日直の帳簿や記録が ID で指すので、行は残す。
+      // 残すのは ID・グループ・在籍期間だけにし、名前や連絡先など人を名指す値は、項目を挙げずにまとめて消す。
+      // 出席番号も消す。残すと、今いる生徒と番号が重なる。left_date を知らない版も、stuNo の無い行は並べない
+      const joinedDate = doc.get("joined_date") as string | undefined;
+      tx.set(doc.ref, {
+        group_id: groupId,
+        role: "student",
+        ...(joinedDate === undefined ? {} : { joined_date: joinedDate }),
         left_date: leftDate,
-        stuNo: FieldValue.delete(),
-        name: FieldValue.delete(),
-        slackUserId: FieldValue.delete(),
       });
     }
     for (const link of links.docs) {

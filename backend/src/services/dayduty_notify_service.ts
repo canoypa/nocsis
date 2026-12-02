@@ -25,7 +25,8 @@ const notificationRef = (groupId: string) =>
     .doc("dayduty");
 
 /**
- * 今日まだ送っていない相手 (名簿の ID) を、送ったことにして返す。同時に動いても同じ相手に二重に送らないよう、送る前に書く
+ * 今日まだ送っていない相手 (Slack の ID) を、送ったことにして返す。
+ * 名簿の ID で数えると、同じ Slack の人に結びつく生徒が日の途中で変わったとき、同じ人に二度送る。同時に動いても同じ相手に二重に送らないよう、送る前に書く
  */
 const claimRecipients = (
   ref: DocumentReference,
@@ -80,21 +81,17 @@ export const notifyDayduty = async (
   const ref = notificationRef(groupId);
   const date = isoDate(now.setZone(AppConfig.TIMEZONE));
   // 日直と先生が同じ Slack の人のときは、1回だけ送る
-  const recipients = [
-    ...new Map(
-      [...slackUsers].map(([classmate, slackUser]) => [slackUser, classmate]),
-    ).values(),
-  ];
-  const pending = await claimRecipients(ref, date, recipients);
+  const pending = await claimRecipients(ref, date, [
+    ...new Set(slackUsers.values()),
+  ]);
 
   const names = members.map((m) => `${m.name}さん`).join("、");
   const failed: string[] = [];
   await Promise.all(
     pending.map(async (recipient) => {
-      const channel = slackUsers.get(recipient) as string;
       try {
         await slack.chat.postMessage({
-          channel,
+          channel: recipient,
           text: `今日の日直は、${names}です。`,
           icon_emoji: ":bust_in_silhouette:",
           username: "今日の日直",
@@ -102,7 +99,10 @@ export const notifyDayduty = async (
       } catch (err) {
         console.error("日直の通知を送れませんでした", {
           group: groupId,
-          classmate: recipient,
+          // Slack の ID は人を名指すので、ログには名簿の ID を出す
+          classmates: [...slackUsers]
+            .filter(([, slackUser]) => slackUser === recipient)
+            .map(([classmate]) => classmate),
           err,
         });
         failed.push(recipient);
