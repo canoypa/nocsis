@@ -56,11 +56,22 @@ jobs:
       firebase_env: staging
       cache: true
 
+  # アプリはインフラの上に乗るので、apply が通ってから出す。ほかのブランチの Terraform を Staging に
+  # apply すると、develop を出し直しても戻らないので、migrate と同じく develop からだけ流す。
+  infra:
+    if: ${{ github.ref == 'refs/heads/develop' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-infra_apply.yml
+    with:
+      environment: Staging
+
   # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
   # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
   migrate:
     if: ${{ github.ref == 'refs/heads/develop' }}
-    needs: [build_backend]
+    needs: [infra, build_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
@@ -70,9 +81,10 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
 
   deploy_backend:
-    needs: [build_backend, migrate]
-    # develop 以外では migrate を飛ばすので、飛ばしたときも出す。
-    if: ${{ !cancelled() && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
+    needs: [infra, build_backend, migrate]
+    # develop 以外では infra と migrate を飛ばすので、飛ばしたときも出す。develop で infra が落ちたときは、
+    # migrate も飛ぶので infra の結果も見る。
+    if: ${{ !cancelled() && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
@@ -82,7 +94,8 @@ jobs:
       promote: true
 
   deploy_functions:
-    needs: [lint, test, build_functions]
+    needs: [lint, test, infra, build_functions]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.build_functions.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
     permissions:
       contents: read
       id-token: write
