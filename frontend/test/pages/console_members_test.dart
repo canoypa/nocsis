@@ -45,6 +45,7 @@ void main() {
     registerFallbackValue(const MembersDeleteJson(ids: []));
     registerFallbackValue(const MembersOrderJson(ids: []));
     registerFallbackValue(const MemberPatchJson(name: ''));
+    registerFallbackValue(const SlackLinkPutJson(slackUserId: ''));
   });
 
   setUp(() {
@@ -68,6 +69,11 @@ void main() {
     );
     when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
         .thenAnswer((_) async => _response(200, Members(items: members)));
+    // Slack と連携していないグループ
+    when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response<SlackMembers>(409));
+    when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response(200, const SlackLinks(items: [])));
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
@@ -532,6 +538,7 @@ void main() {
   });
 
   Finder nameField() => find.widgetWithText(TextField, '名前');
+  Finder slackField() => find.widgetWithText(TextField, 'Slack アカウント');
   Finder saveButton() => find.widgetWithText(TextButton, '保存');
 
   testWidgets('編集のダイアログで、名前を送る', (tester) async {
@@ -574,5 +581,490 @@ void main() {
 
     expect(currentLocation(), '$_path/m2/edit');
     expect(find.text('メンバーを編集'), findsOneWidget);
+  });
+
+  testWidgets('Slack と連携していなければ、表にも編集にも Slack アカウントを出さない', (tester) async {
+    await pumpApp(tester, '$_path/m2/edit');
+
+    expect(find.text('Slack アカウント'), findsNothing);
+  });
+
+  group('Slack', () {
+    // 生徒 一郎 (m1) には U1 を設定してある
+    void givenSlackMembers({required bool listable}) {
+      when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => _response(
+              200,
+              SlackMembers(
+                listable: listable,
+                items: [
+                  if (listable) ...const [
+                    SlackMember(
+                      slackUserId: 'U1',
+                      displayName: 'いち',
+                      realName: 'いちろう',
+                    ),
+                    SlackMember(
+                      slackUserId: 'U3',
+                      displayName: 'じろ',
+                      realName: 'じろう',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+    }
+
+    void givenPut(String memberId) {
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdPut(
+          groupId: 'g1',
+          memberId: memberId,
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            _response(200, SlackLink(memberId: memberId, slackUserId: 'U0')),
+      );
+    }
+
+    String putSlackUserId(String memberId) =>
+        (verify(
+                  () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdPut(
+                    groupId: 'g1',
+                    memberId: memberId,
+                    body: captureAny(named: 'body'),
+                  ),
+                ).captured.single
+                as SlackLinkPutJson)
+            .slackUserId;
+
+    setUp(() {
+      givenSlackMembers(listable: true);
+      when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => _response(
+              200,
+              const SlackLinks(
+                items: [SlackLink(memberId: 'm1', slackUserId: 'U1')],
+              ),
+            ),
+          );
+    });
+
+    testWidgets('表に、設定したアカウントを @表示名で出す', (tester) async {
+      await pumpApp(tester, _path);
+
+      expect(find.text('Slack アカウント'), findsOneWidget);
+      expect(find.text('@いち'), findsOneWidget);
+    });
+
+    testWidgets('狭い画面では、表に出さず、編集で見る', (tester) async {
+      await pumpApp(tester, _path);
+      tester.view.physicalSize = const Size(400, 900);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Slack アカウント'), findsNothing);
+      expect(find.text('@いち'), findsNothing);
+
+      await tester.tap(find.byTooltip('編集').first);
+      await tester.pumpAndSettle();
+      expect(slackField(), findsOneWidget);
+      expect(tester.widget<TextField>(slackField()).controller!.text, '@いち');
+    });
+
+    testWidgets('編集で名前から探して選ぶと、そのアカウントを設定する', (tester) async {
+      givenPut('m2');
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), 'じろ');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('@じろ'));
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m2'), 'U3');
+      verifyNever(
+        () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
+          groupId: any(named: 'groupId'),
+          memberId: any(named: 'memberId'),
+          body: any(named: 'body'),
+        ),
+      );
+    });
+
+    testWidgets('一覧にないメンバー ID も、入れればそのまま設定する', (tester) async {
+      givenPut('m2');
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), 'U9');
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m2'), 'U9');
+    });
+
+    testWidgets('名前でも ID でもない入力では、保存できない', (tester) async {
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), 'だれか');
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
+    });
+
+    testWidgets('欄を空にすると、設定を外す', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdDelete(
+          groupId: 'g1',
+          memberId: 'm1',
+        ),
+      ).thenAnswer((_) async => _response<dynamic>(204));
+      await pumpApp(tester, '$_path/m1/edit');
+
+      await tester.tap(find.byTooltip('消す'));
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+
+      verify(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdDelete(
+          groupId: 'g1',
+          memberId: 'm1',
+        ),
+      ).called(1);
+    });
+
+    testWidgets('ほかの生徒に設定したアカウントは、選べない', (tester) async {
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), 'いち');
+      await tester.pumpAndSettle();
+      final option = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, '@いち'),
+      );
+      expect(option.enabled, isFalse);
+      expect(find.text('いちろう・生徒 一郎さんに設定済み'), findsOneWidget);
+
+      // ID で入れても保存できない
+      await tester.enterText(slackField(), 'U1');
+      await tester.pumpAndSettle();
+      expect(find.text('生徒 一郎さんに設定済みです。'), findsOneWidget);
+      expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
+    });
+
+    testWidgets('名簿から消した生徒に設定してあったアカウントは、選べる', (tester) async {
+      // 消した生徒の結びつけはサーバーでも消えるが、読み直す前の一覧には残っている
+      when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => _response(
+              200,
+              const SlackLinks(
+                items: [SlackLink(memberId: 'gone', slackUserId: 'U3')],
+              ),
+            ),
+          );
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), 'U3');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('設定済み'), findsNothing);
+      expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+    });
+
+    testWidgets('候補の表示と同じ文字を打てば、その人を設定する', (tester) async {
+      givenPut('m2');
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), '@じろ');
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m2'), 'U3');
+    });
+
+    testWidgets('追加のダイアログでも、加えた生徒に設定する', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => _response(
+          201,
+          const Members(
+            items: [Member(id: 'm4', number: 4, name: '生徒 四郎')],
+          ),
+        ),
+      );
+      givenPut('m4');
+      await pumpApp(tester, '$_path/add');
+
+      await tester.enterText(nameField(), '生徒 四郎');
+      // ID でも探せる
+      await tester.enterText(slackField(), 'U3');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('@じろ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m4'), 'U3');
+    });
+
+    testWidgets('一覧を読めないトークンでも、表に ID を出し、ID で設定する', (tester) async {
+      givenSlackMembers(listable: false);
+      givenPut('m2');
+      await pumpApp(tester, _path);
+
+      expect(find.text('U1'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('編集').at(1));
+      await tester.pumpAndSettle();
+      await tester.enterText(slackField(), 'U9');
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m2'), 'U9');
+    });
+
+    testWidgets('CSV の「Slack アカウント」の列を読み、加えた生徒に設定する', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => _response(
+          201,
+          const Members(
+            items: [
+              Member(id: 'm4', number: 4, name: '生徒 四郎'),
+              Member(id: 'm5', number: 5, name: '生徒 五郎'),
+            ],
+          ),
+        ),
+      );
+      givenPut('m4');
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, 'Slack アカウント,名前\nU3,生徒 四郎\n,生徒 五郎');
+      // 取り込む前に、Slack での見え方で見せる
+      expect(find.text('@じろ'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m4'), 'U3');
+      verifyNever(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdPut(
+          groupId: 'g1',
+          memberId: 'm5',
+          body: any(named: 'body'),
+        ),
+      );
+    });
+
+    testWidgets('CSV に @表示名で書いた Slack アカウントも、その人に設定する', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => _response(
+          201,
+          const Members(
+            items: [Member(id: 'm4', number: 4, name: '生徒 四郎')],
+          ),
+        ),
+      );
+      givenPut('m4');
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,@じろ');
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m4'), 'U3');
+    });
+
+    testWidgets('CSV で生徒を加えた後は、Slack アカウントを保存できなくても閉じる', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => _response(
+          201,
+          const Members(
+            items: [Member(id: 'm4', number: 4, name: '生徒 四郎')],
+          ),
+        ),
+      );
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdPut(
+          groupId: 'g1',
+          memberId: 'm4',
+          body: any(named: 'body'),
+        ),
+      ).thenThrow(Exception('network'));
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,U3');
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      // 送り直すと同じ生徒を2回加えてしまうので、失敗を出して残らない
+      expect(find.text('変更'), findsNothing);
+      expect(find.text('追加できませんでした。'), findsNothing);
+    });
+
+    testWidgets('「追加」を押してから閉じるまで、追加するメンバーの番号もエラーも変えない', (tester) async {
+      const added = [
+        Member(id: 'm4', number: 4, name: '生徒 四郎'),
+        Member(id: 'm5', number: 5, name: '生徒 五郎'),
+      ];
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async {
+        members = [...members, ...added];
+        return _response(201, const Members(items: added));
+      });
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdPut(
+          groupId: 'g1',
+          memberId: 'm4',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async {
+        when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+            .thenAnswer(
+              (_) async => _response(
+                200,
+                const SlackLinks(
+                  items: [
+                    SlackLink(memberId: 'm1', slackUserId: 'U1'),
+                    SlackLink(memberId: 'm4', slackUserId: 'U3'),
+                  ],
+                ),
+              ),
+            );
+        return _response(
+          200,
+          const SlackLink(memberId: 'm4', slackUserId: 'U3'),
+        );
+      });
+      final saving = Completer<chopper.Response<SlackLink>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdPut(
+          groupId: 'g1',
+          memberId: 'm5',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => saving.future);
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,U3\n生徒 五郎,U9');
+      Finder inDialog(Finder finder) =>
+          find.descendant(of: find.byType(Dialog), matching: finder);
+      expect(inDialog(find.text('4')), findsOneWidget);
+      expect(inDialog(find.text('5')), findsOneWidget);
+
+      // 生徒は名簿に入り、1人目の Slack アカウントも保存したが、2人目を保存している間はまだ閉じない
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      expect(inDialog(find.text('4')), findsOneWidget);
+      expect(inDialog(find.text('5')), findsOneWidget);
+      expect(inDialog(find.textContaining('エラー')), findsNothing);
+
+      saving.complete(
+        _response(200, const SlackLink(memberId: 'm5', slackUserId: 'U9')),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('テンプレートに、連携の見出しも入れる', (tester) async {
+      await pumpApp(tester, '$_path/import');
+
+      await tester.tap(find.text('テンプレートをダウンロード'));
+      await tester.pumpAndSettle();
+
+      expect(savedFiles.single.text, '名前,Slack アカウント\r\n');
+    });
+
+    for (final (value, problem) in [
+      ('@たなか', 'が見つかりません。'),
+      ('U1', 'は生徒 一郎さんに設定済みです。'),
+    ]) {
+      testWidgets('CSV の「Slack アカウント」が「$problem」なら、追加できない', (tester) async {
+        await pumpApp(tester, '$_path/import');
+
+        await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,$value');
+
+        expect(find.text('Slack アカウント「$value」$problem'), findsOneWidget);
+        // 理由はその行にだけ出し、欄の下には重ねて出さない
+        expect(find.textContaining('使えない値'), findsNothing);
+        expect(
+          tester
+              .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+              .onPressed,
+          isNull,
+        );
+      });
+    }
+
+    testWidgets('設定済みの人を読み終える前に入れた CSV も、読み終えたら確かめ直す', (tester) async {
+      final links = Completer<chopper.Response<SlackLinks>>();
+      when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+          .thenAnswer((_) => links.future);
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,U1');
+      links.complete(
+        _response(
+          200,
+          const SlackLinks(
+            items: [SlackLink(memberId: 'm1', slackUserId: 'U1')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Slack アカウント「U1」は生徒 一郎さんに設定済みです。'), findsOneWidget);
+    });
+
+    testWidgets('CSV を読んだら、ファイル名と、追加する人数と、直すところを出す', (tester) async {
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,U3\n\n生徒 五郎,いち');
+
+      expect(find.text('名簿.csv'), findsOneWidget);
+      expect(find.text('追加するメンバー（2人）'), findsOneWidget);
+      expect(find.text('エラー（1件）'), findsOneWidget);
+      // 直すのは先生の名簿なので、空の行も数えた名簿の行で示す
+      expect(find.text('行 4'), findsOneWidget);
+    });
+
+    testWidgets('CSV で同じ Slack アカウントが2行にあれば、追加できない', (tester) async {
+      await pumpApp(tester, '$_path/import');
+
+      await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,U3\n生徒 五郎,U3');
+
+      // どちらを直すかは先生が決めるので、両方の行を挙げる
+      expect(find.text('Slack アカウント「U3」が重複しています。'), findsNWidgets(2));
+    });
   });
 }
