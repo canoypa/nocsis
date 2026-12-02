@@ -1,3 +1,4 @@
+// Firestore の定義の書き方と、定義から型の付いた参照を作る collection()。定義そのものは schema.ts にある
 import assert from "node:assert";
 
 import type {
@@ -5,10 +6,46 @@ import type {
   DocumentData,
   FirestoreDataConverter,
 } from "firebase-admin/firestore";
-import type { z } from "zod";
+import { z } from "zod";
 
-import type { CollectionDef } from "../schema/firestore.js";
-import { firestore } from "./firebase.js";
+import { firestore } from "../clients/firebase.js";
+
+/**
+ * 項目の説明。API のスキーマが使う z.globalRegistry には入れない
+ * (z.toJSONSchema が globalRegistry の中身を api.json に書き出すため)
+ */
+export type FieldMeta = {
+  description: string;
+  /**
+   * 個人情報。人を名指す値 (名前・連絡先・学校や外部のサービスが付けた番号や ID)。
+   * nocsis が振った ID (Firebase Auth の uid、名簿の ID) は含めない
+   */
+  pii?: true;
+};
+
+export const fieldMeta = z.registry<FieldMeta>();
+
+export type CollectionDef<
+  Path extends string = string,
+  Fields extends z.ZodType<DocumentData> = z.ZodType<DocumentData>,
+> = {
+  /** コレクションのパス。`{名前}` は親のドキュメントの ID */
+  path: Path;
+  description: string;
+  /** ドキュメント ID に何を使うか */
+  id: string;
+  fields: Fields;
+};
+
+/** コレクションのドキュメントの型 */
+export type Doc<Def extends CollectionDef> = z.infer<Def["fields"]>;
+
+export const define = <
+  Path extends string,
+  Fields extends z.ZodType<DocumentData>,
+>(
+  def: CollectionDef<Path, Fields>,
+) => def;
 
 /** パスの `{名前}` を取り出す */
 type Params<Path extends string> =

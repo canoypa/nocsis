@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import * as schema from "./firestore.js";
+import { type CollectionDef, fieldMeta } from "./collection.js";
+import * as schema from "./schema.js";
 
 /** 項目の名前と、その項目の定義。入れ子の項目は `.` でつなぐ */
 const fieldsOf = (type: z.ZodType, prefix = ""): [string, z.ZodType][] => {
@@ -30,14 +31,14 @@ const fieldsOf = (type: z.ZodType, prefix = ""): [string, z.ZodType][] => {
   return [];
 };
 
-const definitions: schema.CollectionDef[] = Object.values(schema);
+const definitions: CollectionDef[] = Object.values(schema);
 
 describe("Firestore の定義", () => {
   it.each(definitions.map((def) => [def.path, def] as const))(
     "%s のすべての項目に説明がある",
     (_, def) => {
       const missing = fieldsOf(def.fields)
-        .filter(([, field]) => !field.description)
+        .filter(([, field]) => !fieldMeta.has(field))
         .map(([name]) => name);
 
       expect(missing).toEqual([]);

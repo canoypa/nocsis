@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import * as schema from "../schema/firestore.js";
-import { collection } from "./collections.js";
+import { type CollectionDef, collection } from "./collection.js";
+import * as schema from "./schema.js";
 
 describe("collection", () => {
   it("トップレベルのコレクションは、定義のパスをそのまま使う", () => {
@@ -15,7 +15,7 @@ describe("collection", () => {
   });
 
   it("親のドキュメントの ID がなければ、参照を作らない", () => {
-    const def: schema.CollectionDef = schema.displays;
+    const def: CollectionDef = schema.displays;
 
     expect(() => collection(def, {})).toThrow(/groupId/);
   });
