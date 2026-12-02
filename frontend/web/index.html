@@ -54,11 +54,6 @@
         display: none;
       }
 
-      /*
-        寸法・形・動きの値は、Flutter の CircularProgressIndicator(year2023: false) が
-        value なし (回り続ける) で描くときの値を写したもの。year2023: false は M3 の 2024 年の
-        見た目 (端が丸い) で、Flutter の既定の year2023: true は前の見た目 (端が四角い)。
-      */
       #loading {
         position: fixed;
         inset: 0;
@@ -133,6 +128,7 @@
     </style>
   </head>
   <body>
+    <!-- スピナーを SVG の別ファイルにしないのは、HTML を受け取ったあとにもう1往復待ってから出ることになるから -->
     <div id="loading" role="progressbar" aria-label="読み込み中">
       <svg viewBox="0 0 40 40">
         <g class="offset">
@@ -142,6 +138,10 @@
         </g>
       </svg>
     </div>
+    <!--
+      ドキュメントにある onEntrypointLoaded では消さない。main() の開始時に呼ばれるので、
+      最初の画面を出す前にログインの確認を待つ間、空白に戻ってしまう。
+    -->
     <script>
       window.addEventListener(
         "flutter-first-frame",
