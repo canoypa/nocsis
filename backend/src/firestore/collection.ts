@@ -1,4 +1,3 @@
-// Firestore の定義の書き方と、定義から型の付いた参照を作る collection()。定義そのものは schema.ts にある
 import assert from "node:assert";
 
 import type {
@@ -10,10 +9,6 @@ import { z } from "zod";
 
 import { firestore } from "../clients/firebase.js";
 
-/**
- * 項目の説明。API のスキーマが使う z.globalRegistry には入れない
- * (z.toJSONSchema が globalRegistry の中身を api.json に書き出すため)
- */
 export type FieldMeta = {
   description: string;
   /**
@@ -37,7 +32,6 @@ export type CollectionDef<
   fields: Fields;
 };
 
-/** コレクションのドキュメントの型 */
 export type Doc<Def extends CollectionDef> = z.infer<Def["fields"]>;
 
 export const define = <
@@ -47,25 +41,19 @@ export const define = <
   def: CollectionDef<Path, Fields>,
 ) => def;
 
-/** パスの `{名前}` を取り出す */
 type Params<Path extends string> =
   Path extends `${string}{${infer Name}}${infer Rest}`
     ? Name | Params<Rest>
     : never;
 
-// パスが string まで広がった定義では、要る ID が型から分からないので、params を求める
 type ParamsArg<Path extends string> = string extends Path
   ? [params: Record<string, string>]
   : [Params<Path>] extends [never]
     ? []
     : [params: Record<Params<Path>, string>];
 
-/**
- * 定義の型で読み書きする converter。collection() を使えないとき (別の Firestore に繋ぐとき) に使う
- *
- * 読むときに定義で検査しない。本番のドキュメントがすべて定義どおりかを確かめておらず、
- * 1件の古い形で一覧ごと失敗させたくない。壊れた行に備えている読み手は、今までどおり自分で確かめる
- */
+// 読むときに定義で検査しない。本番のドキュメントがすべて定義どおりかを確かめておらず、
+// 古い形の1件で一覧ごと失敗させたくない
 export const converter = <Fields extends z.ZodType<DocumentData>>(
   _def: CollectionDef<string, Fields>,
 ): FirestoreDataConverter<z.infer<Fields>, z.infer<Fields>> => ({
@@ -73,10 +61,6 @@ export const converter = <Fields extends z.ZodType<DocumentData>>(
   fromFirestore: (snapshot) => snapshot.data() as z.infer<Fields>,
 });
 
-/**
- * 定義から、型の付いたコレクションの参照を作る。
- * パスの `{名前}` は、親のドキュメントの ID を params から埋める
- */
 export const collection = <
   Path extends string,
   Fields extends z.ZodType<DocumentData>,

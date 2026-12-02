@@ -4,7 +4,6 @@ import { z } from "zod";
 import { type CollectionDef, fieldMeta } from "./collection.js";
 import * as schema from "./schema.js";
 
-/** 項目の名前と、その項目の定義。入れ子の項目は `.` でつなぐ */
 const fieldsOf = (type: z.ZodType, prefix = ""): [string, z.ZodType][] => {
   if (type instanceof z.ZodObject) {
     return Object.entries(type.shape as Record<string, z.ZodType>).flatMap(

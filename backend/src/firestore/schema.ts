@@ -1,13 +1,10 @@
-// Firestore に置くデータの定義。コレクションと項目の一覧はこのファイルで見る。
-// 書き方と、定義から参照を作る collection() は collection.ts にある。
-//
 // TODO: 名簿 (classmates) はまだ定義していない。https://github.com/canoypa/nocsis/issues/1746
 import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 
 import { define, fieldMeta } from "./collection.js";
 
-// 項目ごとに説明を登録するので、同じスキーマを使い回さず、項目ごとに作る
+// 同じスキーマを項目どうしで使い回さない。registry はスキーマ1つに説明を1つしか持てない
 const timestamp = () => z.instanceof(Timestamp);
 
 export const groups = define({
