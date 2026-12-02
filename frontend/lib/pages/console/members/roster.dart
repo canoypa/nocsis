@@ -1,18 +1,20 @@
 import 'dart:math';
 
-import 'package:nocsis/pages/console/members/member_name.dart';
-
 /// 名簿の1行。[line] は、名簿の何行目か (1から数え、空の行も数える)
 typedef RosterRow = ({int line, List<String> cells});
 
 /// 貼り付けた名簿や CSV を行と欄に分ける。表計算ソフトからコピーした名簿はタブ区切りなので、
-/// タブがあればタブで、なければカンマで分ける。空の行は飛ばすが、行の数には入れる。
+/// 1行目 (見出し) にタブがあればタブで、なければカンマで分ける。
+/// 欄の中にタブがあっても区切りを変えないよう、見出しだけを見る。空の行は飛ばすが、行の数には入れる。
 ///
 /// `"` で囲んだ欄の中の区切り・改行と、`""` (`"` そのもの) を扱う。
 /// 囲みの中の改行で行を分けないよう、行と欄を1回の走査で分ける
 List<RosterRow> parseRoster(String text) {
   final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-  final delimiter = normalized.contains('\t') ? '\t' : ',';
+  final heading = normalized
+      .split('\n')
+      .firstWhere((line) => line.trim().isNotEmpty, orElse: () => '');
+  final delimiter = heading.contains('\t') ? '\t' : ',';
 
   final rows = <RosterRow>[];
   var line = 0;
@@ -92,17 +94,9 @@ class Roster {
     return index < 0 ? null : index;
   }
 
-  /// 選ぶときに見せる列の名前。見出しが空なら何列目かで言う
-  String label(int column) =>
-      headings[column].isEmpty ? '列 ${column + 1}' : headings[column];
-
   static String cell(RosterRow row, int column) =>
       column < row.cells.length ? row.cells[column] : '';
 }
 
 /// 名前の列として初めから選んでおく見出し
 const rosterNameHeadings = ['名前', '氏名'];
-
-/// 名前として受け付けられない行があれば、その名前を返す
-String? firstInvalidName(List<String> names) =>
-    names.where((name) => !isValidMemberName(name)).firstOrNull;

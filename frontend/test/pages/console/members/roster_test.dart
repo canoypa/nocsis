@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/pages/console/members/member_name.dart';
 import 'package:nocsis/pages/console/members/roster.dart';
 
 void main() {
@@ -20,6 +21,13 @@ void main() {
         [for (final row in parseRoster('a\n\nb\n"c\nd"\ne')) row.line],
         [1, 3, 4, 5],
       );
+    });
+
+    test('欄の中にタブがあっても、見出しにタブが無ければカンマで分ける', () {
+      expect(cells('名前,備考\n生徒 一郎,"A\tB"'), [
+        ['名前', '備考'],
+        ['生徒 一郎', 'A\tB'],
+      ]);
     });
 
     test('表計算ソフトからコピーした名簿はタブで分ける', () {
@@ -50,11 +58,10 @@ void main() {
   });
 
   group('Roster', () {
-    test('1行目を見出しにし、見出しの無い列にも名前を付ける', () {
+    test('1行目を見出しにし、見出しの無い列は空の見出しにする', () {
       final roster = Roster.read('番号,氏名\n1,生徒 一郎,備考')!;
 
       expect(roster.headings, ['番号', '氏名', '']);
-      expect(roster.label(2), '列 3');
       expect(roster.rows.single.cells, ['1', '生徒 一郎', '備考']);
     });
 
@@ -70,14 +77,13 @@ void main() {
     });
   });
 
-  test('firstInvalidName は 51文字の名前を返す', () {
-    expect(firstInvalidName(['生徒 一郎', 'あ' * 51]), 'あ' * 51);
-    expect(firstInvalidName(['👨‍👩‍👧' * 50]), isNull);
+  test('名前は見た目で50文字まで', () {
+    expect(isValidMemberName('あ' * 50), isTrue);
+    expect(isValidMemberName('あ' * 51), isFalse);
+    expect(isValidMemberName('👨‍👩‍👧' * 50), isTrue);
   });
 
-  test('firstInvalidName は、結合文字を重ねた長すぎる名前を返す', () {
-    final name = 'a${'\u0301' * 500}';
-
-    expect(firstInvalidName([name]), name);
+  test('結合文字を重ねた長すぎる名前は受け付けない', () {
+    expect(isValidMemberName('a${'\u0301' * 500}'), isFalse);
   });
 }
