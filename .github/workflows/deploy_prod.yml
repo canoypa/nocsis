@@ -126,10 +126,12 @@ jobs:
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
 
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
+  # GitHub の設定 (infra_github) はアプリのリリースではないので、記録の成否に入れない。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
-    if: ${{ !cancelled() }}
+    needs: [check_branch, lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
+    # main 以外から流したときは、Production の environment に触れない。
+    if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
     environment:
       name: Production
     permissions: {}
