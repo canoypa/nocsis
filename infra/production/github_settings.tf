@@ -13,6 +13,17 @@ resource "google_storage_bucket" "github_tfstate" {
     enabled = true
   }
 
+  # apply のたびに版が増えるので、戻すのに使う直近の版だけを残す。
+  lifecycle_rule {
+    condition {
+      with_state         = "ARCHIVED"
+      num_newer_versions = 10
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
   }
