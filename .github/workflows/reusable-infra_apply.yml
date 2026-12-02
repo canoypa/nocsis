@@ -22,6 +22,8 @@ jobs:
   apply:
     environment:
       name: ${{ inputs.environment }}
+      # Deployments の記録は、デプロイのワークフローの最後の record ジョブがリリースごとに1つ作る。
+      deployment: false
     concurrency:
       group: infra-apply-${{ inputs.github && 'github' || inputs.environment }}
       cancel-in-progress: false

@@ -22,7 +22,7 @@ jobs:
   seed:
     environment:
       name: Staging
-      # Deployments の記録は、画面を出す frontend のデプロイだけが作る。
+      # Deployments の記録は、デプロイのワークフローの最後の record ジョブがリリースごとに1つ作る。
       deployment: false
     permissions:
       contents: read
