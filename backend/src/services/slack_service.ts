@@ -59,15 +59,17 @@ const displayNameOf = (user: SlackUser) =>
     user.name,
   );
 
-/** 1回で読む人数。users.list の上限 */
+/** 1回で読む人数。users.list のページ付けで Slack が勧める件数 */
 const PAGE_SIZE = 200;
 
 /** ワークスペースで通知を受け取れる人を、Slack が返す順に読む */
 export const listSlackMembers = async (
   groupId: string,
 ): Promise<SlackMember[]> => {
+  // 画面が待っているので、rate limit の解除は待たずに失敗にする
   const slack = new WebClient(await slackToken(groupId), {
     retryConfig: { retries: 2, factor: 2, minTimeout: 1_000 },
+    rejectRateLimitedCalls: true,
     timeout: 10_000,
   });
 
