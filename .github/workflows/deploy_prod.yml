@@ -122,6 +122,7 @@ jobs:
     if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
     environment:
       name: Production
+      url: ${{ vars.APP_URL }}
     permissions: {}
     runs-on: ubuntu-latest
     steps:
