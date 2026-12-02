@@ -34,6 +34,9 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   /// 読み込んだファイルか、貼り付けた名簿。まだなら null
   TextFile? _file;
 
+  /// 読み込んだ回数。読み込むたびに、行を新しいファイルの中身に入れ替えるのに使う
+  var _loads = 0;
+
   /// 読み込んだのが、貼り付けた名簿か
   bool _pasted = false;
 
@@ -99,9 +102,11 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   }
 
   void _load(TextFile file, {bool pasted = false}) {
-    if (!mounted) return;
+    // 送っている間に入れ替えると、送った名簿と見せている名簿が食い違う
+    if (!mounted || _submitting) return;
     final roster = Roster.read(file.text);
     setState(() {
+      _loads++;
       _file = file;
       _pasted = pasted;
       _roster = roster;
@@ -134,6 +139,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       _error = null;
     });
 
+    var succeeded = false;
     List<Member>? added;
     try {
       final client = await ref.read(apiClientProvider.future);
@@ -141,19 +147,19 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         groupId: widget.groupId,
         body: MembersCreateJson(names: names),
       );
+      succeeded = response.isSuccessful;
       // 加えた生徒は、送った順に返る
-      final items = response.body?.items ?? const <Member>[];
-      if (response.isSuccessful && items.length == names.length) {
-        added = items;
-      }
+      final items = response.body?.items;
+      if (items != null && items.length == names.length) added = items;
     } catch (_) {
-      added = null;
+      // 送れたかどうか分からないときも、失敗として送り直せるようにする
     }
-    final succeeded = added != null;
-    if (added != null) {
+    if (succeeded) {
       ref.invalidate(membersProvider(widget.groupId));
-      // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
-      // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+    }
+    // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+    // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+    if (succeeded && added != null) {
       for (final (_, values) in imports) {
         for (final (index, value) in values.indexed) {
           await value.edit.saveFor(added[index].id);
@@ -211,26 +217,29 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         ],
     ];
 
-    final String? problem;
+    // 名簿そのものの問題。これがあれば追加できない
+    final String? rosterProblem;
     if (_file == null) {
-      problem = null;
+      rosterProblem = null;
     } else if (roster == null) {
-      problem = 'ファイルが空です。';
+      rosterProblem = 'ファイルが空です。';
     } else if (nameColumn == null) {
-      problem = '「${rosterNameHeadings.first}」の列がありません。';
+      rosterProblem = '「${rosterNameHeadings.first}」の列がありません。';
     } else if (names.isEmpty) {
       // テンプレートを埋めずに渡したときなど
-      problem = '「${rosterNameHeadings.first}」が入った行がありません。';
+      rosterProblem = '「${rosterNameHeadings.first}」が入った行がありません。';
     } else if (names.length > _limit) {
-      problem = '一度に追加できるのは$_limit人までです。';
+      rosterProblem = '一度に追加できるのは$_limit人までです。';
     } else {
-      problem = _error;
+      rosterProblem = null;
     }
+    // 送れなかったことは出すが、同じ名簿で送り直せる
+    final problem = rosterProblem ?? _error;
 
     final canSubmit =
         !_submitting &&
         names.isNotEmpty &&
-        problem == null &&
+        rosterProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);
     final submit = canSubmit
         ? () => _submit(names, imports, links: links, start: start)
@@ -247,7 +256,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     // 読み込むたびに、行を新しいファイルの中身に入れ替える
     final body = names.isNotEmpty && names.length <= _limit
         ? _Rows(
-            key: ObjectKey(_file),
+            key: ValueKey(_loads),
             start: start,
             rows: rows,
             names: names,
