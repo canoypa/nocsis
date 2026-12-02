@@ -36,7 +36,10 @@ describe("Firestore の定義", () => {
   it.each(definitions.map((def) => [def.path, def] as const))(
     "%s のすべての項目に説明がある",
     (_, def) => {
-      const missing = fieldsOf(def.fields)
+      const missing = [
+        ["id", def.id] as [string, z.ZodType],
+        ...fieldsOf(def.fields),
+      ]
         .filter(([, field]) => !fieldMeta.has(field))
         .map(([name]) => name);
 
