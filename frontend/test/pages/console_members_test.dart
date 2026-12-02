@@ -349,6 +349,50 @@ void main() {
     ]);
   });
 
+  testWidgets('並べ替えを保存できなければ、待っている並べ替えは送らずに読み直す', (tester) async {
+    final first = Completer<chopper.Response<Members>>();
+    final sent = <List<String>>[];
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersOrderPut(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) {
+      sent.add((invocation.namedArguments[#body] as MembersOrderJson).ids);
+      return first.future;
+    });
+    await pumpApp(tester, _path);
+
+    for (var i = 0; i < 2; i++) {
+      final handle = find.byIcon(Symbols.drag_indicator).first;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 200));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    first.complete(_response<Members>(409));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(1));
+    expect(find.text('並べ替えを保存できませんでした。'), findsOneWidget);
+    // 読み直した一覧の順に戻る
+    expect(
+      tester.getTopLeft(find.text('生徒 一郎')).dy,
+      lessThan(tester.getTopLeft(find.text('生徒 二郎')).dy),
+    );
+  });
+
+  testWidgets('一覧にいない人の編集の URL は、ダイアログを閉じてメンバーの画面に戻る', (tester) async {
+    await pumpApp(tester, _path);
+    await pumpApp(tester, '$_path/m9/edit');
+
+    expect(find.text('メンバーを編集'), findsNothing);
+    expect(currentLocation(), _path);
+  });
+
   Finder nameField() => find.widgetWithText(TextField, '名前');
   Finder saveButton() => find.widgetWithText(TextButton, '保存');
 
