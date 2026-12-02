@@ -42,6 +42,8 @@ const seedStudent = (groupId: string, stuNo: number, name: string) =>
     stuNo,
     name,
     slackUserId: `U${stuNo}`,
+    email: `student${stuNo}@example.com`,
+    joined_date: "2026-04-01",
   });
 
 const seedLeftStudent = (groupId: string, name: string) =>
@@ -328,7 +330,7 @@ describe("生徒", () => {
       ]);
     });
 
-    it("行は残し、抜けた日に今日を書いて、出席番号と名前と Slack の ID を外す", async () => {
+    it("行は残し、グループと在籍期間のほかは外して、抜けた日に今日を書く", async () => {
       const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
 
       const before = today();
@@ -336,10 +338,13 @@ describe("生徒", () => {
 
       const doc = await one.get();
       expect(doc.exists).toBe(true);
-      expect(doc.get("name")).toBeUndefined();
-      expect(doc.get("slackUserId")).toBeUndefined();
-      expect([before, today()]).toContain(doc.get("left_date"));
-      expect(doc.get("stuNo")).toBeUndefined();
+      const { left_date: leftDate, ...rest } = doc.data() ?? {};
+      expect([before, today()]).toContain(leftDate);
+      expect(rest).toEqual({
+        group_id: GROUP_ID,
+        role: "student",
+        joined_date: "2026-04-01",
+      });
     });
 
     it("消した生徒の、外のサービスとの結びつけを消す", async () => {
