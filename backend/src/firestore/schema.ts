@@ -4,7 +4,8 @@ import { z } from "zod";
 
 import { define, fieldMeta } from "./collection.js";
 
-// 同じスキーマを項目どうしで使い回さない。registry はスキーマ1つに説明を1つしか持てない
+// const にして項目どうしで使い回さない。fieldMeta はスキーマ1つに説明を1つしか持てず、
+// 後の項目の説明で上書きされる
 const timestamp = () => z.instanceof(Timestamp);
 
 export const groups = define({

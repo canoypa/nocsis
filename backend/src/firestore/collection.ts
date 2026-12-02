@@ -52,12 +52,12 @@ type ParamsArg<Path extends string> = string extends Path
     ? []
     : [params: Record<Params<Path>, string>];
 
-// 読むときに定義で検査しない。本番のドキュメントがすべて定義どおりかを確かめておらず、
-// 古い形の1件で一覧ごと失敗させたくない
 export const converter = <Fields extends z.ZodType<DocumentData>>(
   _def: CollectionDef<string, Fields>,
 ): FirestoreDataConverter<z.infer<Fields>, z.infer<Fields>> => ({
   toFirestore: <Data>(data: Data) => data,
+  // _def.fields.parse() を通さない。本番のドキュメントが定義どおりかを確かめておらず、
+  // 形の違う1件があると、そのコレクションを読む処理ごと失敗する
   fromFirestore: (snapshot) => snapshot.data() as z.infer<Fields>,
 });
 
