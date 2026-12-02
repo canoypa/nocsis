@@ -316,6 +316,10 @@ class _MemberListState extends ConsumerState<_MemberList> {
   Future<void> _saving = Future.value();
   var _pending = 0;
 
+  /// 待っている並べ替えのうち、前のものが保存できなかったか。
+  /// 後のものも同じ古い一覧から作った順なので、送らずに読み直す
+  var _failed = false;
+
   @override
   void didUpdateWidget(_MemberList oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -343,24 +347,33 @@ class _MemberListState extends ConsumerState<_MemberList> {
     ScaffoldMessengerState messenger,
     Future<Api> clientFuture,
   ) async {
-    bool succeeded;
-    try {
-      final client = await clientFuture;
-      final response = await client.apiV1GroupsGroupIdMembersOrderPut(
-        groupId: widget.groupId,
-        body: MembersOrderJson(ids: order.map((m) => m.id).toList()),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
+    if (!_failed) {
+      bool succeeded;
+      try {
+        final client = await clientFuture;
+        final response = await client.apiV1GroupsGroupIdMembersOrderPut(
+          groupId: widget.groupId,
+          body: MembersOrderJson(ids: order.map((m) => m.id).toList()),
+        );
+        succeeded = response.isSuccessful;
+      } catch (_) {
+        succeeded = false;
+      }
+      if (!succeeded) {
+        _failed = true;
+        if (messenger.mounted) {
+          messenger.showSnackBar(
+            const SnackBar(content: Text('並べ替えを保存できませんでした。')),
+          );
+        }
+      }
     }
     _pending--;
-    if (!succeeded && messenger.mounted) {
-      messenger.showSnackBar(const SnackBar(content: Text('並べ替えを保存できませんでした。')));
-    }
+    if (_pending > 0) return;
+    _failed = false;
     if (!mounted) return;
     // 送り終えてから読み直す。途中で読み直すと、画面が前の順に戻る
-    if (_pending == 0) ref.invalidate(membersProvider(widget.groupId));
+    ref.invalidate(membersProvider(widget.groupId));
   }
 
   @override
