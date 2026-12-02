@@ -1,0 +1,479 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/core/window_size_class.dart';
+import 'package:nocsis/generated/api_client/api.swagger.dart';
+import 'package:nocsis/pages/console/members/link_column.dart';
+import 'package:nocsis/pages/console/members/links.dart';
+import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/members.dart';
+import 'package:nocsis/routes/router.dart';
+import 'package:riverpod_annotation/experimental/scope.dart';
+
+@Dependencies([currentGroupId])
+class ConsoleMemberPage extends ConsumerWidget {
+  const ConsoleMemberPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groupId = ref.watch(currentGroupIdProvider);
+    final members = ref.watch(membersProvider(groupId));
+    final selection = ref.watch(memberDeleteSelectionProvider(groupId));
+    // 連携しているサービスが、名簿の表に結びつけの列を差し込む
+    final linkColumns = ref.watch(memberLinksProvider(groupId));
+
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 48,
+          children: [
+            const PageTitle('メンバー'),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                // 削除の選択中はアイコンボタンが並び、ボタンより高い。
+                // 切り替えで表が上下に動かないよう、同じ高さの中で縦の中央に置く
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: _targetSize(context)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: selection == null
+                        ? _Actions(
+                            groupId: groupId,
+                            canDelete: members.value?.isNotEmpty ?? false,
+                          )
+                        : _DeleteActions(
+                            groupId: groupId,
+                            count: selectedMembers(
+                              members.value ?? const [],
+                              selection,
+                            ).length,
+                          ),
+                  ),
+                ),
+                switch (members) {
+                  AsyncValue(:final value?) when value.isEmpty =>
+                    const _EmptyList(),
+                  AsyncValue(:final value?) => _MemberList(
+                    groupId: groupId,
+                    members: value,
+                    selection: selection,
+                    linkColumns: linkColumns,
+                  ),
+                  AsyncError() => const Text('メンバーを読み込めませんでした。'),
+                  _ => const _ListSkeleton(),
+                },
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Actions extends ConsumerWidget {
+  final String groupId;
+
+  /// 生徒がいないときや読み込めていないときは、選ぶ相手がいないので削除のモードに入れない
+  final bool canDelete;
+
+  const _Actions({required this.groupId, required this.canDelete});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // 追加は左に置き、削除は右端に離す
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        FilledButton.tonalIcon(
+          onPressed: () => AddMemberDialogRoute(groupId).push(context),
+          icon: const Icon(Symbols.person_add),
+          label: const Text('追加'),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colorScheme.error,
+            side: BorderSide(color: colorScheme.error),
+          ),
+          onPressed: canDelete
+              ? () => ref
+                    .read(memberDeleteSelectionProvider(groupId).notifier)
+                    .start()
+              : null,
+          icon: const Icon(Symbols.delete),
+          label: const Text('削除'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeleteActions extends ConsumerWidget {
+  final String groupId;
+
+  /// 選んでいる人のうち、今の一覧にいる人数
+  final int count;
+
+  const _DeleteActions({required this.groupId, required this.count});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final notifier = ref.read(memberDeleteSelectionProvider(groupId).notifier);
+
+    return Row(
+      spacing: 8,
+      children: [
+        IconButton(
+          onPressed: notifier.cancel,
+          tooltip: 'キャンセル',
+          icon: const Icon(Symbols.close),
+        ),
+        Expanded(child: Text('$count人を選択中', style: textTheme.titleMedium)),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: colorScheme.error,
+            foregroundColor: colorScheme.onError,
+          ),
+          onPressed: count == 0
+              ? null
+              : () => DeleteMembersDialogRoute(groupId).push(context),
+          icon: const Icon(Symbols.delete),
+          label: const Text('削除'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 押せる部品の大きさ。IconButton や Checkbox と同じく、画面の密度 (デスクトップでは詰める) に合わせる
+double _targetSize(BuildContext context) =>
+    kMinInteractiveDimension +
+    Theme.of(context).visualDensity.baseSizeAdjustment.dx;
+
+/// 結びつけの列を表に出すか。M3 は狭い幅では出す情報を減らす。名前の幅を残し、結びつけは編集で見る
+bool _showsLinks(BuildContext context) => context.windowSizeClass >= .medium;
+
+/// 表の1行の並び。見出しの行と生徒の行で列の位置をそろえるため、並べ方はここだけが決める。
+///
+/// 見える端 (文字、アイコンの 24dp の枠、チェックボックスの枠) を、カードの端から 16dp に置く。
+/// 押せる部品は見える部分の外に余白を持つ (押せる範囲の中央に 24dp のアイコン) ので、その分を行の余白から引く。
+/// M3 のトップアプリバーが、4dp の余白と 48dp の押せる範囲でアイコンを 16dp に置くのと同じ考え方
+class _TableRow extends StatelessWidget {
+  static const _inset = 16.0;
+
+  final double height;
+  final Widget? checkbox;
+  final Widget number;
+  final Widget name;
+
+  /// 結びつけの列。見出しと生徒の行で同じ数を渡す
+  final List<Widget> links;
+  final Widget? actions;
+
+  const _TableRow({
+    required this.height,
+    this.checkbox,
+    required this.number,
+    required this.name,
+    this.links = const [],
+    this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final checkbox = this.checkbox;
+    final target = _targetSize(context);
+
+    return Container(
+      height: height,
+      padding: EdgeInsets.only(
+        left: checkbox == null ? _inset : _inset - (target - 18) / 2,
+        right: _inset - (target - 24) / 2,
+      ),
+      child: Row(
+        spacing: 16,
+        children: [
+          if (checkbox != null) SizedBox(width: target, child: checkbox),
+          SizedBox(width: 40, child: number),
+          Expanded(child: name),
+          for (final link in links) SizedBox(width: 200, child: link),
+          // 操作の列は編集とつまみの2つ分。削除の選択中も空けておき、列が横に動かないようにする
+          SizedBox(width: target * 2, child: actions),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyList extends StatelessWidget {
+  const _EmptyList();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          'まだいません。',
+          style: TextStyle(color: colorScheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}
+
+class _ListSkeleton extends StatelessWidget {
+  const _ListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Skeleton(
+        child: Column(
+          children: [
+            for (final (index, width) in [120.0, 100.0, 140.0].indexed) ...[
+              if (index > 0)
+                Divider(height: 1, color: colorScheme.outlineVariant),
+              _TableRow(
+                height: 52,
+                number: const Align(
+                  alignment: Alignment.centerLeft,
+                  child: SkeletonBlock(width: 16, height: 16),
+                ),
+                name: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SkeletonBlock(width: width),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 並べ替えは画面を先に動かし、保存に失敗したら読み込み直して戻す
+class _MemberList extends ConsumerStatefulWidget {
+  final String groupId;
+  final List<Member> members;
+  final Set<String>? selection;
+  final List<MemberLink> linkColumns;
+
+  const _MemberList({
+    required this.groupId,
+    required this.members,
+    required this.selection,
+    required this.linkColumns,
+  });
+
+  @override
+  ConsumerState<_MemberList> createState() => _MemberListState();
+}
+
+class _MemberListState extends ConsumerState<_MemberList> {
+  late List<Member> _members = widget.members;
+
+  /// 保存を待っている並べ替え。続けて並べ替えたときに、前の保存を追い越して送らないよう順に送る
+  Future<void> _saving = Future.value();
+  var _pending = 0;
+
+  @override
+  void didUpdateWidget(_MemberList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 保存の途中に読み直した一覧は、画面の順より古い
+    if (_pending == 0 && widget.members != oldWidget.members) {
+      _members = widget.members;
+    }
+  }
+
+  void _reorder(int oldIndex, int newIndex) {
+    final reordered = [..._members];
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    setState(() => _members = reordered);
+
+    _pending++;
+    // 順番が来たときには画面を離れているかもしれないので、使うものは今のうちに取る
+    final messenger = ScaffoldMessenger.of(context);
+    final client = ref.read(apiClientProvider.future);
+    _saving = _saving.then((_) => _save(reordered, messenger, client));
+  }
+
+  Future<void> _save(
+    List<Member> order,
+    ScaffoldMessengerState messenger,
+    Future<Api> clientFuture,
+  ) async {
+    bool succeeded;
+    try {
+      final client = await clientFuture;
+      final response = await client.apiV1GroupsGroupIdMembersOrderPut(
+        groupId: widget.groupId,
+        body: MembersOrderJson(ids: order.map((m) => m.id).toList()),
+      );
+      succeeded = response.isSuccessful;
+    } catch (_) {
+      succeeded = false;
+    }
+    _pending--;
+    if (!succeeded && messenger.mounted) {
+      messenger.showSnackBar(const SnackBar(content: Text('並べ替えを保存できませんでした。')));
+    }
+    if (!mounted) return;
+    // 送り終えてから読み直す。途中で読み直すと、画面が前の順に戻る
+    if (_pending == 0) ref.invalidate(membersProvider(widget.groupId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final selection = widget.selection;
+    final notifier = ref.read(
+      memberDeleteSelectionProvider(widget.groupId).notifier,
+    );
+    final headingStyle = textTheme.titleSmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+
+    final selectedCount = selection == null
+        ? 0
+        : selectedMembers(_members, selection).length;
+    final allSelected = selectedCount == _members.length;
+    final heading = ColoredBox(
+      color: colorScheme.surfaceContainerLow,
+      child: _TableRow(
+        height: 48,
+        checkbox: selection == null
+            ? null
+            : Checkbox(
+                tristate: true,
+                value: selectedCount == 0
+                    ? false
+                    : allSelected
+                    ? true
+                    : null,
+                // 一部だけ選んでいるときは、すべて選ぶ
+                onChanged: (_) => notifier.selectAll(
+                  allSelected ? const [] : _members.map((m) => m.id),
+                ),
+              ),
+        number: Text('番号', style: headingStyle),
+        name: Text('名前', style: headingStyle),
+        links: [
+          if (_showsLinks(context))
+            for (final column in widget.linkColumns)
+              Text(column.heading, style: headingStyle),
+        ],
+      ),
+    );
+
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          heading,
+          ReorderableListView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderItem: _reorder,
+            children: [
+              for (final (index, member) in _members.indexed)
+                DecoratedBox(
+                  key: ValueKey(member.id),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: colorScheme.outlineVariant),
+                    ),
+                  ),
+                  child: Material(
+                    color: selection?.contains(member.id) ?? false
+                        ? colorScheme.secondaryContainer
+                        : Colors.transparent,
+                    child: InkWell(
+                      onTap: selection == null
+                          ? null
+                          : () => notifier.toggle(member.id),
+                      child: _TableRow(
+                        height: 52,
+                        checkbox: selection == null
+                            ? null
+                            : Checkbox(
+                                value: selection.contains(member.id),
+                                onChanged: (_) => notifier.toggle(member.id),
+                              ),
+                        number: Text(
+                          '${index + 1}',
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        name: Text(
+                          member.name,
+                          style: textTheme.bodyLarge,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        links: [
+                          if (_showsLinks(context))
+                            for (final column in widget.linkColumns)
+                              column.cell(context, member),
+                        ],
+                        actions: selection != null
+                            ? null
+                            : Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: '編集',
+                                    onPressed: () => EditMemberDialogRoute(
+                                      widget.groupId,
+                                      member.id,
+                                    ).push(context),
+                                    icon: const Icon(Symbols.edit),
+                                  ),
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.grab,
+                                      child: SizedBox.square(
+                                        dimension: _targetSize(context),
+                                        child: const Icon(
+                                          Symbols.drag_indicator,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
