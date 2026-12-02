@@ -357,6 +357,222 @@
         "additionalProperties": false,
         "description": "イベント"
       },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "出席番号。1から並び順に振る"
+          },
+          "name": {
+            "type": "string",
+            "description": "名前"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "グループの生徒。アカウントとは別に持つ名簿の1行"
+      },
+      "Members": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "description": "出席番号の順"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "グループの生徒の一覧"
+      },
+      "MembersCreateJson": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "description": "名前。50文字まで。この順で末尾に加える"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "description": "生徒の追加に使う JSON データ"
+      },
+      "MembersOrderJson": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "グループの生徒全員の ID。この順に出席番号を振り直す"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "description": "生徒の並べ替えに使う JSON データ"
+      },
+      "MembersDeleteJson": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "削除する生徒の ID"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "description": "生徒の削除に使う JSON データ"
+      },
+      "MemberPatchJson": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "名前。50文字まで"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "生徒の更新に使う JSON データ"
+      },
+      "SlackMember": {
+        "type": "object",
+        "properties": {
+          "slackUserId": {
+            "type": "string",
+            "description": "Slack のメンバー ID"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Slack が画面に出す名前。表示名があれば表示名、無ければ氏名。どちらも無ければ空"
+          },
+          "realName": {
+            "type": "string",
+            "description": "氏名。無ければ空"
+          },
+          "image": {
+            "description": "プロフィール画像 (72px) の URL",
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "slackUserId",
+          "displayName",
+          "realName"
+        ],
+        "additionalProperties": false,
+        "description": "Slack のワークスペースの1人"
+      },
+      "SlackMembers": {
+        "type": "object",
+        "properties": {
+          "listable": {
+            "type": "boolean",
+            "description": "一覧を読めたか。Slack のアプリにメンバーを読む権限 (users:read) が無ければ false で、items は空"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackMember"
+            },
+            "description": "Slack が返す順"
+          }
+        },
+        "required": [
+          "listable",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "グループが連携している Slack のワークスペースで、通知を受け取れる人。無効にした人とボットは含めない"
+      },
+      "SlackLink": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "名簿の生徒の ID"
+          },
+          "slackUserId": {
+            "type": "string",
+            "description": "Slack のメンバー ID"
+          }
+        },
+        "required": [
+          "memberId",
+          "slackUserId"
+        ],
+        "additionalProperties": false,
+        "description": "名簿の生徒と Slack の人との結びつけ"
+      },
+      "SlackLinks": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackLink"
+            },
+            "description": "今いる生徒のうち、結びついている人だけ"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "名簿の生徒と Slack の人との結びつけ"
+      },
+      "SlackLinkPutJson": {
+        "type": "object",
+        "properties": {
+          "slackUserId": {
+            "type": "string",
+            "maxLength": 32,
+            "pattern": "^[UW][A-Z0-9]+$",
+            "description": "結びつける Slack のメンバー ID"
+          }
+        },
+        "required": [
+          "slackUserId"
+        ],
+        "description": "生徒に Slack の人を結びつけるのに使う JSON データ"
+      },
       "WeatherData": {
         "type": "object",
         "properties": {
@@ -1238,6 +1454,625 @@
               "maximum": 9007199254740991
             },
             "description": "取得件数上限"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/members": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdMembers",
+        "description": "グループの生徒を出席番号の順に一覧する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdMembers",
+        "description": "生徒を末尾に加える。名前の順に、続きの出席番号を振る",
+        "responses": {
+          "201": {
+            "description": "加えた生徒",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembersCreateJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/members/order": {
+      "put": {
+        "operationId": "putApiV1GroupsByGroupIdMembersOrder",
+        "description": "生徒を並べ替え、その順に出席番号を振り直す",
+        "responses": {
+          "200": {
+            "description": "並べ替えた後の全員",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "ids がグループの生徒全員と合わない。ほかの人が足したか消した"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembersOrderJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/members/delete": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdMembersDelete",
+        "description": "生徒を名簿から外し、残りの出席番号を詰めて振り直す。外した生徒は名前と Slack の ID を消し、抜けた日を付けて残す",
+        "responses": {
+          "200": {
+            "description": "削除した後の全員",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "グループが無いか、グループにいない ID がある"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembersDeleteJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/members/{memberId}": {
+      "patch": {
+        "operationId": "patchApiV1GroupsByGroupIdMembersByMemberId",
+        "description": "生徒の名前を変える",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "生徒のID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberPatchJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/members": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackMembers",
+        "description": "グループが連携している Slack のワークスペースの全員を一覧する。生徒に結びつける人を選ぶのに使う。Slack のアプリにメンバーを読む権限 (users:read) が無ければ、読めないことを返す",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackMembers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Slack と連携していない"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack から読めなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/links": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackLinks",
+        "description": "名簿の生徒と Slack の人との結びつけを一覧する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackLinks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/links/{memberId}": {
+      "put": {
+        "operationId": "putApiV1GroupsByGroupIdSlackLinksByMemberId",
+        "description": "生徒に Slack の人を結びつける。結びついていれば置き換える",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "ほかの生徒が結びついている Slack の人"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "生徒のID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlackLinkPutJson"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteApiV1GroupsByGroupIdSlackLinksByMemberId",
+        "description": "生徒と Slack の人との結びつけを外す",
+        "responses": {
+          "204": {
+            "description": "外した。結びついていなくても 204"
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "memberId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "生徒のID"
           }
         ]
       }

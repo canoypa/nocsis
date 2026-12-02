@@ -10,24 +10,8 @@ import {
   DaydutyNotConfiguredError,
   getDaydutyOfDay,
 } from "./dayduty_service.js";
-import { fetchSecret } from "./secret_manager_service.js";
-
-/** gRPC の NOT_FOUND。Secret がない */
-const NOT_FOUND = 5;
-
-/** Slack のトークンがなく、通知を送れないグループ */
-class SlackNotConfiguredError extends Error {}
-
-const slackToken = async (groupId: string) => {
-  try {
-    // トークンを入れ直したとき、古いトークンで送り続けないよう毎回読む
-    return await fetchSecret(`group_${groupId}-slack_token`, { cache: false });
-  } catch (err) {
-    if ((err as { code?: unknown }).code === NOT_FOUND)
-      throw new SlackNotConfiguredError("Slack のトークンがありません");
-    throw err;
-  }
-};
+import { slackUserIdsOf } from "./slack_link_service.js";
+import { SlackNotConfiguredError, slackToken } from "./slack_service.js";
 
 /**
  * 日直の通知の、今日送った相手。グループの設定とは分け、通知だけが読み書きする。
@@ -79,15 +63,11 @@ export const notifyDayduty = async (
     .get();
   const memberIds = new Set(members.map((m) => m.id));
   // 名簿の ID ごとの Slack の ID。Slack の ID がない人には送らない
-  const slackUsers = new Map(
-    classmates.docs
-      .filter((doc) => memberIds.has(doc.id) || doc.get("role") === "teacher")
-      .flatMap((doc) => {
-        const id = doc.get("slackUserId");
-        return typeof id === "string" && id !== ""
-          ? [[doc.id, id] as const]
-          : [];
-      }),
+  const slackUsers = await slackUserIdsOf(
+    groupId,
+    classmates.docs.filter(
+      (doc) => memberIds.has(doc.id) || doc.get("role") === "teacher",
+    ),
   );
 
   // Job は 600 秒で打ち切るので、rate limit の解除は待たない。届かなかった相手は Job の再試行で送り直す
@@ -99,7 +79,13 @@ export const notifyDayduty = async (
 
   const ref = notificationRef(groupId);
   const date = isoDate(now.setZone(AppConfig.TIMEZONE));
-  const pending = await claimRecipients(ref, date, [...slackUsers.keys()]);
+  // 日直と先生が同じ Slack の人のときは、1回だけ送る
+  const recipients = [
+    ...new Map(
+      [...slackUsers].map(([classmate, slackUser]) => [slackUser, classmate]),
+    ).values(),
+  ];
+  const pending = await claimRecipients(ref, date, recipients);
 
   const names = members.map((m) => `${m.name}さん`).join("、");
   const failed: string[] = [];
