@@ -14,13 +14,25 @@ part 'member_link.g.dart';
 /// メンバーの画面に差し込む Slack アカウント。連携していないグループには出さない (null)
 @riverpod
 MemberLink? slackMemberLink(Ref ref, String groupId) {
-  final members = ref.watch(slackMembersProvider(groupId)).value;
-  if (members == null) return null;
-  // 名簿の値は、設定済みの人と見比べる。読み終えたら確かめ直せるよう、見張っておく
-  final takenBy = slackLinkOwners(
-    ref.watch(membersProvider(groupId)).value ?? const [],
-    ref.watch(slackLinksProvider(groupId)).value ?? const [],
-  );
+  final slackMembers = ref.watch(slackMembersProvider(groupId));
+  // 連携しているかは、一覧を読めて初めて分かる。
+  // 読めなかったときは連携していないとは限らないので、一覧を読めないトークンと同じく ID だけで扱う
+  final SlackMembers members;
+  if (slackMembers.hasValue) {
+    final value = slackMembers.value;
+    if (value == null) return null;
+    members = value;
+  } else if (slackMembers.hasError) {
+    members = const SlackMembers(listable: false, items: []);
+  } else {
+    return null;
+  }
+  // 名簿の値は、設定済みの人と見比べる。見比べられるまでは差し込まない。
+  // 読み終えたら確かめ直せるよう、見張っておく
+  final roster = ref.watch(membersProvider(groupId)).value;
+  final links = ref.watch(slackLinksProvider(groupId)).value;
+  if (roster == null || links == null) return null;
+  final takenBy = slackLinkOwners(roster, links);
   // 保存のたびに結びつけを読み直すので、この provider も作り直される。
   // 保存は作り直した後にも続くので、ref でなく container を使う
   final container = ref.container;
@@ -78,16 +90,15 @@ MemberLink? slackMemberLink(Ref ref, String groupId) {
 /// CSV の1つの値を、メンバー ID にする。空なら ID も問題も null
 ({String? id, String? problem}) _resolve(SlackMembers members, String value) {
   if (value.isEmpty) return (id: null, problem: null);
-  if (isSlackUserId(value)) return (id: value, problem: null);
-  final handle = value.startsWith('@') ? value : '@$value';
-  final found = [
-    for (final member in members.items)
-      if (slackHandle(member) == handle) member.slackUserId,
-  ];
-  return switch (found) {
-    [] => (id: null, problem: '「$value」が見つかりません。'),
-    [final id] => (id: id, problem: null),
-    _ => (id: null, problem: '「$value」に当たる人が複数います。'),
+  return switch (resolveSlackAccount(members.items, value, withoutAt: true)) {
+    SlackAccountFound(:final slackUserId) => (id: slackUserId, problem: null),
+    SlackAccountAmbiguous() => (id: null, problem: '「$value」に当たる人が複数います。'),
+    // 一覧を読めないトークンでは、名前から探せない
+    SlackAccountNotFound() when !members.listable => (
+      id: null,
+      problem: '「$value」は名前で探せません。メンバー ID で書いてください。',
+    ),
+    SlackAccountNotFound() => (id: null, problem: '「$value」が見つかりません。'),
   };
 }
 

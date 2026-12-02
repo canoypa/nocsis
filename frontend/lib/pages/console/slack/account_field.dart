@@ -30,8 +30,11 @@ class SlackAccountField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final links = ref.watch(slackLinksProvider(groupId)).value;
-    final slackMembers = ref.watch(slackMembersProvider(groupId)).value;
-    if (links == null || slackMembers == null) return const SizedBox.shrink();
+    // 一覧を読めなかったときは、一覧を読めないトークンと同じく ID で入れてもらう
+    final slackMembers = ref.watch(slackMembersProvider(groupId));
+    if (links == null || !(slackMembers.hasValue || slackMembers.hasError)) {
+      return const SizedBox.shrink();
+    }
 
     return _SlackAccountInput(
       groupId: groupId,
@@ -99,10 +102,12 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
   List<SlackMember> get _slackMembers =>
       ref.read(slackMembersProvider(widget.groupId)).value?.items ?? const [];
 
-  _Candidate _candidateOf(String slackUserId) {
-    final m = _slackMembers
-        .where((m) => m.slackUserId == slackUserId)
-        .firstOrNull;
+  _Candidate _candidateOf(String slackUserId) => _candidateFrom(
+    slackUserId,
+    _slackMembers.where((m) => m.slackUserId == slackUserId).firstOrNull,
+  );
+
+  _Candidate _candidateFrom(String slackUserId, SlackMember? m) {
     return (
       slackUserId: slackUserId,
       image: m?.image,
@@ -120,14 +125,16 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
 
   Iterable<_Candidate> _candidates(String input) {
     final query = input.trim();
-    final lower = query.toLowerCase();
+    // 候補は @表示名で出すので、@ から打っても探せるようにする
+    final lower = (query.startsWith('@') ? query.substring(1) : query)
+        .toLowerCase();
     final found = [
       for (final m in _slackMembers)
         if (query.isEmpty ||
             m.slackUserId == query ||
             m.displayName.toLowerCase().contains(lower) ||
             m.realName.toLowerCase().contains(lower))
-          _candidateOf(m.slackUserId),
+          _candidateFrom(m.slackUserId, m),
     ];
     // 一覧にない ID も、形が合えばそのまま候補にする
     if (isSlackUserId(query) && !found.any((c) => c.slackUserId == query)) {
@@ -154,28 +161,29 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
   }
 
   Future<bool> _save(String memberId, String? slackUserId) async {
+    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
     final succeeded = await saveSlackLink(
-      await ref.read(apiClientProvider.future),
+      await container.read(apiClientProvider.future),
       groupId: widget.groupId,
       memberId: memberId,
       slackUserId: slackUserId,
     );
-    ref.invalidate(slackLinksProvider(widget.groupId));
+    container.invalidate(slackLinksProvider(widget.groupId));
     return succeeded;
   }
 
   void _onTextChanged(String value) {
     setState(() {
-      final id = value.trim();
-      // 選んだ人の表示のままなら選んだまま。ID をそのまま入れたら、その人を選ぶ
-      if (_selected != null && value == _candidateOf(_selected!).label) return;
-      // 候補の表示と同じ文字を打ったときも、その人を選ぶ。候補は出なくなるので、選べないままにしない
-      _selected = isSlackUserId(id)
-          ? id
-          : _slackMembers
-                .where((m) => slackHandle(m) == value)
-                .firstOrNull
-                ?.slackUserId;
+      final text = value.trim();
+      // 選んだ人の表示のままなら選んだまま。同じ表示名の人が複数いても、選んだ人のまま
+      if (_selected != null && text == _candidateOf(_selected!).label) return;
+      // 候補の表示と同じ文字や ID を打ったときも、1人に決まればその人を選ぶ。
+      // 決まらなければ選ばず、候補から選んでもらう
+      _selected = switch (resolveSlackAccount(_slackMembers, text)) {
+        SlackAccountFound(:final slackUserId) => slackUserId,
+        _ => null,
+      };
     });
     _report();
   }
@@ -201,11 +209,15 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
       // 入力が変わった直後に呼ばれ、_selected はまだ前のままなので、入力だけから決める
       optionsBuilder: (value) {
         final text = value.text.trim();
-        final isLabel = _slackMembers.any((m) => slackHandle(m) == text);
-        final isUnlistedId =
-            isSlackUserId(text) &&
-            !_slackMembers.any((m) => m.slackUserId == text);
-        return isLabel || isUnlistedId ? const [] : _candidates(text);
+        // 1人に決まる入力 (候補の表示どおりの名前か、一覧にない ID) なら出さない。
+        // 一覧にいる人の ID なら、誰か分かるよう候補に出す
+        final decided = switch (resolveSlackAccount(_slackMembers, text)) {
+          SlackAccountFound(:final slackUserId) =>
+            slackUserId != text ||
+                !_slackMembers.any((m) => m.slackUserId == text),
+          _ => false,
+        };
+        return decided ? const [] : _candidates(text);
       },
       onSelected: _onSelected,
       fieldViewBuilder: (context, controller, focusNode, onSubmitted) =>

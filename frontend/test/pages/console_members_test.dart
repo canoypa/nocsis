@@ -915,6 +915,24 @@ void main() {
       expect(putSlackUserId('m2'), 'U9');
     });
 
+    testWidgets('Slack の人の一覧を読めなくても、表に ID を出し、ID で設定する', (tester) async {
+      when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
+          .thenAnswer((_) async => _response<SlackMembers>(502));
+      givenPut('m2');
+      await pumpApp(tester, _path);
+
+      expect(find.text('U1'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('編集').at(1));
+      await tester.pumpAndSettle();
+      await tester.enterText(slackField(), 'U9');
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m2'), 'U9');
+    });
+
     testWidgets('CSV の「Slack アカウント」の列を読み、加えた生徒に設定する', (tester) async {
       when(
         () => mockApi.apiV1GroupsGroupIdMembersPost(
