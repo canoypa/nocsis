@@ -27,8 +27,7 @@ export type CollectionDef<
   /** コレクションのパス。`{名前}` は親のドキュメントの ID */
   path: Path;
   description: string;
-  /** ドキュメント ID に何を使うか */
-  id: string;
+  id: { description: string };
   fields: Fields;
 };
 

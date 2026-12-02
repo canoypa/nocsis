@@ -11,7 +11,7 @@ const timestamp = () => z.instanceof(Timestamp);
 export const groups = define({
   path: "groups",
   description: "グループ (クラス)",
-  id: "自動",
+  id: { description: "Firestore が振る ID" },
   fields: z.object({
     name: z.string().register(fieldMeta, { description: "名前" }),
     classes_calendar_id: z.string().register(fieldMeta, {
@@ -42,7 +42,7 @@ export const groups = define({
 export const displays = define({
   path: "groups/{groupId}/displays",
   description: "グループに登録した教室のディスプレイ",
-  id: "ディスプレイの匿名アカウントの uid",
+  id: { description: "ディスプレイの匿名アカウントの uid" },
   fields: z.object({
     name: z.string().register(fieldMeta, { description: "名前" }),
     created_at: timestamp().register(fieldMeta, {
@@ -58,7 +58,7 @@ export const displays = define({
 export const dayduty_days = define({
   path: "groups/{groupId}/dayduty_days",
   description: "日直の帳簿。確定した日ごとの日直",
-  id: "日付 (YYYY-MM-DD)",
+  id: { description: "日付 (YYYY-MM-DD)" },
   fields: z.object({
     date: z
       .string()
@@ -80,7 +80,7 @@ export const dayduty_members = define({
   path: "groups/{groupId}/dayduty_members",
   description:
     "日直で各人が使った番の数の最新値。dayduty_days から作り直せる控え",
-  id: "名簿の ID",
+  id: { description: "名簿の ID" },
   fields: z.object({
     turns: z.number().register(fieldMeta, { description: "使った番の数" }),
   }),
@@ -89,7 +89,7 @@ export const dayduty_members = define({
 export const dayduty_records = define({
   path: "groups/{groupId}/dayduty_records",
   description: "先生が日直に加えた操作。取り消しはドキュメントを消す",
-  id: "自動",
+  id: { description: "Firestore が振る ID" },
   fields: z.object({
     ops: z
       .array(
@@ -114,7 +114,7 @@ export const dayduty_records = define({
 export const dayduty_rules = define({
   path: "groups/{groupId}/dayduty_rules",
   description: "日直の人ごとの決まり。当てはまる日はその人を選ばない",
-  id: "自動",
+  id: { description: "Firestore が振る ID" },
   fields: z.union([
     z.object({
       member: z.string().register(fieldMeta, { description: "名簿の ID" }),
@@ -137,7 +137,7 @@ export const dayduty_rules = define({
 export const notifications = define({
   path: "groups/{groupId}/notifications",
   description: "通知を今日送った相手。通知の種類ごとに1件",
-  id: "通知の種類 (dayduty)",
+  id: { description: "通知の種類 (dayduty)" },
   fields: z.object({
     date: z
       .string()
@@ -151,7 +151,10 @@ export const notifications = define({
 export const role_bindings = define({
   path: "role_bindings",
   description: "権限の付与。誰に・どのロールを・どのリソースに",
-  id: "subject・role・resource の SHA-256。手で入れた行はほかの ID のこともある",
+  id: {
+    description:
+      "subject・role・resource の SHA-256。手で入れた行はほかの ID のこともある",
+  },
   fields: z.object({
     subject: z.string().register(fieldMeta, {
       description: "付与された相手。`user:<uid>` の形",
@@ -171,7 +174,7 @@ export const role_bindings = define({
 export const display_pairings = define({
   path: "display_pairings",
   description: "ディスプレイを登録するために発行したコード",
-  id: "コード (6桁の数字)",
+  id: { description: "コード (6桁の数字)" },
   fields: z.object({
     uid: z.string().register(fieldMeta, {
       description: "コードを発行したディスプレイの匿名アカウントの uid",
@@ -185,7 +188,7 @@ export const display_pairings = define({
 export const display_pairing_failures = define({
   path: "display_pairing_failures",
   description: "ディスプレイの登録でコードを外した回数",
-  id: "登録しようとした人の uid",
+  id: { description: "登録しようとした人の uid" },
   fields: z.object({
     count: z.number().register(fieldMeta, { description: "外した回数" }),
     expires_at: timestamp().register(fieldMeta, {
@@ -210,7 +213,7 @@ export const google_account_swaps = define({
   path: "googleAccountSwaps",
   description:
     "連携する Google アカウントを差し替えている途中の控え。途中で止まったときに元のアカウントを付け直すため",
-  id: "差し替えているユーザーの uid",
+  id: { description: "差し替えているユーザーの uid" },
   fields: z.object({
     previous: googleAccount().register(fieldMeta, {
       description: "差し替える前のアカウント",
@@ -227,7 +230,9 @@ export const google_account_swaps = define({
 export const migrations = define({
   path: "_migrations",
   description: "流したマイグレーション",
-  id: "マイグレーションの名前 (ファイル名から拡張子を除いたもの)",
+  id: {
+    description: "マイグレーションの名前 (ファイル名から拡張子を除いたもの)",
+  },
   fields: z.object({
     applied_at: timestamp().register(fieldMeta, { description: "流した日時" }),
     counts: z
