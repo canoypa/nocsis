@@ -51,6 +51,9 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
       return;
     }
 
+    // ほかの人が先に消したなど、一覧が古いせいで失敗したのかもしれないので読み直す。
+    // 読み直せば、いなくなった人は数えず送らない
+    ref.invalidate(membersProvider(widget.groupId));
     setState(() {
       _submitting = false;
       _error = '削除できませんでした。';
