@@ -228,6 +228,42 @@ void main() {
     expect(body.names, ['生徒 四郎', '生徒 五郎']);
   });
 
+  testWidgets('CSV で一括追加に失敗しても、同じ名簿で送り直せる', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response<Members>(500));
+    await pumpApp(tester, '$_path/import');
+    await loadRoster(tester, '名前\n生徒 四郎');
+
+    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('追加できませんでした。'), findsOneWidget);
+    final add = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, '追加'),
+    );
+    expect(add.onPressed, isNotNull);
+  });
+
+  testWidgets('CSV で一括追加は、返った一覧が読めなくても、加わったとして閉じる', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response<Members>(201));
+    await pumpApp(tester, '$_path/import');
+    await loadRoster(tester, '名前\n生徒 四郎');
+
+    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), _path);
+  });
+
   testWidgets('CSV を渡す前は、選ぶボタンと、ドロップできることを出す', (tester) async {
     await pumpApp(tester, '$_path/import');
 

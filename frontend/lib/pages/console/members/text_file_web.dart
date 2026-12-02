@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:nocsis/pages/console/members/text_file_type.dart';
 import 'package:web/web.dart' as web;
 
-/// 手元のテキストファイルを選ばせて、中身を返す。選ばずに閉じたら null を返す。
+/// 手元のテキストファイルを選ばせて、中身を返す。選ばずに閉じたときと、読めなかったときは null を返す。
 /// Excel が保存する CSV は Shift_JIS のことが多いので、UTF-8 で読めなければ Shift_JIS で読む
 Future<TextFile?> pickTextFile({required String accept}) async {
   final input = web.HTMLInputElement()
@@ -24,13 +24,18 @@ Future<TextFile?> pickTextFile({required String accept}) async {
   final file = await picked.future;
   if (file == null) return null;
 
-  return _read(file);
+  try {
+    return await _read(file);
+  } catch (_) {
+    return null;
+  }
 }
 
 /// 画面に落としたテキストファイルを受け取る。ファイルを画面の上に持ってきている間は
 /// onDragging(true) を、離れると onDragging(false) を知らせる。
 /// 落としたときは、読み終えてから onDropped と onDragging(false) を続けて知らせ、
-/// 持ってきている間の見た目から読んだ後の見た目へ、間を挟まずに移れるようにする。止める関数を返す
+/// 持ってきている間の見た目から読んだ後の見た目へ、間を挟まずに移れるようにする。
+/// フォルダなど読めないものを落としたときは、onDragging(false) だけを知らせる。止める関数を返す
 void Function() listenTextFileDrops({
   required void Function(bool dragging) onDragging,
   required void Function(TextFile file) onDropped,
@@ -62,10 +67,9 @@ void Function() listenTextFileDrops({
       onDragging(false);
       return;
     }
-    _read(file).then((read) {
-      onDropped(read);
-      onDragging(false);
-    });
+    _read(file)
+        .then(onDropped, onError: (_) {})
+        .whenComplete(() => onDragging(false));
   }).toJS;
 
   final window = web.window;
@@ -88,11 +92,15 @@ void saveTextFile(TextFile file) {
     web.BlobPropertyBag(type: 'text/csv;charset=utf-8'),
   );
   final url = web.URL.createObjectURL(blob);
-  web.HTMLAnchorElement()
+  // 文書に付けていないリンクのクリックを無視するブラウザがあるので、付けてから押して外す
+  final anchor = web.HTMLAnchorElement()
     ..href = url
-    ..download = file.name
-    ..click();
-  web.URL.revokeObjectURL(url);
+    ..download = file.name;
+  web.document.body?.append(anchor);
+  anchor.click();
+  anchor.remove();
+  // 保存が始まる前に URL を消すと保存できないブラウザがあるので、少し待ってから消す
+  Timer(const Duration(seconds: 1), () => web.URL.revokeObjectURL(url));
 }
 
 Future<TextFile> _read(web.File file) async => (
