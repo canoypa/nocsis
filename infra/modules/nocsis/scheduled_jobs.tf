@@ -230,9 +230,6 @@ resource "google_project_iam_member" "jobs_runtime_slack_tokens" {
 
   condition {
     title      = "group-slack-tokens"
-    expression = <<-EOT
-      resource.name.startsWith("projects/${data.google_project.this.number}/secrets/group_") &&
-      resource.name.extract("/secrets/{name}/").endsWith("-slack_token")
-    EOT
+    expression = local.group_slack_token_condition
   }
 }

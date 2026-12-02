@@ -1,10 +1,16 @@
 # Secret の入れ物と、誰が読めるかだけを持つ。値 (version) は Terraform に置かない。
-# group_* はアプリが実行時に作るので、ここでは扱わない。
+# グループごとの group_* は Terraform の外で作るので、入れ物は扱わず、読む権限だけを名前で絞って付ける。
 locals {
   secret_accessor_members = {
     "backend-runtime"   = google_service_account.this["backend-runtime"].member
     "functions-runtime" = google_service_account.this["functions-runtime"].member
   }
+
+  # グループの Slack のトークン (group_<id>-slack_token) だけに当たる条件
+  group_slack_token_condition = <<-EOT
+    resource.name.startsWith("projects/${data.google_project.this.number}/secrets/group_") &&
+    resource.name.extract("/secrets/{name}/").endsWith("-slack_token")
+  EOT
 }
 
 resource "google_secret_manager_secret" "this" {
@@ -33,8 +39,7 @@ resource "google_secret_manager_secret_iam_binding" "accessor" {
 }
 
 # グループの Slack のトークン。管理コンソールで生徒に Slack の人を結びつけるとき、
-# ワークスペースの人を一覧するのに API が読む。group_* の Secret は Terraform の外で作るので、
-# Secret ごとではなく名前で絞る (通知の Job の SA と同じ条件)。
+# ワークスペースの人を一覧するのに API が読む。通知の Job の SA と同じ条件で絞る。
 resource "google_project_iam_member" "backend_runtime_slack_tokens" {
   project = var.project_id
   role    = "roles/secretmanager.secretAccessor"
@@ -42,9 +47,6 @@ resource "google_project_iam_member" "backend_runtime_slack_tokens" {
 
   condition {
     title      = "group-slack-tokens"
-    expression = <<-EOT
-      resource.name.startsWith("projects/${data.google_project.this.number}/secrets/group_") &&
-      resource.name.extract("/secrets/{name}/").endsWith("-slack_token")
-    EOT
+    expression = local.group_slack_token_condition
   }
 }
