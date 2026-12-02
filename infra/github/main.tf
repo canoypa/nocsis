@@ -87,14 +87,15 @@ resource "github_repository_environment" "staging" {
   can_admins_bypass = true
 }
 
-# GitHub の設定 (このディレクトリ) を apply する。開発のための設定なので develop へのマージで流す。
-# develop で流せるので、develop へのマージで Production の保護も変えられる。main だけのままかは
-# production_deploys_only_from_main が plan で確かめる。
+# GitHub の設定 (このディレクトリ) を、本番のリリースを待たずに develop へのマージで apply するための environment。
+# develop で流せると、develop へのマージで Production の保護も変えられる。防ぐのは develop への PR のレビューで、
+# production_deploys_only_from_main は警告しか出さない。
+# develop 以外から借りられないよう、admin にも迂回させない。
 resource "github_repository_environment" "github" {
   repository        = local.repository
   environment       = "GitHub"
   wait_timer        = 0
-  can_admins_bypass = true
+  can_admins_bypass = false
 
   deployment_branch_policy {
     protected_branches     = false

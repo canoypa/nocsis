@@ -12,6 +12,10 @@ resource "google_storage_bucket" "github_tfstate" {
   versioning {
     enabled = true
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "google_service_account" "tf_github" {
