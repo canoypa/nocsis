@@ -105,20 +105,26 @@ jobs:
           --build-number="$BUILD_NUMBER"
           --dart-define=BUILD_NUMBER="$BUILD_NUMBER"
           --dart-define=BUILD_COMMIT="$BUILD_COMMIT"
-      # アイコンの tree shaking は、アイコンを1つも使っていないフォントを削らずに元のまま残す。
-      # 画面は FontManifest.json のフォントを全部読み終えるまで始まらないので、元のままのフォントは読み込ませない。
+      # TODO(#1807): Web のアイコンの tree shaking は、アイコンを1つも使っていないフォントを削らずに元のまま残す。
+      # 画面は FontManifest.json のフォントを全部読み終えるまで始まらないので、直るまで元のままのフォントは読み込ませない。
       - name: Drop unused icon fonts
         working-directory: ./frontend
         run: |
           package_root=$(jq -r '.packages[] | select(.name == "material_symbols_icons").rootUri | sub("^file://"; "")' .dart_tool/package_config.json)
           manifest=build/web/assets/FontManifest.json
+          dropped=0
           for style in Outlined Rounded Sharp; do
             font="lib/fonts/MaterialSymbols$style.ttf"
             if cmp -s "$package_root/$font" "build/web/assets/packages/material_symbols_icons/$font"; then
               jq -c --arg family "packages/material_symbols_icons/MaterialSymbols$style" 'map(select(.family != $family))' "$manifest" > "$manifest.tmp"
               mv "$manifest.tmp" "$manifest"
+              dropped=$((dropped + 1))
             fi
           done
+          if [ "$dropped" -eq 0 ]; then
+            echo "::error::元のまま残ったアイコンフォントがありません。Flutter が直ったなら、このステップを消してください (#1807)。"
+            exit 1
+          fi
       - name: Upload Artifacts
         if: ${{ inputs.persist }}
         uses: actions/upload-artifact@v7.0.2
