@@ -92,10 +92,16 @@ slackRoutes
         });
       } catch (err) {
         if (err instanceof SlackNotConfiguredError) throw notConnected();
+        const slackError = (err as { data?: { error?: unknown } }).data?.error;
+        // アプリを外したワークスペースなど、トークンが使えなくなったグループも連携していない
         if (
-          (err as { data?: { error?: unknown } }).data?.error ===
-          "missing_scope"
+          slackError === "invalid_auth" ||
+          slackError === "token_revoked" ||
+          slackError === "account_inactive"
         ) {
+          throw notConnected();
+        }
+        if (slackError === "missing_scope") {
           // 通知は送れるので、連携はしている。メンバー ID を手で入れてもらう
           return c.json<z.infer<typeof slackMembersSchema>>({
             listable: false,
