@@ -16,21 +16,15 @@ export const groups = define({
   id: "自動",
   fields: z.object({
     name: z.string().register(fieldMeta, { description: "名前" }),
-    classes_calendar_id: z
-      .string()
-      .register(fieldMeta, {
-        description: "授業を入れる Google カレンダーの ID",
-      }),
-    events_calendar_id: z
-      .string()
-      .register(fieldMeta, {
-        description: "行事を入れる Google カレンダーの ID",
-      }),
-    slack_event_channel_id: z
-      .string()
-      .register(fieldMeta, {
-        description: "行事を知らせる Slack のチャンネルの ID",
-      }),
+    classes_calendar_id: z.string().register(fieldMeta, {
+      description: "授業を入れる Google カレンダーの ID",
+    }),
+    events_calendar_id: z.string().register(fieldMeta, {
+      description: "行事を入れる Google カレンダーの ID",
+    }),
+    slack_event_channel_id: z.string().register(fieldMeta, {
+      description: "行事を知らせる Slack のチャンネルの ID",
+    }),
     weather_point: z
       .object({
         lat: z.number().register(fieldMeta, { description: "緯度" }),
@@ -41,12 +35,9 @@ export const groups = define({
       description:
         "日直を数え始める日。ISO 8601 の日付か日時 (日時なら日本時間のその日)。ないグループは日直を使わない",
     }),
-    dayduty_notification_enabled: z
-      .boolean()
-      .optional()
-      .register(fieldMeta, {
-        description: "日直を Slack で知らせるか。ないときは知らせる",
-      }),
+    dayduty_notification_enabled: z.boolean().optional().register(fieldMeta, {
+      description: "日直を Slack で知らせるか。ないときは知らせる",
+    }),
   }),
 });
 
@@ -79,7 +70,7 @@ export const dayduty_days = define({
       .register(fieldMeta, { description: "日直の名簿の ID" }),
     turns: z.record(z.string(), z.number()).register(fieldMeta, {
       description:
-        "この日に使った番の数が変わった人の名簿の ID と、変わった後の値",
+        "この日に使った番の数が変わった人の名簿の ID と、変わった後の値。最初に確定した日は全員の値",
     }),
     finalized_at: timestamp().register(fieldMeta, {
       description: "確定した日時",
@@ -112,11 +103,9 @@ export const dayduty_records = define({
             .literal("skip")
             .register(fieldMeta, { description: "飛ばす" }),
           member: z.string().register(fieldMeta, { description: "名簿の ID" }),
-          turn: z
-            .number()
-            .register(fieldMeta, {
-              description: "その人の何回目の番を使ったことにするか",
-            }),
+          turn: z.number().register(fieldMeta, {
+            description: "その人の何回目の番を使ったことにするか",
+          }),
         }),
       )
       .optional()
@@ -131,24 +120,18 @@ export const dayduty_rules = define({
   fields: z.union([
     z.object({
       member: z.string().register(fieldMeta, { description: "名簿の ID" }),
-      weekdays: z
-        .array(z.number())
-        .register(fieldMeta, {
-          description: "選ばない曜日。ISO (月曜 1 〜 日曜 7)",
-        }),
+      weekdays: z.array(z.number()).register(fieldMeta, {
+        description: "選ばない曜日。ISO (月曜 1 〜 日曜 7)",
+      }),
     }),
     z.object({
       member: z.string().register(fieldMeta, { description: "名簿の ID" }),
-      from: z
-        .string()
-        .register(fieldMeta, {
-          description: "選ばない期間の初日 (YYYY-MM-DD)",
-        }),
-      to: z
-        .string()
-        .register(fieldMeta, {
-          description: "選ばない期間の最終日 (YYYY-MM-DD)",
-        }),
+      from: z.string().register(fieldMeta, {
+        description: "選ばない期間の初日 (YYYY-MM-DD)",
+      }),
+      to: z.string().register(fieldMeta, {
+        description: "選ばない期間の最終日 (YYYY-MM-DD)",
+      }),
     }),
   ]),
 });
@@ -170,21 +153,17 @@ export const notifications = define({
 export const role_bindings = define({
   path: "role_bindings",
   description: "権限の付与。誰に・どのロールを・どのリソースに",
-  id: "subject・role・resource の SHA-256",
+  id: "subject・role・resource の SHA-256。手で入れた行はほかの ID のこともある",
   fields: z.object({
-    subject: z
-      .string()
-      .register(fieldMeta, {
-        description: "付与された相手。`user:<uid>` の形",
-      }),
+    subject: z.string().register(fieldMeta, {
+      description: "付与された相手。`user:<uid>` の形",
+    }),
     role: z.string().register(fieldMeta, {
       description: "ロール名。authz/roles.ts にない名前は何も付与しない",
     }),
-    resource: z
-      .string()
-      .register(fieldMeta, {
-        description: "付与したリソース。`group:<グループの ID>` の形",
-      }),
+    resource: z.string().register(fieldMeta, {
+      description: "付与したリソース。`group:<グループの ID>` の形",
+    }),
     created_at: timestamp().register(fieldMeta, {
       description: "付与した日時",
     }),
@@ -219,19 +198,14 @@ export const display_pairing_failures = define({
 
 const googleAccount = () =>
   z.object({
-    id: z
-      .string()
-      .register(fieldMeta, {
-        description: "Google アカウントの ID",
-        pii: true,
-      }),
-    email: z
-      .string()
-      .nullable()
-      .register(fieldMeta, {
-        description: "Google アカウントのメールアドレス",
-        pii: true,
-      }),
+    id: z.string().register(fieldMeta, {
+      description: "Google アカウントの ID",
+      pii: true,
+    }),
+    email: z.string().nullable().register(fieldMeta, {
+      description: "Google アカウントのメールアドレス",
+      pii: true,
+    }),
   });
 
 export const google_account_swaps = define({
