@@ -1,7 +1,8 @@
 name: Infra
 
-# Terraform (infra/) を PR で plan する。apply はデプロイのワークフローが、アプリを出す前に流す
-# (reusable-infra_apply.yml)。
+# Terraform (infra/) を PR で plan する。GCP の apply はデプロイのワークフローが、アプリを出す前に流す
+# (reusable-infra_apply.yml)。GitHub の設定 (infra/github) はアプリのリリースとは別で、main への push で
+# apply する。
 #
 # 公開リポジトリの Actions のログと artifact は誰でも読めるため、plan / apply の
 # 本文は出さない。出すのは「どのリソースをどう変えるか」の一覧だけ。
@@ -12,6 +13,13 @@ on:
       - "mise.toml"
       - ".github/workflows/infra.yml"
       - ".github/workflows/reusable-infra_apply.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/github/**"
+      - "mise.toml"
+      - ".github/workflows/infra.yml"
+      - ".github/workflows/reusable-infra_apply.yml"
 
 permissions: {}
 
@@ -19,6 +27,7 @@ jobs:
   # environment を宣言しない。宣言すると tf-apply を引けるようになる。
   # plan は PR ごとに流すので、state のロックは取らない (tf-plan は state を読めるだけ)。
   plan:
+    if: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
       matrix:
@@ -91,3 +100,15 @@ jobs:
       - name: Summarize
         # Summary はログからも読めるように、同じものを出す。値は含まない。
         run: ../summarize.sh tfplan "${{ matrix.dir }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # GitHub の environment は Staging と Production の両方を持つので、main でだけ流す。
+  # develop で流せると、main を通らずに Production の保護を緩められる。
+  apply_github:
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-infra_apply.yml
+    with:
+      environment: Production
+      github: true
