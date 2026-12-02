@@ -31,3 +31,20 @@ resource "google_secret_manager_secret_iam_binding" "accessor" {
   role      = "roles/secretmanager.secretAccessor"
   members   = [for a in each.value : local.secret_accessor_members[a]]
 }
+
+# グループの Slack のトークン。管理コンソールで生徒に Slack の人を結びつけるとき、
+# ワークスペースの人を一覧するのに API が読む。group_* の Secret は Terraform の外で作るので、
+# Secret ごとではなく名前で絞る (通知の Job の SA と同じ条件)。
+resource "google_project_iam_member" "backend_runtime_slack_tokens" {
+  project = var.project_id
+  role    = "roles/secretmanager.secretAccessor"
+  member  = google_service_account.this["backend-runtime"].member
+
+  condition {
+    title      = "group-slack-tokens"
+    expression = <<-EOT
+      resource.name.startsWith("projects/${data.google_project.this.number}/secrets/group_") &&
+      resource.name.extract("/secrets/{name}/").endsWith("-slack_token")
+    EOT
+  }
+}

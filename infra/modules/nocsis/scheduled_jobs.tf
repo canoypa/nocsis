@@ -220,7 +220,7 @@ resource "google_cloud_scheduler_job" "scheduled_jobs" {
 }
 
 # 通知に使うグループの Slack のトークン。group_* の Secret は Terraform の外で作るので、
-# Secret ごとではなく名前で絞って読ませる。通知は定期ジョブからだけ送るので、Job の SA だけに付ける。
+# Secret ごとではなく名前で絞って読ませる。画面から読むのは secrets.tf の backend_runtime_slack_tokens。
 resource "google_project_iam_member" "jobs_runtime_slack_tokens" {
   count = var.scheduled_jobs_enabled ? 1 : 0
 
