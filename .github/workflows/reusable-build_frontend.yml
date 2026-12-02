@@ -115,6 +115,9 @@ jobs:
           dropped=0
           for style in Outlined Rounded Sharp; do
             font="lib/fonts/MaterialSymbols$style.ttf"
+            for file in "$package_root/$font" "build/web/assets/packages/material_symbols_icons/$font"; do
+              [ -f "$file" ] || { echo "::error::$file がありません。"; exit 1; }
+            done
             if cmp -s "$package_root/$font" "build/web/assets/packages/material_symbols_icons/$font"; then
               jq -c --arg family "packages/material_symbols_icons/MaterialSymbols$style" 'map(select(.family != $family))' "$manifest" > "$manifest.tmp"
               mv "$manifest.tmp" "$manifest"
@@ -122,7 +125,11 @@ jobs:
             fi
           done
           if [ "$dropped" -eq 0 ]; then
-            echo "::error::元のまま残ったアイコンフォントがありません。Flutter が直ったなら、このステップを消してください (#1807)。"
+            echo "::error::元のまま残ったアイコンフォントがありません。Flutter が直ったか、3つのスタイルをすべて使うようになったなら、このステップを消してください (#1807)。"
+            exit 1
+          fi
+          if [ "$dropped" -eq 3 ]; then
+            echo "::error::3つのスタイルがすべて元のままです。アイコンの tree shaking が動いていないので、外すと使っているアイコンも消えます。"
             exit 1
           fi
       - name: Upload Artifacts
