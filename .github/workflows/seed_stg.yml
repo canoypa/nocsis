@@ -20,7 +20,10 @@ concurrency:
 
 jobs:
   seed:
-    environment: Staging
+    environment:
+      name: Staging
+      # Deployments の記録は、デプロイのワークフローの最後の record ジョブがリリースごとに1つ作る。
+      deployment: false
     permissions:
       contents: read
       id-token: write

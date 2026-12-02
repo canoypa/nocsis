@@ -113,3 +113,24 @@ jobs:
     with:
       environment: Production
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
+
+  # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
+  # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
+  record:
+    needs: [check_branch, lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
+    # main 以外から流したときは、Production の environment に触れない。
+    if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
+    environment:
+      name: Production
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          [ -z "$failed" ] || {
+            echo "::error::成功していないジョブがある: $(echo $failed)"
+            exit 1
+          }
