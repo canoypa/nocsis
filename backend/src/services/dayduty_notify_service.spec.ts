@@ -135,6 +135,27 @@ describe("日直の通知", () => {
       ]);
     });
 
+    it("同じ日に、送った Slack の人へ別の名簿の人が結びついても、もう送らないこと", async () => {
+      await firestore
+        .collection("classmates")
+        .doc("notify_T")
+        .update({ slackUserId: "" });
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+      // 先生に、日直と同じ Slack の人を結びつける
+      await firestore.collection("member_links").doc("slack_notify_T").set({
+        group_id: GROUP_ID,
+        member_id: "notify_T",
+        provider: "slack",
+        external_id: "slack_notify_B",
+      });
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect(postMessage.mock.calls.map(([, args]) => args.channel)).toEqual([
+        "slack_notify_B",
+      ]);
+    });
+
     it("送れない宛先があっても、ほかの宛先には送ってから失敗すること", async () => {
       postMessage.mockImplementation(async (_token: string, args) => {
         if (args.channel === "slack_notify_B") throw new Error("slack error");
