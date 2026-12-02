@@ -105,6 +105,19 @@ jobs:
           --build-number="$BUILD_NUMBER"
           --dart-define=BUILD_NUMBER="$BUILD_NUMBER"
           --dart-define=BUILD_COMMIT="$BUILD_COMMIT"
+      # アイコンの tree shaking は、アイコンを1つも使っていないフォントを削らずに丸ごと残す。
+      # 画面は FontManifest.json のフォントを全部読み終えるまで始まらないので、使っていないフォントは載せない。
+      - name: Drop unused icon fonts
+        working-directory: ./frontend
+        run: |
+          if grep -rEn 'Symbols\.[a-z0-9_]+_(rounded|sharp)\b|SymbolStyle\.(rounded|sharp)' lib; then
+            echo "::error::Material Symbols の Rounded・Sharp を使い始めたら、このステップで外すフォントを見直してください。"
+            exit 1
+          fi
+          manifest=build/web/assets/FontManifest.json
+          jq -c 'map(select(.family | test("^packages/material_symbols_icons/MaterialSymbols(Rounded|Sharp)$") | not))' "$manifest" > "$manifest.tmp"
+          mv "$manifest.tmp" "$manifest"
+          rm build/web/assets/packages/material_symbols_icons/lib/fonts/MaterialSymbols{Rounded,Sharp}.ttf
       - name: Upload Artifacts
         if: ${{ inputs.persist }}
         uses: actions/upload-artifact@v7.0.2
