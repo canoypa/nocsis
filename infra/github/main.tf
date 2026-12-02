@@ -34,8 +34,10 @@ locals {
     # GitHub の設定の state は本番のプロジェクトに置く。
     "GitHub:GCP_PROJECT_ID"         = "class-clock-40088"
     "GitHub:GCP_PROJECT_NUMBER"     = "219141289630"
+    "Production:APP_URL"            = "https://nocsis.app"
     "Production:GCP_PROJECT_ID"     = "class-clock-40088"
     "Production:GCP_PROJECT_NUMBER" = "219141289630"
+    "Staging:APP_URL"               = "https://stg.nocsis.app"
     "Staging:GCP_PROJECT_ID"        = "nocsis-development"
     "Staging:GCP_PROJECT_NUMBER"    = "862064818225"
   }
