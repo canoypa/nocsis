@@ -106,25 +106,33 @@ export const renameMember = (
     return { id: doc.id, number: doc.get("stuNo") as number, name };
   });
 
+export type MemberMove = { id: string; after: string | null };
+
 /**
- * ids の順に並べ替える。ids はグループの生徒全員でないといけない。
- * 画面を開いた後にほかの人が足したり消したりしていたら、並べ替えずに "mismatch" を返す
+ * 1人ずつ、ほかの生徒の後ろ (after が null なら先頭) へ動かし、出席番号を振り直す。
+ * 番号ではなく前の人で指すので、ほかの人が足したり動かしたりしていても、送った人が見ていた並びのとおりに置ける。
+ * 動かす生徒か前の生徒がいなければ、何も変えない
  */
-export const reorderMembers = (
+export const moveMembers = (
   groupId: string,
-  ids: string[],
-): Promise<Member[] | "mismatch"> =>
+  moves: MemberMove[],
+): Promise<Member[] | "not_found"> =>
   firestore.runTransaction(async (tx) => {
-    const current = toMembers((await tx.get(studentsOf(groupId))).docs);
-    const byId = new Map(current.map((member) => [member.id, member]));
+    const order = toMembers((await tx.get(studentsOf(groupId))).docs);
 
-    const ordered = ids.flatMap((id) => byId.get(id) ?? []);
-
-    if (ordered.length !== ids.length || ids.length !== current.length) {
-      return "mismatch";
+    for (const { id, after } of moves) {
+      const from = order.findIndex((member) => member.id === id);
+      if (from === -1) return "not_found";
+      const [moved] = order.splice(from, 1);
+      const to =
+        after === null
+          ? 0
+          : order.findIndex((member) => member.id === after) + 1;
+      if (to === 0 && after !== null) return "not_found";
+      order.splice(to, 0, moved);
     }
 
-    return renumber(tx, ordered);
+    return renumber(tx, order);
   });
 
 /**
