@@ -2,7 +2,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/console/displays/remove_dialog.dart';
+import 'package:nocsis/features/console/displays/remove_dialog.dart';
 import 'package:nocsis/routes/router.dart';
 
 class EmptyDisplayList extends StatelessWidget {

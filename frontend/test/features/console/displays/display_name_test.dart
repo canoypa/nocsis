@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nocsis/pages/console/displays/display_name.dart';
+import 'package:nocsis/features/console/displays/display_name.dart';
 
 void main() {
   test('絵文字や濁点を合成した文字も1文字と数える', () {
