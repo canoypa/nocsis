@@ -18,6 +18,15 @@ const _limit = 100;
 /// 名前の列の見出し。テンプレートの見出しにも使う
 const _nameHeading = '名前';
 
+/// 表の区切り。表計算ソフトから貼り付けた表はタブ区切り。
+/// ファイルは拡張子で決め、分からなければ中身から判定させる (null)
+String? _delimiterOf(TextFile file, {required bool pasted}) {
+  final name = file.name.toLowerCase();
+  if (pasted || name.endsWith('.tsv')) return '\t';
+  if (name.endsWith('.csv')) return ',';
+  return null;
+}
+
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
 class ImportMembersDialog extends ConsumerStatefulWidget {
@@ -104,7 +113,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   void _load(TextFile file, {bool pasted = false}) {
     // 送っている間に入れ替えると、送った表と見せている表が食い違う
     if (!mounted || _submitting) return;
-    final sheet = parseSheet(file.text);
+    final sheet = parseSheet(
+      file.text,
+      delimiter: _delimiterOf(file, pasted: pasted),
+    );
     setState(() {
       _loads++;
       _file = file;
@@ -129,10 +141,12 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       _submittedStart = start;
       _error = null;
     });
+    // 送っている間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
 
     var succeeded = false;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersPost(
         groupId: widget.groupId,
         body: MembersCreateJson(names: names),
@@ -142,7 +156,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       // 送れたかどうか分からないときも、失敗として送り直せるようにする
     }
     if (succeeded) {
-      ref.invalidate(membersProvider(widget.groupId));
+      container.invalidate(membersProvider(widget.groupId));
     }
     if (!mounted) return;
 
@@ -160,9 +174,9 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final start =
-        _submittedStart ??
-        (ref.watch(membersProvider(widget.groupId)).value?.length ?? 0) + 1;
+    // 番号は今のメンバーの続きなので、メンバーを読めるまでは送らない
+    final members = ref.watch(membersProvider(widget.groupId)).value;
+    final start = _submittedStart ?? (members?.length ?? 0) + 1;
     final sheet = _sheet;
     final hasNameColumn = sheet?.headings.contains(_nameHeading) ?? false;
 
@@ -198,6 +212,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
 
     final canSubmit =
         !_submitting &&
+        members != null &&
         names.isNotEmpty &&
         sheetProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);
