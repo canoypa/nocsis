@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/pages/console/members/link_column.dart';
+import 'package:nocsis/pages/console/members/links.dart';
 import 'package:nocsis/pages/console/members/member_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/members.dart';
@@ -46,7 +48,7 @@ class _MemberBuilderState extends ConsumerState<MemberBuilder> {
   }
 }
 
-/// 生徒の名前を変える
+/// 生徒の名前と、連携しているサービスのアカウントを変える
 class EditMemberDialog extends ConsumerStatefulWidget {
   final String groupId;
   final Member member;
@@ -63,13 +65,17 @@ class EditMemberDialog extends ConsumerStatefulWidget {
 
 class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   late final _name = TextEditingController(text: widget.member.name);
+  final _links = MemberLinkEdits();
   bool _submitting = false;
   String? _error;
 
   bool get _nameChanged => _name.text.trim() != widget.member.name;
 
   bool get _canSubmit =>
-      !_submitting && isValidMemberName(_name.text) && _nameChanged;
+      !_submitting &&
+      isValidMemberName(_name.text) &&
+      _links.valid &&
+      (_nameChanged || _links.changed);
 
   @override
   void dispose() {
@@ -83,19 +89,22 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
       _error = null;
     });
 
-    bool succeeded;
-    try {
-      final client = await ref.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdMembersMemberIdPatch(
-        groupId: widget.groupId,
-        memberId: widget.member.id,
-        body: MemberPatchJson(name: _name.text.trim()),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
+    var succeeded = true;
+    if (_nameChanged) {
+      try {
+        final client = await ref.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdMembersMemberIdPatch(
+          groupId: widget.groupId,
+          memberId: widget.member.id,
+          body: MemberPatchJson(name: _name.text.trim()),
+        );
+        succeeded = response.isSuccessful;
+      } catch (_) {
+        succeeded = false;
+      }
+      if (succeeded) ref.invalidate(membersProvider(widget.groupId));
     }
-    if (succeeded) ref.invalidate(membersProvider(widget.groupId));
+    if (succeeded) succeeded = await _links.save(widget.member.id);
     if (!mounted) return;
 
     if (succeeded) {
@@ -113,6 +122,8 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final links = ref.watch(memberLinksProvider(widget.groupId));
+
     return AlertDialog(
       title: const Text('メンバーを編集'),
       content: SizedBox(
@@ -133,6 +144,12 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
                 errorText: _error,
               ),
             ),
+            for (final (index, link) in links.indexed)
+              link.field(
+                context,
+                widget.member,
+                (edit) => setState(() => _links.set(index, edit)),
+              ),
           ],
         ),
       ),

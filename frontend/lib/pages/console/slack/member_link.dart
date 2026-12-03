@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/pages/console/members/link_column.dart';
+import 'package:nocsis/pages/console/slack/account_field.dart';
 import 'package:nocsis/pages/console/slack/avatar.dart';
 import 'package:nocsis/providers/slack.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -21,6 +22,11 @@ MemberLink? slackMemberLink(Ref ref, String groupId) {
     heading: 'Slack アカウント',
     cell: (context, member) =>
         _SlackAccountCell(groupId: groupId, member: member),
+    field: (context, member, onChanged) => SlackAccountField(
+      groupId: groupId,
+      member: member,
+      onChanged: onChanged,
+    ),
   );
 }
 
