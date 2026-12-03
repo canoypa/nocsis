@@ -20,6 +20,15 @@ const CLASSMATES = "classmates";
 /** 名簿の人と外のサービスの人との結びつけ。サービスごとの連携 (slack_link_service など) が読み書きする */
 export const MEMBER_LINKS = "member_links";
 
+/**
+ * グループの生徒の上限。並べ替えは全員の ID を1つの要求で受け取るので、要求の大きさを抑えるため人数に上限を置く。
+ * 1クラスの人数を十分に超える数
+ */
+export const MEMBER_LIMIT = 500;
+
+/** 加えると生徒が上限を超える */
+export class MemberLimitError extends Error {}
+
 export type Member = {
   id: string;
   number: number;
@@ -73,6 +82,8 @@ export const addMembers = (
 ): Promise<Member[]> =>
   firestore.runTransaction(async (tx) => {
     const current = toMembers((await tx.get(studentsOf(groupId))).docs);
+    if (current.length + names.length > MEMBER_LIMIT)
+      throw new MemberLimitError(`生徒は${MEMBER_LIMIT}人まで`);
     const last = current.at(-1)?.number ?? 0;
     const joinedDate = today();
 
