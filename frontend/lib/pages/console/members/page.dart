@@ -22,7 +22,8 @@ class ConsoleMemberPage extends ConsumerWidget {
     final groupId = ref.watch(currentGroupIdProvider);
     final members = ref.watch(membersProvider(groupId));
     final selection = ref.watch(memberDeleteSelectionProvider(groupId));
-    final slackConnected = ref.watch(slackWorkspaceProvider(groupId)) != null;
+    final slackConnected =
+        ref.watch(connectedSlackMembersProvider(groupId)) != null;
 
     return Align(
       alignment: Alignment.topLeft,

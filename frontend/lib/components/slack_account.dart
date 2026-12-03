@@ -38,17 +38,20 @@ class SlackAccountCell extends ConsumerWidget {
 
     return DefaultTextStyle.merge(
       style: Theme.of(context).textTheme.bodyLarge,
-      child: SlackAccount(slackUserId: slackUserId, slackMember: slackMember),
+      child: SlackAvatarAndName(
+        slackUserId: slackUserId,
+        slackMember: slackMember,
+      ),
     );
   }
 }
 
 /// Slack での見え方 (アイコンと @表示名)。一覧にいなければ ID だけ
-class SlackAccount extends StatelessWidget {
+class SlackAvatarAndName extends StatelessWidget {
   final String slackUserId;
   final SlackMember? slackMember;
 
-  const SlackAccount({
+  const SlackAvatarAndName({
     super.key,
     required this.slackUserId,
     required this.slackMember,
