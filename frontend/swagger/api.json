@@ -381,7 +381,7 @@
           "name"
         ],
         "additionalProperties": false,
-        "description": "グループの生徒。アカウントとは別に持つ名簿の1行"
+        "description": "グループのメンバー (生徒)。アカウントとは別に持つ"
       },
       "Members": {
         "type": "object",
