@@ -31,6 +31,7 @@ describe("binding が残ったまま、グループが消えている場合", ()
     "/api/v1/groups/deleted_group/dayduty",
     "/api/v1/groups/deleted_group/displays",
     "/api/v1/groups/deleted_group/members",
+    "/api/v1/groups/deleted_group/slack/members",
   ])("%s は 404 になること", async (path) => {
     const response = await app.request(path, {
       headers: {
