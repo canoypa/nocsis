@@ -49,15 +49,12 @@ class Sheet {
     );
   }
 
-  /// 見出しが [names] のどれかと同じ、いちばん左の列。無ければ null
-  int? find(Iterable<String> names) {
-    final index = headings.indexWhere(names.contains);
+  /// 見出しが [heading] の、いちばん左の列。無ければ null
+  int? find(String heading) {
+    final index = headings.indexOf(heading);
     return index < 0 ? null : index;
   }
 
   static String cell(SheetRow row, int column) =>
       column < row.cells.length ? row.cells[column] : '';
 }
-
-/// 名前の列として初めから選んでおく見出し
-const sheetNameHeadings = ['名前', '氏名'];

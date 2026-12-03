@@ -18,6 +18,9 @@ import 'package:nocsis/routes/dialog_page.dart';
 /// 一度に追加できる人数。API の上限と同じ
 const _limit = 100;
 
+/// 名前の列の見出し。テンプレートの見出しにも使う
+const _nameHeading = '名前';
+
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
 class ImportMembersDialog extends ConsumerStatefulWidget {
@@ -117,10 +120,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
 
   /// 渡す CSV の形を、見出しだけのファイルで渡す。見出しは「名前」と、差し込まれた連携から決まる
   void _downloadTemplate(List<MemberLink> links) {
-    final headings = [
-      sheetNameHeadings.first,
-      for (final link in links) link.heading,
-    ];
+    final headings = [_nameHeading, for (final link in links) link.heading];
     ref.read(textFileSaverProvider)((
       name: 'メンバー.csv',
       text: '${headings.join(',')}\r\n',
@@ -189,7 +189,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         submitted?.start ??
         (ref.watch(membersProvider(widget.groupId)).value?.length ?? 0) + 1;
     final sheet = _sheet;
-    final nameColumn = sheet?.find(sheetNameHeadings);
+    final nameColumn = sheet?.find(_nameHeading);
 
     // 名前の列が空の行は、表の区切りや空いた番号なので飛ばす
     final rows = [
@@ -201,7 +201,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     final imports = [
       if (sheet != null)
         for (final link in links)
-          if (sheet.find([link.heading]) case final column?)
+          if (sheet.find(link.heading) case final column?)
             (
               link,
               link.import([for (final row in rows) Sheet.cell(row, column)]),
@@ -224,10 +224,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     } else if (sheet == null) {
       sheetProblem = 'ファイルが空です。';
     } else if (nameColumn == null) {
-      sheetProblem = '「${sheetNameHeadings.first}」の列がありません。';
+      sheetProblem = '「$_nameHeading」の列がありません。';
     } else if (names.isEmpty) {
       // テンプレートを埋めずに渡したときなど
-      sheetProblem = '「${sheetNameHeadings.first}」が入った行がありません。';
+      sheetProblem = '「$_nameHeading」が入った行がありません。';
     } else if (names.length > _limit) {
       sheetProblem = '一度に追加できるのは$_limit人までです。';
     } else {
