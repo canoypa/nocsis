@@ -21,6 +21,16 @@ const _limit = 100;
 /// 名前の列の見出し。テンプレートの見出しにも使う
 const _nameHeading = '名前';
 
+/// 見出しの行で、見出しが [heading] のいちばん左の列。無ければ null
+int? _column(SheetRow headings, String heading) {
+  final index = headings.cells.indexOf(heading);
+  return index < 0 ? null : index;
+}
+
+/// 行の [column] 列目。行が短ければ空
+String _cell(SheetRow row, int column) =>
+    column < row.cells.length ? row.cells[column] : '';
+
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
 class ImportMembersDialog extends ConsumerStatefulWidget {
@@ -43,8 +53,8 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   /// 読み込んだのが、貼り付けた表か
   bool _pasted = false;
 
-  /// 読んだ表。何も書かれていなければ null
-  Sheet? _sheet;
+  /// 読んだ表の行。1行目は見出し
+  List<SheetRow> _rows = const [];
 
   bool _submitting = false;
   String? _error;
@@ -107,12 +117,12 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   void _load(TextFile file, {bool pasted = false}) {
     // 送っている間に入れ替えると、送った表と見せている表が食い違う
     if (!mounted || _submitting) return;
-    final sheet = Sheet.read(file.text);
+    final rows = parseSheet(file.text);
     setState(() {
       _loads++;
       _file = file;
       _pasted = pasted;
-      _sheet = sheet;
+      _rows = rows;
       // 送り直す前の失敗より、今の表の問題を見せる
       _error = null;
     });
@@ -188,24 +198,23 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     final start =
         submitted?.start ??
         (ref.watch(membersProvider(widget.groupId)).value?.length ?? 0) + 1;
-    final sheet = _sheet;
-    final nameColumn = sheet?.find(_nameHeading);
+    final headings = _rows.firstOrNull;
+    final nameColumn = headings == null
+        ? null
+        : _column(headings, _nameHeading);
 
     // 名前の列が空の行は、表の区切りや空いた番号なので飛ばす
     final rows = [
-      if (sheet != null && nameColumn != null)
-        for (final row in sheet.rows)
-          if (Sheet.cell(row, nameColumn).isNotEmpty) row,
+      if (nameColumn != null)
+        for (final row in _rows.skip(1))
+          if (_cell(row, nameColumn).isNotEmpty) row,
     ];
-    final names = [for (final row in rows) Sheet.cell(row, nameColumn!)];
+    final names = [for (final row in rows) _cell(row, nameColumn!)];
     final imports = [
-      if (sheet != null)
+      if (headings != null)
         for (final link in links)
-          if (sheet.find(link.heading) case final column?)
-            (
-              link,
-              link.import([for (final row in rows) Sheet.cell(row, column)]),
-            ),
+          if (_column(headings, link.heading) case final column?)
+            (link, link.import([for (final row in rows) _cell(row, column)])),
     ];
     final rowProblems = [
       for (final (index, name) in names.indexed)
@@ -221,7 +230,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     final String? sheetProblem;
     if (_file == null) {
       sheetProblem = null;
-    } else if (sheet == null) {
+    } else if (headings == null) {
       sheetProblem = 'ファイルが空です。';
     } else if (nameColumn == null) {
       sheetProblem = '「$_nameHeading」の列がありません。';
