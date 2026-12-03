@@ -31,8 +31,10 @@ locals {
 
   # 公開してよい値だけをここに書く。
   environment_variables = {
+    "Production:APP_URL"            = "https://nocsis.app"
     "Production:GCP_PROJECT_ID"     = "class-clock-40088"
     "Production:GCP_PROJECT_NUMBER" = "219141289630"
+    "Staging:APP_URL"               = "https://stg.nocsis.app"
     "Staging:GCP_PROJECT_ID"        = "nocsis-development"
     "Staging:GCP_PROJECT_NUMBER"    = "862064818225"
   }
