@@ -29,8 +29,10 @@ const request = (
   });
 
 const clearClassmates = async () => {
-  const snapshot = await firestore.collection("classmates").get();
-  await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+  for (const collection of ["classmates", "member_links"]) {
+    const snapshot = await firestore.collection(collection).get();
+    await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+  }
 };
 
 const seedStudent = (groupId: string, stuNo: number, name: string) =>
@@ -343,6 +345,25 @@ describe("生徒", () => {
         role: "student",
         joined_date: "2026-04-01",
       });
+    });
+
+    it("消した生徒の、外のサービスとの結びつけを消す", async () => {
+      const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+      const two = await seedStudent(GROUP_ID, 2, "生徒 二郎");
+      const links = firestore.collection("member_links");
+      for (const ref of [one, two]) {
+        await links.doc(`slack_${ref.id}`).set({
+          group_id: GROUP_ID,
+          member_id: ref.id,
+          provider: "slack",
+          external_id: `U${ref.id}`,
+        });
+      }
+
+      await remove([one.id]);
+
+      expect((await links.doc(`slack_${one.id}`).get()).exists).toBe(false);
+      expect((await links.doc(`slack_${two.id}`).get()).exists).toBe(true);
     });
 
     it("抜けた生徒は 404 を返し、抜けた日を書き換えない", async () => {

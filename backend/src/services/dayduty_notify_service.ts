@@ -10,24 +10,8 @@ import {
   DaydutyNotConfiguredError,
   getDaydutyOfDay,
 } from "./dayduty_service.js";
-import { fetchSecret } from "./secret_manager_service.js";
-
-/** gRPC の NOT_FOUND。Secret がない */
-const NOT_FOUND = 5;
-
-/** Slack のトークンがなく、通知を送れないグループ */
-class SlackNotConfiguredError extends Error {}
-
-const slackToken = async (groupId: string) => {
-  try {
-    // トークンを入れ直したとき、古いトークンで送り続けないよう毎回読む
-    return await fetchSecret(`group_${groupId}-slack_token`, { cache: false });
-  } catch (err) {
-    if ((err as { code?: unknown }).code === NOT_FOUND)
-      throw new SlackNotConfiguredError("Slack のトークンがありません");
-    throw err;
-  }
-};
+import { slackUserIdsOf } from "./slack_link_service.js";
+import { SlackNotConfiguredError, slackToken } from "./slack_service.js";
 
 /**
  * 日直の通知の、今日送った相手。グループの設定とは分け、通知だけが読み書きする。
@@ -41,19 +25,24 @@ const notificationRef = (groupId: string) =>
     .doc("dayduty");
 
 /**
- * 今日まだ送っていない相手 (名簿の ID) を、送ったことにして返す。同時に動いても同じ相手に二重に送らないよう、送る前に書く
+ * 今日まだ送っていない相手を、送ったことにして返す。同時に動いても同じ相手に二重に送らないよう、送る前に書く。
+ * 送った記録は名簿の ID で持つ (Slack の ID は人を名指すので置かない)。
+ * 同じ Slack の人に結びつく名簿の人はまとめて1人と数え、その誰かに送ってあれば送らない。
+ * 送るときは、まとまりの最初の人に送ったと書く
  */
 const claimRecipients = (
   ref: DocumentReference,
   date: string,
-  recipients: readonly string[],
+  recipients: readonly (readonly string[])[],
 ): Promise<string[]> =>
   firestore.runTransaction(async (tx) => {
     const notified = (await tx.get(ref)).data() as
       | { date: string; sent: string[] }
       | undefined;
     const sent = notified?.date === date ? notified.sent : [];
-    const pending = recipients.filter((r) => !sent.includes(r));
+    const pending = recipients
+      .filter((classmates) => !classmates.some((c) => sent.includes(c)))
+      .map(([first]) => first);
     if (pending.length > 0) {
       tx.set(ref, { date, sent: [...sent, ...pending] });
     }
@@ -79,15 +68,11 @@ export const notifyDayduty = async (
     .get();
   const memberIds = new Set(members.map((m) => m.id));
   // 名簿の ID ごとの Slack の ID。Slack の ID がない人には送らない
-  const slackUsers = new Map(
-    classmates.docs
-      .filter((doc) => memberIds.has(doc.id) || doc.get("role") === "teacher")
-      .flatMap((doc) => {
-        const id = doc.get("slackUserId");
-        return typeof id === "string" && id !== ""
-          ? [[doc.id, id] as const]
-          : [];
-      }),
+  const slackUsers = await slackUserIdsOf(
+    groupId,
+    classmates.docs.filter(
+      (doc) => memberIds.has(doc.id) || doc.get("role") === "teacher",
+    ),
   );
 
   // Job は 600 秒で打ち切るので、rate limit の解除は待たない。届かなかった相手は Job の再試行で送り直す
@@ -99,16 +84,20 @@ export const notifyDayduty = async (
 
   const ref = notificationRef(groupId);
   const date = isoDate(now.setZone(AppConfig.TIMEZONE));
-  const pending = await claimRecipients(ref, date, [...slackUsers.keys()]);
+  // 日直と先生が同じ Slack の人のときは、1回だけ送る
+  const classmatesOf = Map.groupBy(
+    slackUsers.keys(),
+    (classmate) => slackUsers.get(classmate) as string,
+  );
+  const pending = await claimRecipients(ref, date, [...classmatesOf.values()]);
 
   const names = members.map((m) => `${m.name}さん`).join("、");
   const failed: string[] = [];
   await Promise.all(
     pending.map(async (recipient) => {
-      const channel = slackUsers.get(recipient) as string;
       try {
         await slack.chat.postMessage({
-          channel,
+          channel: slackUsers.get(recipient) as string,
           text: `今日の日直は、${names}です。`,
           icon_emoji: ":bust_in_silhouette:",
           username: "今日の日直",
