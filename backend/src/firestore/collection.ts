@@ -27,7 +27,7 @@ export type CollectionDef<
   /** コレクションのパス。`{名前}` は親のドキュメントの ID */
   path: Path;
   description: string;
-  id: z.ZodString;
+  id: z.ZodType<string>;
   fields: Fields;
 };
 
