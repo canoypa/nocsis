@@ -21,6 +21,8 @@ import {
 import {
   addMembers,
   listMembers,
+  MEMBER_LIMIT,
+  MemberLimitError,
   removeMembers,
   renameMember,
   reorderMembers,
@@ -82,6 +84,7 @@ membersRoutes
         201: membersResponse("加えた生徒"),
         400: { description: "Bad Request" },
         ...errors,
+        409: { description: `加えると生徒が${MEMBER_LIMIT}人を超える` },
       },
       security: [{ bearer: [] }],
     }),
@@ -95,10 +98,18 @@ membersRoutes
       const groupId = c.req.param("groupId");
       const { names } = c.req.valid("json");
 
-      return c.json<MembersResponse>(
-        { items: await addMembers(groupId, names) },
-        201,
-      );
+      try {
+        return c.json<MembersResponse>(
+          { items: await addMembers(groupId, names) },
+          201,
+        );
+      } catch (err) {
+        if (err instanceof MemberLimitError)
+          throw new HTTPException(409, {
+            message: `生徒は${MEMBER_LIMIT}人までです。`,
+          });
+        throw err;
+      }
     },
   )
   .put(
