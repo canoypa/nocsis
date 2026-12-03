@@ -1,13 +1,13 @@
-import 'package:nocsis/pages/console/members/text_file_stub.dart'
-    if (dart.library.js_interop) 'package:nocsis/pages/console/members/text_file_web.dart'
+import 'package:nocsis/core/text_file_stub.dart'
+    if (dart.library.js_interop) 'package:nocsis/core/text_file_web.dart'
     as impl;
-import 'package:nocsis/pages/console/members/text_file_type.dart';
+import 'package:nocsis/core/text_file_type.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-export 'text_file_stub.dart'
-    if (dart.library.js_interop) 'text_file_web.dart'
+export 'package:nocsis/core/text_file_stub.dart'
+    if (dart.library.js_interop) 'package:nocsis/core/text_file_web.dart'
     show listenTextFileDrops;
-export 'text_file_type.dart';
+export 'package:nocsis/core/text_file_type.dart';
 
 part 'text_file.g.dart';
 
