@@ -1,67 +1,28 @@
 import 'dart:math';
 
+import 'package:csv/csv.dart';
+
 /// 表の1行。[line] は、表の何行目か (1から数え、空の行も数える)
 typedef SheetRow = ({int line, List<String> cells});
 
 /// 貼り付けた表や CSV を行と欄に分ける。表計算ソフトからコピーした表はタブ区切りなので、
 /// 1行目 (見出し) にタブがあればタブで、なければカンマで分ける。
-/// 欄の中にタブがあっても区切りを変えないよう、見出しだけを見る。空の行は飛ばすが、行の数には入れる。
-///
-/// `"` で囲んだ欄の中の区切り・改行と、`""` (`"` そのもの) を扱う。
-/// 囲みの中の改行で行を分けないよう、行と欄を1回の走査で分ける
+/// 欄の中にタブがあっても区切りを変えないよう、見出しだけを見る。空の行は飛ばすが、行の数には入れる
 List<SheetRow> parseSheet(String text) {
-  final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-  final heading = normalized
-      .split('\n')
+  final heading = text
+      .split(RegExp(r'\r\n|\r|\n'))
       .firstWhere((line) => line.trim().isNotEmpty, orElse: () => '');
-  final delimiter = heading.contains('\t') ? '\t' : ',';
+  final codec = Csv(
+    fieldDelimiter: heading.contains('\t') ? '\t' : ',',
+    skipEmptyLines: false,
+  );
 
-  final rows = <SheetRow>[];
-  var line = 0;
-  var cells = <String>[];
-  final cell = StringBuffer();
-  var quoted = false;
-
-  void endCell() {
-    cells.add(cell.toString().trim());
-    cell.clear();
-  }
-
-  void endRow() {
-    endCell();
-    line++;
-    if (cells.any((c) => c.isNotEmpty)) rows.add((line: line, cells: cells));
-    cells = [];
-  }
-
-  for (var i = 0; i < normalized.length; i++) {
-    final char = normalized[i];
-    if (quoted) {
-      if (char == '"' &&
-          i + 1 < normalized.length &&
-          normalized[i + 1] == '"') {
-        cell.write('"');
-        i++;
-      } else if (char == '"') {
-        quoted = false;
-      } else {
-        cell.write(char);
-      }
-    } else if (char == '"' && cell.toString().trim().isEmpty) {
-      // 区切りの後の空白は囲みの外なので捨てる
-      cell.clear();
-      quoted = true;
-    } else if (char == delimiter) {
-      endCell();
-    } else if (char == '\n') {
-      endRow();
-    } else {
-      cell.write(char);
-    }
-  }
-  endRow();
-
-  return rows;
+  return [
+    for (final (index, row) in codec.decode(text).indexed)
+      if (row.map((cell) => '$cell'.trim()).toList() case final cells
+          when cells.any((cell) => cell.isNotEmpty))
+        (line: index + 1, cells: cells),
+  ];
 }
 
 /// 1行目を見出しとした表
