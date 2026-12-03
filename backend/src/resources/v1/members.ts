@@ -64,7 +64,11 @@ const memberMove = z
       description: "この生徒の後ろに置く。null なら先頭に置く",
     }),
   })
-  .refine(({ id, after }) => id !== after, "自分の後ろには置けない");
+  .refine(({ id, after }) => id !== after, "自分の後ろには置けない")
+  .meta({
+    $id: "MemberMove",
+    description: "生徒を1人、ほかの生徒の後ろか先頭へ動かす操作",
+  });
 
 export const membersOrderJsonSchema = z
   .object({
