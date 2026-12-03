@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/components/file_slot.dart';
+import 'package:nocsis/components/slack_account.dart';
+import 'package:nocsis/core/slack_link.dart';
+import 'package:nocsis/providers/slack.dart';
 import 'package:nocsis/core/member_name.dart';
 import 'package:nocsis/core/sheet.dart';
 import 'package:nocsis/providers/text_file.dart';
@@ -27,6 +30,9 @@ String? _delimiterOf(TextFile file, {required bool pasted}) {
   if (name.endsWith('.csv')) return ',';
   return null;
 }
+
+/// CSV の Slack アカウントの列。ワークスペースの人と、行ごとに確かめた値
+typedef _SlackColumn = ({SlackMembers slackMembers, List<SlackImport> imports});
 
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
@@ -56,9 +62,9 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   bool _submitting = false;
   String? _error;
 
-  /// 送ったときに、最初に加わる人の番号。
-  /// 加えた後にメンバーを読み直しても、閉じるまで番号を変えない
-  int? _submittedStart;
+  /// 送ったときの、最初に加わる人の番号と Slack アカウントの列。
+  /// 加えた後にメンバーや Slack アカウントを読み直しても、閉じるまで番号もエラーも変えない
+  ({int start, _SlackColumn? slack})? _submitted;
 
   /// ファイルを画面の上に持ってきている間
   bool _dragging = false;
@@ -128,24 +134,30 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     });
   }
 
-  /// 渡す CSV の形を、見出しだけのファイルで渡す
-  void _downloadTemplate() {
+  /// 渡す CSV の形を、見出しだけのファイルで渡す。Slack と連携していれば、その列も入れる
+  void _downloadTemplate({required bool withSlack}) {
+    final headings = [_nameHeading, if (withSlack) slackAccountLabel];
     ref.read(textFileSaverProvider)((
       name: 'メンバー.csv',
-      text: '$_nameHeading\r\n',
+      text: '${headings.join(',')}\r\n',
     ));
   }
 
-  Future<void> _submit(List<String> names, {required int start}) async {
+  Future<void> _submit(
+    List<String> names,
+    _SlackColumn? slack, {
+    required int start,
+  }) async {
     setState(() {
       _submitting = true;
-      _submittedStart = start;
+      _submitted = (start: start, slack: slack);
       _error = null;
     });
     // 送っている間にダイアログを閉じても読み直せるよう、ref でなく container を使う
     final container = ProviderScope.containerOf(context, listen: false);
 
     var succeeded = false;
+    List<Member>? added;
     try {
       final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersPost(
@@ -153,11 +165,30 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         body: MembersCreateJson(names: names),
       );
       succeeded = response.isSuccessful;
+      // 加えた生徒は、送った順に返る
+      final items = response.body?.items;
+      if (items != null && items.length == names.length) added = items;
     } catch (_) {
       // 送れたかどうか分からないときも、失敗として送り直せるようにする
     }
     if (succeeded) {
       container.invalidate(membersProvider(widget.groupId));
+    }
+    // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+    // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+    if (succeeded && added != null && slack != null) {
+      final client = await container.read(apiClientProvider.future);
+      for (final (index, value) in slack.imports.indexed) {
+        if (value.slackUserId case final slackUserId?) {
+          await saveSlackLink(
+            client,
+            groupId: widget.groupId,
+            memberId: added[index].id,
+            slackUserId: slackUserId,
+          );
+        }
+      }
+      container.invalidate(slackLinksProvider(widget.groupId));
     }
     if (!mounted) return;
 
@@ -168,16 +199,24 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
 
     setState(() {
       _submitting = false;
-      _submittedStart = null;
+      _submitted = null;
       _error = '追加できませんでした。';
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final submitted = _submitted;
     // 番号は今のメンバーの続きなので、メンバーを読めるまでは送らない
     final members = ref.watch(membersProvider(widget.groupId)).value;
-    final start = _submittedStart ?? (members?.length ?? 0) + 1;
+    final start = submitted?.start ?? (members?.length ?? 0) + 1;
+    final slackMembers = ref.watch(
+      connectedSlackMembersProvider(widget.groupId),
+    );
+    final slackLinks = ref.watch(slackLinksProvider(widget.groupId));
+    // 設定済みの人と見比べられるまでは、Slack アカウントの列を読まない
+    final slackReady =
+        slackMembers != null && members != null && slackLinks.hasValue;
     final sheet = _sheet;
     final hasNameColumn = sheet?.headings.contains(_nameHeading) ?? false;
 
@@ -188,9 +227,35 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
           if (row.values[_nameHeading]!.isNotEmpty) row,
     ];
     final names = [for (final row in rows) row.values[_nameHeading]!];
+    final _SlackColumn? slack = submitted != null
+        ? submitted.slack
+        : slackReady &&
+              sheet != null &&
+              sheet.headings.contains(slackAccountLabel)
+        ? (
+            slackMembers: slackMembers,
+            imports: checkSlackImports(
+              [for (final row in rows) row.values[slackAccountLabel]!],
+              slackMembers,
+              slackLinkOwners(members, slackLinks.requireValue),
+            ),
+          )
+        : null;
     final rowProblems = [
-      for (final name in names) [if (!isValidMemberName(name)) '名前は50文字までです。'],
+      for (final (index, name) in names.indexed)
+        [
+          if (!isValidMemberName(name)) '名前は50文字までです。',
+          if (slack?.imports[index].problem case final problem?)
+            '$slackAccountLabel$problem',
+        ],
     ];
+
+    // Slack アカウントの列があるのに見比べられないまま送ると、列を黙って捨てることになる
+    final slackPending =
+        submitted == null &&
+        slackMembers != null &&
+        (sheet?.headings.contains(slackAccountLabel) ?? false) &&
+        !slackReady;
 
     // 表そのものの問題。これがあれば追加できない
     final String? sheetProblem;
@@ -205,6 +270,8 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       sheetProblem = '「$_nameHeading」が入った行がありません。';
     } else if (names.length > _limit) {
       sheetProblem = '一度に追加できるのは$_limit人までです。';
+    } else if (slackPending && slackLinks.hasError) {
+      sheetProblem = '$slackAccountLabelの設定を読み込めませんでした。';
     } else {
       sheetProblem = null;
     }
@@ -214,16 +281,18 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     final canSubmit =
         !_submitting &&
         members != null &&
+        !slackPending &&
         names.isNotEmpty &&
         sheetProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);
-    final submit = canSubmit ? () => _submit(names, start: start) : null;
+    final submit = canSubmit ? () => _submit(names, slack, start: start) : null;
 
     // 上にファイルの枠を留め、その下で読んだ行だけを流す。
     // ファイルを持ってきている間も行は残し、枠だけで落とせると示す
     final header = _header(
       context,
       problem,
+      withSlack: slackReady,
       showTemplate: _file == null || names.isEmpty,
     );
     // 読み込むたびに、行を新しいファイルの中身に入れ替える
@@ -233,6 +302,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
             start: start,
             rows: rows,
             names: names,
+            slack: slack,
             problems: rowProblems,
           )
         : null;
@@ -327,6 +397,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   Widget _header(
     BuildContext context,
     String? problem, {
+    required bool withSlack,
     required bool showTemplate,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -410,7 +481,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
               ? Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
-                    onPressed: _downloadTemplate,
+                    onPressed: () => _downloadTemplate(withSlack: withSlack),
                     icon: const Icon(Symbols.download),
                     label: const Text('テンプレートをダウンロード'),
                   ),
@@ -615,6 +686,9 @@ class _Rows extends StatelessWidget {
   final List<SheetRow> rows;
   final List<String> names;
 
+  /// Slack アカウントの列。無ければ null
+  final _SlackColumn? slack;
+
   /// 行ごとの、使えない値の理由
   final List<List<String>> problems;
 
@@ -623,6 +697,7 @@ class _Rows extends StatelessWidget {
     required this.start,
     required this.rows,
     required this.names,
+    required this.slack,
     required this.problems,
   });
 
@@ -667,7 +742,19 @@ class _Rows extends StatelessWidget {
           ),
           children: [
             for (final (index, name) in names.indexed)
-              _ListItem(leading: Text('${start + index}'), title: name),
+              _ListItem(
+                leading: Text('${start + index}'),
+                title: name,
+                details: [
+                  if (slack?.imports[index].slackUserId case final slackUserId?)
+                    SlackMemberLabel(
+                      slackUserId: slackUserId,
+                      slackMember: slack!.slackMembers.items
+                          .where((m) => m.slackUserId == slackUserId)
+                          .firstOrNull,
+                    ),
+                ],
+              ),
           ],
         ),
       ],
