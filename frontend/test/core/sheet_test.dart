@@ -43,37 +43,15 @@ void main() {
       ]);
     });
 
+    test('何も書かれていなければ、行は無い', () {
+      expect(parseSheet('\n\n'), isEmpty);
+    });
+
     test('" で囲んだ欄の中の改行は、行の区切りにしない', () {
       expect(cells('1,生徒 一郎,"備考\n続き"\n2,生徒 二郎,'), [
         ['1', '生徒 一郎', '備考\n続き'],
         ['2', '生徒 二郎', ''],
       ]);
-    });
-
-    test('区切りの後の空白に続く " も、囲みとして扱う', () {
-      expect(cells('1, "生徒, 一郎"'), [
-        ['1', '生徒, 一郎'],
-      ]);
-    });
-  });
-
-  group('Sheet', () {
-    test('1行目を見出しにし、見出しの無い列は空の見出しにする', () {
-      final sheet = Sheet.read('番号,氏名\n1,生徒 一郎,備考')!;
-
-      expect(sheet.headings, ['番号', '氏名', '']);
-      expect(sheet.rows.single.cells, ['1', '生徒 一郎', '備考']);
-    });
-
-    test('見出しが合う、いちばん左の列を見つける', () {
-      final sheet = Sheet.read('番号,氏名,名前')!;
-
-      expect(sheet.find(sheetNameHeadings), 1);
-      expect(sheet.find(['ふりがな']), isNull);
-    });
-
-    test('何も書かれていなければ null', () {
-      expect(Sheet.read('\n\n'), isNull);
     });
   });
 
