@@ -22,6 +22,15 @@ const _limit = 100;
 /// 名前の列の見出し。テンプレートの見出しにも使う
 const _nameHeading = '名前';
 
+/// 表の区切り。表計算ソフトから貼り付けた表はタブ区切り。
+/// ファイルは拡張子で決め、分からなければ中身から判定させる (null)
+String? _delimiterOf(TextFile file, {required bool pasted}) {
+  final name = file.name.toLowerCase();
+  if (pasted || name.endsWith('.tsv')) return '\t';
+  if (name.endsWith('.csv')) return ',';
+  return null;
+}
+
 /// CSV の Slack アカウントの列。ワークスペースの人と、行ごとに確かめた値
 typedef _SlackColumn = ({SlackMembers workspace, List<SlackImport> imports});
 
@@ -111,7 +120,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   void _load(TextFile file, {bool pasted = false}) {
     // 送っている間に入れ替えると、送った表と見せている表が食い違う
     if (!mounted || _submitting) return;
-    final sheet = parseSheet(file.text);
+    final sheet = parseSheet(
+      file.text,
+      delimiter: _delimiterOf(file, pasted: pasted),
+    );
     setState(() {
       _loads++;
       _file = file;
@@ -141,13 +153,13 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       _submitted = (start: start, slack: slack);
       _error = null;
     });
-    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    // 送っている間にダイアログを閉じても読み直せるよう、ref でなく container を使う
     final container = ProviderScope.containerOf(context, listen: false);
 
     var succeeded = false;
     List<Member>? added;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersPost(
         groupId: widget.groupId,
         body: MembersCreateJson(names: names),
@@ -160,7 +172,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       // 送れたかどうか分からないときも、失敗として送り直せるようにする
     }
     if (succeeded) {
-      ref.invalidate(membersProvider(widget.groupId));
+      container.invalidate(membersProvider(widget.groupId));
     }
     // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
     // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
@@ -195,13 +207,14 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   @override
   Widget build(BuildContext context) {
     final submitted = _submitted;
+    // 番号は今のメンバーの続きなので、メンバーを読めるまでは送らない
     final members = ref.watch(membersProvider(widget.groupId)).value;
     final start = submitted?.start ?? (members?.length ?? 0) + 1;
     final workspace = ref.watch(slackWorkspaceProvider(widget.groupId));
-    final slackLinks = ref.watch(slackLinksProvider(widget.groupId)).value;
+    final slackLinks = ref.watch(slackLinksProvider(widget.groupId));
     // 設定済みの人と見比べられるまでは、Slack アカウントの列を読まない
     final slackReady =
-        workspace != null && members != null && slackLinks != null;
+        workspace != null && members != null && slackLinks.hasValue;
     final sheet = _sheet;
     final hasNameColumn = sheet?.headings.contains(_nameHeading) ?? false;
 
@@ -222,7 +235,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
             imports: checkSlackImports(
               [for (final row in rows) row.values[slackAccountLabel]!],
               workspace,
-              slackLinkOwners(members, slackLinks),
+              slackLinkOwners(members, slackLinks.requireValue),
             ),
           )
         : null;
@@ -234,6 +247,13 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
             '$slackAccountLabel$problem',
         ],
     ];
+
+    // Slack アカウントの列があるのに見比べられないまま送ると、列を黙って捨てることになる
+    final slackPending =
+        submitted == null &&
+        workspace != null &&
+        (sheet?.headings.contains(slackAccountLabel) ?? false) &&
+        !slackReady;
 
     // 表そのものの問題。これがあれば追加できない
     final String? sheetProblem;
@@ -248,6 +268,8 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       sheetProblem = '「$_nameHeading」が入った行がありません。';
     } else if (names.length > _limit) {
       sheetProblem = '一度に追加できるのは$_limit人までです。';
+    } else if (slackPending && slackLinks.hasError) {
+      sheetProblem = '$slackAccountLabelの設定を読み込めませんでした。';
     } else {
       sheetProblem = null;
     }
@@ -256,6 +278,8 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
 
     final canSubmit =
         !_submitting &&
+        members != null &&
+        !slackPending &&
         names.isNotEmpty &&
         sheetProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);

@@ -41,10 +41,12 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
       _submitting = true;
       _error = null;
     });
+    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
 
     Member? added;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersPost(
         groupId: widget.groupId,
         body: MembersCreateJson(names: [_name.text.trim()]),
@@ -55,10 +57,10 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
     }
     final succeeded = added != null;
     if (added != null) {
-      ref.invalidate(membersProvider(widget.groupId));
+      container.invalidate(membersProvider(widget.groupId));
       // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
       // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
-      await _saveSlack(added.id);
+      await _saveSlack(container, added.id);
     }
     if (!mounted) return;
 
@@ -74,11 +76,9 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
   }
 
   /// Slack アカウントを変えていれば保存する。成功したかを返す
-  Future<bool> _saveSlack(String memberId) async {
+  Future<bool> _saveSlack(ProviderContainer container, String memberId) async {
     final slack = _slack;
     if (slack == null || !slack.changed) return true;
-    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
-    final container = ProviderScope.containerOf(context, listen: false);
     final succeeded = await saveSlackLink(
       await container.read(apiClientProvider.future),
       groupId: widget.groupId,

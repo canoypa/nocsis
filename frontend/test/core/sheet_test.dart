@@ -36,6 +36,25 @@ void main() {
       ]);
     });
 
+    test('区切りを渡せば、中身にかかわらずその区切りで分ける', () {
+      final sheet = parseSheet(
+        '名前\tSlack アカウント\n山田\t@山田 | 3年 | 担任',
+        delimiter: '\t',
+      );
+
+      expect(sheet.rows.single.values, {
+        '名前': '山田',
+        'Slack アカウント': '@山田 | 3年 | 担任',
+      });
+    });
+
+    test('Excel が先頭に書く区切りの指定の行も、何行目かに数える', () {
+      expect(
+        [for (final row in parseSheet('sep=,\r\n名前\r\n山田').rows) row.line],
+        [3],
+      );
+    });
+
     test('表計算ソフトからコピーした表はタブで分ける', () {
       expect(table('番号\t名前\n1\t生徒, 一郎\n2\t生徒 二郎'), [
         ['番号', '名前'],

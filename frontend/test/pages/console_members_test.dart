@@ -1156,5 +1156,21 @@ void main() {
       // どちらを直すかは先生が決めるので、両方の行を挙げる
       expect(find.text('Slack アカウント「U3」が重複しています。'), findsNWidgets(2));
     });
+
+    testWidgets('設定済みの Slack アカウントを読めなければ、列を捨てずに追加を止める', (tester) async {
+      when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+          .thenAnswer((_) async => _response<SlackLinks>(502));
+      await pumpApp(tester, '$_path/import');
+
+      await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3');
+
+      expect(find.text('Slack アカウントの設定を読み込めませんでした。'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+            .onPressed,
+        isNull,
+      );
+    });
   });
 }

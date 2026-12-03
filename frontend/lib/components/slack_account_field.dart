@@ -149,6 +149,18 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
     return found;
   }
 
+  /// 入れた文字 (候補の表示どおりの @表示名か、メンバー ID) から1人に決まれば、その人のメンバー ID。
+  /// 一覧にない ID の形の文字は、名前に当たる人がいないときだけ ID とみなす
+  /// (「WATANABE」さんを探して打った文字を、ID と取り違えない)
+  String? _resolve(String text) =>
+      switch (resolveSlackAccount(_slackMembers, text)) {
+        SlackAccountFound(:final slackUserId)
+            when _slackMembers.any((m) => m.slackUserId == slackUserId) ||
+                !_candidates(text).any((c) => c.slackUserId != text) =>
+          slackUserId,
+        _ => null,
+      };
+
   void _report() {
     final selected = _selected;
     final empty = _text.text.trim().isEmpty;
@@ -170,10 +182,7 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
       if (_selected != null && text == _candidateOf(_selected!).label) return;
       // 候補の表示と同じ文字や ID を打ったときも、1人に決まればその人を選ぶ。
       // 決まらなければ選ばず、候補から選んでもらう
-      _selected = switch (resolveSlackAccount(_slackMembers, text)) {
-        SlackAccountFound(:final slackUserId) => slackUserId,
-        _ => null,
-      };
+      _selected = _resolve(text);
     });
     _report();
   }
@@ -201,12 +210,11 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
         final text = value.text.trim();
         // 1人に決まる入力 (候補の表示どおりの名前か、一覧にない ID) なら出さない。
         // 一覧にいる人の ID なら、誰か分かるよう候補に出す
-        final decided = switch (resolveSlackAccount(_slackMembers, text)) {
-          SlackAccountFound(:final slackUserId) =>
-            slackUserId != text ||
-                !_slackMembers.any((m) => m.slackUserId == text),
-          _ => false,
-        };
+        final slackUserId = _resolve(text);
+        final decided =
+            slackUserId != null &&
+            (slackUserId != text ||
+                !_slackMembers.any((m) => m.slackUserId == text));
         return decided ? const [] : _candidates(text);
       },
       onSelected: _onSelected,
