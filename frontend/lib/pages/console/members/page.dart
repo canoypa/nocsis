@@ -5,7 +5,7 @@ import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
-import 'package:nocsis/components/member_link.dart';
+import 'package:nocsis/core/member_link.dart';
 import 'package:nocsis/providers/member_links.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
