@@ -13,6 +13,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/providers/members.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +38,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const MembersCreateJson(names: []));
+    registerFallbackValue(const MembersDeleteJson(ids: []));
     registerFallbackValue(const MembersOrderJson(ids: []));
     registerFallbackValue(const MemberPatchJson(name: ''));
   });
@@ -161,6 +163,122 @@ void main() {
   });
 
   /// クリップボードにこの文字を入れておく
+
+  testWidgets('削除のモードで選んだ人を、確かめてから削除する', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response(200, const Members(items: [])));
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.pump();
+    await tester.tap(find.text('生徒 一郎'));
+    await tester.tap(find.text('生徒 三郎'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2人を削除しますか？'), findsOneWidget);
+    expect(find.text('生徒 一郎、生徒 三郎'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, '削除'));
+    await tester.pumpAndSettle();
+
+    final body =
+        verify(
+              () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as MembersDeleteJson;
+    expect(body.ids, unorderedEquals(['m1', 'm3']));
+    // 削除のモードを抜ける
+    expect(find.widgetWithText(FilledButton, '追加'), findsOneWidget);
+  });
+
+  testWidgets('選んだ後にいなくなった人は、数えず送らない', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response(200, const Members(items: [])));
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.pump();
+    await tester.tap(find.text('生徒 一郎'));
+    await tester.tap(find.text('生徒 三郎'));
+    await tester.pump();
+    // 別の人が生徒 三郎を消し、一覧を読み直した
+    givenMembers(['生徒 一郎', '生徒 二郎']);
+    container.invalidate(membersProvider('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1人を選択中'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await tester.pumpAndSettle();
+    expect(find.text('1人を削除しますか？'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, '削除'));
+    await tester.pumpAndSettle();
+
+    final body =
+        verify(
+              () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as MembersDeleteJson;
+    expect(body.ids, ['m1']);
+  });
+
+  testWidgets('見出しのチェックボックスで、全員を選んで外す', (tester) async {
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.pump();
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(find.text('3人を選択中'), findsOneWidget);
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pump();
+    expect(find.text('0人を選択中'), findsOneWidget);
+  });
+
+  testWidgets('生徒がいなければ、削除のモードに入れない', (tester) async {
+    givenMembers([]);
+    await pumpApp(tester, _path);
+
+    expect(
+      tester
+          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '削除'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('削除のモードはキャンセルで抜け、何も消さない', (tester) async {
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('キャンセル'));
+    await tester.pump();
+
+    expect(find.widgetWithText(FilledButton, '追加'), findsOneWidget);
+    verifyNever(
+      () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: any(named: 'groupId'),
+        body: any(named: 'body'),
+      ),
+    );
+  });
 
   testWidgets('つまみをドラッグして並べ替えると、その順を送る', (tester) async {
     when(
