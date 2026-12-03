@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
-import 'package:nocsis/pages/console/members/text_file_type.dart';
+import 'package:nocsis/core/text_file_type.dart';
 import 'package:web/web.dart' as web;
 
 /// 手元のテキストファイルを選ばせて、中身を返す。選ばずに閉じたときと、読めなかったときは null を返す。

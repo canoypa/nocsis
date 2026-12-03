@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/console/members/text_file.dart';
+import 'package:nocsis/providers/text_file.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';

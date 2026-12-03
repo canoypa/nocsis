@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nocsis/pages/console/members/member_name.dart';
-import 'package:nocsis/pages/console/members/sheet.dart';
+import 'package:nocsis/core/member_name.dart';
+import 'package:nocsis/core/sheet.dart';
 
 void main() {
   group('parseSheet', () {
