@@ -747,7 +747,7 @@ class _Rows extends StatelessWidget {
                 title: name,
                 details: [
                   if (slack?.imports[index].slackUserId case final slackUserId?)
-                    SlackAvatarAndName(
+                    SlackMemberLabel(
                       slackUserId: slackUserId,
                       slackMember: slack!.slackMembers.items
                           .where((m) => m.slackUserId == slackUserId)
