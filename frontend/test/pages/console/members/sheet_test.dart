@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nocsis/pages/console/members/member_name.dart';
-import 'package:nocsis/pages/console/members/roster.dart';
+import 'package:nocsis/pages/console/members/sheet.dart';
 
 void main() {
-  group('parseRoster', () {
+  group('parseSheet', () {
     List<List<String>> cells(String text) => [
-      for (final row in parseRoster(text)) row.cells,
+      for (final row in parseSheet(text)) row.cells,
     ];
 
     test('カンマで分け、空の行を飛ばす', () {
@@ -18,7 +18,7 @@ void main() {
 
     test('飛ばした空の行も、何行目かに数える', () {
       expect(
-        [for (final row in parseRoster('a\n\nb\n"c\nd"\ne')) row.line],
+        [for (final row in parseSheet('a\n\nb\n"c\nd"\ne')) row.line],
         [1, 3, 4, 5],
       );
     });
@@ -30,7 +30,7 @@ void main() {
       ]);
     });
 
-    test('表計算ソフトからコピーした名簿はタブで分ける', () {
+    test('表計算ソフトからコピーした表はタブで分ける', () {
       expect(cells('1\t生徒, 一郎\n2\t生徒 二郎'), [
         ['1', '生徒, 一郎'],
         ['2', '生徒 二郎'],
@@ -57,23 +57,23 @@ void main() {
     });
   });
 
-  group('Roster', () {
+  group('Sheet', () {
     test('1行目を見出しにし、見出しの無い列は空の見出しにする', () {
-      final roster = Roster.read('番号,氏名\n1,生徒 一郎,備考')!;
+      final roster = Sheet.read('番号,氏名\n1,生徒 一郎,備考')!;
 
       expect(roster.headings, ['番号', '氏名', '']);
       expect(roster.rows.single.cells, ['1', '生徒 一郎', '備考']);
     });
 
     test('見出しが合う、いちばん左の列を見つける', () {
-      final roster = Roster.read('番号,氏名,名前')!;
+      final roster = Sheet.read('番号,氏名,名前')!;
 
-      expect(roster.find(rosterNameHeadings), 1);
+      expect(roster.find(sheetNameHeadings), 1);
       expect(roster.find(['ふりがな']), isNull);
     });
 
     test('何も書かれていなければ null', () {
-      expect(Roster.read('\n\n'), isNull);
+      expect(Sheet.read('\n\n'), isNull);
     });
   });
 
