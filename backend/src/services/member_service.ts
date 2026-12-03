@@ -27,7 +27,7 @@ export const studentsOf = (groupId: string) =>
     .where("group_id", "==", groupId)
     .where("role", "==", "student");
 
-/** 名簿に今いるか。抜けた生徒は、一覧にも日直にも出さない */
+/** 今いる生徒か。抜けた生徒は、一覧にも日直にも出さない */
 export const isEnrolled = (doc: FirebaseFirestore.DocumentSnapshot) =>
   doc.get("left_date") === undefined;
 
