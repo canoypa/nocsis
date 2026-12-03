@@ -168,4 +168,124 @@ describe("生徒", () => {
       await auth.deleteUser(display.uid);
     });
   });
+
+  describe("PATCH", () => {
+    it("名前を変える", async () => {
+      const ref = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+
+      const response = await request(`${path}/${ref.id}`, adminLogin.idToken, {
+        method: "PATCH",
+        body: { name: " 生徒 一子 " },
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        id: ref.id,
+        number: 1,
+        name: "生徒 一子",
+      });
+    });
+
+    it("別のグループの生徒は 404 を返す", async () => {
+      const ref = await seedStudent(OTHER_GROUP_ID, 1, "別の生徒");
+
+      const response = await request(`${path}/${ref.id}`, adminLogin.idToken, {
+        method: "PATCH",
+        body: { name: "書き換え" },
+      });
+
+      expect(response.status).toBe(404);
+      expect((await ref.get()).get("name")).toBe("別の生徒");
+    });
+  });
+
+  describe("PATCH order", () => {
+    const move = (moves: { id: string; after: string | null }[]) =>
+      request(`${path}/order`, adminLogin.idToken, {
+        method: "PATCH",
+        body: { moves },
+      });
+
+    const names = async () =>
+      (await list()).map(({ number, name }) => `${number} ${name}`);
+
+    const seedABCD = async () => {
+      const a = await seedStudent(GROUP_ID, 1, "A");
+      const b = await seedStudent(GROUP_ID, 2, "B");
+      const c = await seedStudent(GROUP_ID, 3, "C");
+      const d = await seedStudent(GROUP_ID, 4, "D");
+      return { a, b, c, d };
+    };
+
+    it("前の人の後ろへ動かし、出席番号を振り直す", async () => {
+      const { a, d } = await seedABCD();
+
+      const response = await move([{ id: d.id, after: a.id }]);
+
+      expect(response.status).toBe(200);
+      expect(await names()).toEqual(["1 A", "2 D", "3 B", "4 C"]);
+    });
+
+    it("続けて動かすと、前の結果から動かす", async () => {
+      const { a, c, d } = await seedABCD();
+
+      await move([{ id: d.id, after: a.id }]);
+      await move([{ id: c.id, after: a.id }]);
+
+      expect(await names()).toEqual(["1 A", "2 C", "3 D", "4 B"]);
+    });
+
+    it("after が null なら先頭に置く", async () => {
+      const { c } = await seedABCD();
+
+      await move([{ id: c.id, after: null }]);
+
+      expect(await names()).toEqual(["1 C", "2 A", "3 B", "4 D"]);
+    });
+
+    it("まとめて送った動きは順に当てる (入れ替え)", async () => {
+      const { a, b, c } = await seedABCD();
+
+      // A と C を入れ替える
+      const response = await move([
+        { id: c.id, after: null },
+        { id: a.id, after: b.id },
+      ]);
+
+      expect(response.status).toBe(200);
+      expect(await names()).toEqual(["1 C", "2 B", "3 A", "4 D"]);
+    });
+
+    it("ほかの人が足した生徒は、そのままの位置に残る", async () => {
+      const { a, d } = await seedABCD();
+      await seedStudent(GROUP_ID, 5, "E");
+
+      await move([{ id: d.id, after: a.id }]);
+
+      expect(await names()).toEqual(["1 A", "2 D", "3 B", "4 C", "5 E"]);
+    });
+
+    it("動かす生徒か前の生徒がいなければ、何も変えずに 409 を返す", async () => {
+      const { a, d } = await seedABCD();
+      const other = await seedStudent(OTHER_GROUP_ID, 1, "別");
+
+      expect(
+        (
+          await move([
+            { id: d.id, after: a.id },
+            { id: a.id, after: other.id },
+          ])
+        ).status,
+      ).toBe(409);
+      expect((await move([{ id: other.id, after: null }])).status).toBe(409);
+      expect(await names()).toEqual(["1 A", "2 B", "3 C", "4 D"]);
+    });
+
+    it("自分の後ろに置こうとしたら 400 を返す", async () => {
+      const { a } = await seedABCD();
+
+      expect((await move([{ id: a.id, after: a.id }])).status).toBe(400);
+      expect((await move([])).status).toBe(400);
+    });
+  });
 });

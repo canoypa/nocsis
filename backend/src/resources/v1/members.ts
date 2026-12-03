@@ -13,6 +13,9 @@ const memberName = z
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
 
+/** 一度に送れる移動の数。1クラスの人数を十分に超える数 */
+const MEMBER_MOVES_LIMIT = 100;
+
 export const memberSchema = z
   .object({
     id: z.string().meta({ description: "ID" }),
@@ -43,4 +46,38 @@ export const membersCreateJsonSchema = z
   .meta({
     $id: "MembersCreateJson",
     description: "生徒の追加に使う JSON データ",
+  });
+
+export const memberPatchJsonSchema = z
+  .object({
+    name: memberName.meta({ description: "名前。50文字まで" }),
+  })
+  .meta({
+    $id: "MemberPatchJson",
+    description: "生徒の更新に使う JSON データ",
+  });
+
+const memberMove = z
+  .object({
+    id: z.string().meta({ description: "動かす生徒の ID" }),
+    after: z.string().nullable().meta({
+      description: "この生徒の後ろに置く。null なら先頭に置く",
+    }),
+  })
+  .refine(({ id, after }) => id !== after, "自分の後ろには置けない")
+  .meta({
+    $id: "MemberMove",
+    description: "生徒を1人、ほかの生徒の後ろか先頭へ動かす操作",
+  });
+
+export const membersOrderJsonSchema = z
+  .object({
+    moves: z.array(memberMove).min(1).max(MEMBER_MOVES_LIMIT).meta({
+      description:
+        "動かす操作。先頭から順に当て、すべて当てた並びで 1, 2, … と出席番号を振り直す",
+    }),
+  })
+  .meta({
+    $id: "MembersOrderJson",
+    description: "生徒の並べ替えに使う JSON データ",
   });
