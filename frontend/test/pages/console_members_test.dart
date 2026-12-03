@@ -353,15 +353,6 @@ void main() {
     );
   });
 
-  testWidgets('「氏名」の列は、初めから名前に使う', (tester) async {
-    await pumpApp(tester, '$_path/import');
-
-    await loadSheet(tester, '番号,氏名\n1,生徒 四郎');
-
-    expect(find.text('生徒 四郎'), findsOneWidget);
-    expect(find.text('追加するメンバー（1人）'), findsOneWidget);
-  });
-
   testWidgets('「名前」の列が無ければ、そう出して追加できない', (tester) async {
     await pumpApp(tester, '$_path/import');
 

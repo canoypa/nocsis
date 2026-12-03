@@ -16,6 +16,9 @@ import 'package:nocsis/routes/dialog_page.dart';
 /// 一度に追加できる人数。API の上限と同じ
 const _limit = 100;
 
+/// 名前の列の見出し。テンプレートの見出しにも使う
+const _nameHeading = '名前';
+
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
 class ImportMembersDialog extends ConsumerStatefulWidget {
@@ -117,7 +120,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   void _downloadTemplate() {
     ref.read(textFileSaverProvider)((
       name: 'メンバー.csv',
-      text: '${sheetNameHeadings.first}\r\n',
+      text: '$_nameHeading\r\n',
     ));
   }
 
@@ -162,7 +165,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         _submittedStart ??
         (ref.watch(membersProvider(widget.groupId)).value?.length ?? 0) + 1;
     final sheet = _sheet;
-    final nameColumn = sheet?.find(sheetNameHeadings);
+    final nameColumn = sheet?.find(_nameHeading);
 
     // 名前の列が空の行は、表の区切りや空いた番号なので飛ばす
     final rows = [
@@ -182,10 +185,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     } else if (sheet == null) {
       sheetProblem = 'ファイルが空です。';
     } else if (nameColumn == null) {
-      sheetProblem = '「${sheetNameHeadings.first}」の列がありません。';
+      sheetProblem = '「$_nameHeading」の列がありません。';
     } else if (names.isEmpty) {
       // テンプレートを埋めずに渡したときなど
-      sheetProblem = '「${sheetNameHeadings.first}」が入った行がありません。';
+      sheetProblem = '「$_nameHeading」が入った行がありません。';
     } else if (names.length > _limit) {
       sheetProblem = '一度に追加できるのは$_limit人までです。';
     } else {
