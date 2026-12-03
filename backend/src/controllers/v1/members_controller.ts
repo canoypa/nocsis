@@ -8,12 +8,12 @@ import {
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
+import { groupExists } from "../../middlewares/group_exists.js";
 import {
   membersCreateJsonSchema,
   membersSchema,
 } from "../../resources/v1/members.js";
 import { addMembers, listMembers } from "../../services/member_service.js";
-import { assertGroupExists } from "./group_existence.js";
 
 export const membersRoutes = new Hono<AuthorizedEnv>();
 
@@ -51,9 +51,9 @@ membersRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.read", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const groupId = c.req.param("groupId");
-      await assertGroupExists(groupId);
 
       return c.json<MembersResponse>({ items: await listMembers(groupId) });
     },
@@ -72,12 +72,12 @@ membersRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.create", groupOf("groupId")),
+    groupExists("groupId"),
     // 権限の無い相手に、本文の検証結果 (400) を先に返さない
     validator("json", membersCreateJsonSchema),
     async (c) => {
       const groupId = c.req.param("groupId");
       const { names } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       return c.json<MembersResponse>(
         { items: await addMembers(groupId, names) },
