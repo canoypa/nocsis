@@ -112,3 +112,6 @@ jobs:
     with:
       environment: Production
       github: true
+    # TF_GITHUB_APPLY_TOKEN は Production environment の secret で、このジョブは environment を持たないので
+    # 名指しでは渡せない。inherit で渡し、呼ばれた側の Production のジョブで読む。
+    secrets: inherit
