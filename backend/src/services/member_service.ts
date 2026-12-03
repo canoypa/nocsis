@@ -8,8 +8,8 @@ import { firestore } from "../clients/firebase.js";
 const CLASSMATES = "classmates";
 
 /**
- * グループの生徒の上限。出席番号を振り直すときは全員を1つのトランザクションで書くので、
- * Firestore が一度に書ける500件に収める。1クラスの人数を十分に超える数
+ * グループの生徒の上限。並べ替えは全員の ID を1つの要求で受け取るので、要求の大きさを抑えるため人数に上限を置く。
+ * 1クラスの人数を十分に超える数
  */
 export const MEMBER_LIMIT = 500;
 
