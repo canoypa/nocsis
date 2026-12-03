@@ -17,6 +17,7 @@ import 'package:nocsis/pages/console/group/page.dart';
 import 'package:nocsis/pages/console/layout.dart';
 import 'package:nocsis/pages/console/members/add_dialog.dart';
 import 'package:nocsis/pages/console/members/delete_dialog.dart';
+import 'package:nocsis/pages/console/members/import_dialog.dart';
 import 'package:nocsis/pages/console/members/page.dart';
 import 'package:nocsis/pages/console/members/edit_dialog.dart';
 import 'package:nocsis/pages/console/slack.dart';
