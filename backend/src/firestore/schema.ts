@@ -183,7 +183,8 @@ export const member_links = define({
   description:
     "メンバーと、外のサービスの人との結びつけ。メンバーはどのサービスかを知らず、サービスごとの連携が読み書きする",
   id: id().register(fieldMeta, {
-    description: "サービスとメンバーの ID をつないだもの (<provider>_<member_id>)",
+    description:
+      "サービスとメンバーの ID をつないだもの (<provider>_<member_id>)",
   }),
   fields: z.object({
     group_id: id().register(fieldMeta, { description: "グループの ID" }),
