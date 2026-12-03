@@ -423,18 +423,35 @@
       "MembersOrderJson": {
         "type": "object",
         "properties": {
-          "ids": {
+          "moves": {
             "minItems": 1,
-            "maxItems": 500,
+            "maxItems": 100,
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "動かす生徒の ID"
+                },
+                "after": {
+                  "description": "この生徒の後ろに置く。null なら先頭に置く",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "after"
+              ]
             },
-            "description": "グループの生徒全員の ID。配列の先頭から 1, 2, … と出席番号を振り直す"
+            "description": "動かす操作。先頭から順に当て、すべて当てた並びで 1, 2, … と出席番号を振り直す"
           }
         },
         "required": [
-          "ids"
+          "moves"
         ],
         "description": "生徒の並べ替えに使う JSON データ"
       },
@@ -1590,9 +1607,9 @@
       }
     },
     "/api/v1/groups/{groupId}/members/order": {
-      "put": {
-        "operationId": "putApiV1GroupsByGroupIdMembersOrder",
-        "description": "生徒を並べ替え、その順に出席番号を振り直す",
+      "patch": {
+        "operationId": "patchApiV1GroupsByGroupIdMembersOrder",
+        "description": "生徒を1人ずつ、ほかの生徒の後ろか先頭へ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
         "responses": {
           "200": {
             "description": "並べ替えた後の全員",
@@ -1617,7 +1634,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "ids がグループの生徒全員と合わない。ほかの人が足したか消した"
+            "description": "動かす生徒か前に来る生徒がいない。ほかの人が消した。何も変えない"
           },
           "500": {
             "description": "Internal Server Error"
