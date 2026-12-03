@@ -5,6 +5,9 @@ import 'package:nocsis/core/slack_account.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/slack.dart';
 
+/// 表の見出し、欄の名前、CSV の列の見出しに使う、Slack アカウントの呼び名
+const slackAccountLabel = 'Slack アカウント';
+
 /// 生徒に設定した Slack アカウント。Slack での見え方 (アイコンと @表示名) で出す。
 /// 一覧を読めないときや、もう一覧にいない人は ID だけ。設定していなければ何も出さない
 class SlackAccountCell extends ConsumerWidget {
