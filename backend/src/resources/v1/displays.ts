@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { countGraphemes } from "../../utils/graphemes.js";
+
 export const displayPairingSchema = z
   .object({
     code: z
@@ -15,11 +17,7 @@ export const displayPairingSchema = z
     description: "教室ディスプレイを登録するためのコード",
   });
 
-const graphemes = new Intl.Segmenter();
-
-// max() は UTF-16 で数えるので、絵文字や濁点を合成した文字が2文字以上になる
-const withinDisplayNameLength = (name: string) =>
-  [...graphemes.segment(name)].length <= 50;
+const withinDisplayNameLength = (name: string) => countGraphemes(name) <= 50;
 
 const displayName = z
   .string()

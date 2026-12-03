@@ -12,8 +12,8 @@ Staging (`nocsis-development`) と本番 (`class-clock-40088`) の GCP / Firebas
 ## 反映の流れ
 
 - PR を出すと、`infra.yml` が両環境の `plan` を流す。結果は Actions の Summary に、変えるリソースの一覧だけが出る。
-- `develop` にマージすると Staging に、`main` にマージすると本番に `apply` される。Production environment に承認者は置かず、デプロイできるブランチを `main` に絞っている。
-- `github/` は `main` でだけ `apply` される。Staging の environment の変更も、本番のリリースで反映される。
+- `apply` はデプロイのワークフローが、アプリを出す前に流す。`develop` から Deploy to Staging を流すと Staging に、`main` にマージすると本番に `apply` される (ほかのブランチから Staging に出したときは `apply` しない)。Production environment に承認者は置かず、デプロイできるブランチを `main` に絞っている。
+- `github/` は本番のリリースでだけ `apply` される。Staging の environment の変更も、本番のリリースで反映される。
 
 公開リポジトリの Actions のログと artifact は誰でも読めるため、plan / apply の本文は出さない。
 
