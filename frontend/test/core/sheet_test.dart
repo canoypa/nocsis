@@ -4,13 +4,19 @@ import 'package:nocsis/core/sheet.dart';
 
 void main() {
   group('parseSheet', () {
-    List<List<String>> cells(String text) => [
-      for (final row in parseSheet(text)) row.cells,
-    ];
+    /// 見出しと、各行の値を見出しの順に並べたもの
+    List<List<String>> table(String text) {
+      final sheet = parseSheet(text);
+      return [
+        sheet.headings,
+        for (final row in sheet.rows)
+          [for (final heading in sheet.headings) row.values[heading]!],
+      ];
+    }
 
     test('カンマで分け、空の行を飛ばす', () {
-      expect(cells('番号,氏名\r\n1,生徒 一郎\n\n2,生徒 二郎\n'), [
-        ['番号', '氏名'],
+      expect(table('番号,名前\r\n1,生徒 一郎\n\n2,生徒 二郎\n'), [
+        ['番号', '名前'],
         ['1', '生徒 一郎'],
         ['2', '生徒 二郎'],
       ]);
@@ -18,40 +24,64 @@ void main() {
 
     test('飛ばした空の行も、何行目かに数える', () {
       expect(
-        [for (final row in parseSheet('a\n\nb\n"c\nd"\ne')) row.line],
-        [1, 3, 4, 5],
+        [for (final row in parseSheet('a\n\nb\n"c\nd"\ne').rows) row.line],
+        [3, 4, 5],
       );
     });
 
-    test('欄の中にタブがあっても、見出しにタブが無ければカンマで分ける', () {
-      expect(cells('名前,備考\n生徒 一郎,"A\tB"'), [
+    test('欄の中にタブがあっても、行にタブが少なければカンマで分ける', () {
+      expect(table('名前,備考\n生徒 一郎,"A\tB"'), [
         ['名前', '備考'],
         ['生徒 一郎', 'A\tB'],
       ]);
     });
 
     test('表計算ソフトからコピーした表はタブで分ける', () {
-      expect(cells('1\t生徒, 一郎\n2\t生徒 二郎'), [
+      expect(table('番号\t名前\n1\t生徒, 一郎\n2\t生徒 二郎'), [
+        ['番号', '名前'],
         ['1', '生徒, 一郎'],
         ['2', '生徒 二郎'],
       ]);
     });
 
     test('" で囲んだ欄の中のカンマと "" を扱う', () {
-      expect(cells('1,"生徒, ""一郎"""'), [
+      expect(table('番号,名前\n1,"生徒, ""一郎"""'), [
+        ['番号', '名前'],
         ['1', '生徒, "一郎"'],
       ]);
     });
 
-    test('何も書かれていなければ、行は無い', () {
-      expect(parseSheet('\n\n'), isEmpty);
-    });
-
     test('" で囲んだ欄の中の改行は、行の区切りにしない', () {
-      expect(cells('1,生徒 一郎,"備考\n続き"\n2,生徒 二郎,'), [
+      expect(table('番号,名前,備考\n1,生徒 一郎,"備考\n続き"\n2,生徒 二郎,'), [
+        ['番号', '名前', '備考'],
         ['1', '生徒 一郎', '備考\n続き'],
         ['2', '生徒 二郎', ''],
       ]);
+    });
+
+    test('欄が足りない行は空にし、見出しの無い列は読まない', () {
+      final sheet = parseSheet('番号,名前\n1\n2,生徒 二郎,備考');
+
+      expect(
+        [for (final row in sheet.rows) row.values],
+        [
+          {'番号': '1', '名前': ''},
+          {'番号': '2', '名前': '生徒 二郎'},
+        ],
+      );
+    });
+
+    test('同じ見出しが複数あれば、左の列を使う', () {
+      final sheet = parseSheet('名前,名前\n生徒 一郎,生徒 二郎');
+
+      expect(sheet.rows.single.values, {'名前': '生徒 一郎'});
+    });
+
+    test('何も書かれていなければ、見出しも行も無い', () {
+      final sheet = parseSheet('\n\n');
+
+      expect(sheet.headings, isEmpty);
+      expect(sheet.rows, isEmpty);
     });
   });
 
