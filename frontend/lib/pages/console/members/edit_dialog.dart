@@ -162,7 +162,8 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
                 errorText: _error,
               ),
             ),
-            if (ref.watch(slackWorkspaceProvider(widget.groupId)) != null)
+            if (ref.watch(connectedSlackMembersProvider(widget.groupId)) !=
+                null)
               SlackAccountField(
                 groupId: widget.groupId,
                 member: widget.member,
