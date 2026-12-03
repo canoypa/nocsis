@@ -13,12 +13,14 @@ import {
   memberPatchJsonSchema,
   memberSchema,
   membersCreateJsonSchema,
+  membersDeleteJsonSchema,
   membersOrderJsonSchema,
   membersSchema,
 } from "../../resources/v1/members.js";
 import {
   addMembers,
   listMembers,
+  removeMembers,
   renameMember,
   reorderMembers,
 } from "../../services/member_service.js";
@@ -127,6 +129,38 @@ membersRoutes
       if (members === "mismatch") {
         throw new HTTPException(409, {
           message: "生徒が変わっています。読み込み直してください。",
+        });
+      }
+
+      return c.json<MembersResponse>({ items: members });
+    },
+  )
+  .post(
+    "/:groupId/members/delete",
+    describeRoute({
+      description:
+        "生徒を名簿から外し、残りの出席番号を詰めて振り直す。外した生徒は名前など人を名指す値を消し、抜けた日を付けて残す",
+      responses: {
+        200: membersResponse("削除した後の全員"),
+        400: { description: "Bad Request" },
+        ...errors,
+        404: { description: "グループが無いか、グループにいない ID がある" },
+      },
+      security: [{ bearer: [] }],
+    }),
+    validator("param", groupParamSchema),
+    authentication,
+    authorize("member.delete", groupOf("groupId")),
+    validator("json", membersDeleteJsonSchema),
+    async (c) => {
+      const groupId = c.req.param("groupId");
+      const { ids } = c.req.valid("json");
+      await assertGroupExists(groupId);
+
+      const members = await removeMembers(groupId, ids);
+      if (members === "not_found") {
+        throw new HTTPException(404, {
+          message: "生徒が存在しません。",
         });
       }
 
