@@ -9,6 +9,7 @@ import {
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
+import { groupExists } from "../../middlewares/group_exists.js";
 import {
   memberPatchJsonSchema,
   memberSchema,
@@ -22,7 +23,6 @@ import {
   renameMember,
   reorderMembers,
 } from "../../services/member_service.js";
-import { assertGroupExists } from "./group_existence.js";
 
 export const membersRoutes = new Hono<AuthorizedEnv>();
 
@@ -65,9 +65,9 @@ membersRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.read", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const groupId = c.req.param("groupId");
-      await assertGroupExists(groupId);
 
       return c.json<MembersResponse>({ items: await listMembers(groupId) });
     },
@@ -86,12 +86,12 @@ membersRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.create", groupOf("groupId")),
+    groupExists("groupId"),
     // 権限の無い相手に、本文の検証結果 (400) を先に返さない
     validator("json", membersCreateJsonSchema),
     async (c) => {
       const groupId = c.req.param("groupId");
       const { names } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       return c.json<MembersResponse>(
         { items: await addMembers(groupId, names) },
@@ -117,11 +117,11 @@ membersRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.update", groupOf("groupId")),
+    groupExists("groupId"),
     validator("json", membersOrderJsonSchema),
     async (c) => {
       const groupId = c.req.param("groupId");
       const { ids } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       const members = await reorderMembers(groupId, ids);
       if (members === "mismatch") {
@@ -152,11 +152,11 @@ membersRoutes
     validator("param", memberParamSchema),
     authentication,
     authorize("member.update", groupOf("groupId")),
+    groupExists("groupId"),
     validator("json", memberPatchJsonSchema),
     async (c) => {
       const { groupId, memberId } = c.req.param();
       const { name } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       const member = await renameMember(groupId, memberId, name);
       if (!member) {
