@@ -27,7 +27,7 @@ export const memberSchema = z
   })
   .meta({
     $id: "Member",
-    description: "グループの生徒。アカウントとは別に持つ名簿の1行",
+    description: "グループのメンバー (生徒)。アカウントとは別に持つ",
   });
 
 export const membersSchema = z
