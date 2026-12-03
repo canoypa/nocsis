@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-const graphemes = new Intl.Segmenter();
-
-// max() は UTF-16 で数えるので、絵文字や濁点を合成した文字が2文字以上になる
-const withinMemberNameLength = (name: string) =>
-  [...graphemes.segment(name)].length <= 50;
+import { withinGraphemes } from "./graphemes.js";
 
 const memberName = z
   .string()
@@ -12,7 +8,7 @@ const memberName = z
   .min(1)
   // 結合文字を重ねると、1文字に見えるまま長くできる
   .max(500)
-  .refine(withinMemberNameLength, "名前は50文字まで");
+  .refine(withinGraphemes(50), "名前は50文字まで");
 
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
@@ -42,11 +38,10 @@ export const membersSchema = z
 
 export const membersCreateJsonSchema = z
   .object({
-    names: z
-      .array(memberName)
-      .min(1)
-      .max(MEMBER_CREATE_LIMIT)
-      .meta({ description: "名前。50文字まで。この順で末尾に加える" }),
+    names: z.array(memberName).min(1).max(MEMBER_CREATE_LIMIT).meta({
+      description:
+        "名前。50文字まで。今いる生徒の後ろに、配列の先頭から順に出席番号を振って加える",
+    }),
   })
   .meta({
     $id: "MembersCreateJson",
@@ -71,7 +66,8 @@ const memberIds = z
 export const membersOrderJsonSchema = z
   .object({
     ids: memberIds.meta({
-      description: "グループの生徒全員の ID。この順に出席番号を振り直す",
+      description:
+        "グループの生徒全員の ID。配列の先頭から 1, 2, … と出席番号を振り直す",
     }),
   })
   .meta({
