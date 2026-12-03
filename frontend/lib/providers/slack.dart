@@ -33,3 +33,18 @@ Future<List<SlackLink>> slackLinks(Ref ref, String groupId) async {
   }
   throw Exception('Slack links fetch failed: ${response.statusCode}');
 }
+
+/// メンバーの画面に出す、連携しているワークスペースの人。連携していないときと、まだ分からないときは null。
+/// 一覧を読めなかったときは、連携していないとは限らないので、一覧を読めないトークンと同じく ID だけで扱う
+@riverpod
+SlackMembers? slackWorkspace(Ref ref, String groupId) {
+  final slackMembers = ref.watch(slackMembersProvider(groupId));
+  // 結びつけは表のセルが読むが、セルはメンバーの一覧が返ってから描かれる。
+  // 連携を確かめ始めた時点で読み始め、メンバーと Slack の一覧と並べて取る
+  ref.listen(slackLinksProvider(groupId), (_, _) {});
+  if (slackMembers.hasValue) return slackMembers.value;
+  if (slackMembers.hasError) {
+    return const SlackMembers(listable: false, items: []);
+  }
+  return null;
+}

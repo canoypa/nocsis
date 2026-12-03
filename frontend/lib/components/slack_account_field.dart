@@ -2,13 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/core/member_link.dart';
+import 'package:nocsis/components/slack_account.dart';
 import 'package:nocsis/components/slack_avatar.dart';
-import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/members.dart';
 import 'package:nocsis/core/slack_account.dart';
 import 'package:nocsis/core/slack_link.dart';
 import 'package:nocsis/providers/slack.dart';
+
+/// 欄に入れた Slack アカウント。[slackUserId] が null なら、設定を外す。
+/// [changed] は、開いたときの設定から変えたか
+typedef SlackAccountChoice = ({bool valid, bool changed, String? slackUserId});
 
 /// 生徒の Slack アカウントの欄。名前でもメンバー ID でも入れられる。
 /// 一覧を読めるときは名前や ID で候補を出し、読めないときは入れた ID をそのまま使う。
@@ -20,7 +23,8 @@ class SlackAccountField extends ConsumerWidget {
   /// 追加のときは null
   final Member? member;
 
-  final ValueChanged<MemberLinkEdit> onChanged;
+  /// 入力が変わるたびに、保存できるかと、選んだアカウントを知らせる
+  final ValueChanged<SlackAccountChoice> onChanged;
 
   const SlackAccountField({
     super.key,
@@ -49,7 +53,7 @@ class SlackAccountField extends ConsumerWidget {
 class _SlackAccountInput extends ConsumerStatefulWidget {
   final String groupId;
   final Member? member;
-  final ValueChanged<MemberLinkEdit> onChanged;
+  final ValueChanged<SlackAccountChoice> onChanged;
 
   const _SlackAccountInput({
     required this.groupId,
@@ -152,27 +156,11 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
         (empty || selected != null) &&
         (selected == null || !_takenBy().containsKey(selected));
     final target = empty ? null : selected;
-    widget.onChanged(
-      MemberLinkEdit(
-        valid: valid,
-        save: !valid || target == _initial
-            ? null
-            : (memberId) => _save(memberId, target),
-      ),
-    );
-  }
-
-  Future<bool> _save(String memberId, String? slackUserId) async {
-    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
-    final container = ProviderScope.containerOf(context, listen: false);
-    final succeeded = await saveSlackLink(
-      await container.read(apiClientProvider.future),
-      groupId: widget.groupId,
-      memberId: memberId,
-      slackUserId: slackUserId,
-    );
-    container.invalidate(slackLinksProvider(widget.groupId));
-    return succeeded;
+    widget.onChanged((
+      valid: valid,
+      changed: valid && target != _initial,
+      slackUserId: target,
+    ));
   }
 
   void _onTextChanged(String value) {
@@ -230,7 +218,7 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
             onSubmitted: (_) => onSubmitted(),
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              labelText: 'Slack アカウント',
+              labelText: slackAccountLabel,
               hintText: '名前かメンバー ID',
               errorText: error,
               prefixIcon: selected == null

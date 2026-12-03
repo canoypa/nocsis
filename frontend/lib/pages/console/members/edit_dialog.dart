@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/core/member_link.dart';
-import 'package:nocsis/providers/member_links.dart';
+import 'package:nocsis/components/slack_account_field.dart';
+import 'package:nocsis/core/slack_link.dart';
+import 'package:nocsis/providers/slack.dart';
 import 'package:nocsis/core/member_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/members.dart';
@@ -65,7 +66,10 @@ class EditMemberDialog extends ConsumerStatefulWidget {
 
 class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   late final _name = TextEditingController(text: widget.member.name);
-  final _links = MemberLinkEdits();
+
+  /// Slack と連携していなければ、欄を出さないので null
+  SlackAccountChoice? _slack;
+
   bool _submitting = false;
   String? _error;
 
@@ -74,8 +78,8 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   bool get _canSubmit =>
       !_submitting &&
       isValidMemberName(_name.text) &&
-      _links.valid &&
-      (_nameChanged || _links.changed);
+      (_slack?.valid ?? true) &&
+      (_nameChanged || (_slack?.changed ?? false));
 
   @override
   void dispose() {
@@ -104,7 +108,7 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
       }
       if (succeeded) ref.invalidate(membersProvider(widget.groupId));
     }
-    if (succeeded) succeeded = await _links.save(widget.member.id);
+    if (succeeded) succeeded = await _saveSlack(widget.member.id);
     if (!mounted) return;
 
     if (succeeded) {
@@ -120,10 +124,24 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
     });
   }
 
+  /// Slack アカウントを変えていれば保存する。成功したかを返す
+  Future<bool> _saveSlack(String memberId) async {
+    final slack = _slack;
+    if (slack == null || !slack.changed) return true;
+    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
+    final succeeded = await saveSlackLink(
+      await container.read(apiClientProvider.future),
+      groupId: widget.groupId,
+      memberId: memberId,
+      slackUserId: slack.slackUserId,
+    );
+    container.invalidate(slackLinksProvider(widget.groupId));
+    return succeeded;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final links = ref.watch(memberLinksProvider(widget.groupId));
-
     return AlertDialog(
       title: const Text('メンバーを編集'),
       content: SizedBox(
@@ -144,11 +162,11 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
                 errorText: _error,
               ),
             ),
-            for (final (index, link) in links.indexed)
-              link.field(
-                context,
-                widget.member,
-                (edit) => setState(() => _links.set(index, edit)),
+            if (ref.watch(slackWorkspaceProvider(widget.groupId)) != null)
+              SlackAccountField(
+                groupId: widget.groupId,
+                member: widget.member,
+                onChanged: (choice) => setState(() => _slack = choice),
               ),
           ],
         ),
