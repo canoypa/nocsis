@@ -34,23 +34,121 @@
     <title>Nocsis</title>
     <link rel="manifest" href="manifest.json" />
 
+    <meta name="color-scheme" content="light dark" />
+
     <style>
       :root {
-        background-color: #121318;
+        --primary: #bac3ff;
+        --surface: #121318;
+        background-color: var(--surface);
       }
 
       @media (prefers-color-scheme: light) {
         :root {
-          background-color: #fcf8ff;
+          --primary: #515b92;
+          --surface: #fbf8ff;
         }
       }
 
       .firebase-emulator-warning {
         display: none;
       }
+
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #loading svg {
+        width: 40px;
+        height: 40px;
+        animation: loading-rotation 2222ms linear infinite;
+      }
+
+      #loading .offset {
+        transform-origin: 20px 20px;
+        animation: loading-offset 1333ms linear infinite;
+      }
+
+      #loading .tail {
+        transform-origin: 20px 20px;
+        animation: loading-tail 1333ms infinite;
+      }
+
+      #loading circle {
+        fill: none;
+        stroke: var(--primary);
+        stroke-width: 4;
+        stroke-linecap: round;
+        animation: loading-sweep 1333ms infinite;
+      }
+
+      @keyframes loading-rotation {
+        from {
+          transform: rotate(-90deg);
+        }
+        to {
+          transform: rotate(270deg);
+        }
+      }
+
+      @keyframes loading-offset {
+        to {
+          transform: rotate(90deg);
+        }
+      }
+
+      @keyframes loading-tail {
+        0%,
+        50% {
+          transform: rotate(0deg);
+          animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        100% {
+          transform: rotate(270deg);
+        }
+      }
+
+      @keyframes loading-sweep {
+        0% {
+          stroke-dasharray: 0.001 200;
+          animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        50% {
+          stroke-dasharray: 84.823 200;
+          animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        100% {
+          stroke-dasharray: 0.001 200;
+        }
+      }
     </style>
   </head>
   <body>
+    <!-- スピナーを SVG の別ファイルにしないのは、HTML を受け取ったあとにもう1往復待ってから出ることになるから -->
+    <div id="loading" role="progressbar" aria-label="読み込み中">
+      <svg viewBox="0 0 40 40">
+        <g class="offset">
+          <g class="tail">
+            <circle cx="20" cy="20" r="18" />
+          </g>
+        </g>
+      </svg>
+    </div>
+    <!--
+      ドキュメントにある onEntrypointLoaded では消さない。main() の開始時に呼ばれるので、
+      最初の画面を出す前にログインの確認を待つ間、空白に戻ってしまう。
+    -->
+    <script>
+      window.addEventListener(
+        "flutter-first-frame",
+        () => document.getElementById("loading").remove(),
+        { once: true },
+      );
+    </script>
     <script src="flutter_bootstrap.js" async></script>
   </body>
 </html>

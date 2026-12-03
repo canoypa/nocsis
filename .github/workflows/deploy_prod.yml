@@ -65,8 +65,18 @@ jobs:
       persist: true
       firebase_env: production
 
+  # アプリはインフラの上に乗るので、apply が通ってから出す。
+  infra:
+    needs: [lint, test]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-infra_apply.yml
+    with:
+      environment: Production
+
   migrate:
-    needs: [lint, test, build_backend]
+    needs: [lint, test, infra, build_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
@@ -86,7 +96,7 @@ jobs:
       promote: true
 
   deploy_functions:
-    needs: [lint, test, build_functions]
+    needs: [lint, test, infra, build_functions]
     permissions:
       contents: read
       id-token: write
@@ -103,3 +113,25 @@ jobs:
     with:
       environment: Production
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
+
+  # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
+  # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
+  record:
+    needs: [check_branch, lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
+    # main 以外から流したときは、Production の environment に触れない。
+    if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
+    environment:
+      name: Production
+      url: ${{ vars.APP_URL }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          [ -z "$failed" ] || {
+            echo "::error::成功していないジョブがある: $(echo $failed)"
+            exit 1
+          }
