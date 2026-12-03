@@ -12,12 +12,12 @@ import { isoDate } from "./dayduty_calc.js";
  * 入った日 joined_date と抜けた日 left_date (YYYY-MM-DD) を持つ。削除しても行は消さず、抜けた日を書く。
  * 入った日がない生徒は、最初からいたとして扱う。
  *
- * 外のサービスの人との結びつけは member_links に置き、名簿はどのサービスかを知らない。
- * 削除した生徒の結びつけは、外のサービスの ID が人を名指すので、名簿が消す。
+ * 外のサービスの人との結びつけは member_links に置き、メンバーはどのサービスかを知らない。
+ * 削除した生徒の結びつけは、外のサービスの ID が人を名指すので、メンバーを消すときに消す。
  */
 const CLASSMATES = "classmates";
 
-/** 名簿の人と外のサービスの人との結びつけ。サービスごとの連携 (slack_link_service など) が読み書きする */
+/** メンバーと外のサービスの人との結びつけ。サービスごとの連携 (slack_link_service など) が読み書きする */
 export const MEMBER_LINKS = "member_links";
 
 export type Member = {
@@ -32,7 +32,7 @@ export const studentsOf = (groupId: string) =>
     .where("group_id", "==", groupId)
     .where("role", "==", "student");
 
-/** 名簿に今いるか。抜けた生徒は、一覧にも日直にも出さない */
+/** 今いる生徒か。抜けた生徒は、一覧にも日直にも出さない */
 export const isEnrolled = (doc: FirebaseFirestore.DocumentSnapshot) =>
   doc.get("left_date") === undefined;
 

@@ -120,7 +120,7 @@ describe("Slack との結びつけ", () => {
     expect(await list()).toEqual([]);
   });
 
-  it("結びつけは名簿の外に置き、名簿の生徒のドキュメントは変えない", async () => {
+  it("結びつけはメンバーの外に置き、メンバーのドキュメントは変えない", async () => {
     const one = await seedStudent(GROUP_ID, 1);
 
     await link(one.id, "U01ABC");

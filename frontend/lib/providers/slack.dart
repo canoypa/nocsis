@@ -20,7 +20,7 @@ Future<SlackMembers?> slackMembers(Ref ref, String groupId) async {
   throw Exception('Slack members fetch failed: ${response.statusCode}');
 }
 
-/// 名簿の生徒と Slack の人との結びつけ
+/// メンバーと Slack の人との結びつけ
 @riverpod
 Future<List<SlackLink>> slackLinks(Ref ref, String groupId) async {
   final client = await ref.watch(apiClientProvider.future);
