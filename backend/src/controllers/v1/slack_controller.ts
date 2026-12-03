@@ -9,12 +9,12 @@ import {
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
+import { groupExists } from "../../middlewares/group_exists.js";
 import { slackMembersSchema } from "../../resources/v1/slack.js";
 import {
   listSlackMembers,
   SlackNotConfiguredError,
 } from "../../services/slack_service.js";
-import { assertGroupExists } from "./group_existence.js";
 
 /** グループが連携している Slack */
 export const slackRoutes = new Hono<AuthorizedEnv>();
@@ -56,9 +56,9 @@ slackRoutes.get(
   validator("param", groupParamSchema),
   authentication,
   authorize("member.update", groupOf("groupId")),
+  groupExists("groupId"),
   async (c) => {
     const groupId = c.req.param("groupId");
-    await assertGroupExists(groupId);
 
     try {
       return c.json<z.infer<typeof slackMembersSchema>>({
