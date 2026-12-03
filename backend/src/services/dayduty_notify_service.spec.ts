@@ -135,7 +135,7 @@ describe("日直の通知", () => {
       ]);
     });
 
-    it("同じ日に、送った Slack の人へ別の名簿の人が結びついても、もう送らないこと", async () => {
+    it("同じ日に、送った Slack の人へ別のメンバーが結びついても、もう送らないこと", async () => {
       await firestore
         .collection("classmates")
         .doc("notify_T")

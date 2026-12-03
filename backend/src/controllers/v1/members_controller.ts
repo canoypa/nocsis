@@ -140,7 +140,7 @@ membersRoutes
     "/:groupId/members/delete",
     describeRoute({
       description:
-        "生徒を名簿から外し、残りの出席番号を詰めて振り直す。外した生徒は名前など人を名指す値を消し、抜けた日を付けて残す",
+        "生徒をメンバーから外し、残りの出席番号を詰めて振り直す。外した生徒は名前など人を名指す値を消し、抜けた日を付けて残す",
       responses: {
         200: membersResponse("削除した後の全員"),
         400: { description: "Bad Request" },
