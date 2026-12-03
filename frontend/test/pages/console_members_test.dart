@@ -522,6 +522,33 @@ void main() {
     expect(body.moves.map((m) => (m.id, m.after)), [('m1', 'm3')]);
   });
 
+  for (final (direction, offset) in [
+    ('上', const Offset(600, -2000)),
+    ('下', const Offset(-600, 2000)),
+  ]) {
+    testWidgets('ドラッグした行は、$directionへ遠くまで動かしても一覧の枠に沿って留まる', (tester) async {
+      await pumpApp(tester, _path);
+      final list = tester.getRect(find.byType(ReorderableListView));
+      final row = tester.getRect(find.byKey(const ValueKey('m2')));
+
+      final handle = find.byIcon(Symbols.drag_indicator).at(1);
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+      await gesture.moveBy(offset);
+      await tester.pump();
+
+      // 動かしている行は、元の場所とは別に Overlay へ描かれる
+      final dragged = tester.getRect(find.byKey(const ValueKey('m2')).last);
+      expect(dragged.left, row.left);
+      expect(dragged.top, greaterThanOrEqualTo(list.top));
+      // 末尾に入れるため、末尾の行の下には1行ぶんまで出られる
+      expect(dragged.top, lessThanOrEqualTo(list.bottom + 1));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  }
+
   testWidgets('続けて並べ替えると、前の保存を待ってから次の動きを送る', (tester) async {
     final first = Completer<chopper.Response<Members>>();
     final sent = <List<(String, String?)>>[];
