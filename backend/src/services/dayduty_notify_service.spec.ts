@@ -87,6 +87,7 @@ describe("日直の通知", () => {
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
       await firestore.collection("classmates").doc(id).delete();
+      await firestore.collection("member_links").doc(`slack_${id}`).delete();
     }
   });
 
@@ -99,6 +100,59 @@ describe("日直の通知", () => {
       expect(postMessage.mock.calls).toEqual([
         message(token, "slack_notify_B", "今日の日直は、notify_Bさんです。"),
         message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
+      ]);
+    });
+
+    it("member_links の結びつけを、classmates の Slack の ID より優先すること", async () => {
+      await firestore.collection("member_links").doc("slack_notify_B").set({
+        group_id: GROUP_ID,
+        member_id: "notify_B",
+        provider: "slack",
+        external_id: "linked_B",
+      });
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      const token = `token:group_${GROUP_ID}-slack_token`;
+      expect(postMessage.mock.calls).toEqual([
+        message(token, "linked_B", "今日の日直は、notify_Bさんです。"),
+        message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
+      ]);
+    });
+
+    it("日直と先生が同じ Slack の人なら、1回だけ送ること", async () => {
+      await firestore.collection("member_links").doc("slack_notify_B").set({
+        group_id: GROUP_ID,
+        member_id: "notify_B",
+        provider: "slack",
+        external_id: "slack_notify_T",
+      });
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect(postMessage.mock.calls.map(([, args]) => args.channel)).toEqual([
+        "slack_notify_T",
+      ]);
+    });
+
+    it("同じ日に、送った Slack の人へ別の名簿の人が結びついても、もう送らないこと", async () => {
+      await firestore
+        .collection("classmates")
+        .doc("notify_T")
+        .update({ slackUserId: "" });
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+      // 先生に、日直と同じ Slack の人を結びつける
+      await firestore.collection("member_links").doc("slack_notify_T").set({
+        group_id: GROUP_ID,
+        member_id: "notify_T",
+        provider: "slack",
+        external_id: "slack_notify_B",
+      });
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect(postMessage.mock.calls.map(([, args]) => args.channel)).toEqual([
+        "slack_notify_B",
       ]);
     });
 
