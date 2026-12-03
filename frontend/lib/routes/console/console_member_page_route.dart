@@ -1,9 +1,12 @@
 part of 'package:nocsis/routes/router.dart';
 
+@Dependencies([currentGroupId])
 const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   path: ConsoleMemberPageRoute.path,
+  routes: [TypedGoRoute<AddMemberDialogRoute>(path: AddMemberDialogRoute.path)],
 );
 
+@Dependencies([currentGroupId])
 class ConsoleMemberPageRoute extends GoRouteData with $ConsoleMemberPageRoute {
   static const path = '/groups/:groupId/console/member';
 
@@ -23,6 +26,23 @@ class ConsoleMemberPageRoute extends GoRouteData with $ConsoleMemberPageRoute {
           child: child,
         );
       },
+    );
+  }
+}
+
+class AddMemberDialogRoute extends GoRouteData with $AddMemberDialogRoute {
+  static const path = 'add';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+
+  const AddMemberDialogRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      builder: (_) => AddMemberDialog(groupId: groupId),
     );
   }
 }
