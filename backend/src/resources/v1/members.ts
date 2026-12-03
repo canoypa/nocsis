@@ -38,11 +38,10 @@ export const membersSchema = z
 
 export const membersCreateJsonSchema = z
   .object({
-    names: z
-      .array(memberName)
-      .min(1)
-      .max(MEMBER_CREATE_LIMIT)
-      .meta({ description: "名前。50文字まで。この順で末尾に加える" }),
+    names: z.array(memberName).min(1).max(MEMBER_CREATE_LIMIT).meta({
+      description:
+        "名前。50文字まで。今いる生徒の後ろに、配列の先頭から順に出席番号を振って加える",
+    }),
   })
   .meta({
     $id: "MembersCreateJson",
@@ -67,7 +66,8 @@ const memberIds = z
 export const membersOrderJsonSchema = z
   .object({
     ids: memberIds.meta({
-      description: "グループの生徒全員の ID。この順に出席番号を振り直す",
+      description:
+        "グループの生徒全員の ID。配列の先頭から 1, 2, … と出席番号を振り直す",
     }),
   })
   .meta({
