@@ -6,7 +6,8 @@ import 'package:nocsis/core/text_file_type.dart';
 import 'package:web/web.dart' as web;
 
 /// 手元のテキストファイルを選ばせて、中身を返す。選ばずに閉じたときと、読めなかったときは null を返す。
-/// Excel が保存する CSV は Shift_JIS のことが多いので、UTF-8 で読めなければ Shift_JIS で読む
+/// Excel が保存する CSV は Shift_JIS のことが多いので、UTF-8 で読めなければ Shift_JIS で読む。
+/// UTF-16 の BOM があれば UTF-16 で読む
 Future<TextFile?> pickTextFile({required String accept}) async {
   final input = web.HTMLInputElement()
     ..type = 'file'
@@ -110,6 +111,13 @@ Future<TextFile> _read(web.File file) async => (
 
 String _decode(Uint8List bytes) {
   final data = bytes.toJS;
+  // Excel の「Unicode テキスト」は、BOM の付いた UTF-16
+  if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+    return web.TextDecoder('utf-16le').decode(data);
+  }
+  if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+    return web.TextDecoder('utf-16be').decode(data);
+  }
   try {
     return web.TextDecoder(
       'utf-8',
