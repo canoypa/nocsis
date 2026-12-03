@@ -108,7 +108,6 @@ export const dayduty_records = define({
           }),
         }),
       )
-      .optional()
       .register(fieldMeta, { description: "操作" }),
   }),
 });

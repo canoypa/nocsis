@@ -52,12 +52,11 @@ type ParamsArg<Path extends string> = string extends Path
     : [params: Record<Params<Path>, string>];
 
 export const converter = <Fields extends z.ZodType<DocumentData>>(
-  _def: CollectionDef<string, Fields>,
+  def: CollectionDef<string, Fields>,
 ): FirestoreDataConverter<z.infer<Fields>, z.infer<Fields>> => ({
+  // 書くときは parse しない。serverTimestamp() などの FieldValue は、定義の Timestamp の検査を通らない
   toFirestore: <Data>(data: Data) => data,
-  // _def.fields.parse() を通さない。本番のドキュメントが定義どおりかを確かめておらず、
-  // 形の違う1件があると、そのコレクションを読む処理ごと失敗する
-  fromFirestore: (snapshot) => snapshot.data() as z.infer<Fields>,
+  fromFirestore: (snapshot) => def.fields.parse(snapshot.data()),
 });
 
 export const collection = <
