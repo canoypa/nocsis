@@ -42,6 +42,19 @@ describe("collection", () => {
       });
     });
 
+    it("定義にない項目も、消さずに読む", async () => {
+      const created_at = Timestamp.fromMillis(0);
+      await firestore
+        .doc("groups/collection_spec/displays/d1")
+        .set({ name: "ディスプレイ 1", created_at, extra: 1 });
+
+      expect((await ref().get()).data()).toEqual({
+        name: "ディスプレイ 1",
+        created_at,
+        extra: 1,
+      });
+    });
+
     it("定義と合わないドキュメントは、読むと失敗する", async () => {
       await firestore
         .doc("groups/collection_spec/displays/d1")
@@ -49,7 +62,9 @@ describe("collection", () => {
 
       const snapshot = await ref().get();
 
-      expect(() => snapshot.data()).toThrow(/created_at/);
+      expect(() => snapshot.data()).toThrow(
+        "groups/collection_spec/displays/d1 が定義と合いません",
+      );
     });
   });
 });

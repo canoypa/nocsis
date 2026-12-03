@@ -56,7 +56,17 @@ export const converter = <Fields extends z.ZodType<DocumentData>>(
 ): FirestoreDataConverter<z.infer<Fields>, z.infer<Fields>> => ({
   // 書くときは parse しない。serverTimestamp() などの FieldValue は、定義の Timestamp の検査を通らない
   toFirestore: <Data>(data: Data) => data,
-  fromFirestore: (snapshot) => def.fields.parse(snapshot.data()),
+  fromFirestore: (snapshot) => {
+    const data = snapshot.data();
+    const result = def.fields.safeParse(data);
+    if (!result.success) {
+      throw new Error(`${snapshot.ref.path} が定義と合いません`, {
+        cause: result.error,
+      });
+    }
+    // parse した値は返さない。定義にない項目が落ち、読んで書き戻すとその項目が消える
+    return data as z.infer<Fields>;
+  },
 });
 
 export const collection = <
