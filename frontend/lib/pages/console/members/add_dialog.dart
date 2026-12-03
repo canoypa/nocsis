@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/components/slack_account_field.dart';
+import 'package:nocsis/core/slack_link.dart';
+import 'package:nocsis/providers/slack.dart';
 import 'package:nocsis/core/member_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/members.dart';
@@ -17,10 +20,15 @@ class AddMemberDialog extends ConsumerStatefulWidget {
 
 class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
   final _name = TextEditingController();
+
+  /// Slack と連携していなければ、欄を出さないので null
+  SlackAccountChoice? _slack;
+
   bool _submitting = false;
   String? _error;
 
-  bool get _canSubmit => !_submitting && isValidMemberName(_name.text);
+  bool get _canSubmit =>
+      !_submitting && isValidMemberName(_name.text) && (_slack?.valid ?? true);
 
   @override
   void dispose() {
@@ -33,19 +41,27 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
       _submitting = true;
       _error = null;
     });
+    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
 
-    bool succeeded;
+    Member? added;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersPost(
         groupId: widget.groupId,
         body: MembersCreateJson(names: [_name.text.trim()]),
       );
-      succeeded = response.isSuccessful;
+      if (response.isSuccessful) added = response.body?.items.firstOrNull;
     } catch (_) {
-      succeeded = false;
+      added = null;
     }
-    if (succeeded) ref.invalidate(membersProvider(widget.groupId));
+    final succeeded = added != null;
+    if (added != null) {
+      container.invalidate(membersProvider(widget.groupId));
+      // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+      // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+      await _saveSlack(container, added.id);
+    }
     if (!mounted) return;
 
     if (succeeded) {
@@ -57,6 +73,20 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
       _submitting = false;
       _error = '追加できませんでした。';
     });
+  }
+
+  /// Slack アカウントを変えていれば保存する。成功したかを返す
+  Future<bool> _saveSlack(ProviderContainer container, String memberId) async {
+    final slack = _slack;
+    if (slack == null || !slack.changed) return true;
+    final succeeded = await saveSlackLink(
+      await container.read(apiClientProvider.future),
+      groupId: widget.groupId,
+      memberId: memberId,
+      slackUserId: slack.slackUserId,
+    );
+    container.invalidate(slackLinksProvider(widget.groupId));
+    return succeeded;
   }
 
   @override
@@ -81,6 +111,13 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                 errorText: _error,
               ),
             ),
+            if (ref.watch(connectedSlackMembersProvider(widget.groupId)) !=
+                null)
+              SlackAccountField(
+                groupId: widget.groupId,
+                member: null,
+                onChanged: (choice) => setState(() => _slack = choice),
+              ),
           ],
         ),
       ),

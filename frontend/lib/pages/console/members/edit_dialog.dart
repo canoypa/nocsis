@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/components/slack_account_field.dart';
+import 'package:nocsis/core/slack_link.dart';
+import 'package:nocsis/providers/slack.dart';
 import 'package:nocsis/core/member_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/members.dart';
@@ -46,7 +49,7 @@ class _MemberBuilderState extends ConsumerState<MemberBuilder> {
   }
 }
 
-/// 生徒の名前を変える
+/// 生徒の名前と、連携しているサービスのアカウントを変える
 class EditMemberDialog extends ConsumerStatefulWidget {
   final String groupId;
   final Member member;
@@ -63,13 +66,20 @@ class EditMemberDialog extends ConsumerStatefulWidget {
 
 class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   late final _name = TextEditingController(text: widget.member.name);
+
+  /// Slack と連携していなければ、欄を出さないので null
+  SlackAccountChoice? _slack;
+
   bool _submitting = false;
   String? _error;
 
   bool get _nameChanged => _name.text.trim() != widget.member.name;
 
   bool get _canSubmit =>
-      !_submitting && isValidMemberName(_name.text) && _nameChanged;
+      !_submitting &&
+      isValidMemberName(_name.text) &&
+      (_slack?.valid ?? true) &&
+      (_nameChanged || (_slack?.changed ?? false));
 
   @override
   void dispose() {
@@ -82,20 +92,25 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
       _submitting = true;
       _error = null;
     });
+    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
 
-    bool succeeded;
-    try {
-      final client = await ref.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdMembersMemberIdPatch(
-        groupId: widget.groupId,
-        memberId: widget.member.id,
-        body: MemberPatchJson(name: _name.text.trim()),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
+    var succeeded = true;
+    if (_nameChanged) {
+      try {
+        final client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdMembersMemberIdPatch(
+          groupId: widget.groupId,
+          memberId: widget.member.id,
+          body: MemberPatchJson(name: _name.text.trim()),
+        );
+        succeeded = response.isSuccessful;
+      } catch (_) {
+        succeeded = false;
+      }
+      if (succeeded) container.invalidate(membersProvider(widget.groupId));
     }
-    if (succeeded) ref.invalidate(membersProvider(widget.groupId));
+    if (succeeded) succeeded = await _saveSlack(container, widget.member.id);
     if (!mounted) return;
 
     if (succeeded) {
@@ -109,6 +124,20 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
       _submitting = false;
       _error = '保存できませんでした。';
     });
+  }
+
+  /// Slack アカウントを変えていれば保存する。成功したかを返す
+  Future<bool> _saveSlack(ProviderContainer container, String memberId) async {
+    final slack = _slack;
+    if (slack == null || !slack.changed) return true;
+    final succeeded = await saveSlackLink(
+      await container.read(apiClientProvider.future),
+      groupId: widget.groupId,
+      memberId: memberId,
+      slackUserId: slack.slackUserId,
+    );
+    container.invalidate(slackLinksProvider(widget.groupId));
+    return succeeded;
   }
 
   @override
@@ -133,6 +162,13 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
                 errorText: _error,
               ),
             ),
+            if (ref.watch(connectedSlackMembersProvider(widget.groupId)) !=
+                null)
+              SlackAccountField(
+                groupId: widget.groupId,
+                member: widget.member,
+                onChanged: (choice) => setState(() => _slack = choice),
+              ),
           ],
         ),
       ),
