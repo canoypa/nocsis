@@ -181,13 +181,13 @@ export const notifications = define({
 export const member_links = define({
   path: "member_links",
   description:
-    "名簿の生徒と、外のサービスの人との結びつけ。名簿はどのサービスかを知らず、サービスごとの連携が読み書きする",
+    "メンバーと、外のサービスの人との結びつけ。メンバーはどのサービスかを知らず、サービスごとの連携が読み書きする",
   id: id().register(fieldMeta, {
-    description: "サービスと名簿の ID をつないだもの (<provider>_<member_id>)",
+    description: "サービスとメンバーの ID をつないだもの (<provider>_<member_id>)",
   }),
   fields: z.object({
     group_id: id().register(fieldMeta, { description: "グループの ID" }),
-    member_id: id().register(fieldMeta, { description: "名簿の ID" }),
+    member_id: id().register(fieldMeta, { description: "メンバーの ID" }),
     provider: z
       .literal("slack")
       .register(fieldMeta, { description: "外のサービス (slack)" }),

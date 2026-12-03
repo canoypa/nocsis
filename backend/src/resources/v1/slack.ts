@@ -45,12 +45,12 @@ export const slackMembersSchema = z
 
 export const slackLinkSchema = z
   .object({
-    memberId: z.string().meta({ description: "名簿の生徒の ID" }),
+    memberId: z.string().meta({ description: "メンバーの ID" }),
     slackUserId: z.string().meta({ description: "Slack のメンバー ID" }),
   })
   .meta({
     $id: "SlackLink",
-    description: "名簿の生徒と Slack の人との結びつけ",
+    description: "メンバーと Slack の人との結びつけ",
   });
 
 export const slackLinksSchema = z
@@ -61,7 +61,7 @@ export const slackLinksSchema = z
   })
   .meta({
     $id: "SlackLinks",
-    description: "名簿の生徒と Slack の人との結びつけ",
+    description: "メンバーと Slack の人との結びつけ",
   });
 
 export const slackLinkPutJsonSchema = z
