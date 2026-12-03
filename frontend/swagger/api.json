@@ -548,7 +548,7 @@
         "properties": {
           "memberId": {
             "type": "string",
-            "description": "名簿の生徒の ID"
+            "description": "メンバーの ID"
           },
           "slackUserId": {
             "type": "string",
@@ -560,7 +560,7 @@
           "slackUserId"
         ],
         "additionalProperties": false,
-        "description": "名簿の生徒と Slack の人との結びつけ"
+        "description": "メンバーと Slack の人との結びつけ"
       },
       "SlackLinks": {
         "type": "object",
@@ -577,7 +577,7 @@
           "items"
         ],
         "additionalProperties": false,
-        "description": "名簿の生徒と Slack の人との結びつけ"
+        "description": "メンバーと Slack の人との結びつけ"
       },
       "SlackLinkPutJson": {
         "type": "object",
@@ -1882,7 +1882,7 @@
     "/api/v1/groups/{groupId}/slack/links": {
       "get": {
         "operationId": "getApiV1GroupsByGroupIdSlackLinks",
-        "description": "名簿の生徒と Slack の人との結びつけを一覧する",
+        "description": "メンバーと Slack の人との結びつけを一覧する",
         "responses": {
           "200": {
             "description": "Successful response",
