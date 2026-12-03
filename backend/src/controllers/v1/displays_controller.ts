@@ -3,13 +3,13 @@ import { describeRoute, resolver, validator } from "hono-openapi";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
   type AuthorizedEnv,
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
+import { groupExists } from "../../middlewares/group_exists.js";
 import {
   displayCreateJsonSchema,
   displayPatchJsonSchema,
@@ -43,14 +43,6 @@ const errors = {
   500: { description: "Internal Server Error" },
 };
 
-// binding が残ったまま、グループが消えていることがある
-const assertGroupExists = async (groupId: string) => {
-  const snapshot = await firestore.collection("groups").doc(groupId).get();
-  if (!snapshot.exists) {
-    throw new HTTPException(404, { message: "グループが存在しません。" });
-  }
-};
-
 displaysRoutes
   .get(
     "/:groupId/displays",
@@ -70,9 +62,9 @@ displaysRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("role_binding.read", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const groupId = c.req.param("groupId");
-      await assertGroupExists(groupId);
 
       return c.json<DisplaysResponse>({ items: await listDisplays(groupId) });
     },
@@ -99,12 +91,12 @@ displaysRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("role_binding.create", groupOf("groupId")),
+    groupExists("groupId"),
     // 権限の無い相手に、本文の検証結果 (400) を先に返さない
     validator("json", displayCreateJsonSchema),
     async (c) => {
       const groupId = c.req.param("groupId");
       const { code, name } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       const result = await registerDisplay({
         callerUid: c.get("currentUserId"),
@@ -144,11 +136,11 @@ displaysRoutes
     validator("param", displayParamSchema),
     authentication,
     authorize("display.update", groupOf("groupId")),
+    groupExists("groupId"),
     validator("json", displayPatchJsonSchema),
     async (c) => {
       const { groupId, displayId } = c.req.param();
       const { name } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       const display = await renameDisplay({ groupId, displayId, name });
       if (!display) {
@@ -174,9 +166,9 @@ displaysRoutes
     validator("param", displayParamSchema),
     authentication,
     authorize("role_binding.delete", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const { groupId, displayId } = c.req.param();
-      await assertGroupExists(groupId);
 
       if ((await removeDisplay({ groupId, displayId })) === "not_found") {
         throw new HTTPException(404, {

@@ -1,13 +1,13 @@
 import type { UserRecord } from "firebase-admin/auth";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
-import { type LoginResult, login } from "../../../tests/helpers/users.js";
-import { auth } from "../../clients/firebase.js";
-import { app } from "../../routes.js";
+import { clearBindings, grantGroup } from "../tests/helpers/bindings.js";
+import { type LoginResult, login } from "../tests/helpers/users.js";
+import { auth } from "./clients/firebase.js";
+import { app } from "./routes.js";
 
 // 認可はグループを読まずに決まるので、binding が残ったままグループが消えていると通ってしまう。
-// そのときは各コントローラが 404 を返す。
+// そのときは各ルートが 404 を返す。
 describe("binding が残ったまま、グループが消えている場合", () => {
   let user: UserRecord;
   let loginResult: LoginResult;
@@ -30,6 +30,7 @@ describe("binding が残ったまま、グループが消えている場合", ()
     "/api/v1/groups/deleted_group/weather/now",
     "/api/v1/groups/deleted_group/dayduty",
     "/api/v1/groups/deleted_group/displays",
+    "/api/v1/groups/deleted_group/members",
   ])("%s は 404 になること", async (path) => {
     const response = await app.request(path, {
       headers: {
@@ -49,6 +50,7 @@ describe("binding が残ったまま、グループが消えている場合", ()
     ],
     ["PATCH", "/api/v1/groups/deleted_group/displays/any", { name: "名前" }],
     ["DELETE", "/api/v1/groups/deleted_group/displays/any", undefined],
+    ["POST", "/api/v1/groups/deleted_group/members", { names: ["名前"] }],
   ])("%s %s は 404 になること", async (method, path, body) => {
     const response = await app.request(path, {
       method,
