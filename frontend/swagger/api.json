@@ -492,6 +492,57 @@
         ],
         "description": "生徒の更新に使う JSON データ"
       },
+      "SlackMember": {
+        "type": "object",
+        "properties": {
+          "slackUserId": {
+            "type": "string",
+            "description": "Slack のメンバー ID"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Slack が画面に出す名前。表示名があれば表示名、無ければ氏名。どちらも無ければ空"
+          },
+          "realName": {
+            "type": "string",
+            "description": "氏名。無ければ空"
+          },
+          "image": {
+            "description": "プロフィール画像 (72px) の URL",
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "slackUserId",
+          "displayName",
+          "realName"
+        ],
+        "additionalProperties": false,
+        "description": "Slack のワークスペースの1人"
+      },
+      "SlackMembers": {
+        "type": "object",
+        "properties": {
+          "listable": {
+            "type": "boolean",
+            "description": "一覧を読めたか。Slack のアプリにメンバーを読む権限 (users:read) が無ければ false で、items は空"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackMember"
+            },
+            "description": "Slack が返す順"
+          }
+        },
+        "required": [
+          "listable",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "グループが連携している Slack のワークスペースで、通知を受け取れる人。無効にした人とボットは含めない"
+      },
       "WeatherData": {
         "type": "object",
         "properties": {
@@ -1695,6 +1746,86 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/members": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackMembers",
+        "description": "グループが連携している Slack のワークスペースの全員を一覧する。生徒に結びつける人を選ぶのに使う。Slack のアプリにメンバーを読む権限 (users:read) が無ければ、読めないことを返す",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackMembers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Slack と連携していない"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack から読めなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
       }
     },
     "/api/v1/groups/{groupId}/weather/now": {
