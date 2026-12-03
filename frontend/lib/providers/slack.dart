@@ -20,7 +20,7 @@ Future<SlackMembers?> slackMembers(Ref ref, String groupId) async {
   throw Exception('Slack members fetch failed: ${response.statusCode}');
 }
 
-/// 名簿の生徒と Slack の人との結びつけ
+/// メンバーと Slack の人との結びつけ
 @riverpod
 Future<List<SlackLink>> slackLinks(Ref ref, String groupId) async {
   final client = await ref.watch(apiClientProvider.future);
@@ -81,7 +81,7 @@ SlackAccountInput resolveSlackAccount(
 }
 
 /// 設定済みの Slack アカウントと、それを設定した生徒の名前。
-/// 名簿から消した生徒の結びつけは、サーバーでも消えているので含めない
+/// メンバーから消した生徒の結びつけは、サーバーでも消えているので含めない
 Map<String, String> slackLinkOwners(
   List<Member> members,
   List<SlackLink> links, {

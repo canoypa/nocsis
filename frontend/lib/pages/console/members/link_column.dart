@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 /// 外のサービスのアカウントとの結びつけを、メンバーの画面に差し込む口。
-/// 名簿はどのサービスかを知らず、見出しと、表に出すものと、追加・編集の欄だけを受け取る。
+/// メンバーの表はどのサービスかを知らず、見出しと、表に出すものと、追加・編集の欄だけを受け取る。
 /// 作るのはサービスとの連携の側で、メンバーの画面が集めて渡す
 class MemberLink {
   /// 表の見出しと、欄の名前
@@ -20,7 +20,7 @@ class MemberLink {
   )
   field;
 
-  /// 名簿から追加するときに、名簿でこの連携に使う列の値を、上の行から順に受け取る。
+  /// 表から追加するときに、表でこの連携に使う列の値を、上の行から順に受け取る。
   /// 行ごとに、取り込む前に見せるものと、保存の仕方を返す
   final List<MemberLinkImport> Function(List<String> values) import;
 
@@ -32,7 +32,7 @@ class MemberLink {
   });
 }
 
-/// 名簿から追加するときの、1行の値
+/// 表から追加するときの、1行の値
 class MemberLinkImport {
   /// 取り込む前の一覧に出すもの。使えない値や空のときは null
   final Widget? preview;

@@ -4,8 +4,8 @@ import { firestore } from "../clients/firebase.js";
 import { isEnrolled, MEMBER_LINKS, studentsOf } from "./member_service.js";
 
 /**
- * 名簿の人と Slack の人との結びつけ。名簿は Slack を知らないので、ここが member_links に置く。
- * 1人に1つで、ドキュメントの ID は slack_<名簿の ID>。
+ * メンバーと Slack の人との結びつけ。メンバーは Slack を知らないので、ここが member_links に置く。
+ * 1人に1つで、ドキュメントの ID は slack_<メンバーの ID>。
  *
  * 前は classmates の slackUserId に置いていた。移し終えるまでは両方を読み、member_links を優先する。
  * 外すときは、古い置き場が残って結びつきが戻らないよう両方を消す。

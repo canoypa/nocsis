@@ -26,8 +26,8 @@ import {
 } from "../../services/slack_service.js";
 
 /**
- * グループが連携している Slack と、名簿の生徒との結びつけ。
- * 名簿の API は Slack を知らないので、結びつけはここで扱う
+ * グループが連携している Slack と、メンバーとの結びつけ。
+ * メンバーの API は Slack を知らないので、結びつけはここで扱う
  */
 export const slackRoutes = new Hono<AuthorizedEnv>();
 
@@ -110,7 +110,7 @@ slackRoutes
   .get(
     "/:groupId/slack/links",
     describeRoute({
-      description: "名簿の生徒と Slack の人との結びつけを一覧する",
+      description: "メンバーと Slack の人との結びつけを一覧する",
       responses: {
         200: {
           description: "Successful response",

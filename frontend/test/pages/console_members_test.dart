@@ -116,7 +116,7 @@ void main() {
 
   /// CSV で一括追加するダイアログで、このファイルを選んだことにする
   Future<void> loadRoster(WidgetTester tester, String text) async {
-    pickedFile = (name: '名簿.csv', text: text);
+    pickedFile = (name: 'メンバー.csv', text: text);
     await tester.tap(find.text('CSV ファイルを選択'));
     await tester.pumpAndSettle();
   }
@@ -228,7 +228,7 @@ void main() {
     expect(body.names, ['生徒 四郎', '生徒 五郎']);
   });
 
-  testWidgets('CSV で一括追加に失敗しても、同じ名簿で送り直せる', (tester) async {
+  testWidgets('CSV で一括追加に失敗しても、同じ表で送り直せる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -318,11 +318,11 @@ void main() {
     await pumpApp(tester, '$_path/import');
     await loadRoster(tester, '名前\n生徒 四郎');
 
-    pickedFile = (name: '直した名簿.csv', text: '名前\n生徒 五郎');
+    pickedFile = (name: '直したメンバー.csv', text: '名前\n生徒 五郎');
     await tester.tap(find.text('変更'));
     await tester.pumpAndSettle();
 
-    expect(find.text('直した名簿.csv'), findsOneWidget);
+    expect(find.text('直したメンバー.csv'), findsOneWidget);
     expect(find.text('生徒 五郎'), findsOneWidget);
     expect(find.text('生徒 四郎'), findsNothing);
   });
@@ -335,7 +335,7 @@ void main() {
     await tester.tap(find.text('変更'));
     await tester.pumpAndSettle();
 
-    expect(find.text('名簿.csv'), findsOneWidget);
+    expect(find.text('メンバー.csv'), findsOneWidget);
     expect(find.text('生徒 四郎'), findsOneWidget);
   });
 
@@ -838,7 +838,7 @@ void main() {
       expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
     });
 
-    testWidgets('名簿から消した生徒に設定してあったアカウントは、選べる', (tester) async {
+    testWidgets('メンバーから消した生徒に設定してあったアカウントは、選べる', (tester) async {
       // 消した生徒の結びつけはサーバーでも消えるが、読み直す前の一覧には残っている
       when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
           .thenAnswer(
@@ -1081,7 +1081,7 @@ void main() {
       expect(inDialog(find.text('4')), findsOneWidget);
       expect(inDialog(find.text('5')), findsOneWidget);
 
-      // 生徒は名簿に入り、1人目の Slack アカウントも保存したが、2人目を保存している間はまだ閉じない
+      // 生徒はメンバーに加わり、1人目の Slack アカウントも保存したが、2人目を保存している間はまだ閉じない
       await tester.tap(find.widgetWithText(TextButton, '追加'));
       await tester.pumpAndSettle();
 
@@ -1150,10 +1150,10 @@ void main() {
 
       await loadRoster(tester, '名前,Slack アカウント\n生徒 四郎,U3\n\n生徒 五郎,いち');
 
-      expect(find.text('名簿.csv'), findsOneWidget);
+      expect(find.text('メンバー.csv'), findsOneWidget);
       expect(find.text('追加するメンバー（2人）'), findsOneWidget);
       expect(find.text('エラー（1件）'), findsOneWidget);
-      // 直すのは先生の名簿なので、空の行も数えた名簿の行で示す
+      // 直すのは先生の表なので、空の行も数えた表の行で示す
       expect(find.text('行 4'), findsOneWidget);
     });
 

@@ -27,12 +27,12 @@ MemberLink? slackMemberLink(Ref ref, String groupId) {
   } else {
     return null;
   }
-  // 名簿の値は、設定済みの人と見比べる。見比べられるまでは差し込まない。
+  // 表の値は、設定済みの人と見比べる。見比べられるまでは差し込まない。
   // 読み終えたら確かめ直せるよう、見張っておく
-  final roster = ref.watch(membersProvider(groupId)).value;
+  final groupMembers = ref.watch(membersProvider(groupId)).value;
   final links = ref.watch(slackLinksProvider(groupId)).value;
-  if (roster == null || links == null) return null;
-  final takenBy = slackLinkOwners(roster, links);
+  if (groupMembers == null || links == null) return null;
+  final takenBy = slackLinkOwners(groupMembers, links);
   // 保存のたびに結びつけを読み直すので、この provider も作り直される。
   // 保存は作り直した後にも続くので、ref でなく container を使う
   final container = ref.container;
