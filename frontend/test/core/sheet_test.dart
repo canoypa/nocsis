@@ -60,10 +60,10 @@ void main() {
     });
 
     test('見出しが合う、いちばん左の列を見つける', () {
-      final sheet = Sheet.read('番号,氏名,名前')!;
+      final sheet = Sheet.read('番号,名前,名前')!;
 
-      expect(sheet.find(sheetNameHeadings), 1);
-      expect(sheet.find(['ふりがな']), isNull);
+      expect(sheet.find('名前'), 1);
+      expect(sheet.find('ふりがな'), isNull);
     });
 
     test('何も書かれていなければ null', () {
