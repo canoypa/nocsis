@@ -23,7 +23,7 @@ import {
   listMembers,
   removeMembers,
   renameMember,
-  reorderMembers,
+  moveMembers,
 } from "../../services/member_service.js";
 
 export const membersRoutes = new Hono<AuthorizedEnv>();
@@ -101,17 +101,18 @@ membersRoutes
       );
     },
   )
-  .put(
+  .patch(
     "/:groupId/members/order",
     describeRoute({
-      description: "生徒を並べ替え、その順に出席番号を振り直す",
+      description:
+        "生徒を1人ずつ、ほかの生徒の後ろか先頭へ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
       responses: {
         200: membersResponse("並べ替えた後の全員"),
         400: { description: "Bad Request" },
         ...errors,
         409: {
           description:
-            "ids がグループの生徒全員と合わない。ほかの人が足したか消した",
+            "動かす生徒か前に来る生徒がいない。ほかの人が消した。何も変えない",
         },
       },
       security: [{ bearer: [] }],
@@ -123,10 +124,10 @@ membersRoutes
     validator("json", membersOrderJsonSchema),
     async (c) => {
       const groupId = c.req.param("groupId");
-      const { ids } = c.req.valid("json");
+      const { moves } = c.req.valid("json");
 
-      const members = await reorderMembers(groupId, ids);
-      if (members === "mismatch") {
+      const members = await moveMembers(groupId, moves);
+      if (members === "not_found") {
         throw new HTTPException(409, {
           message: "生徒が変わっています。読み込み直してください。",
         });
