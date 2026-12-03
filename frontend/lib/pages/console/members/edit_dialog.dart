@@ -92,11 +92,13 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
       _submitting = true;
       _error = null;
     });
+    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
+    final container = ProviderScope.containerOf(context, listen: false);
 
     var succeeded = true;
     if (_nameChanged) {
       try {
-        final client = await ref.read(apiClientProvider.future);
+        final client = await container.read(apiClientProvider.future);
         final response = await client.apiV1GroupsGroupIdMembersMemberIdPatch(
           groupId: widget.groupId,
           memberId: widget.member.id,
@@ -106,9 +108,9 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
       } catch (_) {
         succeeded = false;
       }
-      if (succeeded) ref.invalidate(membersProvider(widget.groupId));
+      if (succeeded) container.invalidate(membersProvider(widget.groupId));
     }
-    if (succeeded) succeeded = await _saveSlack(widget.member.id);
+    if (succeeded) succeeded = await _saveSlack(container, widget.member.id);
     if (!mounted) return;
 
     if (succeeded) {
@@ -125,11 +127,9 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   }
 
   /// Slack アカウントを変えていれば保存する。成功したかを返す
-  Future<bool> _saveSlack(String memberId) async {
+  Future<bool> _saveSlack(ProviderContainer container, String memberId) async {
     final slack = _slack;
     if (slack == null || !slack.changed) return true;
-    // 保存を待つ間にダイアログを閉じても読み直せるよう、ref でなく container を使う
-    final container = ProviderScope.containerOf(context, listen: false);
     final succeeded = await saveSlackLink(
       await container.read(apiClientProvider.future),
       groupId: widget.groupId,
