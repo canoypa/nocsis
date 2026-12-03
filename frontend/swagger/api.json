@@ -412,7 +412,7 @@
               "minLength": 1,
               "maxLength": 500
             },
-            "description": "名前。50文字まで。この順で末尾に加える"
+            "description": "名前。50文字まで。今いる生徒の後ろに、配列の先頭から順に出席番号を振って加える"
           }
         },
         "required": [
@@ -430,7 +430,7 @@
             "items": {
               "type": "string"
             },
-            "description": "グループの生徒全員の ID。この順に出席番号を振り直す"
+            "description": "グループの生徒全員の ID。配列の先頭から 1, 2, … と出席番号を振り直す"
           }
         },
         "required": [

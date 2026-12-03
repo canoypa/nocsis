@@ -3,7 +3,6 @@ import { describeRoute, resolver, validator } from "hono-openapi";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
   type AuthorizedEnv,
@@ -25,6 +24,7 @@ import {
   renameMember,
   reorderMembers,
 } from "../../services/member_service.js";
+import { assertGroupExists } from "./group_existence.js";
 
 export const membersRoutes = new Hono<AuthorizedEnv>();
 
@@ -52,14 +52,6 @@ const membersResponse = (description: string) => ({
     "application/json": { schema: resolver(membersSchema) },
   },
 });
-
-// binding が残ったまま、グループが消えていることがある
-const assertGroupExists = async (groupId: string) => {
-  const snapshot = await firestore.collection("groups").doc(groupId).get();
-  if (!snapshot.exists) {
-    throw new HTTPException(404, { message: "グループが存在しません。" });
-  }
-};
 
 membersRoutes
   .get(
