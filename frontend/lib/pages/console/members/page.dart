@@ -278,12 +278,12 @@ class _MemberList extends ConsumerStatefulWidget {
 class _MemberListState extends ConsumerState<_MemberList> {
   late List<Member> _members = widget.members;
 
-  /// 保存を待っている並べ替え。続けて並べ替えたときに、前の保存を追い越して送らないよう順に送る
+  /// 保存を待っている動き。続けて並べ替えたときに、前の保存を追い越して送らないよう順に送る
   Future<void> _saving = Future.value();
   var _pending = 0;
 
-  /// 待っている並べ替えのうち、前のものが保存できなかったか。
-  /// 後のものも同じ古い一覧から作った順なので、送らずに読み直す
+  /// 待っている動きのうち、前のものが保存できなかったか。
+  /// 後のものは前の動きを当てた並びを見て決めたので、送らずに読み直す
   var _failed = false;
 
   @override
@@ -300,16 +300,21 @@ class _MemberListState extends ConsumerState<_MemberList> {
     final moved = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, moved);
     setState(() => _members = reordered);
+    // 番号ではなく前の人で指す。ほかの人が足していても、見ていた並びのとおりに置ける
+    final move = MemberMove(
+      id: moved.id,
+      after: newIndex == 0 ? null : reordered[newIndex - 1].id,
+    );
 
     _pending++;
     // 順番が来たときには画面を離れているかもしれないので、使うものは今のうちに取る
     final messenger = ScaffoldMessenger.of(context);
     final client = ref.read(apiClientProvider.future);
-    _saving = _saving.then((_) => _save(reordered, messenger, client));
+    _saving = _saving.then((_) => _save(move, messenger, client));
   }
 
   Future<void> _save(
-    List<Member> order,
+    MemberMove move,
     ScaffoldMessengerState messenger,
     Future<Api> clientFuture,
   ) async {
@@ -317,9 +322,9 @@ class _MemberListState extends ConsumerState<_MemberList> {
       bool succeeded;
       try {
         final client = await clientFuture;
-        final response = await client.apiV1GroupsGroupIdMembersOrderPut(
+        final response = await client.apiV1GroupsGroupIdMembersOrderPatch(
           groupId: widget.groupId,
-          body: MembersOrderJson(ids: order.map((m) => m.id).toList()),
+          body: MembersOrderJson(moves: [move]),
         );
         succeeded = response.isSuccessful;
       } catch (_) {
