@@ -30,6 +30,7 @@ describe("binding が残ったまま、グループが消えている場合", ()
     "/api/v1/groups/deleted_group/weather/now",
     "/api/v1/groups/deleted_group/dayduty",
     "/api/v1/groups/deleted_group/displays",
+    "/api/v1/groups/deleted_group/members",
   ])("%s は 404 になること", async (path) => {
     const response = await app.request(path, {
       headers: {
@@ -49,6 +50,7 @@ describe("binding が残ったまま、グループが消えている場合", ()
     ],
     ["PATCH", "/api/v1/groups/deleted_group/displays/any", { name: "名前" }],
     ["DELETE", "/api/v1/groups/deleted_group/displays/any", undefined],
+    ["POST", "/api/v1/groups/deleted_group/members", { names: ["名前"] }],
   ])("%s %s は 404 になること", async (method, path, body) => {
     const response = await app.request(path, {
       method,

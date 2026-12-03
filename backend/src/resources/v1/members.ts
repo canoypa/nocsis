@@ -1,0 +1,46 @@
+import { z } from "zod";
+
+import { countGraphemes } from "../../utils/graphemes.js";
+
+const memberName = z
+  .string()
+  .trim()
+  .min(1)
+  // 結合文字を重ねると、1文字に見えるまま長くできる
+  .max(500)
+  .refine((name) => countGraphemes(name) <= 50, "名前は50文字まで");
+
+/** 一度に追加できる人数。1クラスの人数を十分に超える数 */
+export const MEMBER_CREATE_LIMIT = 100;
+
+export const memberSchema = z
+  .object({
+    id: z.string().meta({ description: "ID" }),
+    number: z.int().min(1).meta({ description: "出席番号。1から並び順に振る" }),
+    name: z.string().meta({ description: "名前" }),
+  })
+  .meta({
+    $id: "Member",
+    description: "グループの生徒。アカウントとは別に持つ名簿の1行",
+  });
+
+export const membersSchema = z
+  .object({
+    items: z.array(memberSchema).meta({ description: "出席番号の順" }),
+  })
+  .meta({
+    $id: "Members",
+    description: "グループの生徒の一覧",
+  });
+
+export const membersCreateJsonSchema = z
+  .object({
+    names: z.array(memberName).min(1).max(MEMBER_CREATE_LIMIT).meta({
+      description:
+        "名前。50文字まで。今いる生徒の後ろに、配列の先頭から順に出席番号を振って加える",
+    }),
+  })
+  .meta({
+    $id: "MembersCreateJson",
+    description: "生徒の追加に使う JSON データ",
+  });
