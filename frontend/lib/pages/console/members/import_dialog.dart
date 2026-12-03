@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/components/file_slot.dart';
-import 'package:nocsis/components/member_link.dart';
+import 'package:nocsis/core/member_link.dart';
 import 'package:nocsis/providers/member_links.dart';
 import 'package:nocsis/core/member_name.dart';
 import 'package:nocsis/core/sheet.dart';

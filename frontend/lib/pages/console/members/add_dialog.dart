@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/components/member_link.dart';
+import 'package:nocsis/core/member_link.dart';
 import 'package:nocsis/providers/member_links.dart';
 import 'package:nocsis/core/member_name.dart';
 import 'package:nocsis/providers/api_client.dart';
