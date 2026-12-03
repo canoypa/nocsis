@@ -109,7 +109,7 @@ void main() {
   }
 
   /// CSV で一括追加するダイアログで、このファイルを選んだことにする
-  Future<void> loadRoster(WidgetTester tester, String text) async {
+  Future<void> loadSheet(WidgetTester tester, String text) async {
     pickedFile = (name: 'メンバー.csv', text: text);
     await tester.tap(find.text('CSV ファイルを選択'));
     await tester.pumpAndSettle();
@@ -200,7 +200,7 @@ void main() {
     expect(currentLocation(), '$_path/import');
     expect(find.text('CSV ファイルを選択'), findsOneWidget);
 
-    await loadRoster(tester, '番号,名前\n1,生徒 四郎\n2,生徒 五郎');
+    await loadSheet(tester, '番号,名前\n1,生徒 四郎\n2,生徒 五郎');
 
     // 中身が入ったら、ファイルを選ぶ枠は引っ込めて一覧を見せる
     expect(find.text('CSV ファイルを選択'), findsNothing);
@@ -230,7 +230,7 @@ void main() {
       ),
     ).thenAnswer((_) async => _response<Members>(500));
     await pumpApp(tester, '$_path/import');
-    await loadRoster(tester, '名前\n生徒 四郎');
+    await loadSheet(tester, '名前\n生徒 四郎');
 
     await tester.tap(find.widgetWithText(TextButton, '追加'));
     await tester.pumpAndSettle();
@@ -250,7 +250,7 @@ void main() {
       ),
     ).thenAnswer((_) async => _response<Members>(201));
     await pumpApp(tester, '$_path/import');
-    await loadRoster(tester, '名前\n生徒 四郎');
+    await loadSheet(tester, '名前\n生徒 四郎');
 
     await tester.tap(find.widgetWithText(TextButton, '追加'));
     await tester.pumpAndSettle();
@@ -310,7 +310,7 @@ void main() {
 
   testWidgets('「変更」で選んだファイルに入れ替える', (tester) async {
     await pumpApp(tester, '$_path/import');
-    await loadRoster(tester, '名前\n生徒 四郎');
+    await loadSheet(tester, '名前\n生徒 四郎');
 
     pickedFile = (name: '直したメンバー.csv', text: '名前\n生徒 五郎');
     await tester.tap(find.text('変更'));
@@ -323,7 +323,7 @@ void main() {
 
   testWidgets('「変更」でファイルを選ばずに閉じたら、今のファイルのまま', (tester) async {
     await pumpApp(tester, '$_path/import');
-    await loadRoster(tester, '名前\n生徒 四郎');
+    await loadSheet(tester, '名前\n生徒 四郎');
 
     pickedFile = null;
     await tester.tap(find.text('変更'));
@@ -336,7 +336,7 @@ void main() {
   testWidgets('51文字の名前があれば、追加できない', (tester) async {
     await pumpApp(tester, '$_path/import');
 
-    await loadRoster(tester, '名前\n生徒 四郎\n${'あ' * 51}');
+    await loadSheet(tester, '名前\n生徒 四郎\n${'あ' * 51}');
 
     expect(find.text('名前は50文字までです。'), findsOneWidget);
 
@@ -351,7 +351,7 @@ void main() {
   testWidgets('「氏名」の列は、初めから名前に使う', (tester) async {
     await pumpApp(tester, '$_path/import');
 
-    await loadRoster(tester, '番号,氏名\n1,生徒 四郎');
+    await loadSheet(tester, '番号,氏名\n1,生徒 四郎');
 
     expect(find.text('生徒 四郎'), findsOneWidget);
     expect(find.text('追加するメンバー（1人）'), findsOneWidget);
@@ -360,7 +360,7 @@ void main() {
   testWidgets('「名前」の列が無ければ、そう出して追加できない', (tester) async {
     await pumpApp(tester, '$_path/import');
 
-    await loadRoster(tester, '番号,生徒\n1,生徒 四郎');
+    await loadSheet(tester, '番号,生徒\n1,生徒 四郎');
 
     expect(find.text('「名前」の列がありません。'), findsOneWidget);
     expect(find.text('生徒 四郎'), findsNothing);
@@ -375,7 +375,7 @@ void main() {
   testWidgets('見出しだけのファイルなら、名前が入った行が無いと出す', (tester) async {
     await pumpApp(tester, '$_path/import');
 
-    await loadRoster(tester, '名前,Slack アカウント\r\n');
+    await loadSheet(tester, '名前,Slack アカウント\r\n');
 
     expect(find.text('「名前」が入った行がありません。'), findsOneWidget);
   });
