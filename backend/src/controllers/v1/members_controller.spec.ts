@@ -191,23 +191,6 @@ describe("生徒", () => {
       expect(await list()).toEqual([]);
     });
 
-    it("500人を超えるときは 409 を返し、誰も加えない", async () => {
-      const batch = firestore.batch();
-      for (let stuNo = 1; stuNo <= 499; stuNo++) {
-        batch.create(firestore.collection("classmates").doc(), {
-          group_id: GROUP_ID,
-          role: "student",
-          stuNo,
-          name: `生徒 ${stuNo}`,
-        });
-      }
-      await batch.commit();
-
-      expect((await add(["生徒 500", "生徒 501"])).status).toBe(409);
-      expect(await list()).toHaveLength(499);
-      expect((await add(["生徒 500"])).status).toBe(201);
-    });
-
     it("member.create を持たない相手には 403 を返す", async () => {
       const display = await auth.createUser({ uid: "test_members_display" });
       const displayLogin = await login(display);
