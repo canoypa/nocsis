@@ -1,5 +1,5 @@
 import type { UserRecord } from "firebase-admin/auth";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
@@ -26,6 +26,10 @@ const slackFails = (error: string) =>
       Object.assign(new Error(error), { data: { ok: false, error } }),
     );
 
+afterEach(async () => {
+  await clearBindings();
+});
+
 describe("Slack のメンバーの一覧", () => {
   let admin: UserRecord;
   let adminLogin: LoginResult;
@@ -47,7 +51,6 @@ describe("Slack のメンバーの一覧", () => {
     await grantGroup(admin.uid, GROUP_ID);
 
     return async () => {
-      await clearBindings();
       await auth.deleteUser(admin.uid);
       await firestore.doc(`groups/${GROUP_ID}`).delete();
     };

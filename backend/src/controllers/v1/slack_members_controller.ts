@@ -10,14 +10,14 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import { groupExists } from "../../middlewares/group_exists.js";
-import { slackMembersSchema } from "../../resources/v1/slack.js";
+import { slackMembersSchema } from "../../resources/v1/slack_members.js";
 import {
   listSlackMembers,
   SlackNotConfiguredError,
 } from "../../services/slack_service.js";
 
-/** グループが連携している Slack */
-export const slackRoutes = new Hono<AuthorizedEnv>();
+/** グループが連携している Slack のワークスペースの人 */
+export const slackMembersRoutes = new Hono<AuthorizedEnv>();
 
 const groupParamSchema = z.object({
   groupId: z.string().meta({ description: "グループのID" }),
@@ -33,7 +33,7 @@ const errors = {
 const notConnected = () =>
   new HTTPException(409, { message: "Slack と連携していません。" });
 
-slackRoutes.get(
+slackMembersRoutes.get(
   "/:groupId/slack/members",
   describeRoute({
     description:
