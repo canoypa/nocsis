@@ -168,4 +168,78 @@ describe("生徒", () => {
       await auth.deleteUser(display.uid);
     });
   });
+
+  describe("PATCH", () => {
+    it("名前を変える", async () => {
+      const ref = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+
+      const response = await request(`${path}/${ref.id}`, adminLogin.idToken, {
+        method: "PATCH",
+        body: { name: " 生徒 一子 " },
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        id: ref.id,
+        number: 1,
+        name: "生徒 一子",
+      });
+    });
+
+    it("別のグループの生徒は 404 を返す", async () => {
+      const ref = await seedStudent(OTHER_GROUP_ID, 1, "別の生徒");
+
+      const response = await request(`${path}/${ref.id}`, adminLogin.idToken, {
+        method: "PATCH",
+        body: { name: "書き換え" },
+      });
+
+      expect(response.status).toBe(404);
+      expect((await ref.get()).get("name")).toBe("別の生徒");
+    });
+  });
+
+  describe("PUT order", () => {
+    const reorder = (ids: string[]) =>
+      request(`${path}/order`, adminLogin.idToken, {
+        method: "PUT",
+        body: { ids },
+      });
+
+    it("並べた順に出席番号を振り直す", async () => {
+      const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+      const two = await seedStudent(GROUP_ID, 2, "生徒 二郎");
+      const three = await seedStudent(GROUP_ID, 3, "生徒 三郎");
+
+      const response = await reorder([three.id, one.id, two.id]);
+
+      expect(response.status).toBe(200);
+      expect(
+        (await list()).map(({ number, name }) => ({ number, name })),
+      ).toEqual([
+        { number: 1, name: "生徒 三郎" },
+        { number: 2, name: "生徒 一郎" },
+        { number: 3, name: "生徒 二郎" },
+      ]);
+    });
+
+    it("全員がそろっていなければ、並べ替えずに 409 を返す", async () => {
+      const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+      await seedStudent(GROUP_ID, 2, "生徒 二郎");
+
+      const response = await reorder([one.id]);
+
+      expect(response.status).toBe(409);
+      expect((await list()).map(({ name }) => name)).toEqual([
+        "生徒 一郎",
+        "生徒 二郎",
+      ]);
+    });
+
+    it("ID が重なっていたら 400 を返す", async () => {
+      const one = await seedStudent(GROUP_ID, 1, "生徒 一郎");
+
+      expect((await reorder([one.id, one.id])).status).toBe(400);
+    });
+  });
 });

@@ -13,6 +13,9 @@ const memberName = z
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
 
+/** 一度に並べ替えられる人数。Firestore の1トランザクションで書ける件数 */
+const MEMBER_IDS_LIMIT = 500;
+
 export const memberSchema = z
   .object({
     id: z.string().meta({ description: "ID" }),
@@ -43,4 +46,31 @@ export const membersCreateJsonSchema = z
   .meta({
     $id: "MembersCreateJson",
     description: "生徒の追加に使う JSON データ",
+  });
+
+export const memberPatchJsonSchema = z
+  .object({
+    name: memberName.meta({ description: "名前。50文字まで" }),
+  })
+  .meta({
+    $id: "MemberPatchJson",
+    description: "生徒の更新に使う JSON データ",
+  });
+
+const memberIds = z
+  .array(z.string())
+  .min(1)
+  .max(MEMBER_IDS_LIMIT)
+  .refine((ids) => new Set(ids).size === ids.length, "ID が重なっている");
+
+export const membersOrderJsonSchema = z
+  .object({
+    ids: memberIds.meta({
+      description:
+        "グループの生徒全員の ID。配列の先頭から 1, 2, … と出席番号を振り直す",
+    }),
+  })
+  .meta({
+    $id: "MembersOrderJson",
+    description: "生徒の並べ替えに使う JSON データ",
   });

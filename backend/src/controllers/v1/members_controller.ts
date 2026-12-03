@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute, resolver, validator } from "hono-openapi";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
 import { authentication } from "../../middlewares/authenticate.js";
@@ -9,10 +10,18 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import {
+  memberPatchJsonSchema,
+  memberSchema,
   membersCreateJsonSchema,
+  membersOrderJsonSchema,
   membersSchema,
 } from "../../resources/v1/members.js";
-import { addMembers, listMembers } from "../../services/member_service.js";
+import {
+  addMembers,
+  listMembers,
+  renameMember,
+  reorderMembers,
+} from "../../services/member_service.js";
 import { assertGroupExists } from "./group_existence.js";
 
 export const membersRoutes = new Hono<AuthorizedEnv>();
@@ -21,6 +30,11 @@ const groupParamSchema = z.object({
   groupId: z.string().meta({ description: "グループのID" }),
 });
 
+const memberParamSchema = groupParamSchema.extend({
+  memberId: z.string().meta({ description: "生徒のID" }),
+});
+
+type MemberResponse = z.infer<typeof memberSchema>;
 type MembersResponse = z.infer<typeof membersSchema>;
 
 const errors = {
@@ -83,5 +97,72 @@ membersRoutes
         { items: await addMembers(groupId, names) },
         201,
       );
+    },
+  )
+  .put(
+    "/:groupId/members/order",
+    describeRoute({
+      description: "生徒を並べ替え、その順に出席番号を振り直す",
+      responses: {
+        200: membersResponse("並べ替えた後の全員"),
+        400: { description: "Bad Request" },
+        ...errors,
+        409: {
+          description:
+            "ids がグループの生徒全員と合わない。ほかの人が足したか消した",
+        },
+      },
+      security: [{ bearer: [] }],
+    }),
+    validator("param", groupParamSchema),
+    authentication,
+    authorize("member.update", groupOf("groupId")),
+    validator("json", membersOrderJsonSchema),
+    async (c) => {
+      const groupId = c.req.param("groupId");
+      const { ids } = c.req.valid("json");
+      await assertGroupExists(groupId);
+
+      const members = await reorderMembers(groupId, ids);
+      if (members === "mismatch") {
+        throw new HTTPException(409, {
+          message: "生徒が変わっています。読み込み直してください。",
+        });
+      }
+
+      return c.json<MembersResponse>({ items: members });
+    },
+  )
+  .patch(
+    "/:groupId/members/:memberId",
+    describeRoute({
+      description: "生徒の名前を変える",
+      responses: {
+        200: {
+          description: "Successful response",
+          content: {
+            "application/json": { schema: resolver(memberSchema) },
+          },
+        },
+        400: { description: "Bad Request" },
+        ...errors,
+      },
+      security: [{ bearer: [] }],
+    }),
+    validator("param", memberParamSchema),
+    authentication,
+    authorize("member.update", groupOf("groupId")),
+    validator("json", memberPatchJsonSchema),
+    async (c) => {
+      const { groupId, memberId } = c.req.param();
+      const { name } = c.req.valid("json");
+      await assertGroupExists(groupId);
+
+      const member = await renameMember(groupId, memberId, name);
+      if (!member) {
+        throw new HTTPException(404, { message: "生徒が存在しません。" });
+      }
+
+      return c.json<MemberResponse>(member);
     },
   );
