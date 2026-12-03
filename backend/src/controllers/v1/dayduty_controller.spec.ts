@@ -85,6 +85,24 @@ describe("Dayduty Controller", () => {
       });
     });
 
+    describe("付与が残ったまま、グループが消えている場合", () => {
+      it("404が返されること", async () => {
+        await firestore.collection("groups").doc("test_group_1").delete();
+
+        const response = await app.request(
+          "/api/v1/groups/test_group_1/dayduty",
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${loginResult.idToken}`,
+            },
+          },
+        );
+
+        expect(response.status).toBe(404);
+      });
+    });
+
     describe("グループに参加していない場合", () => {
       it("グループがあることを明かさず、404が返されること", async () => {
         const unauthorizedUser = await auth.createUser({

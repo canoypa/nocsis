@@ -22,6 +22,7 @@ export type DaydutyMember = { id: string; name: string };
 
 /** 開始日や生徒がないなど、日直を決められないグループ */
 export class DaydutyNotConfiguredError extends Error {}
+export class GroupNotFoundError extends Error {}
 export type DaydutyOfDay = { date: string; members: DaydutyMember[] };
 
 type Turns = Record<string, number>;
@@ -97,6 +98,9 @@ const loadInputs = async (groupId: string, read: Reader) => {
       read.query(group.collection("dayduty_rules")),
     ],
   );
+  if (!groupSnapshot.exists) {
+    throw new GroupNotFoundError(`group ${groupId} does not exist`);
+  }
 
   return {
     group: groupSnapshot.data(),
