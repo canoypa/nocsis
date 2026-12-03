@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -258,12 +259,15 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
                 child: header,
               ),
               Expanded(
-                child: body == null
-                    ? const SizedBox.shrink()
-                    : SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-                        child: body,
-                      ),
+                child: _swapAfterResize(
+                  body == null
+                      ? null
+                      : SingleChildScrollView(
+                          key: body.key,
+                          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+                          child: body,
+                        ),
+                ),
               ),
             ],
           ),
@@ -275,18 +279,30 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       title: const Text('CSV で一括追加'),
       content: SizedBox(
         width: 480,
+        // 変わる部分が、それぞれ自分の場所で伸び縮みし、ダイアログの高さはそれに沿う。
+        // 外側でまとめて AnimatedSize にすると、中の枠が伸び縮みしている間は追いかけずに一気に合わせてしまう
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
-            if (body != null)
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: body,
+            Flexible(
+              child: _Expand(
+                open: body != null,
+                // 開いたまま別のファイルに入れ替えたときの高さの差は、_Resize が移す
+                child: _Resize(
+                  child: _swapAfterResize(
+                    body == null
+                        ? null
+                        : SingleChildScrollView(
+                            key: body.key,
+                            padding: const EdgeInsets.only(top: 24),
+                            child: body,
+                          ),
+                  ),
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -299,6 +315,12 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       ],
     );
   }
+
+  Widget _swap(Widget? child) => _Swap(child: child);
+
+  /// 読んだ行は、上の枠などの高さが変わってから現れる。現れた後に動かないよう、収まるのを待つ
+  Widget _swapAfterResize(Widget? child) =>
+      _Swap(afterResize: true, child: child);
 
   /// 読み込む CSV ファイルの枠と、ファイル全体の問題。
   /// 渡す前と、見出しが合わず1人も読めないときは、枠に入れるファイルを作れるようテンプレートも出す
@@ -317,84 +339,232 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 枠はファイルの入る場所で、ファイルが入っても同じ1つの枠。中身だけを入れ替える
+        // 枠はファイルの入る場所で、ファイルが入っても同じ1つの枠。
+        // 中身だけを入れ替え、高さの違いは枠を伸び縮みさせて移す
         FileSlot(
           filled: _file != null,
           dragging: _dragging,
-          child: _file == null
-              // 押すのは中のボタン。落とせるかは前もって分からないので、落とせると書かない。
-              // ファイルを持ってきたときに、ここに落とせると示す
-              ? Padding(
-                  key: const ValueKey('empty'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 32,
-                  ),
-                  child: Column(
-                    spacing: 8,
-                    children: [
-                      Icon(
-                        Symbols.upload_file,
-                        size: 32,
-                        color: colorScheme.primary,
+          child: _Resize(
+            child: _swap(
+              _file == null
+                  // 押すのは中のボタン。落とせるかは前もって分からないので、落とせると書かない。
+                  // ファイルを持ってきたときに、ここに落とせると示す
+                  ? Padding(
+                      key: const ValueKey('empty'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 32,
                       ),
-                      _OneOf(
-                        second: _dragging,
-                        first: FilledButton(
-                          onPressed: _pickFile,
-                          child: const Text('CSV ファイルを選択'),
+                      child: Column(
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            Symbols.upload_file,
+                            size: 32,
+                            color: colorScheme.primary,
+                          ),
+                          _OneOf(
+                            second: _dragging,
+                            first: FilledButton(
+                              onPressed: _pickFile,
+                              child: const Text('CSV ファイルを選択'),
+                            ),
+                            secondChild: drop,
+                          ),
+                        ],
+                      ),
+                    )
+                  // 渡したのが意図したファイルかを確かめ、違えば選び直す。
+                  // 行の形は、下の区画と同じものを使う
+                  : _OneOf(
+                      key: const ValueKey('filled'),
+                      second: _dragging,
+                      first: _ListItem(
+                        leading: Icon(
+                          _pasted ? Symbols.content_paste : Symbols.description,
                         ),
-                        secondChild: drop,
+                        title: _file?.name ?? '',
+                        // すぐ選び直す。選ばずに閉じたら、今のファイルのまま
+                        trailing: TextButton(
+                          onPressed: _pickFile,
+                          child: const Text('変更'),
+                        ),
                       ),
-                    ],
-                  ),
-                )
-              // 渡したのが意図したファイルかを確かめ、違えば選び直す。
-              // 行の形は、下の区画と同じものを使う
-              : _OneOf(
-                  key: const ValueKey('filled'),
-                  second: _dragging,
-                  first: _ListItem(
-                    leading: Icon(
-                      _pasted ? Symbols.content_paste : Symbols.description,
+                      secondChild: drop,
                     ),
-                    title: _file?.name ?? '',
-                    // すぐ選び直す。選ばずに閉じたら、今のファイルのまま
-                    trailing: TextButton(
-                      onPressed: _pickFile,
-                      child: const Text('変更'),
-                    ),
+            ),
+          ),
+        ),
+        _Reveal(
+          child: problem == null
+              ? null
+              : Text(
+                  problem,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.error,
                   ),
-                  secondChild: drop,
                 ),
         ),
-        if (problem != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              problem,
-              style: textTheme.bodyMedium?.copyWith(color: colorScheme.error),
-            ),
-          ),
-        if (showTemplate)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: _downloadTemplate,
-                icon: const Icon(Symbols.download),
-                label: const Text('テンプレートをダウンロード'),
-              ),
-            ),
-          ),
+        _Reveal(
+          child: showTemplate
+              ? Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _downloadTemplate,
+                    icon: const Icon(Symbols.download),
+                    label: const Text('テンプレートをダウンロード'),
+                  ),
+                )
+              : null,
+        ),
       ],
     );
   }
 }
 
+/// 中身の入れ替え。M3 の Clean fades のとおり、今の中身が薄れて消えきってから次の中身が現れる。
+/// 消えていく中身は場所をとらずに重ね、大きさは新しい中身に合わせてすぐ変わり始める
+class _Swap extends StatelessWidget {
+  final Widget? child;
+
+  /// 次の中身を、まわりの大きさの変化 (_Resize) が収まってから出すか。
+  /// 読んだ内容は、M3 のとおりレイアウトが落ち着いてから現れ、現れた後に動かないようにする
+  /// ("Content should not pop in and shift locations")。
+  /// 出さなければ、今の中身が消えたらすぐに出す
+  final bool afterResize;
+
+  const _Swap({this.afterResize = false, required this.child});
+
+  /// 消えるのにかける時間。M3 の exit のとおり短くする
+  static const _exit = Durations.short2;
+
+  /// 現れるのにかける時間
+  static const _enter = Durations.short3;
+
+  /// 次の中身が現れ始めるまでの時間
+  Duration get _wait => afterResize ? _Resize.duration : _exit;
+
+  @override
+  Widget build(BuildContext context) => PageTransitionSwitcher(
+    duration: _wait + _enter,
+    // 受け取った幅のまま中身に渡す。Stack の既定では中身が自分の幅まで縮む
+    layoutBuilder: (children) => Stack(
+      alignment: AlignmentDirectional.topStart,
+      fit: StackFit.passthrough,
+      // 消えていく中身が新しい中身より大きくても、はみ出して周りに重ならないよう切る
+      children: [
+        for (final (index, child) in children.indexed)
+          index == children.length - 1
+              ? child
+              : PositionedDirectional(top: 0, start: 0, end: 0, child: child),
+      ],
+    ),
+    // 今の中身がすぐ薄れて消え、続いて次の中身が現れる。
+    // M3 は拡大縮小を避けるので、薄れるだけにする。何も無かったところに出すときも同じ間で現れる
+    transitionBuilder: (child, primary, secondary) {
+      final total = (_wait + _enter).inMicroseconds;
+      double at(Duration time) => time.inMicroseconds / total;
+      return FadeTransition(
+        opacity: secondary.drive(
+          Tween<double>(begin: 1, end: 0).chain(
+            CurveTween(curve: Interval(0, at(_exit), curve: Easing.standard)),
+          ),
+        ),
+        child: FadeTransition(
+          opacity: primary.drive(
+            CurveTween(curve: Interval(at(_wait), 1, curve: Easing.standard)),
+          ),
+          child: child,
+        ),
+      );
+    },
+    child: child ?? const SizedBox.shrink(key: ValueKey('none')),
+  );
+}
+
+/// 大きさの変化を、なめらかに移す
+class _Resize extends StatelessWidget {
+  final Widget child;
+
+  const _Resize({required this.child});
+
+  /// 画面の中で始まり画面の中で終わる transition なので、M3 の Emphasized と、その組の 500ms で動かす
+  static const duration = Durations.long2;
+  static const curve = Curves.easeInOutCubicEmphasized;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+    duration: duration,
+    curve: curve,
+    alignment: AlignmentDirectional.topStart,
+    child: child,
+  );
+}
+
+/// 中身の場所を開いたり閉じたりする。中身の高さに割合 (0〜1) を掛けて場所をとり、はみ出す分は切る。
+/// 割合を掛けるだけなので、中身が自分で伸び縮みしていても、その途中の高さに沿って開く
+/// (ExpansionTile が中身を開くのと同じ作り)。時間と曲線は _Resize と同じ
+class _Expand extends StatelessWidget {
+  final bool open;
+  final Widget child;
+
+  const _Expand({required this.open, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(end: open ? 1 : 0),
+      duration: _Resize.duration,
+      curve: _Resize.curve,
+      builder: (context, factor, child) => Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: factor,
+        child: child,
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// 出したり消したりする1行。消えるときは薄れながら詰め、出るときは場所を広げながら現れる。
+/// 消える行に場所を残すと、下の中身が現れた後で動くので、消える行は場所をとらずに重ねる
+class _Reveal extends StatelessWidget {
+  final Widget? child;
+
+  const _Reveal({required this.child});
+
+  @override
+  Widget build(BuildContext context) => _Resize(
+    child: AnimatedSwitcher(
+      duration: Durations.short4,
+      // 消える行は場所をとらずに重なるので、M3 の exit のとおり入るより短く消す
+      reverseDuration: Durations.short2,
+      switchInCurve: Easing.standard,
+      switchOutCurve: Easing.standard,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.topStart,
+        clipBehavior: Clip.none,
+        children: [
+          for (final child in previous)
+            PositionedDirectional(top: 0, start: 0, end: 0, child: child),
+          ?current,
+        ],
+      ),
+      child: switch (child) {
+        final child? => Padding(
+          key: const ValueKey('shown'),
+          padding: const EdgeInsets.only(top: 8),
+          child: child,
+        ),
+        null => const SizedBox(key: ValueKey('hidden'), width: double.infinity),
+      },
+    ),
+  );
+}
+
 /// 同じ場所に重ねた2つの中身の、片方だけを見せる。
-/// 大きいほうに合わせて場所をとるので、切り替えても周りが動かない
+/// 大きいほうに合わせて場所をとるので、切り替えても周りが動かない。
+/// 重なって読めなくならないよう、中身の入れ替え (_Swap) と同じく、今の中身が消えてから次の中身が現れる
 class _OneOf extends StatelessWidget {
   final bool second;
   final Widget first;
@@ -409,12 +579,25 @@ class _OneOf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget layer(bool visible, Widget child) => Visibility(
-      visible: visible,
-      maintainSize: true,
-      maintainAnimation: true,
-      maintainState: true,
-      child: child,
+    final exitEnds =
+        _Swap._exit.inMicroseconds /
+        (_Swap._exit + _Swap._enter).inMicroseconds;
+    Widget layer(bool visible, Widget child) => IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeSemantics(
+        excluding: !visible,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: _Swap._exit + _Swap._enter,
+          // 現れる側は、消える側が消えきるまで待つ
+          curve: Interval(
+            visible ? exitEnds : 0,
+            visible ? 1 : exitEnds,
+            curve: Easing.standard,
+          ),
+          child: child,
+        ),
+      ),
     );
 
     return Stack(
