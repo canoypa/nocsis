@@ -9,6 +9,7 @@ import {
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
+import { groupExists } from "../../middlewares/group_exists.js";
 import {
   slackLinkPutJsonSchema,
   slackLinkSchema,
@@ -23,7 +24,6 @@ import {
   listSlackMembers,
   SlackNotConfiguredError,
 } from "../../services/slack_service.js";
-import { assertGroupExists } from "./group_existence.js";
 
 /**
  * グループが連携している Slack と、名簿の生徒との結びつけ。
@@ -73,9 +73,9 @@ slackRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.update", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const groupId = c.req.param("groupId");
-      await assertGroupExists(groupId);
 
       try {
         return c.json<z.infer<typeof slackMembersSchema>>({
@@ -125,9 +125,9 @@ slackRoutes
     validator("param", groupParamSchema),
     authentication,
     authorize("member.update", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const groupId = c.req.param("groupId");
-      await assertGroupExists(groupId);
 
       return c.json<z.infer<typeof slackLinksSchema>>({
         items: await listSlackLinks(groupId),
@@ -154,11 +154,11 @@ slackRoutes
     validator("param", memberParamSchema),
     authentication,
     authorize("member.update", groupOf("groupId")),
+    groupExists("groupId"),
     validator("json", slackLinkPutJsonSchema),
     async (c) => {
       const { groupId, memberId } = c.req.param();
       const { slackUserId } = c.req.valid("json");
-      await assertGroupExists(groupId);
 
       const link = await setSlackLink(groupId, memberId, slackUserId);
       if (link === "not_found") {
@@ -188,9 +188,9 @@ slackRoutes
     validator("param", memberParamSchema),
     authentication,
     authorize("member.update", groupOf("groupId")),
+    groupExists("groupId"),
     async (c) => {
       const { groupId, memberId } = c.req.param();
-      await assertGroupExists(groupId);
 
       if ((await setSlackLink(groupId, memberId, null)) === "not_found") {
         throw new HTTPException(404, { message: "生徒が存在しません。" });
