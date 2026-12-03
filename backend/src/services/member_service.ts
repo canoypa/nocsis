@@ -10,10 +10,15 @@ import { isoDate } from "./dayduty_calc.js";
  * 先生 (role が teacher) も同じコレクションにいるが、ここでは扱わない。
  *
  * 入った日 joined_date と抜けた日 left_date (YYYY-MM-DD) を持つ。削除しても行は消さず、抜けた日を書く。
- *
  * 入った日がない生徒は、最初からいたとして扱う。
+ *
+ * 外のサービスの人との結びつけは member_links に置き、メンバーはどのサービスかを知らない。
+ * 削除した生徒の結びつけは、外のサービスの ID が人を名指すので、メンバーを消すときに消す。
  */
 const CLASSMATES = "classmates";
+
+/** メンバーと外のサービスの人との結びつけ。サービスごとの連携 (slack_link_service など) が読み書きする */
+export const MEMBER_LINKS = "member_links";
 
 export type Member = {
   id: string;
@@ -147,6 +152,9 @@ export const removeMembers = (
     const students = (await tx.get(studentsOf(groupId))).docs;
     const current = toMembers(students);
     const removing = new Set(ids);
+    const links = await tx.get(
+      firestore.collection(MEMBER_LINKS).where("group_id", "==", groupId),
+    );
 
     if (!ids.every((id) => current.some((member) => member.id === id))) {
       return "not_found";
@@ -164,6 +172,9 @@ export const removeMembers = (
         ...(joinedDate === undefined ? {} : { joined_date: joinedDate }),
         left_date: leftDate,
       });
+    }
+    for (const link of links.docs) {
+      if (removing.has(link.get("member_id") as string)) tx.delete(link.ref);
     }
     return renumber(
       tx,

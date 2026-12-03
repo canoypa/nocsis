@@ -178,6 +178,27 @@ export const notifications = define({
   }),
 });
 
+export const member_links = define({
+  path: "member_links",
+  description:
+    "メンバーと、外のサービスの人との結びつけ。メンバーはどのサービスかを知らず、サービスごとの連携が読み書きする",
+  id: id().register(fieldMeta, {
+    description:
+      "サービスとメンバーの ID をつないだもの (<provider>_<member_id>)",
+  }),
+  fields: z.object({
+    group_id: id().register(fieldMeta, { description: "グループの ID" }),
+    member_id: id().register(fieldMeta, { description: "メンバーの ID" }),
+    provider: z
+      .literal("slack")
+      .register(fieldMeta, { description: "外のサービス (slack)" }),
+    external_id: id().register(fieldMeta, {
+      description: "外のサービスがその人に付けた ID (Slack のメンバー ID)",
+      pii: true,
+    }),
+  }),
+});
+
 export const role_bindings = define({
   path: "role_bindings",
   description: "権限の付与。誰に・どのロールを・どのリソースに",
