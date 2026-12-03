@@ -20,11 +20,29 @@ class MemberLink {
   )
   field;
 
+  /// 名簿から追加するときに、名簿でこの連携に使う列の値を、上の行から順に受け取る。
+  /// 行ごとに、取り込む前に見せるものと、保存の仕方を返す
+  final List<MemberLinkImport> Function(List<String> values) import;
+
   const MemberLink({
     required this.heading,
     required this.cell,
     required this.field,
+    required this.import,
   });
+}
+
+/// 名簿から追加するときの、1行の値
+class MemberLinkImport {
+  /// 取り込む前の一覧に出すもの。使えない値や空のときは null
+  final Widget? preview;
+
+  /// 使えない値の理由。「「値」は〜。」の文で、見出しは一覧の側が前に付ける
+  final String? problem;
+
+  final MemberLinkEdit edit;
+
+  const MemberLinkImport({this.preview, this.problem, required this.edit});
 }
 
 /// 欄に入れた内容

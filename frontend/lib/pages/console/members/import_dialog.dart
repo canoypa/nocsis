@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/pages/console/members/file_slot.dart';
+import 'package:nocsis/pages/console/members/link_column.dart';
+import 'package:nocsis/pages/console/members/links.dart';
 import 'package:nocsis/pages/console/members/member_name.dart';
 import 'package:nocsis/pages/console/members/roster.dart';
 import 'package:nocsis/pages/console/members/text_file.dart';
@@ -44,9 +46,9 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   bool _submitting = false;
   String? _error;
 
-  /// 送ったときに、最初に加わる人の番号。
-  /// 加えた後に名簿を読み直しても、閉じるまで番号を変えない
-  int? _submittedStart;
+  /// 送ったときの連携と、最初に加わる人の番号。
+  /// 加えた後に名簿や連携を読み直しても、閉じるまで番号もエラーも変えない
+  ({List<MemberLink> links, int start})? _submitted;
 
   /// ファイルを画面の上に持ってきている間
   bool _dragging = false;
@@ -113,22 +115,32 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     });
   }
 
-  /// 渡す CSV の形を、見出しだけのファイルで渡す
-  void _downloadTemplate() {
+  /// 渡す CSV の形を、見出しだけのファイルで渡す。見出しは「名前」と、差し込まれた連携から決まる
+  void _downloadTemplate(List<MemberLink> links) {
+    final headings = [
+      rosterNameHeadings.first,
+      for (final link in links) link.heading,
+    ];
     ref.read(textFileSaverProvider)((
       name: 'メンバー.csv',
-      text: '${rosterNameHeadings.first}\r\n',
+      text: '${headings.join(',')}\r\n',
     ));
   }
 
-  Future<void> _submit(List<String> names, {required int start}) async {
+  Future<void> _submit(
+    List<String> names,
+    List<(MemberLink, List<MemberLinkImport>)> imports, {
+    required List<MemberLink> links,
+    required int start,
+  }) async {
     setState(() {
       _submitting = true;
-      _submittedStart = start;
+      _submitted = (links: links, start: start);
       _error = null;
     });
 
     var succeeded = false;
+    List<Member>? added;
     try {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdMembersPost(
@@ -136,11 +148,23 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         body: MembersCreateJson(names: names),
       );
       succeeded = response.isSuccessful;
+      // 加えた生徒は、送った順に返る
+      final items = response.body?.items;
+      if (items != null && items.length == names.length) added = items;
     } catch (_) {
       // 送れたかどうか分からないときも、失敗として送り直せるようにする
     }
     if (succeeded) {
       ref.invalidate(membersProvider(widget.groupId));
+    }
+    // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+    // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+    if (succeeded && added != null) {
+      for (final (_, values) in imports) {
+        for (final (index, value) in values.indexed) {
+          await value.edit.saveFor(added[index].id);
+        }
+      }
     }
     if (!mounted) return;
 
@@ -151,15 +175,18 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
 
     setState(() {
       _submitting = false;
-      _submittedStart = null;
+      _submitted = null;
       _error = '追加できませんでした。';
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final submitted = _submitted;
+    final List<MemberLink> links =
+        submitted?.links ?? ref.watch(memberLinksProvider(widget.groupId));
     final start =
-        _submittedStart ??
+        submitted?.start ??
         (ref.watch(membersProvider(widget.groupId)).value?.length ?? 0) + 1;
     final roster = _roster;
     final nameColumn = roster?.find(rosterNameHeadings);
@@ -171,8 +198,23 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
           if (Roster.cell(row, nameColumn).isNotEmpty) row,
     ];
     final names = [for (final row in rows) Roster.cell(row, nameColumn!)];
+    final imports = [
+      if (roster != null)
+        for (final link in links)
+          if (roster.find([link.heading]) case final column?)
+            (
+              link,
+              link.import([for (final row in rows) Roster.cell(row, column)]),
+            ),
+    ];
     final rowProblems = [
-      for (final name in names) [if (!isValidMemberName(name)) '名前は50文字までです。'],
+      for (final (index, name) in names.indexed)
+        [
+          if (!isValidMemberName(name)) '名前は50文字までです。',
+          for (final (link, values) in imports)
+            if (values[index].problem case final problem?)
+              '${link.heading}$problem',
+        ],
     ];
 
     // 名簿そのものの問題。これがあれば追加できない
@@ -199,12 +241,15 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         names.isNotEmpty &&
         rosterProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);
-    final submit = canSubmit ? () => _submit(names, start: start) : null;
+    final submit = canSubmit
+        ? () => _submit(names, imports, links: links, start: start)
+        : null;
 
     // 上にファイルの枠を留め、その下で読んだ行だけを流す。
     // ファイルを持ってきている間も行は残し、枠だけで落とせると示す
     final header = _header(
       context,
+      links,
       problem,
       showTemplate: _file == null || names.isEmpty,
     );
@@ -215,6 +260,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
             start: start,
             rows: rows,
             names: names,
+            imports: imports,
             problems: rowProblems,
           )
         : null;
@@ -308,6 +354,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   /// 渡す前と、見出しが合わず1人も読めないときは、枠に入れるファイルを作れるようテンプレートも出す
   Widget _header(
     BuildContext context,
+    List<MemberLink> links,
     String? problem, {
     required bool showTemplate,
   }) {
@@ -392,7 +439,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
               ? Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
-                    onPressed: _downloadTemplate,
+                    onPressed: () => _downloadTemplate(links),
                     icon: const Icon(Symbols.download),
                     label: const Text('テンプレートをダウンロード'),
                   ),
@@ -597,6 +644,9 @@ class _Rows extends StatelessWidget {
   final List<RosterRow> rows;
   final List<String> names;
 
+  /// 連携の列ごとの、行ごとの値
+  final List<(MemberLink, List<MemberLinkImport>)> imports;
+
   /// 行ごとの、使えない値の理由
   final List<List<String>> problems;
 
@@ -605,6 +655,7 @@ class _Rows extends StatelessWidget {
     required this.start,
     required this.rows,
     required this.names,
+    required this.imports,
     required this.problems,
   });
 
@@ -649,7 +700,19 @@ class _Rows extends StatelessWidget {
           ),
           children: [
             for (final (index, name) in names.indexed)
-              _ListItem(leading: Text('${start + index}'), title: name),
+              _ListItem(
+                leading: Text('${start + index}'),
+                title: name,
+                details: [
+                  // 連携が増えても横にはみ出さないよう、名前の下に並べる
+                  if ([
+                        for (final (_, values) in imports)
+                          ?values[index].preview,
+                      ]
+                      case final previews when previews.isNotEmpty)
+                    Wrap(spacing: 16, runSpacing: 4, children: previews),
+                ],
+              ),
           ],
         ),
       ],
