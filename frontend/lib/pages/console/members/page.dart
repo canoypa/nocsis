@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -84,16 +85,34 @@ class _Actions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    // 追加は左に、削除は右端に離す
+    // 狭い幅では3つが1行に収まらないので、文字だけにする (ボタンのアイコンは任意)
+    final withIcons = context.windowSizeClass >= .medium;
+    Widget? icon(IconData data) => withIcons ? Icon(data) : null;
+
+    // 追加の2つは左にまとめ、削除は右端に離す。収まらない幅では、追加の2つが折り返す
     return Row(
       spacing: 8,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FilledButton.tonalIcon(
-          onPressed: () => AddMemberDialogRoute(groupId).push(context),
-          icon: const Icon(Symbols.person_add),
-          label: const Text('追加'),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () => AddMemberDialogRoute(groupId).push(context),
+                icon: icon(Symbols.person_add),
+                label: const Text('追加'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ImportMembersDialogRoute(groupId).push(context),
+                icon: icon(Symbols.upload_file),
+                label: const Text('CSV で一括追加'),
+              ),
+            ],
+          ),
         ),
-        const Spacer(),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             foregroundColor: colorScheme.error,
@@ -104,7 +123,7 @@ class _Actions extends ConsumerWidget {
                     .read(memberDeleteSelectionProvider(groupId).notifier)
                     .start()
               : null,
-          icon: const Icon(Symbols.delete),
+          icon: icon(Symbols.delete),
           label: const Text('削除'),
         ),
       ],

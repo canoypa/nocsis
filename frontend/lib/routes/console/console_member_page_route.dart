@@ -5,6 +5,7 @@ const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   path: ConsoleMemberPageRoute.path,
   routes: [
     TypedGoRoute<AddMemberDialogRoute>(path: AddMemberDialogRoute.path),
+    TypedGoRoute<ImportMembersDialogRoute>(path: ImportMembersDialogRoute.path),
     TypedGoRoute<DeleteMembersDialogRoute>(path: DeleteMembersDialogRoute.path),
     TypedGoRoute<EditMemberDialogRoute>(path: EditMemberDialogRoute.path),
   ],
@@ -47,6 +48,24 @@ class AddMemberDialogRoute extends GoRouteData with $AddMemberDialogRoute {
     return DialogPage(
       key: state.pageKey,
       builder: (_) => AddMemberDialog(groupId: groupId),
+    );
+  }
+}
+
+class ImportMembersDialogRoute extends GoRouteData
+    with $ImportMembersDialogRoute {
+  static const path = 'import';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+
+  const ImportMembersDialogRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      builder: (_) => ImportMembersDialog(groupId: groupId),
     );
   }
 }
