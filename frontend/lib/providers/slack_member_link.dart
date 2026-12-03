@@ -12,6 +12,9 @@ part 'slack_member_link.g.dart';
 @riverpod
 MemberLink? slackMemberLink(Ref ref, String groupId) {
   final slackMembers = ref.watch(slackMembersProvider(groupId));
+  // 結びつけはセルが読むが、セルはメンバーの一覧が返ってから描かれる。
+  // 画面を開いた時点で読み始め、メンバーと Slack の一覧と並べて取る
+  ref.listen(slackLinksProvider(groupId), (_, _) {});
   // 連携しているかは、一覧を読めて初めて分かる。
   // 読めなかったときは連携していないとは限らないので、一覧を読めないトークンと同じく ID だけで扱う
   if (slackMembers.hasValue && slackMembers.value == null) return null;
