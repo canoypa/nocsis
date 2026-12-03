@@ -5,6 +5,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
@@ -36,6 +37,8 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const MembersCreateJson(names: []));
+    registerFallbackValue(const MembersOrderJson(moves: []));
+    registerFallbackValue(const MemberPatchJson(name: ''));
   });
 
   setUp(() {
@@ -158,4 +161,165 @@ void main() {
   });
 
   /// クリップボードにこの文字を入れておく
+
+  testWidgets('つまみをドラッグして並べ替えると、動かした人と前に来る人を送る', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersOrderPatch(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response(200, const Members(items: [])));
+    await pumpApp(tester, _path);
+
+    final handle = find.byIcon(Symbols.drag_indicator).first;
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 200));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final body =
+        verify(
+              () => mockApi.apiV1GroupsGroupIdMembersOrderPatch(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as MembersOrderJson;
+    expect(body.moves.map((m) => (m.id, m.after)), [('m1', 'm3')]);
+  });
+
+  testWidgets('続けて並べ替えると、前の保存を待ってから次の動きを送る', (tester) async {
+    final first = Completer<chopper.Response<Members>>();
+    final sent = <List<(String, String?)>>[];
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersOrderPatch(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) {
+      final body = invocation.namedArguments[#body] as MembersOrderJson;
+      sent.add([for (final m in body.moves) (m.id, m.after)]);
+      return sent.length == 1
+          ? first.future
+          : Future.value(_response(200, const Members(items: [])));
+    });
+    await pumpApp(tester, _path);
+
+    Future<void> dragFirstDown() async {
+      final handle = find.byIcon(Symbols.drag_indicator).first;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 200));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    await dragFirstDown();
+    await dragFirstDown();
+    expect(sent, [
+      [('m1', 'm3')],
+    ]);
+
+    first.complete(_response(200, const Members(items: [])));
+    await tester.pumpAndSettle();
+    // 一郎を末尾へ動かした後の 二郎・三郎・一郎 から、二郎を末尾へ
+    expect(sent, [
+      [('m1', 'm3')],
+      [('m2', 'm1')],
+    ]);
+  });
+
+  testWidgets('並べ替えを保存できなければ、待っている並べ替えは送らずに読み直す', (tester) async {
+    final first = Completer<chopper.Response<Members>>();
+    final sent = <MembersOrderJson>[];
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersOrderPatch(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) {
+      sent.add(invocation.namedArguments[#body] as MembersOrderJson);
+      return first.future;
+    });
+    await pumpApp(tester, _path);
+
+    for (var i = 0; i < 2; i++) {
+      final handle = find.byIcon(Symbols.drag_indicator).first;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 200));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    first.complete(_response<Members>(409));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(1));
+    expect(find.text('並べ替えを保存できませんでした。'), findsOneWidget);
+    // 読み直した一覧の順に戻る
+    expect(
+      tester.getTopLeft(find.text('生徒 一郎')).dy,
+      lessThan(tester.getTopLeft(find.text('生徒 二郎')).dy),
+    );
+  });
+
+  testWidgets('一覧にいない人の編集の URL は、ダイアログを閉じてメンバーの画面に戻る', (tester) async {
+    await pumpApp(tester, _path);
+    await pumpApp(tester, '$_path/m9/edit');
+
+    expect(find.text('メンバーを編集'), findsNothing);
+    expect(currentLocation(), _path);
+  });
+
+  Finder nameField() => find.widgetWithText(TextField, '名前');
+  Finder saveButton() => find.widgetWithText(TextButton, '保存');
+
+  testWidgets('編集のダイアログで、名前を送る', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
+        groupId: 'g1',
+        memberId: 'm2',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer(
+      (_) async =>
+          _response(200, const Member(id: 'm2', number: 2, name: '生徒 二子')),
+    );
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.byTooltip('編集').at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('メンバーを編集'), findsOneWidget);
+
+    await tester.enterText(nameField(), '生徒 二子');
+    await tester.pump();
+    await tester.tap(saveButton());
+    await tester.pumpAndSettle();
+
+    final body =
+        verify(
+              () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
+                groupId: 'g1',
+                memberId: 'm2',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as MemberPatchJson;
+    expect(body.name, '生徒 二子');
+    expect(find.text('メンバーを編集'), findsNothing);
+  });
+
+  testWidgets('編集のダイアログの URL に留まる', (tester) async {
+    await pumpApp(tester, '$_path/m2/edit');
+
+    expect(currentLocation(), '$_path/m2/edit');
+    expect(find.text('メンバーを編集'), findsOneWidget);
+  });
 }

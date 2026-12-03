@@ -3,7 +3,10 @@ part of 'package:nocsis/routes/router.dart';
 @Dependencies([currentGroupId])
 const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   path: ConsoleMemberPageRoute.path,
-  routes: [TypedGoRoute<AddMemberDialogRoute>(path: AddMemberDialogRoute.path)],
+  routes: [
+    TypedGoRoute<AddMemberDialogRoute>(path: AddMemberDialogRoute.path),
+    TypedGoRoute<EditMemberDialogRoute>(path: EditMemberDialogRoute.path),
+  ],
 );
 
 @Dependencies([currentGroupId])
@@ -43,6 +46,28 @@ class AddMemberDialogRoute extends GoRouteData with $AddMemberDialogRoute {
     return DialogPage(
       key: state.pageKey,
       builder: (_) => AddMemberDialog(groupId: groupId),
+    );
+  }
+}
+
+class EditMemberDialogRoute extends GoRouteData with $EditMemberDialogRoute {
+  static const path = ':memberId/edit';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+  final String memberId;
+
+  const EditMemberDialogRoute(this.groupId, this.memberId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      builder: (_) => MemberBuilder(
+        groupId: groupId,
+        memberId: memberId,
+        builder: (member) => EditMemberDialog(groupId: groupId, member: member),
+      ),
     );
   }
 }
