@@ -18,6 +18,7 @@ class ConsoleMemberPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
     final members = ref.watch(membersProvider(groupId));
+    final selection = ref.watch(memberDeleteSelectionProvider(groupId));
 
     return Align(
       alignment: Alignment.topLeft,
@@ -32,10 +33,25 @@ class ConsoleMemberPage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 16,
               children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => AddMemberDialogRoute(groupId).push(context),
-                  icon: const Icon(Symbols.person_add),
-                  label: const Text('追加'),
+                // 削除の選択中はアイコンボタンが並び、ボタンより高い。
+                // 切り替えで表が上下に動かないよう、同じ高さの中で縦の中央に置く
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: _targetSize(context)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: selection == null
+                        ? _Actions(
+                            groupId: groupId,
+                            canDelete: members.value?.isNotEmpty ?? false,
+                          )
+                        : _DeleteActions(
+                            groupId: groupId,
+                            count: selectedMembers(
+                              members.value ?? const [],
+                              selection,
+                            ).length,
+                          ),
+                  ),
                 ),
                 switch (members) {
                   AsyncValue(:final value?) when value.isEmpty =>
@@ -43,6 +59,7 @@ class ConsoleMemberPage extends ConsumerWidget {
                   AsyncValue(:final value?) => _MemberList(
                     groupId: groupId,
                     members: value,
+                    selection: selection,
                   ),
                   AsyncError() => const Text('メンバーを読み込めませんでした。'),
                   _ => const _ListSkeleton(),
@@ -56,6 +73,84 @@ class ConsoleMemberPage extends ConsumerWidget {
   }
 }
 
+class _Actions extends ConsumerWidget {
+  final String groupId;
+
+  /// 生徒がいないときや読み込めていないときは、選ぶ相手がいないので削除のモードに入れない
+  final bool canDelete;
+
+  const _Actions({required this.groupId, required this.canDelete});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // 追加は左に、削除は右端に離す
+    return Row(
+      spacing: 8,
+      children: [
+        FilledButton.tonalIcon(
+          onPressed: () => AddMemberDialogRoute(groupId).push(context),
+          icon: const Icon(Symbols.person_add),
+          label: const Text('追加'),
+        ),
+        const Spacer(),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colorScheme.error,
+            side: BorderSide(color: colorScheme.error),
+          ),
+          onPressed: canDelete
+              ? () => ref
+                    .read(memberDeleteSelectionProvider(groupId).notifier)
+                    .start()
+              : null,
+          icon: const Icon(Symbols.delete),
+          label: const Text('削除'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeleteActions extends ConsumerWidget {
+  final String groupId;
+
+  /// 選んでいる人のうち、今の一覧にいる人数
+  final int count;
+
+  const _DeleteActions({required this.groupId, required this.count});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final notifier = ref.read(memberDeleteSelectionProvider(groupId).notifier);
+
+    return Row(
+      spacing: 8,
+      children: [
+        IconButton(
+          onPressed: notifier.cancel,
+          tooltip: 'キャンセル',
+          icon: const Icon(Symbols.close),
+        ),
+        Expanded(child: Text('$count人を選択中', style: textTheme.titleMedium)),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: colorScheme.error,
+            foregroundColor: colorScheme.onError,
+          ),
+          onPressed: count == 0
+              ? null
+              : () => DeleteMembersDialogRoute(groupId).push(context),
+          icon: const Icon(Symbols.delete),
+          label: const Text('削除'),
+        ),
+      ],
+    );
+  }
+}
+
 /// 押せる部品の大きさ。IconButton や Checkbox と同じく、画面の密度 (デスクトップでは詰める) に合わせる
 double _targetSize(BuildContext context) =>
     kMinInteractiveDimension +
@@ -63,19 +158,21 @@ double _targetSize(BuildContext context) =>
 
 /// 表の1行の並び。見出しの行と生徒の行で列の位置をそろえるため、並べ方はここだけが決める。
 ///
-/// 見える端 (文字、アイコンの 24dp の枠) を、カードの端から 16dp に置く。
+/// 見える端 (文字、アイコンの 24dp の枠、チェックボックスの枠) を、カードの端から 16dp に置く。
 /// 押せる部品は見える部分の外に余白を持つ (押せる範囲の中央に 24dp のアイコン) ので、その分を行の余白から引く。
 /// M3 のトップアプリバーが、4dp の余白と 48dp の押せる範囲でアイコンを 16dp に置くのと同じ考え方
 class _TableRow extends StatelessWidget {
   static const _inset = 16.0;
 
   final double height;
+  final Widget? checkbox;
   final Widget number;
   final Widget name;
   final Widget? actions;
 
   const _TableRow({
     required this.height,
+    this.checkbox,
     required this.number,
     required this.name,
     this.actions,
@@ -83,17 +180,22 @@ class _TableRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final checkbox = this.checkbox;
     final target = _targetSize(context);
 
     return Container(
       height: height,
-      padding: EdgeInsets.only(left: _inset, right: _inset - (target - 24) / 2),
+      padding: EdgeInsets.only(
+        left: checkbox == null ? _inset : _inset - (target - 18) / 2,
+        right: _inset - (target - 24) / 2,
+      ),
       child: Row(
         spacing: 16,
         children: [
+          if (checkbox != null) SizedBox(width: target, child: checkbox),
           SizedBox(width: 40, child: number),
           Expanded(child: name),
-          // 操作の列は編集とつまみの2つ分
+          // 操作の列は編集とつまみの2つ分。削除の選択中も空けておき、列が横に動かないようにする
           SizedBox(width: target * 2, child: actions),
         ],
       ),
@@ -161,8 +263,13 @@ class _ListSkeleton extends StatelessWidget {
 class _MemberList extends ConsumerStatefulWidget {
   final String groupId;
   final List<Member> members;
+  final Set<String>? selection;
 
-  const _MemberList({required this.groupId, required this.members});
+  const _MemberList({
+    required this.groupId,
+    required this.members,
+    required this.selection,
+  });
 
   @override
   ConsumerState<_MemberList> createState() => _MemberListState();
@@ -244,14 +351,36 @@ class _MemberListState extends ConsumerState<_MemberList> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final selection = widget.selection;
+    final notifier = ref.read(
+      memberDeleteSelectionProvider(widget.groupId).notifier,
+    );
     final headingStyle = textTheme.titleSmall?.copyWith(
       color: colorScheme.onSurfaceVariant,
     );
 
+    final selectedCount = selection == null
+        ? 0
+        : selectedMembers(_members, selection).length;
+    final allSelected = selectedCount == _members.length;
     final heading = ColoredBox(
       color: colorScheme.surfaceContainerLow,
       child: _TableRow(
         height: 48,
+        checkbox: selection == null
+            ? null
+            : Checkbox(
+                tristate: true,
+                value: selectedCount == 0
+                    ? false
+                    : allSelected
+                    ? true
+                    : null,
+                // 一部だけ選んでいるときは、すべて選ぶ
+                onChanged: (_) => notifier.selectAll(
+                  allSelected ? const [] : _members.map((m) => m.id),
+                ),
+              ),
         number: Text('番号', style: headingStyle),
         name: Text('名前', style: headingStyle),
       ),
@@ -277,40 +406,60 @@ class _MemberListState extends ConsumerState<_MemberList> {
                       top: BorderSide(color: colorScheme.outlineVariant),
                     ),
                   ),
-                  child: _TableRow(
-                    height: 52,
-                    number: Text(
-                      '${index + 1}',
-                      style: textTheme.bodyLarge?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    name: Text(
-                      member.name,
-                      style: textTheme.bodyLarge,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    actions: Row(
-                      children: [
-                        IconButton(
-                          tooltip: '編集',
-                          onPressed: () => EditMemberDialogRoute(
-                            widget.groupId,
-                            member.id,
-                          ).push(context),
-                          icon: const Icon(Symbols.edit),
-                        ),
-                        ReorderableDragStartListener(
-                          index: index,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.grab,
-                            child: SizedBox.square(
-                              dimension: _targetSize(context),
-                              child: const Icon(Symbols.drag_indicator),
-                            ),
+                  child: Material(
+                    color: selection?.contains(member.id) ?? false
+                        ? colorScheme.secondaryContainer
+                        : Colors.transparent,
+                    child: InkWell(
+                      onTap: selection == null
+                          ? null
+                          : () => notifier.toggle(member.id),
+                      child: _TableRow(
+                        height: 52,
+                        checkbox: selection == null
+                            ? null
+                            : Checkbox(
+                                value: selection.contains(member.id),
+                                onChanged: (_) => notifier.toggle(member.id),
+                              ),
+                        number: Text(
+                          '${index + 1}',
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ],
+                        name: Text(
+                          member.name,
+                          style: textTheme.bodyLarge,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        actions: selection != null
+                            ? null
+                            : Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: '編集',
+                                    onPressed: () => EditMemberDialogRoute(
+                                      widget.groupId,
+                                      member.id,
+                                    ).push(context),
+                                    icon: const Icon(Symbols.edit),
+                                  ),
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.grab,
+                                      child: SizedBox.square(
+                                        dimension: _targetSize(context),
+                                        child: const Icon(
+                                          Symbols.drag_indicator,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
                     ),
                   ),
                 ),
