@@ -1,22 +1,22 @@
 import 'dart:math';
 
-/// 名簿の1行。[line] は、名簿の何行目か (1から数え、空の行も数える)
-typedef RosterRow = ({int line, List<String> cells});
+/// 表の1行。[line] は、表の何行目か (1から数え、空の行も数える)
+typedef SheetRow = ({int line, List<String> cells});
 
-/// 貼り付けた名簿や CSV を行と欄に分ける。表計算ソフトからコピーした名簿はタブ区切りなので、
+/// 貼り付けた表や CSV を行と欄に分ける。表計算ソフトからコピーした表はタブ区切りなので、
 /// 1行目 (見出し) にタブがあればタブで、なければカンマで分ける。
 /// 欄の中にタブがあっても区切りを変えないよう、見出しだけを見る。空の行は飛ばすが、行の数には入れる。
 ///
 /// `"` で囲んだ欄の中の区切り・改行と、`""` (`"` そのもの) を扱う。
 /// 囲みの中の改行で行を分けないよう、行と欄を1回の走査で分ける
-List<RosterRow> parseRoster(String text) {
+List<SheetRow> parseSheet(String text) {
   final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   final heading = normalized
       .split('\n')
       .firstWhere((line) => line.trim().isNotEmpty, orElse: () => '');
   final delimiter = heading.contains('\t') ? '\t' : ',';
 
-  final rows = <RosterRow>[];
+  final rows = <SheetRow>[];
   var line = 0;
   var cells = <String>[];
   final cell = StringBuffer();
@@ -64,22 +64,22 @@ List<RosterRow> parseRoster(String text) {
   return rows;
 }
 
-/// 1行目を見出しとした名簿
-class Roster {
+/// 1行目を見出しとした表
+class Sheet {
   /// 1行目の見出し。列の数だけある (空の見出しもある)
   final List<String> headings;
 
   /// 2行目からの行
-  final List<RosterRow> rows;
+  final List<SheetRow> rows;
 
-  const Roster({required this.headings, required this.rows});
+  const Sheet({required this.headings, required this.rows});
 
   /// 1行目を見出しとして読む。何も無ければ null
-  static Roster? read(String text) {
-    final rows = parseRoster(text);
+  static Sheet? read(String text) {
+    final rows = parseSheet(text);
     if (rows.isEmpty) return null;
     final columns = rows.map((row) => row.cells.length).reduce(max);
-    return Roster(
+    return Sheet(
       headings: [
         for (var column = 0; column < columns; column++)
           column < rows.first.cells.length ? rows.first.cells[column] : '',
@@ -94,9 +94,9 @@ class Roster {
     return index < 0 ? null : index;
   }
 
-  static String cell(RosterRow row, int column) =>
+  static String cell(SheetRow row, int column) =>
       column < row.cells.length ? row.cells[column] : '';
 }
 
 /// 名前の列として初めから選んでおく見出し
-const rosterNameHeadings = ['名前', '氏名'];
+const sheetNameHeadings = ['名前', '氏名'];
