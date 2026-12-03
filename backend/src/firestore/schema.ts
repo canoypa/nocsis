@@ -1,5 +1,6 @@
 // TODO: 名簿 (classmates) はまだ定義していない。https://github.com/canoypa/nocsis/issues/1746
 import { Timestamp } from "firebase-admin/firestore";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { define, fieldMeta } from "./collection.js";
@@ -32,7 +33,7 @@ export const groups = define({
       description: "行事を入れる Google カレンダーの ID",
     }),
     slack_event_channel_id: z.string().register(fieldMeta, {
-      description: "行事を知らせる Slack のチャンネルの ID。空なら知らせない",
+      description: "行事を知らせる Slack のチャンネルの ID",
     }),
     weather_point: z
       .object({
@@ -49,7 +50,8 @@ export const groups = define({
       })
       .register(fieldMeta, { description: "天気を取る地点" }),
     dayduty_start_date: z
-      .union([isoDate(), z.iso.datetime({ offset: true, local: true })])
+      .string()
+      .refine((value) => DateTime.fromISO(value).isValid)
       .register(fieldMeta, {
         description:
           "日直を数え始める日。ISO 8601 の日付か日時 (日時なら日本時間のその日)",
@@ -187,7 +189,7 @@ export const role_bindings = define({
   fields: z.object({
     subject: z
       .string()
-      .regex(/^user:[^/|]+$/)
+      .regex(/^user:[^|]+$/)
       .register(fieldMeta, {
         description: "付与された相手。`user:<uid>` の形",
       }),
@@ -245,9 +247,9 @@ const googleAccount = () =>
       description: "Google アカウントの ID",
       pii: true,
     }),
-    email: z.email().nullable().register(fieldMeta, {
+    email: z.string().min(1).nullable().register(fieldMeta, {
       description:
-        "Google アカウントのメールアドレス。確かめていないときは null",
+        "Google アカウントのメールアドレス。差し替えた後のアカウントは、Google が確かめていないとき null",
       pii: true,
     }),
   });
