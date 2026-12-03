@@ -29,12 +29,12 @@ export const groups = define({
         lon: z.number().register(fieldMeta, { description: "経度" }),
       })
       .register(fieldMeta, { description: "天気を取る地点" }),
-    dayduty_start_date: z.string().optional().register(fieldMeta, {
+    dayduty_start_date: z.string().register(fieldMeta, {
       description:
-        "日直を数え始める日。ISO 8601 の日付か日時 (日時なら日本時間のその日)。ないグループは日直を使わない",
+        "日直を数え始める日。ISO 8601 の日付か日時 (日時なら日本時間のその日)",
     }),
-    dayduty_notification_enabled: z.boolean().optional().register(fieldMeta, {
-      description: "日直を Slack で知らせるか。ないときは知らせる",
+    dayduty_notification_enabled: z.boolean().register(fieldMeta, {
+      description: "日直を Slack で知らせるか",
     }),
   }),
 });
