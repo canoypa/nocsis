@@ -1,12 +1,12 @@
 import { z } from "zod";
 
-import { withinGraphemes } from "./graphemes.js";
+import { countGraphemes } from "../../utils/graphemes.js";
 
 export const groupName = z
   .string()
   .trim()
   .min(1)
-  .refine(withinGraphemes(50), "名前は50文字まで");
+  .refine((name) => countGraphemes(name) <= 50, "名前は50文字まで");
 
 export const groupSchema = z
   .object({

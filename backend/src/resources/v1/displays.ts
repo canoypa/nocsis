@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { withinGraphemes } from "./graphemes.js";
+import { countGraphemes } from "../../utils/graphemes.js";
 
 export const displayPairingSchema = z
   .object({
@@ -17,11 +17,13 @@ export const displayPairingSchema = z
     description: "教室ディスプレイを登録するためのコード",
   });
 
+const withinDisplayNameLength = (name: string) => countGraphemes(name) <= 50;
+
 const displayName = z
   .string()
   .trim()
   .min(1)
-  .refine(withinGraphemes(50), "名前は50文字まで");
+  .refine(withinDisplayNameLength, "名前は50文字まで");
 
 export const displaySchema = z
   .object({
@@ -53,7 +55,7 @@ export const displayCreateJsonSchema = z
     name: z
       .string()
       .trim()
-      .refine(withinGraphemes(50), "名前は50文字まで")
+      .refine(withinDisplayNameLength, "名前は50文字まで")
       .optional()
       .meta({
         description:
