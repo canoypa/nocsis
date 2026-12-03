@@ -3,6 +3,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
+import { countGraphemes } from "../utils/graphemes.js";
 import { define, fieldMeta } from "./collection.js";
 
 // const にして項目どうしで使い回さない。fieldMeta はスキーマ1つに説明を1つしか持てず、
@@ -12,13 +13,11 @@ const isoDate = () => z.iso.date();
 const id = () => z.string().min(1);
 const count = () => z.number().int().nonnegative();
 
-const graphemes = new Intl.Segmenter();
-// max() は UTF-16 で数えるので、絵文字や濁点を合成した文字が2文字以上になる
 const name = () =>
   z
     .string()
     .min(1)
-    .refine((value) => [...graphemes.segment(value)].length <= 50);
+    .refine((value) => countGraphemes(value) <= 50);
 
 export const groups = define({
   path: "groups",
