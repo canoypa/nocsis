@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 /// 外のサービスのアカウントとの結びつけを、メンバーの画面に差し込む口。
-/// 名簿はどのサービスかを知らず、見出しと、表に出すものと、追加・編集の欄だけを受け取る。
+/// メンバーの表はどのサービスかを知らず、見出しと、表に出すものと、追加・編集の欄だけを受け取る。
 /// 作るのはサービスとの連携の側で、メンバーの画面が集めて渡す
 class MemberLink {
   /// 表の見出しと、欄の名前

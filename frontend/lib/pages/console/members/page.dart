@@ -22,7 +22,7 @@ class ConsoleMemberPage extends ConsumerWidget {
     final groupId = ref.watch(currentGroupIdProvider);
     final members = ref.watch(membersProvider(groupId));
     final selection = ref.watch(memberDeleteSelectionProvider(groupId));
-    // 連携しているサービスが、名簿の表に結びつけの列を差し込む
+    // 連携しているサービスが、メンバーの表に結びつけの列を差し込む
     final linkColumns = ref.watch(memberLinksProvider(groupId));
 
     return Align(

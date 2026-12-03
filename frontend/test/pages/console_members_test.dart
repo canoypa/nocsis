@@ -116,7 +116,7 @@ void main() {
 
   /// CSV で一括追加するダイアログで、このファイルを選んだことにする
   Future<void> loadRoster(WidgetTester tester, String text) async {
-    pickedFile = (name: '名簿.csv', text: text);
+    pickedFile = (name: 'メンバー.csv', text: text);
     await tester.tap(find.text('CSV ファイルを選択'));
     await tester.pumpAndSettle();
   }
@@ -228,7 +228,7 @@ void main() {
     expect(body.names, ['生徒 四郎', '生徒 五郎']);
   });
 
-  testWidgets('CSV で一括追加に失敗しても、同じ名簿で送り直せる', (tester) async {
+  testWidgets('CSV で一括追加に失敗しても、同じ表で送り直せる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -318,11 +318,11 @@ void main() {
     await pumpApp(tester, '$_path/import');
     await loadRoster(tester, '名前\n生徒 四郎');
 
-    pickedFile = (name: '直した名簿.csv', text: '名前\n生徒 五郎');
+    pickedFile = (name: '直したメンバー.csv', text: '名前\n生徒 五郎');
     await tester.tap(find.text('変更'));
     await tester.pumpAndSettle();
 
-    expect(find.text('直した名簿.csv'), findsOneWidget);
+    expect(find.text('直したメンバー.csv'), findsOneWidget);
     expect(find.text('生徒 五郎'), findsOneWidget);
     expect(find.text('生徒 四郎'), findsNothing);
   });
@@ -335,7 +335,7 @@ void main() {
     await tester.tap(find.text('変更'));
     await tester.pumpAndSettle();
 
-    expect(find.text('名簿.csv'), findsOneWidget);
+    expect(find.text('メンバー.csv'), findsOneWidget);
     expect(find.text('生徒 四郎'), findsOneWidget);
   });
 
@@ -838,7 +838,7 @@ void main() {
       expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
     });
 
-    testWidgets('名簿から消した生徒に設定してあったアカウントは、選べる', (tester) async {
+    testWidgets('メンバーから消した生徒に設定してあったアカウントは、選べる', (tester) async {
       // 消した生徒の結びつけはサーバーでも消えるが、読み直す前の一覧には残っている
       when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
           .thenAnswer(

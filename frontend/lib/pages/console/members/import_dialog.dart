@@ -7,7 +7,7 @@ import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/pages/console/members/file_slot.dart';
 import 'package:nocsis/pages/console/members/member_name.dart';
-import 'package:nocsis/pages/console/members/roster.dart';
+import 'package:nocsis/pages/console/members/sheet.dart';
 import 'package:nocsis/pages/console/members/text_file.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/members.dart';
@@ -29,23 +29,23 @@ class ImportMembersDialog extends ConsumerStatefulWidget {
 }
 
 class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
-  /// 読み込んだファイルか、貼り付けた名簿。まだなら null
+  /// 読み込んだファイルか、貼り付けた表。まだなら null
   TextFile? _file;
 
   /// 読み込んだ回数。読み込むたびに、行を新しいファイルの中身に入れ替えるのに使う
   var _loads = 0;
 
-  /// 読み込んだのが、貼り付けた名簿か
+  /// 読み込んだのが、貼り付けた表か
   bool _pasted = false;
 
-  /// 読んだ名簿。何も書かれていなければ null
-  Roster? _roster;
+  /// 読んだ表。何も書かれていなければ null
+  Sheet? _sheet;
 
   bool _submitting = false;
   String? _error;
 
   /// 送ったときに、最初に加わる人の番号。
-  /// 加えた後に名簿を読み直しても、閉じるまで番号を変えない
+  /// 加えた後にメンバーを読み直しても、閉じるまで番号を変えない
   int? _submittedStart;
 
   /// ファイルを画面の上に持ってきている間
@@ -79,7 +79,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     if (file != null) _load(file);
   }
 
-  /// 表計算ソフトからコピーした名簿を読む。表計算ソフトはタブ区切りでコピーする
+  /// 表計算ソフトからコピーした表を読む。表計算ソフトはタブ区切りでコピーする
   Future<void> _paste() async {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     if (text == null || text.trim().isEmpty) return;
@@ -100,15 +100,15 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   }
 
   void _load(TextFile file, {bool pasted = false}) {
-    // 送っている間に入れ替えると、送った名簿と見せている名簿が食い違う
+    // 送っている間に入れ替えると、送った表と見せている表が食い違う
     if (!mounted || _submitting) return;
-    final roster = Roster.read(file.text);
+    final sheet = Sheet.read(file.text);
     setState(() {
       _loads++;
       _file = file;
       _pasted = pasted;
-      _roster = roster;
-      // 送り直す前の失敗より、今の名簿の問題を見せる
+      _sheet = sheet;
+      // 送り直す前の失敗より、今の表の問題を見せる
       _error = null;
     });
   }
@@ -117,7 +117,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   void _downloadTemplate() {
     ref.read(textFileSaverProvider)((
       name: 'メンバー.csv',
-      text: '${rosterNameHeadings.first}\r\n',
+      text: '${sheetNameHeadings.first}\r\n',
     ));
   }
 
@@ -161,43 +161,43 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     final start =
         _submittedStart ??
         (ref.watch(membersProvider(widget.groupId)).value?.length ?? 0) + 1;
-    final roster = _roster;
-    final nameColumn = roster?.find(rosterNameHeadings);
+    final sheet = _sheet;
+    final nameColumn = sheet?.find(sheetNameHeadings);
 
-    // 名前の列が空の行は、名簿の区切りや空いた番号なので飛ばす
+    // 名前の列が空の行は、表の区切りや空いた番号なので飛ばす
     final rows = [
-      if (roster != null && nameColumn != null)
-        for (final row in roster.rows)
-          if (Roster.cell(row, nameColumn).isNotEmpty) row,
+      if (sheet != null && nameColumn != null)
+        for (final row in sheet.rows)
+          if (Sheet.cell(row, nameColumn).isNotEmpty) row,
     ];
-    final names = [for (final row in rows) Roster.cell(row, nameColumn!)];
+    final names = [for (final row in rows) Sheet.cell(row, nameColumn!)];
     final rowProblems = [
       for (final name in names) [if (!isValidMemberName(name)) '名前は50文字までです。'],
     ];
 
-    // 名簿そのものの問題。これがあれば追加できない
-    final String? rosterProblem;
+    // 表そのものの問題。これがあれば追加できない
+    final String? sheetProblem;
     if (_file == null) {
-      rosterProblem = null;
-    } else if (roster == null) {
-      rosterProblem = 'ファイルが空です。';
+      sheetProblem = null;
+    } else if (sheet == null) {
+      sheetProblem = 'ファイルが空です。';
     } else if (nameColumn == null) {
-      rosterProblem = '「${rosterNameHeadings.first}」の列がありません。';
+      sheetProblem = '「${sheetNameHeadings.first}」の列がありません。';
     } else if (names.isEmpty) {
       // テンプレートを埋めずに渡したときなど
-      rosterProblem = '「${rosterNameHeadings.first}」が入った行がありません。';
+      sheetProblem = '「${sheetNameHeadings.first}」が入った行がありません。';
     } else if (names.length > _limit) {
-      rosterProblem = '一度に追加できるのは$_limit人までです。';
+      sheetProblem = '一度に追加できるのは$_limit人までです。';
     } else {
-      rosterProblem = null;
+      sheetProblem = null;
     }
-    // 送れなかったことは出すが、同じ名簿で送り直せる
-    final problem = rosterProblem ?? _error;
+    // 送れなかったことは出すが、同じ表で送り直せる
+    final problem = sheetProblem ?? _error;
 
     final canSubmit =
         !_submitting &&
         names.isNotEmpty &&
-        rosterProblem == null &&
+        sheetProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);
     final submit = canSubmit ? () => _submit(names, start: start) : null;
 
@@ -594,7 +594,7 @@ class _OneOf extends StatelessWidget {
 class _Rows extends StatelessWidget {
   /// 最初の行の人に付く番号
   final int start;
-  final List<RosterRow> rows;
+  final List<SheetRow> rows;
   final List<String> names;
 
   /// 行ごとの、使えない値の理由
