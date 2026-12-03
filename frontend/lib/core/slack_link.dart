@@ -48,10 +48,10 @@ typedef SlackImport = ({String? slackUserId, String? problem});
 /// [takenBy] は、ほかの生徒に設定済みのアカウントと、その生徒の名前
 List<SlackImport> checkSlackImports(
   List<String> values,
-  SlackMembers workspace,
+  SlackMembers slackMembers,
   Map<String, String> takenBy,
 ) {
-  final resolved = [for (final value in values) _resolve(workspace, value)];
+  final resolved = [for (final value in values) _resolve(slackMembers, value)];
 
   SlackImport check(int index) {
     final value = values[index];
@@ -71,9 +71,13 @@ List<SlackImport> checkSlackImports(
 }
 
 /// CSV の1つの値を、ワークスペースの人から探す
-SlackImport _resolve(SlackMembers workspace, String value) {
+SlackImport _resolve(SlackMembers slackMembers, String value) {
   if (value.isEmpty) return (slackUserId: null, problem: null);
-  return switch (resolveSlackAccount(workspace.items, value, withoutAt: true)) {
+  return switch (resolveSlackAccount(
+    slackMembers.items,
+    value,
+    withoutAt: true,
+  )) {
     SlackAccountFound(:final slackUserId) => (
       slackUserId: slackUserId,
       problem: null,
@@ -83,7 +87,7 @@ SlackImport _resolve(SlackMembers workspace, String value) {
       problem: '「$value」に当たる人が複数います。',
     ),
     // 一覧を読めないトークンでは、名前から探せない
-    SlackAccountNotFound() when !workspace.listable => (
+    SlackAccountNotFound() when !slackMembers.listable => (
       slackUserId: null,
       problem: '「$value」は名前で探せません。メンバー ID で書いてください。',
     ),

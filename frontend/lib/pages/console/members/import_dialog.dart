@@ -32,7 +32,7 @@ String? _delimiterOf(TextFile file, {required bool pasted}) {
 }
 
 /// CSV の Slack アカウントの列。ワークスペースの人と、行ごとに確かめた値
-typedef _SlackColumn = ({SlackMembers workspace, List<SlackImport> imports});
+typedef _SlackColumn = ({SlackMembers slackMembers, List<SlackImport> imports});
 
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
@@ -210,11 +210,13 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     // 番号は今のメンバーの続きなので、メンバーを読めるまでは送らない
     final members = ref.watch(membersProvider(widget.groupId)).value;
     final start = submitted?.start ?? (members?.length ?? 0) + 1;
-    final workspace = ref.watch(slackWorkspaceProvider(widget.groupId));
+    final slackMembers = ref.watch(
+      connectedSlackMembersProvider(widget.groupId),
+    );
     final slackLinks = ref.watch(slackLinksProvider(widget.groupId));
     // 設定済みの人と見比べられるまでは、Slack アカウントの列を読まない
     final slackReady =
-        workspace != null && members != null && slackLinks.hasValue;
+        slackMembers != null && members != null && slackLinks.hasValue;
     final sheet = _sheet;
     final hasNameColumn = sheet?.headings.contains(_nameHeading) ?? false;
 
@@ -231,10 +233,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
               sheet != null &&
               sheet.headings.contains(slackAccountLabel)
         ? (
-            workspace: workspace,
+            slackMembers: slackMembers,
             imports: checkSlackImports(
               [for (final row in rows) row.values[slackAccountLabel]!],
-              workspace,
+              slackMembers,
               slackLinkOwners(members, slackLinks.requireValue),
             ),
           )
@@ -251,7 +253,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     // Slack アカウントの列があるのに見比べられないまま送ると、列を黙って捨てることになる
     final slackPending =
         submitted == null &&
-        workspace != null &&
+        slackMembers != null &&
         (sheet?.headings.contains(slackAccountLabel) ?? false) &&
         !slackReady;
 
@@ -745,9 +747,9 @@ class _Rows extends StatelessWidget {
                 title: name,
                 details: [
                   if (slack?.imports[index].slackUserId case final slackUserId?)
-                    SlackAccount(
+                    SlackAvatarAndName(
                       slackUserId: slackUserId,
-                      slackMember: slack!.workspace.items
+                      slackMember: slack!.slackMembers.items
                           .where((m) => m.slackUserId == slackUserId)
                           .firstOrNull,
                     ),
