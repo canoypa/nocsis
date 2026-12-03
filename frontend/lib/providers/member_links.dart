@@ -1,4 +1,4 @@
-import 'package:nocsis/components/member_link.dart';
+import 'package:nocsis/core/member_link.dart';
 import 'package:nocsis/providers/slack_member_link.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 

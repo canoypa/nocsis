@@ -33,7 +33,3 @@ Future<List<SlackLink>> slackLinks(Ref ref, String groupId) async {
   }
   throw Exception('Slack links fetch failed: ${response.statusCode}');
 }
-
-/// Slack がメンションに出すとおりの名前。名前が無ければメンバー ID
-String slackHandle(SlackMember member) =>
-    member.displayName.isEmpty ? member.slackUserId : '@${member.displayName}';
