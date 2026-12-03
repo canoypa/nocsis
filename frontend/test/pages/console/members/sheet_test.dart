@@ -59,17 +59,17 @@ void main() {
 
   group('Sheet', () {
     test('1行目を見出しにし、見出しの無い列は空の見出しにする', () {
-      final roster = Sheet.read('番号,氏名\n1,生徒 一郎,備考')!;
+      final sheet = Sheet.read('番号,氏名\n1,生徒 一郎,備考')!;
 
-      expect(roster.headings, ['番号', '氏名', '']);
-      expect(roster.rows.single.cells, ['1', '生徒 一郎', '備考']);
+      expect(sheet.headings, ['番号', '氏名', '']);
+      expect(sheet.rows.single.cells, ['1', '生徒 一郎', '備考']);
     });
 
     test('見出しが合う、いちばん左の列を見つける', () {
-      final roster = Sheet.read('番号,氏名,名前')!;
+      final sheet = Sheet.read('番号,氏名,名前')!;
 
-      expect(roster.find(sheetNameHeadings), 1);
-      expect(roster.find(['ふりがな']), isNull);
+      expect(sheet.find(sheetNameHeadings), 1);
+      expect(sheet.find(['ふりがな']), isNull);
     });
 
     test('何も書かれていなければ null', () {
