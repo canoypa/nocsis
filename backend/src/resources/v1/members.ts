@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-const graphemes = new Intl.Segmenter();
-
-// max() は UTF-16 で数えるので、絵文字や濁点を合成した文字が2文字以上になる
-const withinMemberNameLength = (name: string) =>
-  [...graphemes.segment(name)].length <= 50;
+import { withinGraphemes } from "./graphemes.js";
 
 const memberName = z
   .string()
@@ -12,7 +8,7 @@ const memberName = z
   .min(1)
   // 結合文字を重ねると、1文字に見えるまま長くできる
   .max(500)
-  .refine(withinMemberNameLength, "名前は50文字まで");
+  .refine(withinGraphemes(50), "名前は50文字まで");
 
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
