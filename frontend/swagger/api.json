@@ -1557,9 +1557,6 @@
           "404": {
             "description": "Not Found"
           },
-          "409": {
-            "description": "加えると生徒が500人を超える"
-          },
           "500": {
             "description": "Internal Server Error"
           }
