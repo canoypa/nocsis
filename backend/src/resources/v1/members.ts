@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { MEMBER_LIMIT } from "../../services/member_service.js";
 import { countGraphemes } from "../../utils/graphemes.js";
 
 const memberName = z
@@ -13,6 +12,9 @@ const memberName = z
 
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
+
+/** 一度に並べ替え・削除できる人数。1クラスの人数を十分に超える数 */
+const MEMBER_IDS_LIMIT = 500;
 
 export const memberSchema = z
   .object({
@@ -58,7 +60,7 @@ export const memberPatchJsonSchema = z
 const memberIds = z
   .array(z.string())
   .min(1)
-  .max(MEMBER_LIMIT)
+  .max(MEMBER_IDS_LIMIT)
   .refine((ids) => new Set(ids).size === ids.length, "ID が重なっている");
 
 export const membersOrderJsonSchema = z
