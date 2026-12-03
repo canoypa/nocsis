@@ -420,6 +420,27 @@
         ],
         "description": "生徒の追加に使う JSON データ"
       },
+      "MemberMove": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "動かす生徒の ID"
+          },
+          "after": {
+            "description": "この生徒の後ろに置く。null なら先頭に置く",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "after"
+        ],
+        "description": "生徒を1人、ほかの生徒の後ろか先頭へ動かす操作"
+      },
       "MembersOrderJson": {
         "type": "object",
         "properties": {
@@ -428,24 +449,7 @@
             "maxItems": 100,
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "description": "動かす生徒の ID"
-                },
-                "after": {
-                  "description": "この生徒の後ろに置く。null なら先頭に置く",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "after"
-              ]
+              "$ref": "#/components/schemas/MemberMove"
             },
             "description": "動かす操作。先頭から順に当て、すべて当てた並びで 1, 2, … と出席番号を振り直す"
           }
