@@ -66,6 +66,17 @@ describe("getDayduty", () => {
       expect(namesOf(days)).toEqual(["C", "D", "A", "B"]);
     });
 
+    it("抜けた人を除いて数えること", async () => {
+      await firestore
+        .collection("classmates")
+        .doc("B")
+        .update({ left_date: "2025-01-02" });
+
+      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04");
+
+      expect(namesOf(days)).toEqual(["A", "C", "D", "A"]);
+    });
+
     it("開始日より前の日は、日直なしで返されること", async () => {
       const days = await getDayduty(GROUP_ID, "2024-12-31", "2025-01-01");
 
@@ -135,6 +146,17 @@ describe("getDayduty", () => {
 
     it("名簿から消えた人は、確定した日にも出さないこと", async () => {
       await firestore.collection("classmates").doc("A").delete();
+
+      const days = await getDayduty(GROUP_ID, "2026-12-01", "2026-12-01");
+
+      expect(days).toEqual([{ date: "2026-12-01", members: [] }]);
+    });
+
+    it("抜けた人は、確定した日にも出さないこと", async () => {
+      await firestore
+        .collection("classmates")
+        .doc("A")
+        .update({ left_date: "2026-11-30" });
 
       const days = await getDayduty(GROUP_ID, "2026-12-01", "2026-12-01");
 

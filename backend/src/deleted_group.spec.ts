@@ -52,6 +52,7 @@ describe("binding が残ったまま、グループが消えている場合", ()
     ["DELETE", "/api/v1/groups/deleted_group/displays/any", undefined],
     ["POST", "/api/v1/groups/deleted_group/members", { names: ["名前"] }],
     ["PUT", "/api/v1/groups/deleted_group/members/order", { ids: ["any"] }],
+    ["POST", "/api/v1/groups/deleted_group/members/delete", { ids: ["any"] }],
     ["PATCH", "/api/v1/groups/deleted_group/members/any", { name: "名前" }],
   ])("%s %s は 404 になること", async (method, path, body) => {
     const response = await app.request(path, {

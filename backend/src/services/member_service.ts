@@ -1,9 +1,17 @@
+import { DateTime } from "luxon";
+
 import { firestore } from "../clients/firebase.js";
+import { AppConfig } from "../config/app_config.js";
+import { isoDate } from "./dayduty_calc.js";
 
 /**
  * 生徒は classmates に、出席番号 stuNo を付けて持つ。
- * 日直の計算が stuNo を 1 から数えるので、並べ替えのたびに 1 から詰めて振り直す。
+ * 日直の計算が stuNo を 1 から数えるので、並べ替えや削除のたびに 1 から詰めて振り直す。
  * 先生 (role が teacher) も同じコレクションにいるが、ここでは扱わない。
+ *
+ * 入った日 joined_date と抜けた日 left_date (YYYY-MM-DD) を持つ。削除しても行は消さず、抜けた日を書く。
+ *
+ * 入った日がない生徒は、最初からいたとして扱う。
  */
 const CLASSMATES = "classmates";
 
@@ -19,8 +27,15 @@ export const studentsOf = (groupId: string) =>
     .where("group_id", "==", groupId)
     .where("role", "==", "student");
 
+/** 今いる生徒か。抜けた生徒は、一覧にも日直にも出さない */
+export const isEnrolled = (doc: FirebaseFirestore.DocumentSnapshot) =>
+  doc.get("left_date") === undefined;
+
+const today = () => isoDate(DateTime.now().setZone(AppConfig.TIMEZONE));
+
 const toMembers = (docs: FirebaseFirestore.QueryDocumentSnapshot[]): Member[] =>
   docs
+    .filter(isEnrolled)
     .map((doc) => ({
       id: doc.id,
       number: doc.get("stuNo") as number,
@@ -54,6 +69,7 @@ export const addMembers = (
   firestore.runTransaction(async (tx) => {
     const current = toMembers((await tx.get(studentsOf(groupId))).docs);
     const last = current.at(-1)?.number ?? 0;
+    const joinedDate = today();
 
     return names.map((name, index) => {
       const ref = firestore.collection(CLASSMATES).doc();
@@ -63,6 +79,7 @@ export const addMembers = (
         role: "student",
         stuNo: number,
         name,
+        joined_date: joinedDate,
       });
       return { id: ref.id, number, name };
     });
@@ -79,7 +96,8 @@ export const renameMember = (
     if (
       !doc.exists ||
       doc.get("group_id") !== groupId ||
-      doc.get("role") !== "student"
+      doc.get("role") !== "student" ||
+      !isEnrolled(doc)
     ) {
       return null;
     }
@@ -115,4 +133,40 @@ export const moveMembers = (
     }
 
     return renumber(tx, order);
+  });
+
+/**
+ * 抜けた日を書き、残りを詰めて振り直す。
+ * グループにいない ID があれば、何もせずに "not_found" を返す
+ */
+export const removeMembers = (
+  groupId: string,
+  ids: string[],
+): Promise<Member[] | "not_found"> =>
+  firestore.runTransaction(async (tx) => {
+    const students = (await tx.get(studentsOf(groupId))).docs;
+    const current = toMembers(students);
+    const removing = new Set(ids);
+
+    if (!ids.every((id) => current.some((member) => member.id === id))) {
+      return "not_found";
+    }
+
+    const leftDate = today();
+    for (const doc of students.filter((doc) => removing.has(doc.id))) {
+      // 日直の帳簿や記録が ID で指すので、行は残す。
+      // 残すのは ID・グループ・在籍期間だけにし、名前や連絡先など人を名指す値は、項目を挙げずにまとめて消す。
+      // 出席番号も消す。残すと、今いる生徒と番号が重なる。left_date を知らない版も、stuNo の無い行は並べない
+      const joinedDate = doc.get("joined_date") as string | undefined;
+      tx.set(doc.ref, {
+        group_id: groupId,
+        role: "student",
+        ...(joinedDate === undefined ? {} : { joined_date: joinedDate }),
+        left_date: leftDate,
+      });
+    }
+    return renumber(
+      tx,
+      current.filter((member) => !removing.has(member.id)),
+    );
   });

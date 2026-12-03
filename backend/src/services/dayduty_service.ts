@@ -16,6 +16,7 @@ import {
   type DaydutyRule,
   isoDate,
 } from "./dayduty_calc.js";
+import { isEnrolled } from "./member_service.js";
 
 export type DaydutyMember = { id: string; name: string };
 
@@ -75,7 +76,7 @@ export const loadOrder = async (
       .orderBy("stuNo"),
   );
   return classmates.docs
-    .filter((doc) => doc.get("role") === "student")
+    .filter((doc) => doc.get("role") === "student" && isEnrolled(doc))
     .map((doc) => ({ id: doc.id, name: doc.get("name") as string }));
 };
 

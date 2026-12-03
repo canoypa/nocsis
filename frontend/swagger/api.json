@@ -381,7 +381,7 @@
           "name"
         ],
         "additionalProperties": false,
-        "description": "グループの生徒。アカウントとは別に持つ名簿の1行"
+        "description": "グループのメンバー (生徒)。アカウントとは別に持つ"
       },
       "Members": {
         "type": "object",
@@ -458,6 +458,24 @@
           "moves"
         ],
         "description": "生徒の並べ替えに使う JSON データ"
+      },
+      "MembersDeleteJson": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "削除する生徒の ID"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "description": "生徒の削除に使う JSON データ"
       },
       "MemberPatchJson": {
         "type": "object",
@@ -1546,6 +1564,65 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MembersOrderJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/members/delete": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdMembersDelete",
+        "description": "生徒をメンバーから外し、残りの出席番号を詰めて振り直す。外した生徒は名前など人を名指す値を消し、抜けた日を付けて残す",
+        "responses": {
+          "200": {
+            "description": "削除した後の全員",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Members"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "グループが無いか、グループにいない ID がある"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembersDeleteJson"
               }
             }
           }

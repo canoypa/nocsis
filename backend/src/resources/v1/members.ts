@@ -13,6 +13,9 @@ const memberName = z
 /** 一度に追加できる人数。1クラスの人数を十分に超える数 */
 export const MEMBER_CREATE_LIMIT = 100;
 
+/** 一度に削除できる人数。1クラスの人数を十分に超える数 */
+const MEMBER_IDS_LIMIT = 500;
+
 /** 一度に送れる移動の数。1クラスの人数を十分に超える数 */
 const MEMBER_MOVES_LIMIT = 100;
 
@@ -24,7 +27,7 @@ export const memberSchema = z
   })
   .meta({
     $id: "Member",
-    description: "グループの生徒。アカウントとは別に持つ名簿の1行",
+    description: "グループのメンバー (生徒)。アカウントとは別に持つ",
   });
 
 export const membersSchema = z
@@ -57,6 +60,12 @@ export const memberPatchJsonSchema = z
     description: "生徒の更新に使う JSON データ",
   });
 
+const memberIds = z
+  .array(z.string())
+  .min(1)
+  .max(MEMBER_IDS_LIMIT)
+  .refine((ids) => new Set(ids).size === ids.length, "ID が重なっている");
+
 const memberMove = z
   .object({
     id: z.string().meta({ description: "動かす生徒の ID" }),
@@ -80,4 +89,13 @@ export const membersOrderJsonSchema = z
   .meta({
     $id: "MembersOrderJson",
     description: "生徒の並べ替えに使う JSON データ",
+  });
+
+export const membersDeleteJsonSchema = z
+  .object({
+    ids: memberIds.meta({ description: "削除する生徒の ID" }),
+  })
+  .meta({
+    $id: "MembersDeleteJson",
+    description: "生徒の削除に使う JSON データ",
   });
