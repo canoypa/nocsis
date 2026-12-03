@@ -434,7 +434,7 @@ class _MemberListState extends ConsumerState<_MemberList> {
           heading,
           ReorderableListView(
             key: _listKey,
-            dragBoundaryProvider: (_) => _RowBoundary.of(_listKey),
+            dragBoundaryProvider: (_) => _RowBoundary(_listKey),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: false,
@@ -519,31 +519,34 @@ class _MemberListState extends ConsumerState<_MemberList> {
   }
 }
 
-/// ドラッグした行を、一覧の枠の中で縦にだけ動かす。
+/// ドラッグした行を、一覧の枠の中に留める。
 ///
 /// 下は、末尾の行の下まで1行ぶん出られるようにする。Flutter の並べ替えは、末尾へ素早く動かしたとき、
 /// 行の上端が末尾の行の下端を越えないと末尾に入れないため。
 class _RowBoundary extends DragBoundaryDelegate<Rect> {
-  _RowBoundary(this.list);
+  _RowBoundary(this.listKey);
 
-  static _RowBoundary? of(GlobalKey key) {
-    final box = key.currentContext?.findRenderObject() as RenderBox?;
-    return box == null
+  /// 枠はドラッグを始めたときに一度だけ作られるので、ドラッグ中にページが動いても追えるよう、毎回読む
+  final GlobalKey listKey;
+
+  Rect? get _list {
+    final box = listKey.currentContext?.findRenderObject() as RenderBox?;
+    return box == null || !box.attached
         ? null
-        : _RowBoundary(box.localToGlobal(Offset.zero) & box.size);
+        : box.localToGlobal(Offset.zero) & box.size;
   }
-
-  final Rect list;
 
   @override
   bool isWithinBoundary(Rect draggedObject) =>
       nearestPositionWithinBoundary(draggedObject) == draggedObject;
 
   @override
-  Rect nearestPositionWithinBoundary(Rect draggedObject) => Rect.fromLTWH(
-    list.left,
-    draggedObject.top.clamp(list.top, list.bottom + 1),
-    draggedObject.width,
-    draggedObject.height,
-  );
+  Rect nearestPositionWithinBoundary(Rect draggedObject) {
+    final list = _list;
+    if (list == null) return draggedObject;
+    return draggedObject.translate(
+      0,
+      draggedObject.top.clamp(list.top, list.bottom + 1) - draggedObject.top,
+    );
+  }
 }

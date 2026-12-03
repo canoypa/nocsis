@@ -522,30 +522,44 @@ void main() {
     expect(body.moves.map((m) => (m.id, m.after)), [('m1', 'm3')]);
   });
 
-  for (final (direction, offset) in [
-    ('上', const Offset(600, -2000)),
-    ('下', const Offset(-600, 2000)),
+  for (final (direction, handleIndex, offset, move) in [
+    ('上', 2, const Offset(0, -2000), ('m3', null)),
+    ('下', 0, const Offset(0, 2000), ('m1', 'm3')),
   ]) {
-    testWidgets('ドラッグした行は、$directionへ遠くまで動かしても一覧の枠に沿って留まる', (tester) async {
+    testWidgets('$directionへ遠くまでドラッグしても、行は一覧の枠に留まり、端へ並べ替える', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersOrderPatch(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => _response(200, const Members(items: [])));
       await pumpApp(tester, _path);
       final list = tester.getRect(find.byType(ReorderableListView));
-      final row = tester.getRect(find.byKey(const ValueKey('m2')));
 
-      final handle = find.byIcon(Symbols.drag_indicator).at(1);
+      final handle = find.byIcon(Symbols.drag_indicator).at(handleIndex);
       final gesture = await tester.startGesture(tester.getCenter(handle));
-      await gesture.moveBy(const Offset(0, 20));
+      await gesture.moveBy(Offset(0, offset.dy.sign * 20));
       await tester.pump();
       await gesture.moveBy(offset);
       await tester.pump();
 
       // 動かしている行は、元の場所とは別に Overlay へ描かれる
-      final dragged = tester.getRect(find.byKey(const ValueKey('m2')).last);
-      expect(dragged.left, row.left);
+      final dragged = tester.getRect(find.byKey(ValueKey(move.$1)).last);
       expect(dragged.top, greaterThanOrEqualTo(list.top));
       // 末尾に入れるため、末尾の行の下には1行ぶんまで出られる
       expect(dragged.top, lessThanOrEqualTo(list.bottom + 1));
       await gesture.up();
       await tester.pumpAndSettle();
+
+      final body =
+          verify(
+                () => mockApi.apiV1GroupsGroupIdMembersOrderPatch(
+                  groupId: 'g1',
+                  body: captureAny(named: 'body'),
+                ),
+              ).captured.single
+              as MembersOrderJson;
+      expect(body.moves.map((m) => (m.id, m.after)), [move]);
     });
   }
 
