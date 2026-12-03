@@ -68,6 +68,11 @@ void main() {
     );
     when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
         .thenAnswer((_) async => _response(200, Members(items: members)));
+    // Slack と連携していないグループ
+    when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response<SlackMembers>(409));
+    when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response(200, const SlackLinks(items: [])));
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
@@ -654,5 +659,84 @@ void main() {
 
     expect(currentLocation(), '$_path/m2/edit');
     expect(find.text('メンバーを編集'), findsOneWidget);
+  });
+
+  testWidgets('Slack と連携していなければ、表にも編集にも Slack アカウントを出さない', (tester) async {
+    await pumpApp(tester, '$_path/m2/edit');
+
+    expect(find.text('Slack アカウント'), findsNothing);
+  });
+
+  group('Slack', () {
+    // 生徒 一郎 (m1) には U1 を設定してある
+    void givenSlackMembers({required bool listable}) {
+      when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => _response(
+              200,
+              SlackMembers(
+                listable: listable,
+                items: [
+                  if (listable) ...const [
+                    SlackMember(
+                      slackUserId: 'U1',
+                      displayName: 'いち',
+                      realName: 'いちろう',
+                    ),
+                    SlackMember(
+                      slackUserId: 'U3',
+                      displayName: 'じろ',
+                      realName: 'じろう',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+    }
+
+    setUp(() {
+      givenSlackMembers(listable: true);
+      when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => _response(
+              200,
+              const SlackLinks(
+                items: [SlackLink(memberId: 'm1', slackUserId: 'U1')],
+              ),
+            ),
+          );
+    });
+
+    testWidgets('表に、設定したアカウントを @表示名で出す', (tester) async {
+      await pumpApp(tester, _path);
+
+      expect(find.text('Slack アカウント'), findsOneWidget);
+      expect(find.text('@いち'), findsOneWidget);
+    });
+
+    testWidgets('狭い画面では、表に出さない', (tester) async {
+      await pumpApp(tester, _path);
+      tester.view.physicalSize = const Size(400, 900);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Slack アカウント'), findsNothing);
+      expect(find.text('@いち'), findsNothing);
+    });
+
+    testWidgets('一覧を読めないトークンでも、表に ID を出す', (tester) async {
+      givenSlackMembers(listable: false);
+      await pumpApp(tester, _path);
+
+      expect(find.text('U1'), findsOneWidget);
+    });
+
+    testWidgets('Slack の人の一覧を読めなくても、表に ID を出す', (tester) async {
+      when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
+          .thenAnswer((_) async => _response<SlackMembers>(502));
+      await pumpApp(tester, _path);
+
+      expect(find.text('U1'), findsOneWidget);
+    });
   });
 }

@@ -5,6 +5,8 @@ import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
+import 'package:nocsis/pages/console/members/link_column.dart';
+import 'package:nocsis/pages/console/members/links.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/members.dart';
@@ -20,6 +22,8 @@ class ConsoleMemberPage extends ConsumerWidget {
     final groupId = ref.watch(currentGroupIdProvider);
     final members = ref.watch(membersProvider(groupId));
     final selection = ref.watch(memberDeleteSelectionProvider(groupId));
+    // 連携しているサービスが、名簿の表に結びつけの列を差し込む
+    final linkColumns = ref.watch(memberLinksProvider(groupId));
 
     return Align(
       alignment: Alignment.topLeft,
@@ -61,6 +65,7 @@ class ConsoleMemberPage extends ConsumerWidget {
                     groupId: groupId,
                     members: value,
                     selection: selection,
+                    linkColumns: linkColumns,
                   ),
                   AsyncError() => const Text('メンバーを読み込めませんでした。'),
                   _ => const _ListSkeleton(),
@@ -175,6 +180,9 @@ double _targetSize(BuildContext context) =>
     kMinInteractiveDimension +
     Theme.of(context).visualDensity.baseSizeAdjustment.dx;
 
+/// 結びつけの列を表に出すか。M3 は狭い幅では出す情報を減らす。名前の幅を残し、結びつけは編集で見る
+bool _showsLinks(BuildContext context) => context.windowSizeClass >= .medium;
+
 /// 表の1行の並び。見出しの行と生徒の行で列の位置をそろえるため、並べ方はここだけが決める。
 ///
 /// 見える端 (文字、アイコンの 24dp の枠、チェックボックスの枠) を、カードの端から 16dp に置く。
@@ -187,6 +195,9 @@ class _TableRow extends StatelessWidget {
   final Widget? checkbox;
   final Widget number;
   final Widget name;
+
+  /// 結びつけの列。見出しと生徒の行で同じ数を渡す
+  final List<Widget> links;
   final Widget? actions;
 
   const _TableRow({
@@ -194,6 +205,7 @@ class _TableRow extends StatelessWidget {
     this.checkbox,
     required this.number,
     required this.name,
+    this.links = const [],
     this.actions,
   });
 
@@ -214,6 +226,7 @@ class _TableRow extends StatelessWidget {
           if (checkbox != null) SizedBox(width: target, child: checkbox),
           SizedBox(width: 40, child: number),
           Expanded(child: name),
+          for (final link in links) SizedBox(width: 200, child: link),
           // 操作の列は編集とつまみの2つ分。削除の選択中も空けておき、列が横に動かないようにする
           SizedBox(width: target * 2, child: actions),
         ],
@@ -283,11 +296,13 @@ class _MemberList extends ConsumerStatefulWidget {
   final String groupId;
   final List<Member> members;
   final Set<String>? selection;
+  final List<MemberLink> linkColumns;
 
   const _MemberList({
     required this.groupId,
     required this.members,
     required this.selection,
+    required this.linkColumns,
   });
 
   @override
@@ -397,6 +412,11 @@ class _MemberListState extends ConsumerState<_MemberList> {
               ),
         number: Text('番号', style: headingStyle),
         name: Text('名前', style: headingStyle),
+        links: [
+          if (_showsLinks(context))
+            for (final column in widget.linkColumns)
+              Text(column.heading, style: headingStyle),
+        ],
       ),
     );
 
@@ -447,6 +467,11 @@ class _MemberListState extends ConsumerState<_MemberList> {
                           style: textTheme.bodyLarge,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        links: [
+                          if (_showsLinks(context))
+                            for (final column in widget.linkColumns)
+                              column.cell(context, member),
+                        ],
                         actions: selection != null
                             ? null
                             : Row(
