@@ -12,6 +12,9 @@ class PackageSearchBar extends StatelessWidget {
     return SearchBar(
       controller: controller,
       hintText: 'パッケージを検索',
+      // M3 の token は level 3 だが、影は上を流れる中身から浮かせるためのもの。一覧はこの下に
+      // 並ぶだけで下をくぐらないので、影を付けず surfaceContainerHigh の色の差で見せる
+      elevation: const WidgetStatePropertyAll(0),
       leading: const Padding(
         padding: EdgeInsets.symmetric(horizontal: 8),
         child: Icon(Symbols.search),
