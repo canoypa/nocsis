@@ -2,7 +2,7 @@ import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'slack.g.dart';
+part 'slack_provider.g.dart';
 
 /// グループが連携している Slack のワークスペースの全員。連携していなければ null。
 /// メンバーを読む権限が無ければ、listable が false で空
