@@ -14,12 +14,24 @@ class LoginForm extends StatefulWidget {
   /// ログインできたら true を返す。true のときだけパスワードマネージャーに保存を促す。
   final Future<bool> Function(String email, String password) onPasswordLogin;
 
+  /// ログインするアカウントが決まっているときのメールアドレス。入力欄を出さず、このアドレスでログインする
+  final String? email;
+
+  /// Google でのログインが失敗した理由。Google のボタンの下に出す
+  final String? googleError;
+
+  /// メールアドレスとパスワードでのログインが失敗した理由。パスワードの欄の下に出す
+  final String? passwordError;
+
   const LoginForm({
     super.key,
     this.title = 'ログイン',
     this.description,
     required this.onGoogleLogin,
     required this.onPasswordLogin,
+    this.email,
+    this.googleError,
+    this.passwordError,
   });
 
   @override
@@ -81,8 +93,9 @@ class _LoginFormState extends State<LoginForm> {
       return;
     }
 
-    if (await widget.onPasswordLogin(email, password)) {
-      TextInput.finishAutofillContext();
+    if (await widget.onPasswordLogin(widget.email ?? email, password)) {
+      // メールアドレスの欄がないときに保存させると、ユーザー名のない項目ができる
+      TextInput.finishAutofillContext(shouldSave: widget.email == null);
     }
   }
 
@@ -162,27 +175,47 @@ class _LoginFormState extends State<LoginForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // G ロゴは色付きの背景に置けないので、tonal ではなく surface の塗りにする
-        OutlinedButton(
-          onPressed: widget.onGoogleLogin,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: colorScheme.surface,
-            foregroundColor: colorScheme.onSurface,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(
-                "assets/images/google/google.png",
-                width: 20,
-                height: 20,
-                excludeFromSemantics: true,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            // G ロゴは色付きの背景に置けないので、tonal ではなく surface の塗りにする
+            OutlinedButton(
+              onPressed: widget.onGoogleLogin,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: colorScheme.surface,
+                foregroundColor: colorScheme.onSurface,
               ),
-              const SizedBox(width: 10),
-              const Text("Google で続行"),
-            ],
-          ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    "assets/images/google/google.png",
+                    width: 20,
+                    height: 20,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: 10),
+                  const Text("Google で続行"),
+                ],
+              ),
+            ),
+            if (widget.googleError case final error?)
+              // 入力欄の下の文と同じ位置にそろえる
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                // 入力欄の下の文と同じく、出たときに読み上げる
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.error),
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 32),
         _orDivider(),
@@ -196,20 +229,21 @@ class _LoginFormState extends State<LoginForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 24,
               children: [
-                TextFormField(
-                  controller: emailFieldController,
-                  autofillHints: const [AutofillHints.username],
-                  keyboardType: TextInputType.emailAddress,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    labelText: 'メールアドレス',
+                if (widget.email == null)
+                  TextFormField(
+                    controller: emailFieldController,
+                    autofillHints: const [AutofillHints.username],
+                    keyboardType: TextInputType.emailAddress,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      labelText: 'メールアドレス',
+                    ),
+                    validator: _validateEmailField,
+                    onFieldSubmitted: (value) {
+                      FocusScope.of(context).requestFocus(_passwordFocusNode);
+                    },
                   ),
-                  validator: _validateEmailField,
-                  onFieldSubmitted: (value) {
-                    FocusScope.of(context).requestFocus(_passwordFocusNode);
-                  },
-                ),
                 TextFormField(
                   controller: passwordFieldController,
                   autofillHints: const [AutofillHints.password],
@@ -218,6 +252,7 @@ class _LoginFormState extends State<LoginForm> {
                   decoration: InputDecoration(
                     border: const OutlineInputBorder(),
                     labelText: 'パスワード',
+                    errorText: widget.passwordError,
                     suffixIcon: IconButton(
                       onPressed: _togglePasswordVisibility,
                       icon: Icon(_passwordVisibilityIcon()),

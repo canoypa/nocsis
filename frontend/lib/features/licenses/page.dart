@@ -1,0 +1,77 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nocsis/features/licenses/license_tile.dart';
+import 'package:nocsis/features/licenses/licenses_provider.dart';
+import 'package:nocsis/routes/router.dart';
+
+class LicensesPage extends ConsumerWidget {
+  const LicensesPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = ref.watch(licensesProvider);
+
+    return Scaffold(
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar.large(
+            leading: IconButton(
+              icon: const Icon(Symbols.arrow_back),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  const TopPageRoute().go(context);
+                }
+              },
+            ),
+            centerTitle: false,
+            flexibleSpace: const FlexibleSpaceBar(
+              title: Text('ライセンス'),
+              centerTitle: false,
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 48)),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: snapshot.when(
+              data: (licenses) {
+                return SliverList.separated(
+                  itemCount: licenses.length,
+                  itemBuilder: (context, i) {
+                    final entry = licenses.entries.elementAt(i);
+                    final packageName = entry.key;
+                    final paragraphs = entry.value;
+
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 800),
+                        child: LicenseTile(
+                          packageName: packageName,
+                          paragraphs: paragraphs,
+                        ),
+                      ),
+                    );
+                  },
+                  separatorBuilder: (context, index) {
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 800),
+                        child: const Divider(height: 48 * 2),
+                      ),
+                    );
+                  },
+                );
+              },
+              loading: () => const SliverToBoxAdapter(child: SizedBox()),
+              error: (error, stackTrace) =>
+                  SliverToBoxAdapter(child: Text('Error: $error')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

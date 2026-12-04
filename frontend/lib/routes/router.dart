@@ -3,43 +3,47 @@ import 'dart:async';
 import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/core/route_access.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/classroom.dart';
-import 'package:nocsis/pages/console/calendar.dart';
-import 'package:nocsis/pages/console/dayduty.dart';
-import 'package:nocsis/pages/console/displays/page.dart';
-import 'package:nocsis/pages/console/displays/register_dialog.dart';
-import 'package:nocsis/pages/console/displays/remove_dialog.dart';
-import 'package:nocsis/pages/console/displays/rename_dialog.dart';
-import 'package:nocsis/pages/console/group/page.dart';
-import 'package:nocsis/pages/console/layout.dart';
-import 'package:nocsis/pages/console/members/add_dialog.dart';
-import 'package:nocsis/pages/console/members/delete_dialog.dart';
-import 'package:nocsis/pages/console/members/import_dialog.dart';
-import 'package:nocsis/pages/console/members/page.dart';
-import 'package:nocsis/pages/console/members/edit_dialog.dart';
-import 'package:nocsis/pages/console/slack.dart';
-import 'package:nocsis/pages/console/weather.dart';
-import 'package:nocsis/pages/display/pairing.dart';
-import 'package:nocsis/pages/display/register.dart';
-import 'package:nocsis/pages/group/group_layout.dart';
-import 'package:nocsis/pages/licenses.dart';
-import 'package:nocsis/pages/login.dart';
-import 'package:nocsis/pages/main/events/page.dart';
-import 'package:nocsis/pages/main/home/page.dart';
-import 'package:nocsis/pages/main/layout.dart';
-import 'package:nocsis/pages/no_group.dart';
-import 'package:nocsis/pages/not_found.dart';
-import 'package:nocsis/pages/settings/index.dart';
+import 'package:nocsis/features/classroom/page.dart';
+import 'package:nocsis/features/console/calendar/page.dart';
+import 'package:nocsis/features/console/dayduty/page.dart';
+import 'package:nocsis/features/console/displays/page.dart';
+import 'package:nocsis/features/console/displays/register_dialog.dart';
+import 'package:nocsis/features/console/displays/remove_dialog.dart';
+import 'package:nocsis/features/console/displays/rename_dialog.dart';
+import 'package:nocsis/features/console/group/page.dart';
+import 'package:nocsis/features/console/layout.dart';
+import 'package:nocsis/features/console/members/add_dialog.dart';
+import 'package:nocsis/features/console/members/delete_dialog.dart';
+import 'package:nocsis/features/console/members/import_dialog.dart';
+import 'package:nocsis/features/console/members/page.dart';
+import 'package:nocsis/features/console/members/edit_dialog.dart';
+import 'package:nocsis/features/console/members/member_builder.dart';
+import 'package:nocsis/features/console/slack/page.dart';
+import 'package:nocsis/features/console/weather/page.dart';
+import 'package:nocsis/features/display/pairing/page.dart';
+import 'package:nocsis/features/display/register/page.dart';
+import 'package:nocsis/features/licenses/page.dart';
+import 'package:nocsis/features/login/page.dart';
+import 'package:nocsis/features/personal/events/page.dart';
+import 'package:nocsis/features/reauthentication/page.dart';
+import 'package:nocsis/features/personal/home/page.dart';
+import 'package:nocsis/features/personal/layout.dart';
+import 'package:nocsis/features/no_group/page.dart';
+import 'package:nocsis/features/not_found/page.dart';
+import 'package:nocsis/features/settings/change_email_dialog.dart';
+import 'package:nocsis/features/settings/change_password_dialog.dart';
+import 'package:nocsis/features/settings/page.dart';
+import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
 import 'package:nocsis/routes/dialog_page.dart';
-import 'package:nocsis/pages/settings/layout.dart';
+import 'package:nocsis/features/settings/layout.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/providers/me.dart';
-import 'package:riverpod_annotation/experimental/scope.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -56,6 +60,7 @@ part 'display_page_route.dart';
 part 'group/group_shell_route.dart';
 part 'licenses_page_route.dart';
 part 'login_page_route.dart';
+part 'reauthentication_page_route.dart';
 part 'personal/personal_events_page_route.dart';
 part 'personal/personal_home_page_route.dart';
 part 'personal/personal_shell_route.dart';
@@ -118,9 +123,7 @@ GoRouter router(Ref ref) {
     final groupId = sharedPreferences.getString('latest_group_id');
 
     if (groupId != null) {
-      return uri.path == '/'
-          ? "/groups/$groupId"
-          : "/groups/$groupId${uri.path}";
+      return PersonalHomePageRoute(groupId).location;
     }
 
     final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
@@ -137,9 +140,7 @@ GoRouter router(Ref ref) {
 
     sharedPreferences.setString('latest_group_id', firstGroupId);
 
-    return uri.path == '/'
-        ? "/groups/$firstGroupId"
-        : "/groups/$firstGroupId${uri.path}";
+    return PersonalHomePageRoute(firstGroupId).location;
   }
 
   Future<String?> redirectNotLoggedInUser(GoRouterState state) async {
@@ -177,8 +178,7 @@ GoRouter router(Ref ref) {
 
     const deviceRoutes = {
       DisplayPageRoute.path,
-      // ClassroomPageRoute を参照すると、ルーターが currentGroupId に依存することになる
-      '/groups/:groupId/classroom',
+      ClassroomPageRoute.path,
       // 人のアカウントでログインし直せるようにする
       LoginPageRoute.path,
       LicensesPageRoute.path,
@@ -201,7 +201,7 @@ GoRouter router(Ref ref) {
 
       return groupId == null
           ? DisplayPageRoute.path
-          : '/groups/$groupId/classroom';
+          : ClassroomPageRoute(groupId).location;
     } catch (_) {
       ref.invalidate(meProvider(currentUser.uid));
       // 止めると、登録済みの端末が通信の回復を待てない
@@ -210,7 +210,7 @@ GoRouter router(Ref ref) {
 
       return groupId == null
           ? DisplayPageRoute.path
-          : '/groups/$groupId/classroom';
+          : ClassroomPageRoute(groupId).location;
     }
   }
 

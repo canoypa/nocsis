@@ -1,6 +1,5 @@
 part of 'package:nocsis/routes/router.dart';
 
-@Dependencies([currentGroupId])
 const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   path: ConsoleMemberPageRoute.path,
   routes: [
@@ -11,7 +10,6 @@ const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   ],
 );
 
-@Dependencies([currentGroupId])
 class ConsoleMemberPageRoute extends GoRouteData with $ConsoleMemberPageRoute {
   static const path = '/groups/:groupId/console/member';
 
@@ -23,7 +21,10 @@ class ConsoleMemberPageRoute extends GoRouteData with $ConsoleMemberPageRoute {
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
-      child: const ConsoleMemberPage(),
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: const ConsoleMemberPage(),
+      ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeThroughTransition(
           animation: animation,

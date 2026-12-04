@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/providers/cron.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
@@ -229,7 +229,6 @@ void main() {
     for (final (path, title) in [
       ('email', 'メールアドレスを変更する'),
       ('password', 'パスワードを設定する'),
-      ('google-account', '別アカウントと連携する'),
     ]) {
       testWidgets('/settings/$path を開くと「$title」のダイアログに留まる', (tester) async {
         final container = await open(tester, '/groups/g1/settings/$path');
@@ -238,6 +237,34 @@ void main() {
         expect(find.text(title), findsWidgets);
       });
     }
+
+    testWidgets(
+      '/settings/google-account を開くと、「別アカウントと連携する」のダイアログの上に本人確認を重ねる',
+      (tester) async {
+        final container = await open(
+          tester,
+          '/groups/g1/settings/google-account',
+        );
+
+        expect(find.text('本人確認'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('戻る'));
+        await tester.pumpAndSettle();
+
+        expect(
+          currentLocation(container),
+          '/groups/g1/settings/google-account',
+        );
+        expect(find.text('別アカウントと連携する'), findsWidgets);
+      },
+    );
+
+    testWidgets('/reauthenticate を開くと「本人確認」に留まる', (tester) async {
+      final container = await open(tester, '/reauthenticate');
+
+      expect(currentLocation(container), '/reauthenticate');
+      expect(find.text('本人確認'), findsOneWidget);
+    });
 
     testWidgets('メールアドレスの「変更する」で、URL を変えずにダイアログを開く', (tester) async {
       final container = await open(tester, '/groups/g1/settings');

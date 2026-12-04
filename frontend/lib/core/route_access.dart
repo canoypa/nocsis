@@ -1,4 +1,5 @@
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/routes/router.dart';
 
 /// ルートが誰に開けるか。宣言はパスの階層で受け継ぐ。子は親の宣言に条件を足す
 /// ことしかできず、親より緩めることはできない
@@ -32,27 +33,28 @@ const _manageMembers = {
 
 /// キーは go_router のルートのパス（`:groupId` のようなパラメータを含む形）
 const routeAccess = <String, RouteAccess>{
-  '/login': PublicAccess(),
-  '/': SignedInAccess(),
-  '/licenses': PublicAccess(),
+  LoginPageRoute.path: PublicAccess(),
+  TopPageRoute.path: SignedInAccess(),
+  ReauthenticationPageRoute.path: SignedInAccess(),
+  LicensesPageRoute.path: PublicAccess(),
   // 端末はこの画面で匿名サインインする
-  '/display': PublicAccess(),
-  '/display/register': SignedInAccess(),
-  '/groups/:groupId': GroupAccess({Permission.groupRead}),
-  '/groups/:groupId/console': GroupAccess({..._updateGroup, ..._manageMembers}),
-  '/groups/:groupId/console/member': GroupAccess(_manageMembers),
-  '/groups/:groupId/console/calendar': GroupAccess(_updateGroup),
-  '/groups/:groupId/console/day_duty': GroupAccess(_updateGroup),
-  '/groups/:groupId/console/weather': GroupAccess(_updateGroup),
-  '/groups/:groupId/console/slack': GroupAccess(_updateGroup),
-  '/groups/:groupId/console/displays': GroupAccess({
+  DisplayPageRoute.path: PublicAccess(),
+  DisplayRegisterPageRoute.path: SignedInAccess(),
+  PersonalHomePageRoute.path: GroupAccess({Permission.groupRead}),
+  ConsoleTopPageRoute.path: GroupAccess({..._updateGroup, ..._manageMembers}),
+  ConsoleMemberPageRoute.path: GroupAccess(_manageMembers),
+  ConsoleCalendarPageRoute.path: GroupAccess(_updateGroup),
+  ConsoleDayDutyPageRoute.path: GroupAccess(_updateGroup),
+  ConsoleWeatherPageRoute.path: GroupAccess(_updateGroup),
+  ConsoleSlackPageRoute.path: GroupAccess(_updateGroup),
+  ConsoleDisplaysPageRoute.path: GroupAccess({
     Permission.roleBindingRead,
     Permission.roleBindingCreate,
     Permission.roleBindingDelete,
     Permission.displayUpdate,
   }),
   // 日直（メンバーの一覧）を出すのは教室の画面だけ
-  '/groups/:groupId/classroom': GroupAccess({Permission.memberRead}),
+  ClassroomPageRoute.path: GroupAccess({Permission.memberRead}),
 };
 
 /// パスとその祖先に付いた宣言。`/groups/:groupId/console` なら

@@ -18,11 +18,9 @@ class GroupShellRoute extends ShellRouteData {
     GoRouterState state,
     Widget navigator,
   ) {
-    final groupId = state.pathParameters['groupId']!;
-
     return CustomTransitionPage(
       key: state.pageKey,
-      child: GroupLayout(groupId: groupId, navigator: navigator),
+      child: navigator,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeThroughTransition(
           animation: animation,

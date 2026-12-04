@@ -22,6 +22,16 @@ paths:
 
 `lib/firebase_options_<環境>.dart` は `flutterfire configure --project=<project> --platforms=web --out=lib/firebase_options_<環境>.dart` が生成したもので、手で直さない。どれを使うかは `--dart-define=FIREBASE_ENV=` で選ぶ。指定しなければエミュレータ用の demo-nocsis になる (`flutter run` の debug ビルドはエミュレータに繋ぐ)。`authDomain` の上書きと環境の選択は、手で書いた `lib/firebase_environment.dart` にある。
 
+## ファイルは使う画面で置き場を決める
+
+置き場から、どの画面の変更かが読めるようにする。例は `lib/features/console/displays/`。
+
+- `lib/routes/` には、ルートの定義と、それを組むルーターの仕組み (`DialogPage` など) だけを置く
+- 1つの画面だけが使うものは、page でなくても、その画面のフォルダ `lib/features/<画面>/` に置く。画面の単位は URL の画面とそろえる。ダイアログなどの子ルートは、それを開く画面の一部として数える
+- 2つ以上の画面が使うものは、部品は `lib/components/`、画面を持たない処理は `lib/core/`、状態は `lib/providers/` に置く。2つ目の画面が使い始めたら、その変更で移す
+- 画面のフォルダの中は層で分けずに並べ、役割はファイル名の末尾で示す (`page.dart`、`*_dialog.dart`、`*_provider.dart`)
+- `test/` も `lib/` と同じ形にする
+
 ## ダイアログはルートにする
 
 ブラウザの戻るで閉じられるように、ダイアログは go_router の子ルートにする。例は `lib/routes/settings/settings_top_page_route.dart`。
