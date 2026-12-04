@@ -23,8 +23,10 @@ class ReplaceGoogleAccountDialog extends ConsumerStatefulWidget {
 class ReplaceGoogleAccountDialogState
     extends ConsumerState<ReplaceGoogleAccountDialog> {
   bool reauthenticating = true;
+  DateTime? _reauthenticatedAt;
 
   Future<void> _onReauthenticated(User user) async {
+    _reauthenticatedAt = DateTime.now();
     await user.getIdToken(true);
     if (!mounted) return;
     setState(() => reauthenticating = false);
@@ -32,7 +34,9 @@ class ReplaceGoogleAccountDialogState
 
   /// 閉じてから、選んだアカウントに差し替える
   Future<void> _pick() async {
-    if (!loggedInRecently(ref.read(authTimeProvider).value)) {
+    final reauthenticatedAt = _reauthenticatedAt;
+    if (reauthenticatedAt == null ||
+        !reauthenticatedRecently(reauthenticatedAt)) {
       setState(() => reauthenticating = true);
       return;
     }

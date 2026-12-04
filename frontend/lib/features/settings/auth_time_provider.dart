@@ -14,3 +14,7 @@ final authTimeProvider = StreamProvider.autoDispose<DateTime?>(
 
 bool loggedInRecently(DateTime? authTime) =>
     authTime != null && DateTime.now().difference(authTime) < _recentLogin;
+
+/// 端末の時計で測る。ID トークンの authTime はサーバーの時刻なので、端末の時計がずれていると今と比べられない
+bool reauthenticatedRecently(DateTime reauthenticatedAt) =>
+    DateTime.now().difference(reauthenticatedAt) < _recentLogin;

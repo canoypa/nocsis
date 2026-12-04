@@ -245,6 +245,28 @@ void main() {
     expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
   });
 
+  testWidgets('端末の時計が進んでいても、別アカウントと連携するときにもう一度ログインしたら、アカウントを選べる', (
+    tester,
+  ) async {
+    // ID トークンのログイン時刻が端末の今よりずっと前なのは、端末の時計が進んでいるのと同じ
+    await pumpSettings(tester, googleUser());
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'メールアドレス'),
+      'taro@example.com',
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'password');
+    await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('アカウントを選ぶ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('続けるには、もう一度ログインしてください。'), findsNothing);
+    expect(find.text('アカウントを選ぶ'), findsOneWidget);
+  });
+
   testWidgets('タブレットの幅では、見出しをコンソールと同じ大きさにする', (tester) async {
     await pumpSettings(tester, googleUser(), width: 1000);
     final textTheme = Theme.of(tester.element(find.text('設定'))).textTheme;

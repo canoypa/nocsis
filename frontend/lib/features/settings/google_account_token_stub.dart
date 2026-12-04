@@ -1,5 +1,4 @@
 Future<void> loadGoogleAccountPicker() async {}
 
-Future<String?> pickGoogleAccountToken() {
-  throw UnsupportedError('Web でだけ使える');
-}
+/// Web 以外には Google のアカウント選択がないので、選ばずに閉じたことにする
+Future<String?> pickGoogleAccountToken() async => null;
