@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/components/personal/basic_card.dart';
-import 'package:nocsis/components/personal/class_list.dart';
-import 'package:nocsis/components/personal/event_list.dart';
-import 'package:nocsis/providers/day_schedules.dart';
+import 'package:nocsis/features/personal/basic_card.dart';
+import 'package:nocsis/features/personal/home/class_list.dart';
+import 'package:nocsis/features/personal/home/event_list.dart';
+import 'package:nocsis/features/personal/home/day_schedules_provider.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 

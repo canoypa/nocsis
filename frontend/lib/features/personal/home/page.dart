@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:nocsis/components/personal/day_schedule.dart';
-import 'package:nocsis/components/personal/toggle_day.dart';
+import 'package:nocsis/features/personal/home/day_schedule.dart';
+import 'package:nocsis/features/personal/home/toggle_day.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
