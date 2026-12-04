@@ -503,6 +503,26 @@ void main() {
       expect(errors, [isA<FirebaseAuthException>()]);
     });
 
+    testWidgets('ログインできたあとにもう一度ログインを求めるときは、前の失敗を出さない', (tester) async {
+      var attempts = 0;
+      final user = googleUser();
+      // 一度目だけ間違える
+      whenCalling(
+        Invocation.method(#reauthenticateWithCredential, [
+          predicate((_) => ++attempts == 1),
+        ]),
+      ).on(user).thenThrow(FirebaseAuthException(code: 'invalid-credential'));
+      // ログインしたあとも、パスワードの設定はもう一度ログインを求める
+      await openReauthentication(tester, user);
+      await passwordLogin(tester);
+      expect(find.text('メールアドレスかパスワードが違います。'), findsOneWidget);
+
+      await passwordLogin(tester);
+
+      expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
+      expect(find.text('メールアドレスかパスワードが違います。'), findsNothing);
+    });
+
     testWidgets('Google のポップアップを閉じたときは、何も伝えない', (tester) async {
       await openReauthentication(
         tester,

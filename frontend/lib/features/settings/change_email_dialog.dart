@@ -39,23 +39,32 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
     try {
       await currentUser.verifyBeforeUpdateEmail(emailController.text);
     } on FirebaseAuthException catch (error) {
-      if (!mounted) rethrow;
       // 使われているアドレスでも送れたときと同じに見せ、ほかのアカウントがあるかを漏らさない
       if (error.code != 'email-already-in-use') {
         final requiresRecentLogin = error.code == 'requires-recent-login';
         final invalidEmail = error.code == 'invalid-email';
-        setState(() {
-          reauthenticating = requiresRecentLogin;
-          _error = requiresRecentLogin
-              ? null
-              : invalidEmail
-              ? 'メールアドレスの形式が正しくありません。'
-              : 'メールアドレスを変更できませんでした。';
-        });
+        if (mounted) {
+          setState(() {
+            reauthenticating = requiresRecentLogin;
+            _error = requiresRecentLogin
+                ? null
+                : invalidEmail
+                ? 'メールアドレスの形式が正しくありません。'
+                : 'メールアドレスを変更できませんでした。';
+          });
+        }
         // 想定していない失敗は、エラーとして集める
         if (!requiresRecentLogin && !invalidEmail) rethrow;
         return;
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          reauthenticating = false;
+          _error = 'メールアドレスを変更できませんでした。';
+        });
+      }
+      rethrow;
     }
 
     if (!mounted) return;

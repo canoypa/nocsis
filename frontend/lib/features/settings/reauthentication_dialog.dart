@@ -70,6 +70,15 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
     );
   }
 
+  /// ログインできたら前の失敗を消す。あとでもう一度ログインを求めたときに残さない
+  void _clearErrors() {
+    if (!mounted) return;
+    setState(() {
+      _googleError = null;
+      _passwordError = null;
+    });
+  }
+
   Widget _loginForm(BuildContext context) {
     return _ReauthenticationCard(
       child: LoginForm(
@@ -91,18 +100,20 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
             await widget.currentUser.reauthenticateWithPopup(provider);
           } on FirebaseAuthException catch (e) {
             if (_popupDismissed.contains(e.code)) return;
-            if (!mounted) rethrow;
             final mismatch = e.code == 'user-mismatch';
-            setState(() {
-              _passwordError = null;
-              _googleError = mismatch
-                  ? '今ログインしている Google アカウントを選んでください。'
-                  : 'ログインできませんでした。';
-            });
+            if (mounted) {
+              setState(() {
+                _passwordError = null;
+                _googleError = mismatch
+                    ? '今ログインしている Google アカウントを選んでください。'
+                    : 'ログインできませんでした。';
+              });
+            }
             // 想定していない失敗は、エラーとして集める
             if (!mismatch) rethrow;
             return;
           }
+          _clearErrors();
           await widget.onReauthenticated();
         },
         onPasswordLogin: (email, password) async {
@@ -113,18 +124,20 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
           try {
             await widget.currentUser.reauthenticateWithCredential(credential);
           } on FirebaseAuthException catch (e) {
-            if (!mounted) rethrow;
             final wrongCredential = _wrongCredential.contains(e.code);
-            setState(() {
-              _googleError = null;
-              _passwordError = wrongCredential
-                  ? 'メールアドレスかパスワードが違います。'
-                  : 'ログインできませんでした。';
-            });
+            if (mounted) {
+              setState(() {
+                _googleError = null;
+                _passwordError = wrongCredential
+                    ? 'メールアドレスかパスワードが違います。'
+                    : 'ログインできませんでした。';
+              });
+            }
             // 想定していない失敗は、エラーとして集める
             if (!wrongCredential) rethrow;
             return false;
           }
+          _clearErrors();
           await widget.onReauthenticated();
           return true;
         },

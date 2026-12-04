@@ -200,10 +200,14 @@ class _LoginFormState extends State<LoginForm> {
               // 入力欄の下の文と同じ位置にそろえる
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  error,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: colorScheme.error),
+                // 入力欄の下の文と同じく、出たときに読み上げる
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    error,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colorScheme.error),
+                  ),
                 ),
               ),
           ],
