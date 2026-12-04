@@ -1,11 +1,9 @@
 part of 'package:nocsis/routes/router.dart';
 
-@Dependencies([currentGroupId])
 const personalEventsPageRoute = TypedGoRoute<PersonalEventsPageRoute>(
   path: PersonalEventsPageRoute.path,
 );
 
-@Dependencies([currentGroupId])
 class PersonalEventsPageRoute extends GoRouteData
     with $PersonalEventsPageRoute {
   final String groupId;
@@ -20,7 +18,10 @@ class PersonalEventsPageRoute extends GoRouteData
 
     return CustomTransitionPage(
       key: state.pageKey,
-      child: const EventsView(),
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: const EventsView(),
+      ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         if (isMobile) {
           return SharedAxisTransition(
