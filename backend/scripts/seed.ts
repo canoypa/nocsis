@@ -183,17 +183,13 @@ await Promise.all(
 );
 await Promise.all(
   classmates.map(({ stuNo, name }) =>
-    firestore
-      .collection("classmates")
-      .doc(`${GROUP_ID}_${stuNo}`)
-      .set({
-        group_id: GROUP_ID,
-        role: "student",
-        stuNo,
-        name,
-        email: `student${stuNo}@example.com`,
-        slackUserId: "",
-      }),
+    firestore.collection("classmates").doc(`${GROUP_ID}_${stuNo}`).set({
+      group_id: GROUP_ID,
+      role: "student",
+      stuNo,
+      name,
+      slackUserId: "",
+    }),
   ),
 );
 
