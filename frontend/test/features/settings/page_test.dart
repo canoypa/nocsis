@@ -77,6 +77,26 @@ class _PopupFailingUser extends MockUser {
       Future.error(FirebaseAuthException(code: code));
 }
 
+/// Google での再認証に渡したプロバイダーを残す。MockUser は reauthenticateWithPopup を持たない
+// ignore: must_be_immutable
+class _PopupRecordingUser extends MockUser {
+  final providers = <GoogleAuthProvider>[];
+
+  _PopupRecordingUser()
+    : super(
+        email: 'taro@example.com',
+        providerData: [
+          _Provider('google.com', email: 'taro.google@example.com'),
+        ],
+      );
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) {
+    providers.add(provider as GoogleAuthProvider);
+    return Future.error(FirebaseAuthException(code: 'popup-closed-by-user'));
+  }
+}
+
 /// 想定していない失敗はエラーとして集めるために投げ直されるので、押したときに出たエラーを返す
 Future<List<Object>> tapCollectingErrors(
   WidgetTester tester,
@@ -114,14 +134,9 @@ GoRouter settingsRouter() {
             ChangePasswordDialogRoute.path,
             () => const ChangePasswordDialogRoute('g1'),
           ),
-          GoRoute(
-            path: ReplaceGoogleAccountDialogRoute.path,
-            parentNavigatorKey: rootNavigatorKey,
-            pageBuilder: (context, state) => ReplaceGoogleAccountDialogRoute(
-              'g1',
-              reauthenticate:
-                  state.uri.queryParameters['reauthenticate'] == 'true',
-            ).buildPage(context, state),
+          dialog(
+            ReplaceGoogleAccountDialogRoute.path,
+            () => const ReplaceGoogleAccountDialogRoute('g1'),
           ),
         ],
       ),
@@ -597,6 +612,18 @@ void main() {
 
       expect(find.text('ログインできませんでした。'), findsNothing);
       expect(errors, isEmpty);
+    });
+
+    testWidgets('Google では、連携しているアカウントを選んだ状態でポップアップを開く', (tester) async {
+      final user = _PopupRecordingUser();
+      await openReauthentication(tester, user);
+
+      await tester.tap(find.text('Google で続行'));
+      await tester.pumpAndSettle();
+
+      expect(user.providers.single.parameters, {
+        'login_hint': 'taro.google@example.com',
+      });
     });
 
     testWidgets('今のアカウントで入るので、メールアドレスを聞かない', (tester) async {

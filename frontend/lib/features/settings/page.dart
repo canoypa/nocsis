@@ -31,10 +31,7 @@ class SettingsTopPage extends ConsumerWidget {
     swapState.set(GoogleAccountSwapState.choosing);
 
     final router = GoRouter.of(context);
-    final reauthentication = ReplaceGoogleAccountDialogRoute(
-      _groupId(context),
-      reauthenticate: true,
-    );
+    final reauthentication = ReplaceGoogleAccountDialogRoute(_groupId(context));
 
     try {
       if (!loggedInRecently(ref.read(authTimeProvider).value)) {
