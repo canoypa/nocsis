@@ -1,25 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nocsis/features/licenses/license_tile.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
-
-part 'page.g.dart';
-
-@riverpod
-Stream<Map<String, List<LicenseParagraph>>> licenses(Ref ref) async* {
-  Map<String, List<LicenseParagraph>> licenses = {};
-
-  await for (final entry in LicenseRegistry.licenses) {
-    for (final package in entry.packages) {
-      licenses.putIfAbsent(package, () => []).addAll(entry.paragraphs);
-    }
-
-    yield licenses;
-  }
-}
+import 'package:nocsis/features/licenses/licenses_provider.dart';
 
 class LicensesPage extends ConsumerWidget {
   const LicensesPage({super.key});
