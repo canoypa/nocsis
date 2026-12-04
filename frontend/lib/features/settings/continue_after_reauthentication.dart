@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/features/settings/reauthentication_provider.dart';
+import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/routes/router.dart';
 
 /// 再認証のページを開き、ログインし直せてこの画面に戻ってきたら、続きを実行する
@@ -13,9 +12,7 @@ mixin ContinueAfterReauthentication<T extends ConsumerStatefulWidget>
   void reauthenticateThen(VoidCallback continuation) {
     _continuation = continuation;
     _reauthenticated = false;
-    ReauthenticationPageRoute(
-      GoRouterState.of(context).pathParameters['groupId']!,
-    ).push(context);
+    const ReauthenticationPageRoute().push(context);
   }
 
   /// build で呼ぶ

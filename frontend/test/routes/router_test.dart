@@ -230,15 +230,21 @@ void main() {
       ('email', 'メールアドレスを変更する'),
       ('password', 'パスワードを設定する'),
       ('google-account', '別アカウントと連携する'),
-      ('reauthenticate', '本人確認'),
     ]) {
-      testWidgets('/settings/$path を開くと「$title」に留まる', (tester) async {
+      testWidgets('/settings/$path を開くと「$title」のダイアログに留まる', (tester) async {
         final container = await open(tester, '/groups/g1/settings/$path');
 
         expect(currentLocation(container), '/groups/g1/settings/$path');
         expect(find.text(title), findsWidgets);
       });
     }
+
+    testWidgets('/reauthenticate を開くと「本人確認」に留まる', (tester) async {
+      final container = await open(tester, '/reauthenticate');
+
+      expect(currentLocation(container), '/reauthenticate');
+      expect(find.text('本人確認'), findsOneWidget);
+    });
 
     testWidgets('メールアドレスの「変更する」で、URL を変えずにダイアログを開く', (tester) async {
       final container = await open(tester, '/groups/g1/settings');

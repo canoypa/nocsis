@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 再認証のページでログインし直せたことを、そのページを開いた変更のダイアログに知らせる
+/// 本人確認のページでログインし直せたことを、そのページを開いた画面に知らせる
 final reauthenticationProvider =
     NotifierProvider<ReauthenticationNotifier, int>(
       ReauthenticationNotifier.new,

@@ -10,9 +10,6 @@ const settingsTopPageRoute = TypedGoRoute<SettingsTopPageRoute>(
     TypedGoRoute<ReplaceGoogleAccountDialogRoute>(
       path: ReplaceGoogleAccountDialogRoute.path,
     ),
-    TypedGoRoute<ReauthenticationPageRoute>(
-      path: ReauthenticationPageRoute.path,
-    ),
   ],
 );
 
@@ -97,31 +94,6 @@ class ReplaceGoogleAccountDialogRoute extends GoRouteData
       key: state.pageKey,
       builder: (_) =>
           ReplaceGoogleAccountDialog(reauthenticate: reauthenticate),
-    );
-  }
-}
-
-class ReauthenticationPageRoute extends GoRouteData
-    with $ReauthenticationPageRoute {
-  static const path = 'reauthenticate';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
-
-  final String groupId;
-
-  const ReauthenticationPageRoute(this.groupId);
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return CustomTransitionPage(
-      key: state.pageKey,
-      child: const ReauthenticationPage(),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }

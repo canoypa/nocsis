@@ -123,11 +123,13 @@ GoRouter settingsRouter() {
                   state.uri.queryParameters['reauthenticate'] == 'true',
             ).buildPage(context, state),
           ),
-          dialog(
-            ReauthenticationPageRoute.path,
-            () => const ReauthenticationPageRoute('g1'),
-          ),
         ],
+      ),
+      GoRoute(
+        path: ReauthenticationPageRoute.path,
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) =>
+            const ReauthenticationPageRoute().buildPage(context, state),
       ),
     ],
   );
