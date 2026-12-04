@@ -16,6 +16,7 @@ class ChangeEmailDialog extends ConsumerStatefulWidget {
 
 class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
   bool reauthenticating = false;
+  String? _error;
 
   final TextEditingController emailController = TextEditingController();
 
@@ -26,18 +27,43 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
   }
 
   Future<void> _changeEmail(User currentUser) async {
+    if (emailController.text.isEmpty) {
+      setState(() {
+        reauthenticating = false;
+        _error = 'メールアドレスを入力してください。';
+      });
+      return;
+    }
+
     try {
       await currentUser.verifyBeforeUpdateEmail(emailController.text);
     } on FirebaseAuthException catch (error) {
-      if (!mounted) rethrow;
-      final requiresRecentLogin = error.code == 'requires-recent-login';
-      setState(() {
-        reauthenticating = requiresRecentLogin;
-      });
-      if (!requiresRecentLogin) {
-        rethrow;
+      // 使われているアドレスでも送れたときと同じに見せ、ほかのアカウントがあるかを漏らさない
+      if (error.code != 'email-already-in-use') {
+        final requiresRecentLogin = error.code == 'requires-recent-login';
+        final invalidEmail = error.code == 'invalid-email';
+        if (mounted) {
+          setState(() {
+            reauthenticating = requiresRecentLogin;
+            _error = requiresRecentLogin
+                ? null
+                : invalidEmail
+                ? 'メールアドレスの形式が正しくありません。'
+                : 'メールアドレスを変更できませんでした。';
+          });
+        }
+        // 想定していない失敗は、エラーとして集める
+        if (!requiresRecentLogin && !invalidEmail) rethrow;
+        return;
       }
-      return;
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          reauthenticating = false;
+          _error = 'メールアドレスを変更できませんでした。';
+        });
+      }
+      rethrow;
     }
 
     if (!mounted) return;
@@ -74,10 +100,11 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
         TextField(
           autofocus: true,
           controller: emailController,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: '新しいメールアドレス',
             hintText: 'yourname@gmail.com',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
+            errorText: _error,
           ),
         ),
         const SizedBox(height: 24),

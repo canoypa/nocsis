@@ -68,6 +68,7 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
           setState(() {
             reauthenticating = false;
             hasError = true;
+            errorMessage = 'パスワードを設定できませんでした。';
           });
           rethrow;
       }
@@ -77,6 +78,7 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
         setState(() {
           reauthenticating = false;
           hasError = true;
+          errorMessage = 'パスワードを設定できませんでした。';
         });
       }
       rethrow;
