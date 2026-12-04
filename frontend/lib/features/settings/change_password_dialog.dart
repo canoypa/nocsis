@@ -94,7 +94,10 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
             controller: passwordController,
             autofillHints: const [AutofillHints.newPassword],
             obscureText: _invisiblePassword,
-            onChanged: (_) => setState(() => _fieldError = null),
+            onChanged: (_) => setState(() {
+              _fieldError = null;
+              _error = null;
+            }),
             onSubmitted: (_) {
               if (_canSet) _set(user);
             },

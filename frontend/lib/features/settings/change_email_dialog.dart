@@ -126,7 +126,10 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
             controller: emailController,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
-            onChanged: (_) => setState(() => _fieldError = null),
+            onChanged: (_) => setState(() {
+              _fieldError = null;
+              _error = null;
+            }),
             onSubmitted: (_) {
               if (_canSend) _send(user);
             },

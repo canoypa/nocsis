@@ -24,7 +24,7 @@ Future<ReplaceGoogleAccountResult> submitGoogleAccount(
         body: GoogleAccountPutJson(accessToken: accessToken),
       );
     } catch (_) {
-      messenger.showSnackBar(_failure('連携を変更できませんでした。'));
+      _show(messenger, _failure('連携を変更できませんでした。'));
       rethrow;
     }
 
@@ -34,17 +34,17 @@ Future<ReplaceGoogleAccountResult> submitGoogleAccount(
     }
     if (response.statusCode == 409 &&
         response.bodyString.contains('linked-to-another-user')) {
-      messenger.showSnackBar(_failure('この Google アカウントはすでに別のユーザーと連携されています。'));
+      _show(messenger, _failure('この Google アカウントはすでに別のユーザーと連携されています。'));
       return ReplaceGoogleAccountResult.cancelled;
     }
     if (!response.isSuccessful) {
-      messenger.showSnackBar(_failure('連携を変更できませんでした。'));
+      _show(messenger, _failure('連携を変更できませんでした。'));
       throw Exception('Google account replace failed: ${response.statusCode}');
     }
 
     await container.read(authenticatedUserProvider).reload();
     container.invalidate(currentUserProvider);
-    messenger.showSnackBar(const SnackBar(content: Text('Google の連携を変更しました。')));
+    _show(messenger, const SnackBar(content: Text('Google の連携を変更しました。')));
     return ReplaceGoogleAccountResult.replaced;
   } finally {
     swapState.set(GoogleAccountSwapState.choosing);
@@ -59,3 +59,10 @@ SnackBar _failure(String message) => SnackBar(
   showCloseIcon: true,
   persist: true,
 );
+
+/// 失敗は閉じるまで残るので、次に伝えることが後ろに並んで見えなくならないよう、先に閉じる
+void _show(ScaffoldMessengerState messenger, SnackBar snackBar) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(snackBar);
+}

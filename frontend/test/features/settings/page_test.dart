@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 
@@ -7,13 +8,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mock_exceptions/mock_exceptions.dart';
+import 'package:mocktail/mocktail.dart' show any, when;
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/routes/router.dart';
+
+import '../../helpers/mock_api_client.dart';
 
 class _Provider extends Fake implements UserInfo {
   @override
@@ -403,6 +408,21 @@ void main() {
       expect(errors, [isA<FirebaseAuthException>()]);
     });
 
+    testWidgets('設定できなかったと伝えたあと、入力を変えたら、その知らせを消す', (tester) async {
+      await openDialog(
+        tester,
+        userFailingPasswordUpdate('network-request-failed'),
+      );
+      await tester.enterText(find.byType(TextField), 'a-strong-password');
+      await tester.pump();
+      await tapCollectingErrors(tester, submit());
+
+      await tester.enterText(find.byType(TextField), 'another-password');
+      await tester.pump();
+
+      expect(find.textContaining('パスワードを設定できませんでした。'), findsNothing);
+    });
+
     testWidgets('入力したパスワードを設定できたら、ダイアログが閉じる', (tester) async {
       final user = googleUser();
       whenCalling(
@@ -501,6 +521,41 @@ void main() {
 
     expect(find.text('連携を変更できませんでした。'), findsOneWidget);
     expect(errors, hasLength(1));
+  });
+
+  testWidgets('連携に失敗したあとにやり直して変更できたら、失敗を消して変更したと伝える', (tester) async {
+    final user = MockUser(
+      email: 'taro@example.com',
+      providerData: [_Provider('google.com', email: 'taro.google@example.com')],
+      idTokenResult: _IdToken(DateTime.now()),
+    );
+    final api = MockApi();
+    final statuses = [409, 200];
+    when(() => api.apiV1MeGoogleAccountPut(body: any(named: 'body')))
+        .thenAnswer(
+          (_) async => chopper.Response(
+            http.Response(
+              '{"code":"linked-to-another-user"}',
+              statuses.removeAt(0),
+            ),
+            null,
+          ),
+        );
+    await pumpSettings(
+      tester,
+      user,
+      pickGoogleAccountToken: () async => 'access-token',
+      overrides: [apiClientProvider.overrideWith((ref) async => api)],
+    );
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pumpAndSettle();
+    expect(find.text('この Google アカウントはすでに別のユーザーと連携されています。'), findsOneWidget);
+
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('この Google アカウントはすでに別のユーザーと連携されています。'), findsNothing);
+    expect(find.text('Google の連携を変更しました。'), findsOneWidget);
   });
 
   group('もう一度ログインする', () {
