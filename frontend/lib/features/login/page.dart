@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
 import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
-import 'package:nocsis/features/login/login_failure.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -82,3 +81,19 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 }
+
+/// メールアドレスとパスワードでのログインの失敗に出す文。想定していない失敗は null
+@visibleForTesting
+String? passwordLoginFailureMessage(String code) => switch (code) {
+  // アカウントがあるかを分からせないため、無いときとパスワードが違うときを同じ文にする
+  _ when wrongCredentialCodes.contains(code) => 'メールアドレスまたはパスワードが正しくありません。',
+  'too-many-requests' => tooManyRequestsMessage,
+  _ => null,
+};
+
+/// Google でのログインの失敗に出す文。想定していない失敗は null
+@visibleForTesting
+String? googleLoginFailureMessage(String code) => switch (code) {
+  'too-many-requests' => tooManyRequestsMessage,
+  _ => null,
+};

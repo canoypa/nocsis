@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nocsis/core/auth_failure.dart';
-import 'package:nocsis/features/login/login_failure.dart';
+import 'package:nocsis/features/login/page.dart';
 
 void main() {
   group('passwordLoginFailureMessage', () {
