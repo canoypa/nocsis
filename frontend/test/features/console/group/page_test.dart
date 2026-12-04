@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/features/console/group/group_provider.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
@@ -213,7 +214,8 @@ void main() {
     reloaded.complete(_response(200, _group('3年1組')));
     await tester.pumpAndSettle();
 
-    expect(save().onPressed, isNotNull);
+    expect(find.widgetWithText(TextField, '3年1組'), findsOneWidget);
+    expect(save().onPressed, isNull);
   });
 
   testWidgets('保存している間に書き換えた名前は、保存したものとして扱わない', (tester) async {
@@ -264,6 +266,66 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     expect(find.text('グループを読み込めませんでした。'), findsOneWidget);
+  });
+
+  testWidgets('ほかで名前が変わって取り直したら、欄をその名前にする', (tester) async {
+    await pumpApp(tester, '/groups/g1/console');
+
+    when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+        .thenAnswer((_) async => _response(200, _group('3年2組')));
+    container.invalidate(groupProvider('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '3年2組'), findsOneWidget);
+    final save = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '保存'),
+    );
+    expect(save.onPressed, isNull);
+  });
+
+  testWidgets('書き換えている途中なら、取り直した名前で欄を上書きしない', (tester) async {
+    await pumpApp(tester, '/groups/g1/console');
+    await tester.enterText(find.byType(TextField), '3年3組');
+    await tester.pump();
+
+    when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+        .thenAnswer((_) async => _response(200, _group('3年2組')));
+    container.invalidate(groupProvider('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '3年3組'), findsOneWidget);
+  });
+
+  testWidgets('保存したあと、ほかで名前が変わって取り直したら、欄をその名前にする', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async {
+      when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => _response(200, _group('3年4組')));
+      return _response(200, _group('3年2組'));
+    });
+    await pumpApp(tester, '/groups/g1/console');
+
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '3年4組'), findsOneWidget);
+  });
+
+  testWidgets('取り直した名前が同じなら、欄の文字に触らない', (tester) async {
+    await pumpApp(tester, '/groups/g1/console');
+    await tester.enterText(find.byType(TextField), '3年1組 ');
+    await tester.pump();
+
+    container.invalidate(groupProvider('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '3年1組 '), findsOneWidget);
   });
 
   testWidgets('教室ディスプレイのダイアログの URL を開いても、ナビは教室ディスプレイを選んだままにする', (tester) async {
