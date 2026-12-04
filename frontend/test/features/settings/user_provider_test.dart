@@ -3,7 +3,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nocsis/providers/firebase.dart';
-import 'package:nocsis/providers/user.dart';
+import 'package:nocsis/features/settings/user_provider.dart';
 
 ProviderContainer createContainerWithUserChangesKeepAlive(
   FirebaseAuth mockAuth,

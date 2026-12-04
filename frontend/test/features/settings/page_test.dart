@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mock_exceptions/mock_exceptions.dart';
-import 'package:nocsis/pages/settings/index.dart';
+import 'package:nocsis/features/settings/page.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/routes/router.dart';
 

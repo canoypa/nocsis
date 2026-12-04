@@ -1,9 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'firebase.dart';
+import 'package:nocsis/providers/firebase.dart';
 
-part 'user.g.dart';
+part 'user_provider.g.dart';
 
 // 購読を止めない。firebase_auth_web は userChanges と idTokenChanges の購読を止める順番によって、
 // 止めるところで null を参照して落ちる

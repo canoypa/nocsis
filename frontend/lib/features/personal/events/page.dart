@@ -8,7 +8,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
-import 'package:nocsis/extensions/event_date.dart';
+import 'package:nocsis/core/event_date.dart';
 
 // 月毎のイベントグループ
 class MonthEventGroup {

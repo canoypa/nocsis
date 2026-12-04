@@ -7,7 +7,7 @@ import 'package:nocsis/features/classroom/cron_provider.dart';
 import 'package:nocsis/features/classroom/events_provider.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
-import 'package:nocsis/extensions/event_date.dart';
+import 'package:nocsis/core/event_date.dart';
 
 @Dependencies([currentGroupId])
 class HomeSchedules extends ConsumerWidget {

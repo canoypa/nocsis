@@ -8,12 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/display/pairing.dart';
+import 'package:nocsis/features/display/pairing/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../helpers/mock_api_client.dart';
+import '../../../helpers/mock_api_client.dart';
 
 chopper.Response<T> _response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:nocsis/features/personal/basic_card.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/extensions/event_date.dart';
+import 'package:nocsis/core/event_date.dart';
 
 class EventListView extends StatelessWidget {
   final List<Event> items;
