@@ -52,7 +52,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       if (popupDismissedCodes.contains(e.code)) return;
       final message = switch (e.code) {
         'user-mismatch' => '現在ログインしている Google アカウントを選択してください。',
-        'too-many-requests' => tooManyRequestsMessage,
+        'too-many-requests' => _tooManyRequestsMessage,
         _ => null,
       };
       _showError(google: message ?? 'ログインできませんでした。');
@@ -75,7 +75,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       final message = wrongCredentialCodes.contains(e.code)
           ? 'パスワードが正しくありません。'
           : e.code == 'too-many-requests'
-          ? tooManyRequestsMessage
+          ? _tooManyRequestsMessage
           : null;
       _showError(password: message ?? 'ログインできませんでした。');
       // 想定していない失敗は、エラーとして集める
@@ -123,3 +123,5 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     );
   }
 }
+
+const _tooManyRequestsMessage = '試行回数が多すぎます。しばらくしてからもう一度お試しください。';

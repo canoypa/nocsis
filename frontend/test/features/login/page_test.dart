@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/features/login/page.dart';
 
 void main() {
@@ -21,7 +20,7 @@ void main() {
     test('何度も間違えたときは、しばらくしてから試すよう伝える', () {
       expect(
         passwordLoginFailureMessage('too-many-requests'),
-        tooManyRequestsMessage,
+        '試行回数が多すぎます。しばらくしてからもう一度お試しください。',
       );
     });
 
@@ -34,7 +33,7 @@ void main() {
     test('何度も間違えたときは、しばらくしてから試すよう伝える', () {
       expect(
         googleLoginFailureMessage('too-many-requests'),
-        tooManyRequestsMessage,
+        '試行回数が多すぎます。しばらくしてからもう一度お試しください。',
       );
     });
 
