@@ -258,5 +258,48 @@ void main() {
 
       expect(find.text('Something went wrong'), findsOneWidget);
     });
+
+    testWidgets('画面を離れて戻ると、一覧を取り直す', (tester) async {
+      final responses = <String, Object>{
+        _events: {
+          'items': [_event('文化祭', DateTime(2030, 5, 20, 9))],
+        },
+      };
+      final showEvents = ValueNotifier(true);
+      addTearDown(showEvents.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentGroupIdProvider.overrideWithValue('g1'),
+            apiClientProvider.overrideWith(
+              (ref) async => fakeBackend(responses),
+            ),
+          ],
+          retry: (_, _) => null,
+          child: MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder(
+                valueListenable: showEvents,
+                builder: (context, show, _) =>
+                    show ? const EventsView() : const Text('別の画面'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('文化祭'), findsOneWidget);
+
+      showEvents.value = false;
+      await tester.pumpAndSettle();
+      responses[_events] = {
+        'items': [_event('体育祭', DateTime(2030, 6, 3, 9))],
+      };
+      showEvents.value = true;
+      await tester.pumpAndSettle();
+
+      expect(find.text('体育祭'), findsOneWidget);
+      expect(find.text('文化祭'), findsNothing);
+    });
   });
 }
