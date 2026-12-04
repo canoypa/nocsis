@@ -36,6 +36,9 @@ class _LoginPageState extends State<LoginPage> {
       // 想定していない失敗は、エラーとして集める
       if (message == null) rethrow;
       return false;
+    } catch (_) {
+      _showError(password: 'ログインできませんでした。');
+      rethrow;
     }
     return true;
   }
@@ -49,6 +52,9 @@ class _LoginPageState extends State<LoginPage> {
       _showError(google: message ?? 'ログインできませんでした。');
       // 想定していない失敗は、エラーとして集める
       if (message == null) rethrow;
+    } catch (_) {
+      _showError(google: 'ログインできませんでした。');
+      rethrow;
     }
   }
 
