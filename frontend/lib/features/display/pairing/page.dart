@@ -11,6 +11,7 @@ import 'package:nocsis/features/display/pairing/register_uri.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/themes/display.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,7 +54,7 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
 
     // 人のアカウントのまま表示するときは、コンソールの「この端末で表示」を使う
     if (user != null && !user.isAnonymous) {
-      if (mounted) context.go('/');
+      if (mounted) const TopPageRoute().go(context);
       return;
     }
 
@@ -86,6 +87,7 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
         final groupId = memberships.first.group.id;
         final preferences = await SharedPreferences.getInstance();
         await preferences.setString('latest_group_id', groupId);
+        // ClassroomPageRoute を参照すると、この画面が currentGroupId に依存することになる
         if (mounted) context.go('/groups/$groupId/classroom');
         return;
       }
@@ -153,7 +155,7 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(displayDeviceKey);
     await auth.signOut();
-    if (mounted) context.go('/login');
+    if (mounted) const LoginPageRoute().go(context);
   }
 
   /// 期限はサーバの時刻なので、端末の時計がずれていても効くよう、残り時間に直して数える

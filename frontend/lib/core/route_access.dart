@@ -30,6 +30,7 @@ const _manageMembers = {
   Permission.memberDelete,
 };
 
+// キーを XxxPageRoute.path にしないのは、グループの画面のルートを参照すると、ここが currentGroupId に依存することになるため
 /// キーは go_router のルートのパス（`:groupId` のようなパラメータを含む形）
 const routeAccess = <String, RouteAccess>{
   '/login': PublicAccess(),

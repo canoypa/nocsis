@@ -6,6 +6,7 @@ import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/routes/router.dart';
 
 /// 管理者が、教室ディスプレイに出ている QR コードを読み取って開く
 class DisplayRegisterPage extends ConsumerStatefulWidget {
@@ -59,6 +60,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     if (!mounted) return;
 
     if (status == null) {
+      // ConsoleDisplaysPageRoute を参照すると、この画面が currentGroupId に依存することになる
       context.go('/groups/$_selected/console/displays');
       return;
     }
@@ -77,7 +79,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/');
+      const TopPageRoute().go(context);
     }
   }
 

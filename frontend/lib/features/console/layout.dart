@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/features/console/drawer_layout.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])
@@ -13,27 +14,26 @@ class ConsoleLayout extends ConsumerWidget {
 
   const ConsoleLayout({super.key, required this.child});
 
-  static final Map<String, int> _routeToIndex = {
-    '/console': 0,
-    '/console/member': 1,
-    '/console/calendar': 2,
-    '/console/day_duty': 3,
-    '/console/weather': 4,
-    '/console/slack': 5,
-    '/console/displays': 6,
-  };
+  /// ドロワーの並びと同じ順
+  static const _destinationPaths = [
+    ConsoleTopPageRoute.path,
+    ConsoleMemberPageRoute.path,
+    ConsoleCalendarPageRoute.path,
+    ConsoleDayDutyPageRoute.path,
+    ConsoleWeatherPageRoute.path,
+    ConsoleSlackPageRoute.path,
+    ConsoleDisplaysPageRoute.path,
+  ];
 
   int _getNavigationIndex(BuildContext context) {
-    final location = GoRouterState.of(context).fullPath!
-        .replaceFirst('/groups/:groupId', '');
+    final location = GoRouterState.of(context).fullPath!;
     // ダイアログは画面の子ルートなので、開いている間も元の画面を選んだままにする
-    final routeKey = _routeToIndex.keys.firstWhere(
-      (key) =>
-          key != '/console' &&
-          (location == key || location.startsWith('$key/')),
-      orElse: () => '/console',
+    final index = _destinationPaths.indexWhere(
+      (path) =>
+          path != ConsoleTopPageRoute.path &&
+          (location == path || location.startsWith('$path/')),
     );
-    return _routeToIndex[routeKey]!;
+    return index == -1 ? 0 : index;
   }
 
   @override
@@ -44,10 +44,16 @@ class ConsoleLayout extends ConsumerWidget {
       title: const Text('管理コンソール'),
       navigationIndex: _getNavigationIndex(context),
       onDestinationSelected: (value) {
-        final route = _routeToIndex.entries
-            .firstWhere((entry) => entry.value == value)
-            .key;
-        GoRouter.of(context).go("/groups/$groupId$route");
+        final GoRouteData route = switch (value) {
+          1 => ConsoleMemberPageRoute(groupId),
+          2 => ConsoleCalendarPageRoute(groupId),
+          3 => ConsoleDayDutyPageRoute(groupId),
+          4 => ConsoleWeatherPageRoute(groupId),
+          5 => ConsoleSlackPageRoute(groupId),
+          6 => ConsoleDisplaysPageRoute(groupId),
+          _ => ConsoleTopPageRoute(groupId),
+        };
+        route.go(context);
       },
       navigationItems: const [
         NavigationDrawerDestination(

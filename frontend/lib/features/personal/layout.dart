@@ -9,31 +9,14 @@ import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 import 'package:nocsis/core/window_size_class.dart';
 
-// PagePath.x.path を引数に指定できないので PagePath をそのまま入れてる
 enum Navigation {
-  home(label: "ホーム", icon: Symbols.school, pagePath: "/groups/:groupId"),
-  events(
-    label: "イベント",
-    icon: Symbols.event,
-    pagePath: "/groups/:groupId/events",
-  );
+  home(label: "ホーム", icon: Symbols.school),
+  events(label: "イベント", icon: Symbols.event);
 
   final String label;
   final IconData icon;
-  final String pagePath;
 
-  const Navigation({
-    required this.label,
-    required this.icon,
-    required this.pagePath,
-  });
-
-  factory Navigation.fromPagePath(String location) {
-    return values.firstWhere(
-      (element) => element.pagePath == location,
-      orElse: () => Navigation.home,
-    );
-  }
+  const Navigation({required this.label, required this.icon});
 }
 
 @Dependencies([currentGroupId])
@@ -108,7 +91,10 @@ class MainPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final nav = Navigation.fromPagePath(navigationState.fullPath!);
+    final nav = switch (navigationState.fullPath) {
+      PersonalEventsPageRoute.path => Navigation.events,
+      _ => Navigation.home,
+    };
 
     final groupId = ref.watch(currentGroupIdProvider);
 

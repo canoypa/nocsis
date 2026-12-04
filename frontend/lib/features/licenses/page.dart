@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nocsis/features/licenses/license_tile.dart';
 import 'package:nocsis/features/licenses/licenses_provider.dart';
+import 'package:nocsis/routes/router.dart';
 
 class LicensesPage extends ConsumerWidget {
   const LicensesPage({super.key});
@@ -22,7 +23,7 @@ class LicensesPage extends ConsumerWidget {
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  GoRouter.of(context).go('/');
+                  const TopPageRoute().go(context);
                 }
               },
             ),
