@@ -48,8 +48,7 @@ class ChangeEmailDialogRoute extends GoRouteData with $ChangeEmailDialogRoute {
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return DialogPage(
       key: state.pageKey,
-      builder: (context) =>
-          ChangeEmailDialog(onSubmit: () => closeDialog(context)),
+      builder: (_) => const ChangeEmailDialog(),
     );
   }
 }
@@ -67,8 +66,7 @@ class ChangePasswordDialogRoute extends GoRouteData
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return DialogPage(
       key: state.pageKey,
-      builder: (context) =>
-          ChangePasswordDialog(onSubmit: () => closeDialog(context)),
+      builder: (_) => const ChangePasswordDialog(),
     );
   }
 }

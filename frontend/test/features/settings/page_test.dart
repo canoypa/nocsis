@@ -214,7 +214,7 @@ void main() {
     expect(passwordRowButton('変更する'), findsOneWidget);
   });
 
-  testWidgets('新しいメールアドレスを入れて確かめると、そのアドレスに確認を送ってダイアログが閉じる', (tester) async {
+  testWidgets('新しいメールアドレスを入れて送信すると、そのアドレスに確認メールを送り、送ったことを伝える', (tester) async {
     final user = googleUser();
     whenCalling(
       Invocation.method(#verifyBeforeUpdateEmail, [
@@ -229,10 +229,18 @@ void main() {
     expect(find.text('メールアドレスを変更する'), findsWidgets);
 
     await tester.enterText(find.byType(TextField), 'new@example.com');
-    await tester.tap(find.text('確認する'));
+
+    await tester.pump();
+    await tester.tap(find.text('送信'));
     await tester.pumpAndSettle();
 
-    expect(find.text('メールアドレスを変更する'), findsNothing);
+    expect(find.text('確認メールを送信しました'), findsOneWidget);
+    expect(find.textContaining('new@example.com 宛てのメール'), findsOneWidget);
+
+    await tester.tap(find.text('閉じる'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('確認メールを送信しました'), findsNothing);
   });
 
   group('メールアドレスを変更する', () {
@@ -245,6 +253,7 @@ void main() {
       await tester.tap(find.text('変更する'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), email);
+      await tester.pump();
     }
 
     MockUser userFailingEmailUpdate(String code) {
@@ -255,22 +264,38 @@ void main() {
       return user;
     }
 
-    testWidgets('空のまま確かめようとすると、入力を求める', (tester) async {
-      await submit(tester, googleUser(), '');
+    bool canSend(WidgetTester tester) => tester
+        .widget<TextButton>(find.widgetWithText(TextButton, '送信'))
+        .enabled;
 
-      await tester.tap(find.text('確認する'));
-      await tester.pumpAndSettle();
+    for (final email in ['', 'taro', 'taro@', '@example.com']) {
+      testWidgets('「$email」のうちは、送信を押せない', (tester) async {
+        await submit(tester, googleUser(), email);
 
-      expect(find.text('メールアドレスを入力してください。'), findsOneWidget);
+        expect(canSend(tester), isFalse);
+      });
+    }
+
+    testWidgets('@ の前後に文字が入ると、送信を押せる', (tester) async {
+      await submit(tester, googleUser(), 'taro@example.com');
+
+      expect(canSend(tester), isTrue);
     });
 
-    testWidgets('形式の違うアドレスは、形式が違うと伝える', (tester) async {
-      await submit(tester, userFailingEmailUpdate('invalid-email'), 'taro@');
+    testWidgets('形式の違うアドレスは、入力欄に形式が違うと出す', (tester) async {
+      await submit(
+        tester,
+        userFailingEmailUpdate('invalid-email'),
+        'taro@example..com',
+      );
 
-      await tester.tap(find.text('確認する'));
-      await tester.pumpAndSettle();
+      final errors = await tapCollectingErrors(tester, find.text('送信'));
 
-      expect(find.text('メールアドレスの形式が正しくありません。'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, 'メールアドレスの形式が正しくありません。'),
+        findsOneWidget,
+      );
+      expect(errors, isEmpty);
     });
 
     testWidgets('すでに使われているアドレスでも、確認のメールを送ったときと同じに見せる', (tester) async {
@@ -280,9 +305,9 @@ void main() {
         'hanako@example.com',
       );
 
-      final errors = await tapCollectingErrors(tester, find.text('確認する'));
+      final errors = await tapCollectingErrors(tester, find.text('送信'));
 
-      expect(find.text('メールアドレスを変更する'), findsNothing);
+      expect(find.text('確認メールを送信しました'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
@@ -293,9 +318,12 @@ void main() {
         'hanako@example.com',
       );
 
-      final errors = await tapCollectingErrors(tester, find.text('確認する'));
+      final errors = await tapCollectingErrors(tester, find.text('送信'));
 
-      expect(find.text('メールアドレスを変更できませんでした。'), findsOneWidget);
+      expect(
+        find.text('確認メールを送信できませんでした。しばらくしてからもう一度お試しください。'),
+        findsOneWidget,
+      );
       expect(errors, [isA<FirebaseAuthException>()]);
     });
   });
@@ -307,25 +335,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder submit() => find.widgetWithText(FilledButton, '設定する');
+    Finder submit() => find.widgetWithText(TextButton, '設定');
 
-    testWidgets('空のまま設定しようとすると、入力を求める', (tester) async {
+    testWidgets('空のうちは、設定を押せない', (tester) async {
       await openDialog(tester, googleUser());
 
-      await tester.tap(submit());
-      await tester.pumpAndSettle();
-
-      expect(find.text('パスワードを入力してください。'), findsOneWidget);
+      expect(tester.widget<TextButton>(submit()).enabled, isFalse);
     });
 
     testWidgets('弱いパスワードは、弱すぎると伝える', (tester) async {
       await openDialog(tester, userFailingPasswordUpdate('weak-password'));
 
       await tester.enterText(find.byType(TextField), '123');
+
+      await tester.pump();
       await tester.tap(submit());
       await tester.pumpAndSettle();
 
-      expect(find.text('パスワードが弱すぎます。'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'パスワードが弱すぎます。'), findsOneWidget);
     });
 
     testWidgets('最近ログインしていないときは、もう一度ログインを求める', (tester) async {
@@ -335,6 +362,8 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField), 'a-strong-password');
+
+      await tester.pump();
       await tester.tap(submit());
       await tester.pumpAndSettle();
 
@@ -348,9 +377,14 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField), 'a-strong-password');
+
+      await tester.pump();
       final errors = await tapCollectingErrors(tester, submit());
 
-      expect(find.text('パスワードを設定できませんでした。'), findsOneWidget);
+      expect(
+        find.text('パスワードを設定できませんでした。しばらくしてからもう一度お試しください。'),
+        findsOneWidget,
+      );
       expect(errors, [isA<FirebaseAuthException>()]);
     });
 
@@ -362,6 +396,8 @@ void main() {
       await openDialog(tester, user);
 
       await tester.enterText(find.byType(TextField), 'a-strong-password');
+
+      await tester.pump();
       await tester.tap(submit());
       await tester.pumpAndSettle();
 
@@ -394,10 +430,11 @@ void main() {
     await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'password');
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('アカウントを選ぶ'));
+    await tester.tap(find.text('アカウントを選択'));
     await tester.pumpAndSettle();
 
     expect(picked, 1);
@@ -421,7 +458,7 @@ void main() {
     await tester.tap(find.byTooltip('戻る'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('アカウントを選ぶ'));
+    await tester.tap(find.text('アカウントを選択'));
     await tester.pumpAndSettle();
 
     expect(picked, 0);
@@ -463,7 +500,8 @@ void main() {
       await tester.tap(find.text('設定する'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'a-strong-password');
-      await tester.tap(find.widgetWithText(FilledButton, '設定する'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '設定'));
       await tester.pumpAndSettle();
     }
 
@@ -477,6 +515,7 @@ void main() {
 
     Future<List<Object>> passwordLogin(WidgetTester tester) async {
       await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'wrong');
+      await tester.pump();
       return tapCollectingErrors(
         tester,
         find.widgetWithText(FilledButton, 'ログイン'),
@@ -594,7 +633,7 @@ void main() {
     });
   });
 
-  testWidgets('メールアドレスの変更でもう一度ログインしたら、入力したアドレスに確認を送って閉じる', (tester) async {
+  testWidgets('メールアドレスの変更でもう一度ログインしたら、入力したアドレスに確認メールを送ったと伝える', (tester) async {
     final user = googleUser();
     var sent = <String>[];
     var attempts = 0;
@@ -620,16 +659,19 @@ void main() {
     await tester.tap(find.text('変更する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'new@example.com');
-    await tester.tap(find.text('確認する'));
+    await tester.pump();
+    await tester.tap(find.text('送信'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'password');
+
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
     await tester.pumpAndSettle();
 
     expect(sent, ['new@example.com', 'new@example.com']);
     expect(find.text('本人確認'), findsNothing);
-    expect(find.text('メールアドレスを変更する'), findsNothing);
+    expect(find.text('確認メールを送信しました'), findsOneWidget);
   });
 
   testWidgets('タブレットの幅では、見出しをコンソールと同じ大きさにする', (tester) async {
@@ -640,19 +682,19 @@ void main() {
     expect(tester.widget<Text>(find.text('アカウント')).style, textTheme.titleLarge);
   });
 
-  group('スマホの幅', () {
-    testWidgets('メールアドレスの変更は全画面で開き、閉じるボタンで閉じられる', (tester) async {
-      await pumpSettings(tester, googleUser(), width: 599);
+  testWidgets('スマホの幅でも全画面にせず、キャンセルで閉じる', (tester) async {
+    await pumpSettings(tester, googleUser(), width: 360);
 
-      await tester.tap(find.text('変更する'));
-      await tester.pumpAndSettle();
-      expect(find.text('メールアドレスを変更する'), findsWidgets);
+    await tester.tap(find.text('変更する'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byTooltip('閉じる'), findsNothing);
 
-      await tester.tap(find.byTooltip('閉じる'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('メールアドレスを変更する'), findsNothing);
-    });
+    expect(find.text('メールアドレスを変更する'), findsNothing);
   });
 
   testWidgets('スマホの幅でもう一度ログインを求めるとき、フォームを画面の中央に置く', (tester) async {
@@ -664,7 +706,8 @@ void main() {
     await tester.tap(find.text('設定する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'a-strong-password');
-    await tester.tap(find.widgetWithText(FilledButton, '設定する'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '設定'));
     await tester.pumpAndSettle();
 
     final button = tester.getRect(find.widgetWithText(FilledButton, 'ログイン'));
@@ -676,15 +719,15 @@ void main() {
     await tester.tap(find.text('変更する'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'typing@example.com');
+    await tester.pump();
 
     tester.view.physicalSize = const Size(1280, 1600);
     await tester.pumpAndSettle();
 
     expect(find.text('typing@example.com'), findsOneWidget);
-    expect(find.byTooltip('閉じる'), findsNothing);
   });
 
-  testWidgets('広い幅ではダイアログの外を押すと閉じる', (tester) async {
+  testWidgets('ダイアログの外を押すと閉じる', (tester) async {
     await pumpSettings(tester, googleUser());
     await tester.tap(find.text('変更する'));
     await tester.pumpAndSettle();
@@ -693,15 +736,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('メールアドレスを変更する'), findsNothing);
-  });
-
-  testWidgets('広い幅ではダイアログを全画面にしない', (tester) async {
-    await pumpSettings(tester, googleUser());
-
-    await tester.tap(find.text('変更する'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('メールアドレスを変更する'), findsWidgets);
-    expect(find.byTooltip('閉じる'), findsNothing);
   });
 }

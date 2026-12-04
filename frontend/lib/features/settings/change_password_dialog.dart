@@ -5,12 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/features/settings/settings_dialog.dart';
-import 'package:nocsis/features/settings/dialog_form.dart';
+import 'package:nocsis/routes/dialog_page.dart';
 
 class ChangePasswordDialog extends ConsumerStatefulWidget {
-  final VoidCallback onSubmit;
-
-  const ChangePasswordDialog({super.key, required this.onSubmit});
+  const ChangePasswordDialog({super.key});
 
   @override
   ChangePasswordDialogState createState() => ChangePasswordDialogState();
@@ -19,9 +17,11 @@ class ChangePasswordDialog extends ConsumerStatefulWidget {
 class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
     with ContinueAfterReauthentication {
   final TextEditingController passwordController = TextEditingController();
-  bool invisiblePassword = true;
-  bool hasError = false;
-  String errorMessage = '';
+
+  bool _invisiblePassword = true;
+  bool _setting = false;
+  String? _fieldError;
+  String? _error;
 
   @override
   void dispose() {
@@ -29,61 +29,48 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
     super.dispose();
   }
 
-  void _changePasswordVisibilityCallback() {
+  bool get _canSet => !_setting && passwordController.text.isNotEmpty;
+
+  Future<void> _set(User currentUser) async {
     setState(() {
-      invisiblePassword = invisiblePassword ? false : true;
+      _setting = true;
+      _fieldError = null;
+      _error = null;
     });
-  }
-
-  IconData _passwordVisibilityIcon() {
-    return invisiblePassword ? Symbols.visibility_off : Symbols.visibility;
-  }
-
-  Future<void> _changePassword(User currentUser) async {
-    if (passwordController.text.isEmpty) {
-      setState(() {
-        hasError = true;
-        errorMessage = 'パスワードを入力してください。';
-      });
-      return;
-    }
 
     try {
       await currentUser.updatePassword(passwordController.text);
     } on FirebaseAuthException catch (error) {
-      if (!mounted) rethrow;
-      switch (error.code) {
-        case 'requires-recent-login':
-          reauthenticateThen(() => _changePassword(currentUser));
-        case 'weak-password':
-          setState(() {
-            hasError = true;
-            errorMessage = 'パスワードが弱すぎます。';
-          });
-        default:
-          setState(() {
-            hasError = true;
-            errorMessage = 'パスワードを設定できませんでした。';
-          });
-          rethrow;
+      final requiresRecentLogin = error.code == 'requires-recent-login';
+      final weakPassword = error.code == 'weak-password';
+      if (mounted) {
+        if (requiresRecentLogin) {
+          reauthenticateThen(() => _set(currentUser));
+        }
+        setState(() {
+          _setting = false;
+          if (weakPassword) {
+            _fieldError = 'パスワードが弱すぎます。';
+          } else if (!requiresRecentLogin) {
+            _error = _setFailed;
+          }
+        });
       }
+      // 想定していない失敗は、エラーとして集める
+      if (!requiresRecentLogin && !weakPassword) rethrow;
       return;
     } catch (_) {
       if (mounted) {
         setState(() {
-          hasError = true;
-          errorMessage = 'パスワードを設定できませんでした。';
+          _setting = false;
+          _error = _setFailed;
         });
       }
       rethrow;
     }
 
     if (!mounted) return;
-    setState(() {
-      hasError = false;
-    });
-
-    widget.onSubmit();
+    closeDialog(context);
   }
 
   @override
@@ -95,37 +82,52 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
       return const SizedBox.shrink();
     }
 
-    return SettingsDialog(form: _changePasswordForm(user));
-  }
-
-  Widget _changePasswordForm(User currentUser) {
-    return DialogForm(
+    return SettingsDialog(
       title: 'パスワードを設定する',
-      children: [
-        TextField(
-          autofocus: true,
-          controller: passwordController,
-          autofillHints: const [AutofillHints.newPassword],
-          decoration: InputDecoration(
-            labelText: '新しいパスワード',
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              onPressed: _changePasswordVisibilityCallback,
-              icon: Icon(_passwordVisibilityIcon()),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 24,
+        children: [
+          TextField(
+            autofocus: true,
+            controller: passwordController,
+            autofillHints: const [AutofillHints.newPassword],
+            obscureText: _invisiblePassword,
+            onChanged: (_) => setState(() => _fieldError = null),
+            onSubmitted: (_) {
+              if (_canSet) _set(user);
+            },
+            decoration: InputDecoration(
+              labelText: '新しいパスワード',
+              border: const OutlineInputBorder(),
+              // TODO(#1905): パスワードのポリシーが決まったら、条件をそれに合わせる
+              helperText: '6 文字以上で入力してください',
+              errorText: _fieldError,
+              suffixIcon: IconButton(
+                tooltip: _invisiblePassword ? 'パスワードを表示' : 'パスワードを隠す',
+                onPressed: () =>
+                    setState(() => _invisiblePassword = !_invisiblePassword),
+                icon: Icon(
+                  _invisiblePassword
+                      ? Symbols.visibility_off
+                      : Symbols.visibility,
+                ),
+              ),
             ),
-            errorText: hasError ? errorMessage : null,
           ),
-          obscureText: invisiblePassword,
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: () => _changePassword(currentUser),
-            child: const Text('設定する'),
-          ),
+          if (_error case final error?) SettingsDialogError(error),
+        ],
+      ),
+      actions: [
+        const SettingsDialogCancelButton(),
+        TextButton(
+          onPressed: _canSet ? () => _set(user) : null,
+          child: const Text('設定'),
         ),
       ],
     );
   }
 }
+
+const _setFailed = 'パスワードを設定できませんでした。しばらくしてからもう一度お試しください。';

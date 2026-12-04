@@ -8,7 +8,9 @@ import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 import 'package:nocsis/features/settings/replace_google_account.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/features/settings/settings_dialog.dart';
-import 'package:nocsis/features/settings/dialog_form.dart';
+import 'package:collection/collection.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:nocsis/features/settings/user_provider.dart';
 
 /// 連携する Google アカウントを選んでもらう。
 /// ポップアップは押した直後にしか開けないので、もう一度ログインしたあとは、押してもらうまで待つ
@@ -80,21 +82,23 @@ class ReplaceGoogleAccountDialogState
   @override
   Widget build(BuildContext context) {
     continueAfterReauthentication();
+    final googleEmail = ref
+        .watch(authenticatedUserProvider)
+        .providerData
+        .firstWhereOrNull((e) => e.providerId == GoogleAuthProvider.PROVIDER_ID)
+        ?.email;
+
     return SettingsDialog(
-      form: DialogForm(
-        title: '別アカウントと連携する',
-        children: [
-          const Text('連携する Google アカウントを選んでください。'),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _pick,
-              child: const Text('アカウントを選ぶ'),
-            ),
-          ),
-        ],
+      title: '別アカウントと連携する',
+      content: SettingsDialogSupportingText(
+        googleEmail == null
+            ? '選択した Google アカウントでログインするように変更します。'
+            : '選択した Google アカウントでログインするように変更します。現在の $googleEmail ではログインできなくなります。',
       ),
+      actions: [
+        const SettingsDialogCancelButton(),
+        TextButton(onPressed: _pick, child: const Text('アカウントを選択')),
+      ],
     );
   }
 }

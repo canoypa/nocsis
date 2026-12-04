@@ -24,7 +24,7 @@ Future<ReplaceGoogleAccountResult> submitGoogleAccount(
         body: GoogleAccountPutJson(accessToken: accessToken),
       );
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('連携を変更できませんでした。')));
+      messenger.showSnackBar(_failure('連携を変更できませんでした。'));
       rethrow;
     }
 
@@ -34,13 +34,11 @@ Future<ReplaceGoogleAccountResult> submitGoogleAccount(
     }
     if (response.statusCode == 409 &&
         response.bodyString.contains('linked-to-another-user')) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('この Google アカウントはすでに別のユーザーと連携されています。')),
-      );
+      messenger.showSnackBar(_failure('この Google アカウントはすでに別のユーザーと連携されています。'));
       return ReplaceGoogleAccountResult.cancelled;
     }
     if (!response.isSuccessful) {
-      messenger.showSnackBar(const SnackBar(content: Text('連携を変更できませんでした。')));
+      messenger.showSnackBar(_failure('連携を変更できませんでした。'));
       throw Exception('Google account replace failed: ${response.statusCode}');
     }
 
@@ -52,3 +50,12 @@ Future<ReplaceGoogleAccountResult> submitGoogleAccount(
     swapState.set(GoogleAccountSwapState.choosing);
   }
 }
+
+/// Web では自動で消えると読み終える前に消えることがあるので、閉じるまで出しておく。
+/// 成功は Google の行に新しいアカウントが出るので、自動で消してよい
+SnackBar _failure(String message) => SnackBar(
+  content: Text(message),
+  behavior: SnackBarBehavior.floating,
+  showCloseIcon: true,
+  persist: true,
+);

@@ -1,15 +1,17 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/features/settings/settings_dialog.dart';
-import 'package:nocsis/features/settings/dialog_form.dart';
+import 'package:nocsis/routes/dialog_page.dart';
+
+/// @ の前後に文字があるまで送信を押せない。形式の細かい誤りは、送ったあとに Firebase が返す
+final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+$');
 
 class ChangeEmailDialog extends ConsumerStatefulWidget {
-  final VoidCallback onSubmit;
-
-  const ChangeEmailDialog({super.key, required this.onSubmit});
+  const ChangeEmailDialog({super.key});
 
   @override
   ChangeEmailDialogState createState() => ChangeEmailDialogState();
@@ -17,9 +19,14 @@ class ChangeEmailDialog extends ConsumerStatefulWidget {
 
 class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
     with ContinueAfterReauthentication {
+  final TextEditingController emailController = TextEditingController();
+
+  bool _sending = false;
+  String? _fieldError;
   String? _error;
 
-  final TextEditingController emailController = TextEditingController();
+  /// 確認メールを送ったアドレス。送ったあとは、送ったことを伝える中身に切り替える
+  String? _sentTo;
 
   @override
   void dispose() {
@@ -27,14 +34,19 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
     super.dispose();
   }
 
-  Future<void> _changeEmail(User currentUser) async {
-    if (emailController.text.isEmpty) {
-      setState(() => _error = 'メールアドレスを入力してください。');
-      return;
-    }
+  bool get _canSend =>
+      !_sending && _emailShape.hasMatch(emailController.text.trim());
+
+  Future<void> _send(User currentUser) async {
+    final email = emailController.text.trim();
+    setState(() {
+      _sending = true;
+      _fieldError = null;
+      _error = null;
+    });
 
     try {
-      await currentUser.verifyBeforeUpdateEmail(emailController.text);
+      await currentUser.verifyBeforeUpdateEmail(email);
     } on FirebaseAuthException catch (error) {
       // 使われているアドレスでも送れたときと同じに見せ、ほかのアカウントがあるかを漏らさない
       if (error.code != 'email-already-in-use') {
@@ -42,14 +54,15 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
         final invalidEmail = error.code == 'invalid-email';
         if (mounted) {
           if (requiresRecentLogin) {
-            reauthenticateThen(() => _changeEmail(currentUser));
+            reauthenticateThen(() => _send(currentUser));
           }
           setState(() {
-            _error = requiresRecentLogin
-                ? null
-                : invalidEmail
-                ? 'メールアドレスの形式が正しくありません。'
-                : 'メールアドレスを変更できませんでした。';
+            _sending = false;
+            if (invalidEmail) {
+              _fieldError = 'メールアドレスの形式が正しくありません。';
+            } else if (!requiresRecentLogin) {
+              _error = _sendFailed;
+            }
           });
         }
         // 想定していない失敗は、エラーとして集める
@@ -58,13 +71,19 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'メールアドレスを変更できませんでした。');
+        setState(() {
+          _sending = false;
+          _error = _sendFailed;
+        });
       }
       rethrow;
     }
 
     if (!mounted) return;
-    widget.onSubmit();
+    setState(() {
+      _sending = false;
+      _sentTo = email;
+    });
   }
 
   @override
@@ -76,38 +95,62 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
       return const SizedBox.shrink();
     }
 
-    return SettingsDialog(form: _changeEmailForm(user));
-  }
+    final sentTo = _sentTo;
+    if (sentTo != null) {
+      return SettingsDialog(
+        title: '確認メールを送信しました',
+        content: SettingsDialogSupportingText(
+          '$sentTo 宛てのメールに記載されたリンクから、変更を完了してください。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => closeDialog(context),
+            child: const Text('閉じる'),
+          ),
+        ],
+      );
+    }
 
-  Widget _changeEmailForm(User currentUser) {
-    return DialogForm(
+    return SettingsDialog(
       title: 'メールアドレスを変更する',
-      children: [
-        const Text(
-          '1. 新しいメールアドレスを入力して、「確認する」を押してください。\n2. 入力したメールアドレス宛に確認のメールが届きます。メールに含まれるリンクを開いて、メールアドレスの変更を完了してください。',
-        ),
-        const SizedBox(height: 8),
-        const Text('※ 連携している Google アカウントは変更されません。'),
-        SizedBox(height: isCompactDialog(context) ? 24 : 48),
-        TextField(
-          autofocus: true,
-          controller: emailController,
-          decoration: InputDecoration(
-            labelText: '新しいメールアドレス',
-            hintText: 'yourname@gmail.com',
-            border: const OutlineInputBorder(),
-            errorText: _error,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 24,
+        children: [
+          const SettingsDialogSupportingText(
+            '新しいメールアドレスに確認メールを送信します。メールに記載されたリンクから、変更を完了してください。',
           ),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: () => _changeEmail(currentUser),
-            child: const Text('確認する'),
+          TextField(
+            autofocus: true,
+            controller: emailController,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            onChanged: (_) => setState(() => _fieldError = null),
+            onSubmitted: (_) {
+              if (_canSend) _send(user);
+            },
+            decoration: InputDecoration(
+              labelText: '新しいメールアドレス',
+              border: const OutlineInputBorder(),
+              errorText: _fieldError,
+              suffixIcon: _fieldError == null
+                  ? null
+                  : const Icon(Symbols.error),
+            ),
           ),
+          if (_error case final error?) SettingsDialogError(error),
+        ],
+      ),
+      actions: [
+        const SettingsDialogCancelButton(),
+        TextButton(
+          onPressed: _canSend ? () => _send(user) : null,
+          child: const Text('送信'),
         ),
       ],
     );
   }
 }
+
+const _sendFailed = '確認メールを送信できませんでした。しばらくしてからもう一度お試しください。';
