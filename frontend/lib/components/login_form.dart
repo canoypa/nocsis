@@ -14,6 +14,9 @@ class LoginForm extends StatefulWidget {
   /// ログインできたら true を返す。true のときだけパスワードマネージャーに保存を促す。
   final Future<bool> Function(String email, String password) onPasswordLogin;
 
+  /// ログインするアカウントが決まっているときのメールアドレス。入力欄を出さず、このアドレスでログインする
+  final String? email;
+
   /// Google でのログインが失敗した理由。Google のボタンの下に出す
   final String? googleError;
 
@@ -26,6 +29,7 @@ class LoginForm extends StatefulWidget {
     this.description,
     required this.onGoogleLogin,
     required this.onPasswordLogin,
+    this.email,
     this.googleError,
     this.passwordError,
   });
@@ -89,8 +93,9 @@ class _LoginFormState extends State<LoginForm> {
       return;
     }
 
-    if (await widget.onPasswordLogin(email, password)) {
-      TextInput.finishAutofillContext();
+    if (await widget.onPasswordLogin(widget.email ?? email, password)) {
+      // メールアドレスの欄がないときに保存させると、ユーザー名のない項目ができる
+      TextInput.finishAutofillContext(shouldSave: widget.email == null);
     }
   }
 
@@ -224,20 +229,21 @@ class _LoginFormState extends State<LoginForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 24,
               children: [
-                TextFormField(
-                  controller: emailFieldController,
-                  autofillHints: const [AutofillHints.username],
-                  keyboardType: TextInputType.emailAddress,
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    labelText: 'メールアドレス',
+                if (widget.email == null)
+                  TextFormField(
+                    controller: emailFieldController,
+                    autofillHints: const [AutofillHints.username],
+                    keyboardType: TextInputType.emailAddress,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      labelText: 'メールアドレス',
+                    ),
+                    validator: _validateEmailField,
+                    onFieldSubmitted: (value) {
+                      FocusScope.of(context).requestFocus(_passwordFocusNode);
+                    },
                   ),
-                  validator: _validateEmailField,
-                  onFieldSubmitted: (value) {
-                    FocusScope.of(context).requestFocus(_passwordFocusNode);
-                  },
-                ),
                 TextFormField(
                   controller: passwordFieldController,
                   autofillHints: const [AutofillHints.password],

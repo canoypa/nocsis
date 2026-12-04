@@ -3,7 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/features/settings/reauthentication_dialog.dart';
+import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
+import 'package:nocsis/features/settings/settings_dialog.dart';
 import 'package:nocsis/features/settings/dialog_form.dart';
 
 class ChangePasswordDialog extends ConsumerStatefulWidget {
@@ -15,9 +16,8 @@ class ChangePasswordDialog extends ConsumerStatefulWidget {
   ChangePasswordDialogState createState() => ChangePasswordDialogState();
 }
 
-class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
-  bool reauthenticating = false;
-
+class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
+    with ContinueAfterReauthentication {
   final TextEditingController passwordController = TextEditingController();
   bool invisiblePassword = true;
   bool hasError = false;
@@ -42,7 +42,6 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
   Future<void> _changePassword(User currentUser) async {
     if (passwordController.text.isEmpty) {
       setState(() {
-        reauthenticating = false;
         hasError = true;
         errorMessage = 'パスワードを入力してください。';
       });
@@ -55,18 +54,14 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
       if (!mounted) rethrow;
       switch (error.code) {
         case 'requires-recent-login':
-          setState(() {
-            reauthenticating = true;
-          });
+          reauthenticateThen(() => _changePassword(currentUser));
         case 'weak-password':
           setState(() {
-            reauthenticating = false;
             hasError = true;
             errorMessage = 'パスワードが弱すぎます。';
           });
         default:
           setState(() {
-            reauthenticating = false;
             hasError = true;
             errorMessage = 'パスワードを設定できませんでした。';
           });
@@ -76,7 +71,6 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          reauthenticating = false;
           hasError = true;
           errorMessage = 'パスワードを設定できませんでした。';
         });
@@ -94,19 +88,14 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    continueAfterReauthentication();
     final user = ref.watch(currentUserProvider);
 
     if (user == null) {
       return const SizedBox.shrink();
     }
 
-    return ReauthenticationDialog(
-      title: 'パスワードを設定する',
-      currentUser: user,
-      reauthenticating: reauthenticating,
-      onReauthenticated: () => _changePassword(user),
-      form: _changePasswordForm(user),
-    );
+    return SettingsDialog(form: _changePasswordForm(user));
   }
 
   Widget _changePasswordForm(User currentUser) {

@@ -77,6 +77,26 @@ class _PopupFailingUser extends MockUser {
       Future.error(FirebaseAuthException(code: code));
 }
 
+/// Google での再認証に渡したプロバイダーを残す。MockUser は reauthenticateWithPopup を持たない
+// ignore: must_be_immutable
+class _PopupRecordingUser extends MockUser {
+  final providers = <GoogleAuthProvider>[];
+
+  _PopupRecordingUser()
+    : super(
+        email: 'taro@example.com',
+        providerData: [
+          _Provider('google.com', email: 'taro.google@example.com'),
+        ],
+      );
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) {
+    providers.add(provider as GoogleAuthProvider);
+    return Future.error(FirebaseAuthException(code: 'popup-closed-by-user'));
+  }
+}
+
 /// 想定していない失敗はエラーとして集めるために投げ直されるので、押したときに出たエラーを返す
 Future<List<Object>> tapCollectingErrors(
   WidgetTester tester,
@@ -119,6 +139,12 @@ GoRouter settingsRouter() {
             () => const ReplaceGoogleAccountDialogRoute('g1'),
           ),
         ],
+      ),
+      GoRoute(
+        path: ReauthenticationPageRoute.path,
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) =>
+            const ReauthenticationPageRoute().buildPage(context, state),
       ),
     ],
   );
@@ -327,7 +353,7 @@ void main() {
       await tester.tap(submit());
       await tester.pumpAndSettle();
 
-      expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
+      expect(find.text('本人確認'), findsOneWidget);
     });
 
     testWidgets('想定していない失敗では、設定できなかったと伝え、エラーとして集める', (tester) async {
@@ -364,7 +390,7 @@ void main() {
     await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
 
-    expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
+    expect(find.text('本人確認'), findsOneWidget);
   });
 
   testWidgets('端末の時計が進んでいても、別アカウントと連携するときにもう一度ログインしたら、アカウントを選べる', (
@@ -382,10 +408,6 @@ void main() {
     );
     await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'メールアドレス'),
-      'taro@example.com',
-    );
     await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'password');
     await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
     await tester.pumpAndSettle();
@@ -394,7 +416,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, 1);
-    expect(find.text('続けるには、もう一度ログインしてください。'), findsNothing);
+    expect(find.text('本人確認'), findsNothing);
+  });
+
+  testWidgets('別アカウントと連携するときにもう一度ログインせずに戻ると、アカウントを選ぶ前にまたログインを求める', (
+    tester,
+  ) async {
+    var picked = 0;
+    await pumpSettings(
+      tester,
+      googleUser(),
+      pickGoogleAccountToken: () async {
+        picked++;
+        return null;
+      },
+    );
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('アカウントを選ぶ'));
+    await tester.pumpAndSettle();
+
+    expect(picked, 0);
+    expect(find.text('本人確認'), findsOneWidget);
   });
 
   testWidgets('別アカウントとの連携で通信に失敗すると、変更できなかったと伝え、エラーとして集める', (tester) async {
@@ -445,10 +491,6 @@ void main() {
     }
 
     Future<List<Object>> passwordLogin(WidgetTester tester) async {
-      await tester.enterText(
-        find.widgetWithText(TextField, 'メールアドレス'),
-        'taro@example.com',
-      );
       await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'wrong');
       return tapCollectingErrors(
         tester,
@@ -464,7 +506,7 @@ void main() {
 
       final errors = await passwordLogin(tester);
 
-      expect(find.text('メールアドレスかパスワードが違います。'), findsOneWidget);
+      expect(find.text('パスワードが正しくありません。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
@@ -485,7 +527,7 @@ void main() {
 
       final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
 
-      expect(find.text('今ログインしている Google アカウントを選んでください。'), findsOneWidget);
+      expect(find.text('現在ログインしている Google アカウントを選択してください。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
@@ -513,12 +555,12 @@ void main() {
       // ログインしたあとも、パスワードの設定はもう一度ログインを求める
       await openReauthentication(tester, user);
       await passwordLogin(tester);
-      expect(find.text('メールアドレスかパスワードが違います。'), findsOneWidget);
+      expect(find.text('パスワードが正しくありません。'), findsOneWidget);
 
       await passwordLogin(tester);
 
-      expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
-      expect(find.text('メールアドレスかパスワードが違います。'), findsNothing);
+      expect(find.text('本人確認'), findsOneWidget);
+      expect(find.text('パスワードが正しくありません。'), findsNothing);
     });
 
     testWidgets('Google のポップアップを閉じたときは、何も伝えない', (tester) async {
@@ -532,6 +574,89 @@ void main() {
       expect(find.text('ログインできませんでした。'), findsNothing);
       expect(errors, isEmpty);
     });
+
+    testWidgets('Google では、連携しているアカウントを選んだ状態でポップアップを開く', (tester) async {
+      final user = _PopupRecordingUser();
+      await openReauthentication(tester, user);
+
+      await tester.tap(find.text('Google で続行'));
+      await tester.pumpAndSettle();
+
+      expect(user.providers.single.parameters, {
+        'login_hint': 'taro.google@example.com',
+      });
+    });
+
+    testWidgets('今のアカウントで入るので、メールアドレスを聞かない', (tester) async {
+      await openReauthentication(tester, googleUser());
+
+      expect(find.widgetWithText(TextField, 'パスワード'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'メールアドレス'), findsNothing);
+    });
+
+    testWidgets('何度も間違えたときは、しばらくログインできないと伝える', (tester) async {
+      await openReauthentication(
+        tester,
+        userFailingReauthentication('too-many-requests'),
+      );
+
+      final errors = await passwordLogin(tester);
+
+      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsOneWidget);
+      expect(errors, isEmpty);
+    });
+
+    testWidgets('戻るボタンで、入力したままの変更のダイアログに戻る', (tester) async {
+      await openReauthentication(tester, googleUser());
+
+      await tester.tap(find.byTooltip('戻る'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('本人確認'), findsNothing);
+      expect(find.text('パスワードを設定する'), findsWidgets);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'a-strong-password',
+      );
+    });
+  });
+
+  testWidgets('メールアドレスの変更でもう一度ログインしたら、入力したアドレスに確認を送って閉じる', (tester) async {
+    final user = googleUser();
+    var sent = <String>[];
+    var attempts = 0;
+    // 一度目は再認証を求める
+    whenCalling(
+      Invocation.method(#verifyBeforeUpdateEmail, [
+        predicate<String>((email) {
+          sent.add(email);
+          return ++attempts == 1;
+        }),
+        anything,
+      ]),
+    ).on(user).thenThrow(FirebaseAuthException(code: 'requires-recent-login'));
+    // 今のアカウントのアドレスでなければ、ログインできない
+    whenCalling(
+      Invocation.method(#reauthenticateWithCredential, [
+        predicate<AuthCredential>(
+          (c) => (c as EmailAuthCredential).email != 'taro@example.com',
+        ),
+      ]),
+    ).on(user).thenThrow(FirebaseAuthException(code: 'invalid-credential'));
+    await pumpSettings(tester, user);
+    await tester.tap(find.text('変更する'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'new@example.com');
+    await tester.tap(find.text('確認する'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'password');
+    await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
+    await tester.pumpAndSettle();
+
+    expect(sent, ['new@example.com', 'new@example.com']);
+    expect(find.text('本人確認'), findsNothing);
+    expect(find.text('メールアドレスを変更する'), findsNothing);
   });
 
   testWidgets('タブレットの幅では、見出しをコンソールと同じ大きさにする', (tester) async {
@@ -555,25 +680,6 @@ void main() {
 
       expect(find.text('メールアドレスを変更する'), findsNothing);
     });
-
-    testWidgets('もう一度ログインを求めるときも、閉じるボタンで閉じられる', (tester) async {
-      await pumpSettings(
-        tester,
-        userFailingPasswordUpdate('requires-recent-login'),
-        width: 599,
-      );
-      await tester.tap(find.text('設定する'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'a-strong-password');
-      await tester.tap(find.widgetWithText(FilledButton, '設定する'));
-      await tester.pumpAndSettle();
-      expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('閉じる'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('続けるには、もう一度ログインしてください。'), findsNothing);
-    });
   });
 
   testWidgets('スマホの幅でもう一度ログインを求めるとき、フォームを画面の中央に置く', (tester) async {
@@ -592,21 +698,11 @@ void main() {
     expect(button.center.dx, moreOrLessEquals(599 / 2));
   });
 
-  testWidgets('もう一度ログインを求めているときに幅が変わっても、入力が消えない', (tester) async {
-    await pumpSettings(
-      tester,
-      userFailingPasswordUpdate('requires-recent-login'),
-      width: 599,
-    );
-    await tester.tap(find.text('設定する'));
+  testWidgets('入力しているときに幅が変わっても、入力が消えない', (tester) async {
+    await pumpSettings(tester, googleUser(), width: 599);
+    await tester.tap(find.text('変更する'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'a-strong-password');
-    await tester.tap(find.widgetWithText(FilledButton, '設定する'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'メールアドレス'),
-      'typing@example.com',
-    );
+    await tester.enterText(find.byType(TextField), 'typing@example.com');
 
     tester.view.physicalSize = const Size(1280, 1600);
     await tester.pumpAndSettle();
