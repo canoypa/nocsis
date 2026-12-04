@@ -44,7 +44,7 @@ class _LoginFormState extends State<LoginForm> {
 
   bool invisiblePassword = true;
 
-  late final emailFieldController = TextEditingController(text: widget.email);
+  final emailFieldController = TextEditingController();
   final passwordFieldController = TextEditingController();
 
   void _togglePasswordVisibility() {
@@ -93,8 +93,9 @@ class _LoginFormState extends State<LoginForm> {
       return;
     }
 
-    if (await widget.onPasswordLogin(email, password)) {
-      TextInput.finishAutofillContext();
+    if (await widget.onPasswordLogin(widget.email ?? email, password)) {
+      // メールアドレスの欄がないときに保存させると、ユーザー名のない項目ができる
+      TextInput.finishAutofillContext(shouldSave: widget.email == null);
     }
   }
 

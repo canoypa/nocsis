@@ -114,22 +114,18 @@ GoRouter settingsRouter() {
             ChangePasswordDialogRoute.path,
             () => const ChangePasswordDialogRoute('g1'),
           ),
-          dialog(
-            ReplaceGoogleAccountDialogRoute.path,
-            () => const ReplaceGoogleAccountDialogRoute('g1'),
-          ),
           GoRoute(
-            path: ReauthenticationPageRoute.path,
+            path: ReplaceGoogleAccountDialogRoute.path,
             parentNavigatorKey: rootNavigatorKey,
-            pageBuilder: (context, state) {
-              final continueUri = state.uri.queryParameters['continue-uri'];
-              return ReauthenticationPageRoute(
-                'g1',
-                continueUri: continueUri == null
-                    ? null
-                    : Uri.parse(continueUri),
-              ).buildPage(context, state);
-            },
+            pageBuilder: (context, state) => ReplaceGoogleAccountDialogRoute(
+              'g1',
+              reauthenticate:
+                  state.uri.queryParameters['reauthenticate'] == 'true',
+            ).buildPage(context, state),
+          ),
+          dialog(
+            ReauthenticationPageRoute.path,
+            () => const ReauthenticationPageRoute('g1'),
           ),
         ],
       ),
@@ -404,6 +400,30 @@ void main() {
 
     expect(picked, 1);
     expect(find.text('もう一度ログイン'), findsNothing);
+  });
+
+  testWidgets('別アカウントと連携するときにもう一度ログインせずに戻ると、アカウントを選ぶ前にまたログインを求める', (
+    tester,
+  ) async {
+    var picked = 0;
+    await pumpSettings(
+      tester,
+      googleUser(),
+      pickGoogleAccountToken: () async {
+        picked++;
+        return null;
+      },
+    );
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('アカウントを選ぶ'));
+    await tester.pumpAndSettle();
+
+    expect(picked, 0);
+    expect(find.text('もう一度ログイン'), findsOneWidget);
   });
 
   testWidgets('別アカウントとの連携で通信に失敗すると、変更できなかったと伝え、エラーとして集める', (tester) async {

@@ -1,7 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
@@ -10,11 +9,9 @@ import 'package:nocsis/features/settings/reauthentication_provider.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
-/// 変更が再認証を求めたときに開く。ログインし直せたら、continueUri があればそこへ移り、なければ開いた画面に戻る
+/// 変更が再認証を求めたときに開く。ログインし直せたら、開いた画面に戻る
 class ReauthenticationPage extends ConsumerStatefulWidget {
-  final Uri? continueUri;
-
-  const ReauthenticationPage({super.key, this.continueUri});
+  const ReauthenticationPage({super.key});
 
   @override
   ConsumerState<ReauthenticationPage> createState() =>
@@ -33,19 +30,14 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     });
   }
 
-  void _onReauthenticated() {
-    ref.read(reauthenticationProvider.notifier).complete();
-    if (!mounted) return;
-    final continueUri = widget.continueUri;
-    if (continueUri == null) {
-      closeDialog(context);
-      return;
-    }
-    // 戻ったときに、もう一度この画面を開かないよう置き換える
-    GoRouter.of(context).replace(continueUri.toString());
+  /// ログインし直している間に戻られても、開いた画面には知らせる
+  void _onReauthenticated(ReauthenticationNotifier reauthentication) {
+    reauthentication.complete();
+    if (mounted) closeDialog(context);
   }
 
   Future<void> _googleLogin(User user) async {
+    final reauthentication = ref.read(reauthenticationProvider.notifier);
     final googleEmail = user.providerData
         .firstWhereOrNull((e) => e.providerId == GoogleAuthProvider.PROVIDER_ID)
         ?.email;
@@ -67,10 +59,11 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       if (message == null) rethrow;
       return;
     }
-    _onReauthenticated();
+    _onReauthenticated(reauthentication);
   }
 
   Future<bool> _passwordLogin(User user, String email, String password) async {
+    final reauthentication = ref.read(reauthenticationProvider.notifier);
     final credential = EmailAuthProvider.credential(
       email: email,
       password: password,
@@ -88,7 +81,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       if (message == null) rethrow;
       return false;
     }
-    _onReauthenticated();
+    _onReauthenticated(reauthentication);
     return true;
   }
 

@@ -31,11 +31,9 @@ class SettingsTopPage extends ConsumerWidget {
     swapState.set(GoogleAccountSwapState.choosing);
 
     final router = GoRouter.of(context);
-    final groupId = _groupId(context);
-    // ログインし直したあとは、アカウントを選ぶボタンのあるダイアログに移る
-    final reauthentication = ReauthenticationPageRoute(
-      groupId,
-      continueUri: Uri.parse(ReplaceGoogleAccountDialogRoute(groupId).location),
+    final reauthentication = ReplaceGoogleAccountDialogRoute(
+      _groupId(context),
+      reauthenticate: true,
     );
 
     try {
