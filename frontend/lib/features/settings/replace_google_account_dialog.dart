@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/features/settings/google_account_token.dart';
+import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 import 'package:nocsis/features/settings/auth_time_provider.dart';
@@ -24,7 +24,11 @@ class ReplaceGoogleAccountDialogState
     extends ConsumerState<ReplaceGoogleAccountDialog> {
   bool reauthenticating = true;
 
+  /// 端末の時計を直されても狂わないように、時刻でなく経過で測る
+  Stopwatch? _sinceReauthentication;
+
   Future<void> _onReauthenticated(User user) async {
+    _sinceReauthentication = Stopwatch()..start();
     await user.getIdToken(true);
     if (!mounted) return;
     setState(() => reauthenticating = false);
@@ -32,11 +36,13 @@ class ReplaceGoogleAccountDialogState
 
   /// 閉じてから、選んだアカウントに差し替える
   Future<void> _pick() async {
-    if (!loggedInRecently(ref.read(authTimeProvider).value)) {
+    final sinceReauthentication = _sinceReauthentication;
+    if (sinceReauthentication == null ||
+        !reauthenticatedRecently(sinceReauthentication.elapsed)) {
       setState(() => reauthenticating = true);
       return;
     }
-    final accessToken = await pickGoogleAccountToken();
+    final accessToken = await ref.read(pickGoogleAccountTokenProvider)();
     if (accessToken == null || !mounted) return;
 
     final container = ProviderScope.containerOf(context, listen: false);

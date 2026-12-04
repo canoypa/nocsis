@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mock_exceptions/mock_exceptions.dart';
+import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/page.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/routes/router.dart';
@@ -91,6 +92,7 @@ void main() {
     WidgetTester tester,
     MockUser user, {
     double width = 1280,
+    Future<String?> Function()? pickGoogleAccountToken,
   }) async {
     tester.view.physicalSize = Size(width, 1600);
     tester.view.devicePixelRatio = 1;
@@ -101,6 +103,9 @@ void main() {
         overrides: [
           firebaseAuthProvider.overrideWithValue(
             MockFirebaseAuth(signedIn: true, mockUser: user),
+          ),
+          pickGoogleAccountTokenProvider.overrideWithValue(
+            pickGoogleAccountToken ?? () async => null,
           ),
         ],
         child: MaterialApp.router(routerConfig: settingsRouter()),
@@ -243,6 +248,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
+  });
+
+  testWidgets('端末の時計が進んでいても、別アカウントと連携するときにもう一度ログインしたら、アカウントを選べる', (
+    tester,
+  ) async {
+    // ID トークンのログイン時刻が端末の今よりずっと前なのは、端末の時計が進んでいるのと同じ
+    var picked = 0;
+    await pumpSettings(
+      tester,
+      googleUser(),
+      pickGoogleAccountToken: () async {
+        picked++;
+        return null;
+      },
+    );
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'メールアドレス'),
+      'taro@example.com',
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'password');
+    await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('アカウントを選ぶ'));
+    await tester.pumpAndSettle();
+
+    expect(picked, 1);
+    expect(find.text('続けるには、もう一度ログインしてください。'), findsNothing);
   });
 
   testWidgets('タブレットの幅では、見出しをコンソールと同じ大きさにする', (tester) async {
