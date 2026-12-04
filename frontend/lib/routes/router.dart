@@ -13,7 +13,7 @@ import 'package:nocsis/features/console/displays/page.dart';
 import 'package:nocsis/features/console/displays/register_dialog.dart';
 import 'package:nocsis/features/console/displays/remove_dialog.dart';
 import 'package:nocsis/features/console/displays/rename_dialog.dart';
-import 'package:nocsis/pages/console/group/page.dart';
+import 'package:nocsis/features/console/group/page.dart';
 import 'package:nocsis/pages/console/layout.dart';
 import 'package:nocsis/pages/console/members/add_dialog.dart';
 import 'package:nocsis/pages/console/members/delete_dialog.dart';

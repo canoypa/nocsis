@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/console/group/group_name.dart';
+import 'package:nocsis/features/console/group/group_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/providers/group.dart';
+import 'package:nocsis/features/console/group/group_provider.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
