@@ -35,7 +35,6 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
       return;
     }
 
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await currentUser.verifyBeforeUpdateEmail(emailController.text);
     } on FirebaseAuthException catch (error) {
@@ -68,7 +67,6 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
     }
 
     if (!mounted) return;
-    messenger.showSnackBar(const SnackBar(content: Text('確認のメールを送りました。')));
     widget.onSubmit();
   }
 

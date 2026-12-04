@@ -222,7 +222,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('メールアドレスを変更する'), findsNothing);
-    expect(find.text('確認のメールを送りました。'), findsOneWidget);
   });
 
   group('メールアドレスを変更する', () {
@@ -273,7 +272,6 @@ void main() {
       final errors = await tapCollectingErrors(tester, find.text('確認する'));
 
       expect(find.text('メールアドレスを変更する'), findsNothing);
-      expect(find.text('確認のメールを送りました。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
