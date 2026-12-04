@@ -50,7 +50,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     } on FirebaseAuthException catch (e) {
       if (_popupDismissed.contains(e.code)) return;
       final message = switch (e.code) {
-        'user-mismatch' => '今ログインしている Google アカウントを選んでください。',
+        'user-mismatch' => '現在ログインしている Google アカウントを選択してください。',
         'too-many-requests' => _tooManyRequests,
         _ => null,
       };
@@ -72,7 +72,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       await user.reauthenticateWithCredential(credential);
     } on FirebaseAuthException catch (e) {
       final message = _wrongCredential.contains(e.code)
-          ? 'パスワードが違います。'
+          ? 'パスワードが正しくありません。'
           : e.code == 'too-many-requests'
           ? _tooManyRequests
           : null;
@@ -107,8 +107,8 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
                 ? const EdgeInsets.fromLTRB(16, 0, 16, 24)
                 : const EdgeInsets.all(24),
             child: LoginForm(
-              title: 'もう一度ログイン',
-              description: 'この変更には、もう一度ログインが必要です。',
+              title: '本人確認',
+              description: '続行するには、本人確認を行ってください。',
               email: user.email,
               googleError: _googleError,
               passwordError: _passwordError,
@@ -123,7 +123,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   }
 }
 
-const _tooManyRequests = 'ログインを試した回数が多すぎるため、しばらくログインできません。';
+const _tooManyRequests = '試行回数が多すぎます。しばらくしてからもう一度お試しください。';
 
 /// 利用者がポップアップを閉じたときの失敗
 const _popupDismissed = ['popup-closed-by-user', 'cancelled-popup-request'];

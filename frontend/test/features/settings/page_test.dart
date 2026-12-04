@@ -336,7 +336,7 @@ void main() {
       await tester.tap(submit());
       await tester.pumpAndSettle();
 
-      expect(find.text('もう一度ログイン'), findsOneWidget);
+      expect(find.text('本人確認'), findsOneWidget);
     });
 
     testWidgets('想定していない失敗では、設定できなかったと伝え、エラーとして集める', (tester) async {
@@ -373,7 +373,7 @@ void main() {
     await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
 
-    expect(find.text('もう一度ログイン'), findsOneWidget);
+    expect(find.text('本人確認'), findsOneWidget);
   });
 
   testWidgets('端末の時計が進んでいても、別アカウントと連携するときにもう一度ログインしたら、アカウントを選べる', (
@@ -399,7 +399,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, 1);
-    expect(find.text('もう一度ログイン'), findsNothing);
+    expect(find.text('本人確認'), findsNothing);
   });
 
   testWidgets('別アカウントと連携するときにもう一度ログインせずに戻ると、アカウントを選ぶ前にまたログインを求める', (
@@ -423,7 +423,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, 0);
-    expect(find.text('もう一度ログイン'), findsOneWidget);
+    expect(find.text('本人確認'), findsOneWidget);
   });
 
   testWidgets('別アカウントとの連携で通信に失敗すると、変更できなかったと伝え、エラーとして集める', (tester) async {
@@ -489,7 +489,7 @@ void main() {
 
       final errors = await passwordLogin(tester);
 
-      expect(find.text('パスワードが違います。'), findsOneWidget);
+      expect(find.text('パスワードが正しくありません。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
@@ -510,7 +510,7 @@ void main() {
 
       final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
 
-      expect(find.text('今ログインしている Google アカウントを選んでください。'), findsOneWidget);
+      expect(find.text('現在ログインしている Google アカウントを選択してください。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
@@ -538,12 +538,12 @@ void main() {
       // ログインしたあとも、パスワードの設定はもう一度ログインを求める
       await openReauthentication(tester, user);
       await passwordLogin(tester);
-      expect(find.text('パスワードが違います。'), findsOneWidget);
+      expect(find.text('パスワードが正しくありません。'), findsOneWidget);
 
       await passwordLogin(tester);
 
-      expect(find.text('もう一度ログイン'), findsOneWidget);
-      expect(find.text('パスワードが違います。'), findsNothing);
+      expect(find.text('本人確認'), findsOneWidget);
+      expect(find.text('パスワードが正しくありません。'), findsNothing);
     });
 
     testWidgets('Google のポップアップを閉じたときは、何も伝えない', (tester) async {
@@ -573,7 +573,7 @@ void main() {
 
       final errors = await passwordLogin(tester);
 
-      expect(find.text('ログインを試した回数が多すぎるため、しばらくログインできません。'), findsOneWidget);
+      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
@@ -583,7 +583,7 @@ void main() {
       await tester.tap(find.byTooltip('戻る'));
       await tester.pumpAndSettle();
 
-      expect(find.text('もう一度ログイン'), findsNothing);
+      expect(find.text('本人確認'), findsNothing);
       expect(find.text('パスワードを設定する'), findsWidgets);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -626,7 +626,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sent, ['new@example.com', 'new@example.com']);
-    expect(find.text('もう一度ログイン'), findsNothing);
+    expect(find.text('本人確認'), findsNothing);
     expect(find.text('メールアドレスを変更する'), findsNothing);
   });
 

@@ -230,7 +230,7 @@ void main() {
       ('email', 'メールアドレスを変更する'),
       ('password', 'パスワードを設定する'),
       ('google-account', '別アカウントと連携する'),
-      ('reauthenticate', 'もう一度ログイン'),
+      ('reauthenticate', '本人確認'),
     ]) {
       testWidgets('/settings/$path を開くと「$title」に留まる', (tester) async {
         final container = await open(tester, '/groups/g1/settings/$path');
