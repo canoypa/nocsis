@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
-import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/group/group_name.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -28,14 +27,11 @@ class ConsoleGroupPage extends ConsumerWidget {
           spacing: 48,
           children: [
             const PageTitle('グループ'),
-            switch (group) {
-              // 保存のあとに取り直す間も、入力中の欄を作り直さない
-              AsyncValue(:final value?) => _GroupNameForm(group: value),
-              AsyncError() => const Text('グループを読み込めませんでした。'),
-              _ => const Skeleton(
-                child: SkeletonBlock(width: 400, height: 56, radius: 4),
-              ),
-            },
+            if (group case AsyncValue(hasError: true, hasValue: false))
+              const Text('グループを読み込めませんでした。')
+            else
+              // グループを切り替えたら、前のグループの入力を残さない
+              _GroupNameForm(key: ValueKey(groupId), group: group.value),
           ],
         ),
       ),
@@ -44,23 +40,37 @@ class ConsoleGroupPage extends ConsumerWidget {
 }
 
 class _GroupNameForm extends ConsumerStatefulWidget {
-  final Group group;
+  /// 読み込みが終わるまでは null
+  final Group? group;
 
-  const _GroupNameForm({required this.group});
+  const _GroupNameForm({super.key, required this.group});
 
   @override
   ConsumerState<_GroupNameForm> createState() => _GroupNameFormState();
 }
 
 class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
-  late final _name = TextEditingController(text: widget.group.name);
+  late final _name = TextEditingController(text: widget.group?.name);
   bool _submitting = false;
   String? _error;
 
-  bool get _canSubmit =>
-      !_submitting &&
-      _name.text.trim() != widget.group.name &&
-      isValidGroupName(_name.text);
+  bool get _canSubmit {
+    final group = widget.group;
+    return group != null &&
+        !_submitting &&
+        _name.text.trim() != group.name &&
+        isValidGroupName(_name.text);
+  }
+
+  @override
+  void didUpdateWidget(_GroupNameForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 保存のあとに取り直したときは、入力中の文字を上書きしない
+    final group = widget.group;
+    if (oldWidget.group == null && group != null) {
+      _name.text = group.name;
+    }
+  }
 
   @override
   void dispose() {
@@ -69,6 +79,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   }
 
   Future<void> _submit() async {
+    final group = widget.group!;
     setState(() {
       _submitting = true;
       _error = null;
@@ -79,7 +90,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     try {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsIdPatch(
-        id: widget.group.id,
+        id: group.id,
         body: GroupPatchJson(name: _name.text.trim()),
       );
       succeeded = response.isSuccessful;
@@ -90,7 +101,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
     if (succeeded) {
       _name.text = _name.text.trim();
-      ref.invalidate(groupProvider(widget.group.id));
+      ref.invalidate(groupProvider(group.id));
       // グループの切り替えメニューにも名前が出る
       ref.invalidate(meProvider);
       messenger.showSnackBar(const SnackBar(content: Text('グループ名を保存しました。')));
@@ -111,6 +122,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
       children: [
         TextField(
           controller: _name,
+          enabled: widget.group != null,
           maxLength: 50,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _canSubmit ? _submit() : null,
