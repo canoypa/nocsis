@@ -1,4 +1,3 @@
-// TODO: 名簿 (classmates) はまだ定義していない。https://github.com/canoypa/nocsis/issues/1746
 import { Timestamp } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 import { z } from "zod";
@@ -176,6 +175,65 @@ export const notifications = define({
       .array(id())
       .register(fieldMeta, { description: "送った相手の名簿の ID" }),
   }),
+});
+
+export const classmates = define({
+  path: "classmates",
+  description:
+    "グループのメンバー。生徒と先生で持つ項目が違う。抜けた生徒も、帳簿や記録が ID で指すので行を残す",
+  id: id().register(fieldMeta, {
+    description: "Firestore が振る ID。古い行は <グループの ID>_<出席番号>",
+  }),
+  fields: z.union([
+    z.object({
+      group_id: id().register(fieldMeta, { description: "グループの ID" }),
+      role: z.literal("student").register(fieldMeta, { description: "生徒" }),
+      stuNo: z.number().int().positive().register(fieldMeta, {
+        description: "出席番号。日直を回す順番で、1 から詰めて振る",
+        pii: true,
+      }),
+      name: name().register(fieldMeta, {
+        description: "名前。50文字まで",
+        pii: true,
+      }),
+      joined_date: isoDate().optional().register(fieldMeta, {
+        description: "入った日 (YYYY-MM-DD)。無ければ最初からいた",
+      }),
+      slackUserId: z.string().optional().register(fieldMeta, {
+        description:
+          "Slack のメンバー ID。member_links に移す前の置き場。空文字は結びついていない",
+        pii: true,
+      }),
+    }),
+    z.object({
+      group_id: id().register(fieldMeta, { description: "グループの ID" }),
+      role: z
+        .literal("student")
+        .register(fieldMeta, { description: "抜けた生徒" }),
+      joined_date: isoDate().optional().register(fieldMeta, {
+        description: "入った日 (YYYY-MM-DD)。無ければ最初からいた",
+      }),
+      left_date: isoDate().register(fieldMeta, {
+        description:
+          "抜けた日 (YYYY-MM-DD)。人を名指す値と出席番号は、抜けるときに消す",
+      }),
+    }),
+    z.object({
+      group_id: id().register(fieldMeta, { description: "グループの ID" }),
+      role: z
+        .literal("teacher")
+        .register(fieldMeta, { description: "先生。日直の通知を受け取る" }),
+      name: name().optional().register(fieldMeta, {
+        description: "名前。50文字まで。古い行には無い",
+        pii: true,
+      }),
+      slackUserId: z.string().optional().register(fieldMeta, {
+        description:
+          "Slack のメンバー ID。member_links に移す前の置き場。空文字は結びついていない",
+        pii: true,
+      }),
+    }),
+  ]),
 });
 
 export const member_links = define({
