@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/personal/user_avatar.dart';
+import 'package:nocsis/components/user_avatar.dart';
 import 'package:nocsis/providers/firebase.dart';
 
 void main() {

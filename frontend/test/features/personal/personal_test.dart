@@ -5,13 +5,13 @@ import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/pages/main/events/page.dart';
-import 'package:nocsis/pages/main/home/page.dart';
+import 'package:nocsis/features/personal/events/page.dart';
+import 'package:nocsis/features/personal/home/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
-import '../helpers/fake_backend.dart';
+import '../../helpers/fake_backend.dart';
 
 const _classes = '/api/v1/groups/g1/classes';
 const _events = '/api/v1/groups/g1/events';

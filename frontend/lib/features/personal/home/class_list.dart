@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:nocsis/components/personal/basic_card.dart';
+import 'package:nocsis/features/personal/basic_card.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 class ClassListView extends StatelessWidget {

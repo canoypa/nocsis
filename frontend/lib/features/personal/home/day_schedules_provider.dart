@@ -2,7 +2,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'day_schedules.g.dart';
+part 'day_schedules_provider.g.dart';
 
 class DaySchedules {
   final ApiV1GroupsGroupIdClassesGet$Response classes;
