@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
+import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -48,10 +49,10 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     try {
       await user.reauthenticateWithPopup(provider);
     } on FirebaseAuthException catch (e) {
-      if (_popupDismissed.contains(e.code)) return;
+      if (popupDismissedCodes.contains(e.code)) return;
       final message = switch (e.code) {
         'user-mismatch' => '現在ログインしている Google アカウントを選択してください。',
-        'too-many-requests' => _tooManyRequests,
+        'too-many-requests' => _tooManyRequestsMessage,
         _ => null,
       };
       _showError(google: message ?? 'ログインできませんでした。');
@@ -71,10 +72,10 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     try {
       await user.reauthenticateWithCredential(credential);
     } on FirebaseAuthException catch (e) {
-      final message = _wrongCredential.contains(e.code)
+      final message = wrongCredentialCodes.contains(e.code)
           ? 'パスワードが正しくありません。'
           : e.code == 'too-many-requests'
-          ? _tooManyRequests
+          ? _tooManyRequestsMessage
           : null;
       _showError(password: message ?? 'ログインできませんでした。');
       // 想定していない失敗は、エラーとして集める
@@ -123,16 +124,4 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   }
 }
 
-const _tooManyRequests = '試行回数が多すぎます。しばらくしてからもう一度お試しください。';
-
-/// 利用者がポップアップを閉じたときの失敗
-const _popupDismissed = ['popup-closed-by-user', 'cancelled-popup-request'];
-
-/// 入力したパスワードが、今ログインしているアカウントと合わないときの失敗
-const _wrongCredential = [
-  'invalid-credential',
-  'wrong-password',
-  'user-mismatch',
-  'user-not-found',
-  'invalid-email',
-];
+const _tooManyRequestsMessage = '試行回数が多すぎます。しばらくしてからもう一度お試しください。';
