@@ -1,4 +1,3 @@
-import 'package:nocsis/features/console/members/slack_member_label.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +14,7 @@ import 'package:nocsis/features/console/members/sheet.dart';
 import 'package:nocsis/features/console/members/text_file_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/features/console/members/slack_member_label.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 /// 一度に追加できる人数。API の上限と同じ

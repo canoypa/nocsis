@@ -1,5 +1,3 @@
-import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
-import 'package:nocsis/features/console/members/selected_members.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +10,8 @@ import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/features/console/members/selected_members.dart';
+import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 

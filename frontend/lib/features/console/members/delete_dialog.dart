@@ -1,10 +1,10 @@
-import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
-import 'package:nocsis/features/console/members/selected_members.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/features/console/members/selected_members.dart';
+import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 class DeleteMembersDialog extends ConsumerStatefulWidget {

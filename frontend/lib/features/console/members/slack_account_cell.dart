@@ -1,8 +1,8 @@
-import 'package:nocsis/features/console/members/slack_member_label.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
+import 'package:nocsis/features/console/members/slack_member_label.dart';
 
 /// 表の見出し、欄の名前、CSV の列の見出しに使う、Slack アカウントの呼び名
 const slackAccountLabel = 'Slack アカウント';
