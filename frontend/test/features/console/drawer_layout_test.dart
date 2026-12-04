@@ -7,7 +7,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/me.dart';
-import 'package:nocsis/templates/drawer_layout.dart';
+import 'package:nocsis/features/console/drawer_layout.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 void main() {
