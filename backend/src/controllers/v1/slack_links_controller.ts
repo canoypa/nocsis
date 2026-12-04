@@ -31,7 +31,7 @@ const groupParamSchema = z.object({
 });
 
 const memberParamSchema = groupParamSchema.extend({
-  memberId: z.string().meta({ description: "生徒のID" }),
+  memberId: z.string().meta({ description: "メンバー (生徒か先生) のID" }),
 });
 
 const errors = {
@@ -72,7 +72,8 @@ slackLinksRoutes
   .put(
     "/:groupId/slack/links/:memberId",
     describeRoute({
-      description: "生徒に Slack の人を結びつける。結びついていれば置き換える",
+      description:
+        "メンバー (生徒か先生) に Slack の人を結びつける。結びついていれば置き換える",
       responses: {
         200: {
           description: "Successful response",
@@ -82,7 +83,7 @@ slackLinksRoutes
         },
         400: { description: "Bad Request" },
         ...errors,
-        409: { description: "ほかの生徒が結びついている Slack の人" },
+        409: { description: "ほかのメンバーが結びついている Slack の人" },
       },
       security: [{ bearer: [] }],
     }),
@@ -97,11 +98,11 @@ slackLinksRoutes
 
       const link = await setSlackLink(groupId, memberId, slackUserId);
       if (link === "not_found") {
-        throw new HTTPException(404, { message: "生徒が存在しません。" });
+        throw new HTTPException(404, { message: "メンバーが存在しません。" });
       }
       if (link === "taken") {
         throw new HTTPException(409, {
-          message: "この Slack の人は、ほかの生徒に結びついています。",
+          message: "この Slack の人は、ほかのメンバーに結びついています。",
         });
       }
 
@@ -113,7 +114,7 @@ slackLinksRoutes
   .delete(
     "/:groupId/slack/links/:memberId",
     describeRoute({
-      description: "生徒と Slack の人との結びつけを外す",
+      description: "メンバーと Slack の人との結びつけを外す",
       responses: {
         204: { description: "外した。結びついていなくても 204" },
         ...errors,
@@ -128,7 +129,7 @@ slackLinksRoutes
       const { groupId, memberId } = c.req.param();
 
       if ((await setSlackLink(groupId, memberId, null)) === "not_found") {
-        throw new HTTPException(404, { message: "生徒が存在しません。" });
+        throw new HTTPException(404, { message: "メンバーが存在しません。" });
       }
 
       return c.body(null, 204);
