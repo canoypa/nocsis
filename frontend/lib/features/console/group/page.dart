@@ -54,17 +54,24 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   bool _submitting = false;
   String? _error;
 
+  /// 保存してから取り直すまでは、widget.group の名前が古いままなので、こちらと比べる
+  String? _savedName;
+
   bool get _canSubmit {
     final group = widget.group;
     return group != null &&
         !_submitting &&
-        _name.text.trim() != group.name &&
+        _name.text.trim() != (_savedName ?? group.name) &&
         isValidGroupName(_name.text);
   }
 
   @override
   void didUpdateWidget(_GroupNameForm oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // 取り直した名前が保存の前と同じでも、取り直したもののほうを正とする
+    if (!identical(widget.group, oldWidget.group)) {
+      _savedName = null;
+    }
     // 保存のあとに取り直したときは、入力中の文字を上書きしない
     final group = widget.group;
     if (oldWidget.group == null && group != null) {
@@ -101,6 +108,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
     if (succeeded) {
       _name.text = _name.text.trim();
+      _savedName = _name.text;
       ref.invalidate(groupProvider(group.id));
       // グループの切り替えメニューにも名前が出る
       ref.invalidate(meProvider);

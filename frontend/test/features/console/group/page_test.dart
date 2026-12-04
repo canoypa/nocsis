@@ -177,6 +177,45 @@ void main() {
     expect(save.onPressed, isNull);
   });
 
+  testWidgets('保存したあと、取り直すまでは保存した名前と比べる', (tester) async {
+    final reloaded = Completer<chopper.Response<Group>>();
+    when(
+      () => mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async {
+      when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) => reloaded.future);
+      return _response(200, _group('3年2組'));
+    });
+    await pumpApp(tester, '/groups/g1/console');
+
+    FilledButton save() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('グループ名を保存しました。'), findsOneWidget);
+    expect(save().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '3年3組');
+    await tester.pump();
+    expect(save().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    expect(save().onPressed, isNull);
+
+    reloaded.complete(_response(200, _group('3年1組')));
+    await tester.pumpAndSettle();
+
+    expect(save().onPressed, isNotNull);
+  });
+
   testWidgets('保存できなかったら、入力欄にそう出す', (tester) async {
     when(
       () => mockApi.apiV1GroupsIdPatch(
