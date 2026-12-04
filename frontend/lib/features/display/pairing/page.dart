@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/features/display/pairing/register_uri.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/firebase.dart';
@@ -344,14 +345,6 @@ class _QrCode extends StatelessWidget {
 }
 
 /// 管理者のスマートフォンで開く登録画面
-Uri registerUri(String code) => Uri(
-  scheme: Uri.base.scheme,
-  host: Uri.base.host,
-  port: Uri.base.hasPort ? Uri.base.port : null,
-  path: '/display/register',
-  queryParameters: {'code': code},
-);
-
 class _CodeDigits extends StatelessWidget {
   final String? code;
 
