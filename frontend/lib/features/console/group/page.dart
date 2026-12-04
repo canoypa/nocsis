@@ -88,6 +88,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
   Future<void> _submit() async {
     final group = widget.group!;
+    final name = _name.text.trim();
     setState(() {
       _submitting = true;
       _error = null;
@@ -99,7 +100,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsIdPatch(
         id: group.id,
-        body: GroupPatchJson(name: _name.text.trim()),
+        body: GroupPatchJson(name: name),
       );
       succeeded = response.isSuccessful;
     } catch (_) {
@@ -109,7 +110,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
     if (succeeded) {
       _name.text = _name.text.trim();
-      _savedName = _name.text;
+      _savedName = name;
       ref.invalidate(groupProvider(group.id));
       // グループの切り替えメニューにも名前が出る
       ref.invalidate(meProvider);

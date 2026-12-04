@@ -216,6 +216,30 @@ void main() {
     expect(save().onPressed, isNotNull);
   });
 
+  testWidgets('保存している間に書き換えた名前は、保存したものとして扱わない', (tester) async {
+    final saved = Completer<chopper.Response<Group>>();
+    when(
+      () => mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => saved.future);
+    await pumpApp(tester, '/groups/g1/console');
+
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '3年3組');
+    saved.complete(_response(200, _group('3年2組')));
+    await tester.pump();
+
+    final save = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '保存'),
+    );
+    expect(save.onPressed, isNotNull);
+  });
+
   testWidgets('保存できなかったら、入力欄にそう出す', (tester) async {
     when(
       () => mockApi.apiV1GroupsIdPatch(
