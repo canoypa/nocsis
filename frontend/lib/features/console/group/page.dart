@@ -27,7 +27,7 @@ class ConsoleGroupPage extends ConsumerWidget {
           spacing: 48,
           children: [
             const PageTitle('グループ'),
-            if (group case AsyncError(hasValue: false))
+            if (group case AsyncValue(hasError: true, hasValue: false))
               const Text('グループを読み込めませんでした。')
             else
               // グループを切り替えたら、前のグループの入力を残さない
