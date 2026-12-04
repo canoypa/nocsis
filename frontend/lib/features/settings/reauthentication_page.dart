@@ -108,7 +108,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
                 : const EdgeInsets.all(24),
             child: LoginForm(
               title: '本人確認',
-              description: '続行するには、本人確認を行ってください。',
+              description: '続行するには、パスワードを入力するか Google でログインしてください。',
               email: user.email,
               googleError: _googleError,
               passwordError: _passwordError,
