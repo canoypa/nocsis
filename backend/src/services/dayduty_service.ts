@@ -10,6 +10,8 @@ import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
+import { collection } from "../firestore/collection.js";
+import { classmates } from "../firestore/schema.js";
 import {
   computeDayduty,
   type DaydutyOp,
@@ -29,7 +31,7 @@ type Turns = Record<string, number>;
 
 type Reader = {
   doc: (ref: DocumentReference) => Promise<DocumentSnapshot>;
-  query: (query: Query) => Promise<QuerySnapshot>;
+  query: <T extends DocumentData>(query: Query<T>) => Promise<QuerySnapshot<T>>;
 };
 
 export const transactionReader = (tx: Transaction): Reader => ({
@@ -70,15 +72,15 @@ export const loadOrder = async (
 ): Promise<DaydutyMember[]> => {
   // role でも絞ると (group_id, role, stuNo) の複合インデックスが要る。
   // (group_id, stuNo) はあるので、それで読んで先生は後で外す
-  const classmates = await read.query(
-    firestore
-      .collection("classmates")
-      .where("group_id", "==", groupId)
-      .orderBy("stuNo"),
+  const snapshot = await read.query(
+    collection(classmates).where("group_id", "==", groupId).orderBy("stuNo"),
   );
-  return classmates.docs
-    .filter((doc) => doc.get("role") === "student" && isEnrolled(doc))
-    .map((doc) => ({ id: doc.id, name: doc.get("name") as string }));
+  return snapshot.docs.filter(isEnrolled).flatMap((doc) => {
+    const data = doc.data();
+    return data.role === "student" && "stuNo" in data
+      ? [{ id: doc.id, name: data.name }]
+      : [];
+  });
 };
 
 /**
