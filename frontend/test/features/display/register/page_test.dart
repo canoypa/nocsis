@@ -7,11 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/display/register.dart';
+import 'package:nocsis/features/display/register/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/me.dart';
 
-import '../helpers/mock_api_client.dart';
+import '../../../helpers/mock_api_client.dart';
 
 void main() {
   late MockApi mockApi;
