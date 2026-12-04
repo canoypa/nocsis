@@ -12,6 +12,7 @@ Stream<Map<String, List<LicenseParagraph>>> licenses(Ref ref) async* {
       licenses.putIfAbsent(package, () => []).addAll(entry.paragraphs);
     }
 
-    yield licenses;
+    // 同じ Map を渡すと前の値と等しいと見なされ、画面に届かない
+    yield {...licenses};
   }
 }
