@@ -344,7 +344,6 @@ class _QrCode extends StatelessWidget {
   }
 }
 
-/// 管理者のスマートフォンで開く登録画面
 class _CodeDigits extends StatelessWidget {
   final String? code;
 
