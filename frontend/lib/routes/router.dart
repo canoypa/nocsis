@@ -36,6 +36,7 @@ import 'package:nocsis/features/not_found/page.dart';
 import 'package:nocsis/features/settings/change_email_dialog.dart';
 import 'package:nocsis/features/settings/change_password_dialog.dart';
 import 'package:nocsis/features/settings/page.dart';
+import 'package:nocsis/features/settings/reauthentication_page.dart';
 import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 import 'package:nocsis/features/settings/layout.dart';

@@ -10,6 +10,9 @@ const settingsTopPageRoute = TypedGoRoute<SettingsTopPageRoute>(
     TypedGoRoute<ReplaceGoogleAccountDialogRoute>(
       path: ReplaceGoogleAccountDialogRoute.path,
     ),
+    TypedGoRoute<ReauthenticationPageRoute>(
+      path: ReauthenticationPageRoute.path,
+    ),
   ],
 );
 
@@ -87,6 +90,40 @@ class ReplaceGoogleAccountDialogRoute extends GoRouteData
     return DialogPage(
       key: state.pageKey,
       builder: (_) => const ReplaceGoogleAccountDialog(),
+    );
+  }
+}
+
+class ReauthenticationPageRoute extends GoRouteData
+    with $ReauthenticationPageRoute {
+  static const path = 'reauthenticate';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+
+  /// ログインし直せたあとに移る先。なければ開いた画面に戻る
+  final Uri? continueUri;
+
+  const ReauthenticationPageRoute(this.groupId, {this.continueUri});
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    // アプリの外へは移らない
+    final continueUri = this.continueUri;
+    final internal =
+        continueUri != null &&
+        !continueUri.hasScheme &&
+        !continueUri.hasAuthority;
+    return CustomTransitionPage(
+      key: state.pageKey,
+      child: ReauthenticationPage(continueUri: internal ? continueUri : null),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeThroughTransition(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          child: child,
+        );
+      },
     );
   }
 }

@@ -2,7 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/features/settings/reauthentication_dialog.dart';
+import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
+import 'package:nocsis/features/settings/settings_dialog.dart';
 import 'package:nocsis/features/settings/dialog_form.dart';
 
 class ChangeEmailDialog extends ConsumerStatefulWidget {
@@ -14,8 +15,8 @@ class ChangeEmailDialog extends ConsumerStatefulWidget {
   ChangeEmailDialogState createState() => ChangeEmailDialogState();
 }
 
-class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
-  bool reauthenticating = false;
+class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
+    with ContinueAfterReauthentication {
   String? _error;
 
   final TextEditingController emailController = TextEditingController();
@@ -28,10 +29,7 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
 
   Future<void> _changeEmail(User currentUser) async {
     if (emailController.text.isEmpty) {
-      setState(() {
-        reauthenticating = false;
-        _error = 'メールアドレスを入力してください。';
-      });
+      setState(() => _error = 'メールアドレスを入力してください。');
       return;
     }
 
@@ -43,8 +41,10 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
         final requiresRecentLogin = error.code == 'requires-recent-login';
         final invalidEmail = error.code == 'invalid-email';
         if (mounted) {
+          if (requiresRecentLogin) {
+            reauthenticateThen(() => _changeEmail(currentUser));
+          }
           setState(() {
-            reauthenticating = requiresRecentLogin;
             _error = requiresRecentLogin
                 ? null
                 : invalidEmail
@@ -58,10 +58,7 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() {
-          reauthenticating = false;
-          _error = 'メールアドレスを変更できませんでした。';
-        });
+        setState(() => _error = 'メールアドレスを変更できませんでした。');
       }
       rethrow;
     }
@@ -72,19 +69,14 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
 
   @override
   Widget build(BuildContext context) {
+    continueAfterReauthentication();
     final user = ref.watch(currentUserProvider);
 
     if (user == null) {
       return const SizedBox.shrink();
     }
 
-    return ReauthenticationDialog(
-      title: 'メールアドレスを変更する',
-      currentUser: user,
-      reauthenticating: reauthenticating,
-      onReauthenticated: () => _changeEmail(user),
-      form: _changeEmailForm(user),
-    );
+    return SettingsDialog(form: _changeEmailForm(user));
   }
 
   Widget _changeEmailForm(User currentUser) {

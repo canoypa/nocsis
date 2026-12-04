@@ -31,11 +31,16 @@ class SettingsTopPage extends ConsumerWidget {
     swapState.set(GoogleAccountSwapState.choosing);
 
     final router = GoRouter.of(context);
-    final dialog = ReplaceGoogleAccountDialogRoute(_groupId(context));
+    final groupId = _groupId(context);
+    // ログインし直したあとは、アカウントを選ぶボタンのあるダイアログに移る
+    final reauthentication = ReauthenticationPageRoute(
+      groupId,
+      continueUri: Uri.parse(ReplaceGoogleAccountDialogRoute(groupId).location),
+    );
 
     try {
       if (!loggedInRecently(ref.read(authTimeProvider).value)) {
-        dialog.push(context);
+        reauthentication.push(context);
         return;
       }
 
@@ -50,7 +55,7 @@ class SettingsTopPage extends ConsumerWidget {
       );
       // 選んでいる間にログインから時間がたったときは、再ログインからやり直す
       if (result == ReplaceGoogleAccountResult.requiresRecentLogin) {
-        router.push(dialog.location);
+        router.push(reauthentication.location);
       }
     } finally {
       swapState.set(GoogleAccountSwapState.idle);
