@@ -8,6 +8,9 @@ void main() {
   tearDown(LicenseRegistry.reset);
 
   testWidgets('登録されたパッケージのライセンスをすべて並べる', (tester) async {
+    tester.view.physicalSize = const Size(1280, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     // 本物の LicenseRegistry もファイルを読みながら少しずつ流す
     LicenseRegistry.addLicense(() async* {
       for (final package in ['package_a', 'package_b', 'package_c']) {
