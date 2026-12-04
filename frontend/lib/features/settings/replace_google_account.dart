@@ -1,54 +1,124 @@
 import 'package:chopper/chopper.dart' show Response;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/routes/router.dart';
+import 'package:nocsis/features/settings/auth_time_provider.dart';
+import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 
-enum ReplaceGoogleAccountResult { replaced, cancelled, requiresRecentLogin }
+/// 連携する Google アカウントを差し替える。
+/// 画面やダイアログが閉じたあとも続くので、使うものは始める前に受け取っておく
+class GoogleAccountReplacement {
+  final ProviderContainer _container;
+  final ScaffoldMessengerState _messenger;
+  final GoRouter _router;
+  final String _groupId;
 
-/// 選んだアカウントに連携を差し替える
-Future<ReplaceGoogleAccountResult> submitGoogleAccount(
-  ProviderContainer container,
-  ScaffoldMessengerState messenger,
-  String accessToken,
-) async {
-  final swapState = container.read(googleAccountSwapStateProvider.notifier);
-  swapState.set(GoogleAccountSwapState.replacing);
-  try {
-    final Response response;
+  GoogleAccountReplacement.of(BuildContext context)
+    : _container = ProviderScope.containerOf(context, listen: false),
+      _messenger = ScaffoldMessenger.of(context),
+      _router = GoRouter.of(context),
+      _groupId = GoRouterState.of(context).pathParameters['groupId']!;
+
+  GoogleAccountSwapStateNotifier get _swapState =>
+      _container.read(googleAccountSwapStateProvider.notifier);
+
+  /// アカウントを選ぶところから始める。最近ログインしていなければ、連携のダイアログで先にログインし直してもらう
+  Future<void> start() async {
+    _swapState.set(GoogleAccountSwapState.choosing);
     try {
-      final client = await container.read(apiClientProvider.future);
-      response = await client.apiV1MeGoogleAccountPut(
-        body: GoogleAccountPutJson(accessToken: accessToken),
-      );
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('連携を変更できませんでした。')));
-      rethrow;
-    }
+      if (!loggedInRecently(_container.read(authTimeProvider).value)) {
+        _openDialog();
+        return;
+      }
 
-    if (response.statusCode == 403 &&
-        response.bodyString.contains('requires-recent-login')) {
-      return ReplaceGoogleAccountResult.requiresRecentLogin;
-    }
-    if (response.statusCode == 409 &&
-        response.bodyString.contains('linked-to-another-user')) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('この Google アカウントはすでに別のユーザーと連携されています。')),
-      );
-      return ReplaceGoogleAccountResult.cancelled;
-    }
-    if (!response.isSuccessful) {
-      messenger.showSnackBar(const SnackBar(content: Text('連携を変更できませんでした。')));
-      throw Exception('Google account replace failed: ${response.statusCode}');
-    }
+      // ポップアップは押した直後にしか開けないので、アカウント選択より前に await しない
+      final accessToken = await _container.read(
+        pickGoogleAccountTokenProvider,
+      )();
+      if (accessToken == null) return;
 
-    await container.read(authenticatedUserProvider).reload();
-    container.invalidate(currentUserProvider);
-    messenger.showSnackBar(const SnackBar(content: Text('Google の連携を変更しました。')));
-    return ReplaceGoogleAccountResult.replaced;
-  } finally {
-    swapState.set(GoogleAccountSwapState.choosing);
+      await _submit(accessToken);
+    } finally {
+      _swapState.set(GoogleAccountSwapState.idle);
+    }
+  }
+
+  /// 選んだアカウントに差し替える
+  Future<void> submit(String accessToken) async {
+    try {
+      await _submit(accessToken);
+    } finally {
+      _swapState.set(GoogleAccountSwapState.idle);
+    }
+  }
+
+  Future<void> _submit(String accessToken) async {
+    _swapState.set(GoogleAccountSwapState.replacing);
+    try {
+      final Response response;
+      try {
+        final client = await _container.read(apiClientProvider.future);
+        response = await client.apiV1MeGoogleAccountPut(
+          body: GoogleAccountPutJson(accessToken: accessToken),
+        );
+      } catch (_) {
+        _showFailure('連携を変更できませんでした。');
+        rethrow;
+      }
+
+      // 選んでいる間にログインから時間がたったときは、ログインし直すところからやり直す
+      if (response.statusCode == 403 &&
+          response.bodyString.contains('requires-recent-login')) {
+        _openDialog();
+        return;
+      }
+      if (response.statusCode == 409 &&
+          response.bodyString.contains('linked-to-another-user')) {
+        _showFailure('この Google アカウントはすでに別のユーザーと連携されています。');
+        return;
+      }
+      if (!response.isSuccessful) {
+        _showFailure('連携を変更できませんでした。');
+        throw Exception(
+          'Google account replace failed: ${response.statusCode}',
+        );
+      }
+
+      await _container.read(authenticatedUserProvider).reload();
+      _container.invalidate(currentUserProvider);
+      _show(const SnackBar(content: Text('Google の連携を変更しました。')));
+    } finally {
+      _swapState.set(GoogleAccountSwapState.choosing);
+    }
+  }
+
+  void _openDialog() {
+    _router.push(ReplaceGoogleAccountDialogRoute(_groupId).location);
+  }
+
+  /// Web では自動で消えると読み終える前に消えることがあるので、操作を付けて、押すか閉じるまで出しておく。
+  /// 成功は Google の行に新しいアカウントが出るので、自動で消してよい
+  void _showFailure(String message) {
+    _show(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(label: 'もう一度', onPressed: start),
+        showCloseIcon: true,
+        persist: true,
+      ),
+    );
+  }
+
+  /// 失敗は閉じるまで残るので、次に伝えることが後ろに並んで見えなくならないよう、先に閉じる
+  void _show(SnackBar snackBar) {
+    _messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(snackBar);
   }
 }

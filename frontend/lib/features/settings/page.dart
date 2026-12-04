@@ -5,7 +5,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/components/page_title.dart';
-import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/routes/router.dart';
@@ -20,42 +19,6 @@ String _groupId(BuildContext context) =>
 
 class SettingsTopPage extends ConsumerWidget {
   const SettingsTopPage({super.key});
-
-  Future<void> _onReplaceGoogleAccountPressed(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    final swapState = ref.read(googleAccountSwapStateProvider.notifier);
-    swapState.set(GoogleAccountSwapState.choosing);
-
-    final router = GoRouter.of(context);
-    final reauthentication = ReplaceGoogleAccountDialogRoute(_groupId(context));
-
-    try {
-      if (!loggedInRecently(ref.read(authTimeProvider).value)) {
-        reauthentication.push(context);
-        return;
-      }
-
-      // ポップアップは押した直後にしか開けないので、アカウント選択より前に await しない
-      final accessToken = await ref.read(pickGoogleAccountTokenProvider)();
-      if (accessToken == null) return;
-
-      final result = await submitGoogleAccount(
-        container,
-        messenger,
-        accessToken,
-      );
-      // 選んでいる間にログインから時間がたったときは、再ログインからやり直す
-      if (result == ReplaceGoogleAccountResult.requiresRecentLogin) {
-        router.push(reauthentication.location);
-      }
-    } finally {
-      swapState.set(GoogleAccountSwapState.idle);
-    }
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -173,7 +136,7 @@ class SettingsTopPage extends ConsumerWidget {
                         onPressed:
                             pickerLoaded &&
                                 swapState == GoogleAccountSwapState.idle
-                            ? () => _onReplaceGoogleAccountPressed(context, ref)
+                            ? () => GoogleAccountReplacement.of(context).start()
                             : null,
                         child: const Text("別アカウントと連携する"),
                       ),
