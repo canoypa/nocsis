@@ -31,6 +31,9 @@ locals {
 
   # 公開してよい値だけをここに書く。
   environment_variables = {
+    # GitHub の設定の state は本番のプロジェクトに置く。
+    "GitHub:GCP_PROJECT_ID"         = "class-clock-40088"
+    "GitHub:GCP_PROJECT_NUMBER"     = "219141289630"
     "Production:APP_URL"            = "https://nocsis.app"
     "Production:GCP_PROJECT_ID"     = "class-clock-40088"
     "Production:GCP_PROJECT_NUMBER" = "219141289630"
@@ -86,8 +89,31 @@ resource "github_repository_environment" "staging" {
   can_admins_bypass = true
 }
 
+# GitHub の設定 (このディレクトリ) を、本番のリリースを待たずに develop へのマージで apply するための environment。
+# develop で流せると、develop へのマージで Production の保護も変えられる。防ぐのは develop への PR のレビューで、
+# production_deploys_only_from_main は警告しか出さない。
+# develop 以外から借りられないよう、admin にも迂回させない。
+resource "github_repository_environment" "github" {
+  repository        = local.repository
+  environment       = "GitHub"
+  wait_timer        = 0
+  can_admins_bypass = false
+
+  deployment_branch_policy {
+    protected_branches     = false
+    custom_branch_policies = true
+  }
+}
+
+resource "github_repository_environment_deployment_policy" "github" {
+  repository     = local.repository
+  environment    = github_repository_environment.github.environment
+  branch_pattern = "develop"
+}
+
 locals {
   environments = {
+    GitHub     = github_repository_environment.github.environment
     Production = github_repository_environment.production.environment
     Staging    = github_repository_environment.staging.environment
   }

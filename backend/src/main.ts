@@ -6,6 +6,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // Firestore は読み込んだときに接続先を決めるので、エミュレータの指定より後に読み込む。
+const { connectFirestoreAhead } = await import("./clients/firebase.js");
 const { app } = await import("./routes.js");
 
 if (process.env.NODE_ENV !== "production") {
@@ -20,3 +21,6 @@ serve({
   fetch: app.fetch,
   port,
 });
+
+// 待ち受けの開始はこれを待たない。待つと起動がその分延びるだけになる
+void connectFirestoreAhead();

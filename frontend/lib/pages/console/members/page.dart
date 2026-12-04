@@ -313,6 +313,7 @@ class _MemberList extends ConsumerStatefulWidget {
 
 class _MemberListState extends ConsumerState<_MemberList> {
   late List<Member> _members = widget.members;
+  final _listKey = GlobalKey();
 
   /// 保存を待っている動き。続けて並べ替えたときに、前の保存を追い越して送らないよう順に送る
   Future<void> _saving = Future.value();
@@ -432,6 +433,8 @@ class _MemberListState extends ConsumerState<_MemberList> {
         children: [
           heading,
           ReorderableListView(
+            key: _listKey,
+            dragBoundaryProvider: (_) => _RowBoundary(_listKey),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: false,
@@ -512,6 +515,38 @@ class _MemberListState extends ConsumerState<_MemberList> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// ドラッグした行を、一覧の枠の中に留める。
+///
+/// 下は、末尾の行の下まで1行ぶん出られるようにする。Flutter の並べ替えは、末尾へ素早く動かしたとき、
+/// 行の上端が末尾の行の下端を越えないと末尾に入れないため。
+class _RowBoundary extends DragBoundaryDelegate<Rect> {
+  _RowBoundary(this.listKey);
+
+  /// 枠はドラッグを始めたときに一度だけ作られるので、ドラッグ中にページが動いても追えるよう、毎回読む
+  final GlobalKey listKey;
+
+  Rect? get _list {
+    final box = listKey.currentContext?.findRenderObject() as RenderBox?;
+    return box == null || !box.attached
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  @override
+  bool isWithinBoundary(Rect draggedObject) =>
+      nearestPositionWithinBoundary(draggedObject) == draggedObject;
+
+  @override
+  Rect nearestPositionWithinBoundary(Rect draggedObject) {
+    final list = _list;
+    if (list == null) return draggedObject;
+    return draggedObject.translate(
+      0,
+      draggedObject.top.clamp(list.top, list.bottom + 1) - draggedObject.top,
     );
   }
 }

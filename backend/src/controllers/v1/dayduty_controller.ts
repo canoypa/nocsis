@@ -4,7 +4,6 @@ import { HTTPException } from "hono/http-exception";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
 import { AppConfig } from "../../config/app_config.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
@@ -16,7 +15,10 @@ import {
   daydutyQuerySchema,
   daydutyResponseSchema,
 } from "../../resources/v1/dayduty.js";
-import { getDaydutyOfDay } from "../../services/dayduty_service.js";
+import {
+  getDaydutyOfDay,
+  GroupNotFoundError,
+} from "../../services/dayduty_service.js";
 
 export const daydutRoutes = new Hono<AuthorizedEnv>();
 
@@ -65,15 +67,6 @@ daydutRoutes.get(
     const groupId = c.req.param("groupId");
     const { date } = c.req.valid("query");
 
-    // binding が残ったまま、グループが消えていることがある
-    const groupSnapshot = await firestore
-      .collection("groups")
-      .doc(groupId)
-      .get();
-    if (!groupSnapshot.exists) {
-      throw new HTTPException(404, { message: "グループが存在しません。" });
-    }
-
     const targetDate = date
       ? DateTime.fromISO(date, { zone: AppConfig.TIMEZONE })
       : DateTime.now().setZone(AppConfig.TIMEZONE);
@@ -84,7 +77,15 @@ daydutRoutes.get(
       });
     }
 
-    const members = await getDaydutyOfDay(groupId, targetDate);
+    const members = await getDaydutyOfDay(groupId, targetDate).catch(
+      (err: unknown) => {
+        // binding が残ったまま、グループが消えていることがある
+        if (err instanceof GroupNotFoundError) {
+          throw new HTTPException(404, { message: "グループが存在しません。" });
+        }
+        throw err;
+      },
+    );
 
     if (members.length === 0) {
       throw new HTTPException(500, {
