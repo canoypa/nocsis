@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
-import 'package:nocsis/pages/console/displays/display_list.dart';
-import 'package:nocsis/pages/console/displays/url_field.dart';
+import 'package:nocsis/features/console/displays/display_list.dart';
+import 'package:nocsis/features/console/displays/url_field.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/providers/displays.dart';
+import 'package:nocsis/features/console/displays/displays_provider.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 

@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/code_field.dart';
+import 'package:nocsis/features/console/displays/code_field.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/console/displays/display_name.dart';
+import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/providers/displays.dart';
+import 'package:nocsis/features/console/displays/displays_provider.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 class RegisterDisplayDialog extends ConsumerStatefulWidget {
