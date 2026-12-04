@@ -14,12 +14,20 @@ class LoginForm extends StatefulWidget {
   /// ログインできたら true を返す。true のときだけパスワードマネージャーに保存を促す。
   final Future<bool> Function(String email, String password) onPasswordLogin;
 
+  /// Google でのログインが失敗した理由。Google のボタンの下に出す
+  final String? googleError;
+
+  /// メールアドレスとパスワードでのログインが失敗した理由。パスワードの欄の下に出す
+  final String? passwordError;
+
   const LoginForm({
     super.key,
     this.title = 'ログイン',
     this.description,
     required this.onGoogleLogin,
     required this.onPasswordLogin,
+    this.googleError,
+    this.passwordError,
   });
 
   @override
@@ -162,27 +170,43 @@ class _LoginFormState extends State<LoginForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // G ロゴは色付きの背景に置けないので、tonal ではなく surface の塗りにする
-        OutlinedButton(
-          onPressed: widget.onGoogleLogin,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: colorScheme.surface,
-            foregroundColor: colorScheme.onSurface,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(
-                "assets/images/google/google.png",
-                width: 20,
-                height: 20,
-                excludeFromSemantics: true,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            // G ロゴは色付きの背景に置けないので、tonal ではなく surface の塗りにする
+            OutlinedButton(
+              onPressed: widget.onGoogleLogin,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: colorScheme.surface,
+                foregroundColor: colorScheme.onSurface,
               ),
-              const SizedBox(width: 10),
-              const Text("Google で続行"),
-            ],
-          ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    "assets/images/google/google.png",
+                    width: 20,
+                    height: 20,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: 10),
+                  const Text("Google で続行"),
+                ],
+              ),
+            ),
+            if (widget.googleError case final error?)
+              // 入力欄の下の文と同じ位置にそろえる
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  error,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colorScheme.error),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 32),
         _orDivider(),
@@ -218,6 +242,7 @@ class _LoginFormState extends State<LoginForm> {
                   decoration: InputDecoration(
                     border: const OutlineInputBorder(),
                     labelText: 'パスワード',
+                    errorText: widget.passwordError,
                     suffixIcon: IconButton(
                       onPressed: _togglePasswordVisibility,
                       icon: Icon(_passwordVisibilityIcon()),

@@ -32,6 +32,9 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
   /// 画面を回して幅が変わっても、入力中のフォームを作り直さない
   final _contentKey = GlobalKey();
 
+  String? _googleError;
+  String? _passwordError;
+
   @override
   Widget build(BuildContext context) {
     final content = KeyedSubtree(
@@ -72,6 +75,8 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
       child: LoginForm(
         title: widget.title,
         description: '続けるには、もう一度ログインしてください。',
+        googleError: _googleError,
+        passwordError: _passwordError,
         onGoogleLogin: () async {
           final googleEmail = widget.currentUser.providerData
               .firstWhereOrNull(
@@ -85,10 +90,17 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
           try {
             await widget.currentUser.reauthenticateWithPopup(provider);
           } on FirebaseAuthException catch (e) {
-            if (e.code != 'user-mismatch' || !context.mounted) rethrow;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('今ログインしている Google アカウントを選んでください。')),
-            );
+            if (_popupDismissed.contains(e.code)) return;
+            if (!mounted) rethrow;
+            final mismatch = e.code == 'user-mismatch';
+            setState(() {
+              _passwordError = null;
+              _googleError = mismatch
+                  ? '今ログインしている Google アカウントを選んでください。'
+                  : 'ログインできませんでした。';
+            });
+            // 想定していない失敗は、エラーとして集める
+            if (!mismatch) rethrow;
             return;
           }
           await widget.onReauthenticated();
@@ -98,7 +110,21 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
             email: email,
             password: password,
           );
-          await widget.currentUser.reauthenticateWithCredential(credential);
+          try {
+            await widget.currentUser.reauthenticateWithCredential(credential);
+          } on FirebaseAuthException catch (e) {
+            if (!mounted) rethrow;
+            final wrongCredential = _wrongCredential.contains(e.code);
+            setState(() {
+              _googleError = null;
+              _passwordError = wrongCredential
+                  ? 'メールアドレスかパスワードが違います。'
+                  : 'ログインできませんでした。';
+            });
+            // 想定していない失敗は、エラーとして集める
+            if (!wrongCredential) rethrow;
+            return false;
+          }
           await widget.onReauthenticated();
           return true;
         },
@@ -106,6 +132,18 @@ class _ReauthenticationDialogState extends State<ReauthenticationDialog> {
     );
   }
 }
+
+/// 利用者がポップアップを閉じたときの失敗
+const _popupDismissed = ['popup-closed-by-user', 'cancelled-popup-request'];
+
+/// 入力したメールアドレスかパスワードが、今ログインしているアカウントと合わないときの失敗
+const _wrongCredential = [
+  'invalid-credential',
+  'wrong-password',
+  'user-mismatch',
+  'user-not-found',
+  'invalid-email',
+];
 
 /// 再認証の LoginForm にダイアログの面を付ける。
 /// 狭い画面ではキーボードで高さが足りなくなるのでスクロールできるようにする。

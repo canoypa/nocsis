@@ -1,3 +1,4 @@
+import 'package:chopper/chopper.dart' show Response;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -16,10 +17,16 @@ Future<ReplaceGoogleAccountResult> submitGoogleAccount(
   final swapState = container.read(googleAccountSwapStateProvider.notifier);
   swapState.set(GoogleAccountSwapState.replacing);
   try {
-    final client = await container.read(apiClientProvider.future);
-    final response = await client.apiV1MeGoogleAccountPut(
-      body: GoogleAccountPutJson(accessToken: accessToken),
-    );
+    final Response response;
+    try {
+      final client = await container.read(apiClientProvider.future);
+      response = await client.apiV1MeGoogleAccountPut(
+        body: GoogleAccountPutJson(accessToken: accessToken),
+      );
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('連携を変更できませんでした。')));
+      rethrow;
+    }
 
     if (response.statusCode == 403 &&
         response.bodyString.contains('requires-recent-login')) {

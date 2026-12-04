@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mock_exceptions/mock_exceptions.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/page.dart';
+import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/routes/router.dart';
 
@@ -53,6 +58,38 @@ MockUser userFailingPasswordUpdate(String code) {
   return user;
 }
 
+/// Google での再認証を失敗させる。MockUser は reauthenticateWithPopup を持たない
+// MockUser が immutable の印を持ちながら可変の項目を持っているため
+// ignore: must_be_immutable
+class _PopupFailingUser extends MockUser {
+  final String code;
+
+  _PopupFailingUser(this.code)
+    : super(
+        email: 'taro@example.com',
+        providerData: [
+          _Provider('google.com', email: 'taro.google@example.com'),
+        ],
+      );
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) =>
+      Future.error(FirebaseAuthException(code: code));
+}
+
+/// 想定していない失敗はエラーとして集めるために投げ直されるので、押したときに出たエラーを返す
+Future<List<Object>> tapCollectingErrors(
+  WidgetTester tester,
+  Finder finder,
+) async {
+  final errors = <Object>[];
+  await runZonedGuarded(() async {
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }, (error, _) => errors.add(error));
+  return errors;
+}
+
 /// 設定の画面とダイアログのルートだけを持つルーター
 GoRouter settingsRouter() {
   GoRoute dialog(String path, GoRouteData Function() route) => GoRoute(
@@ -93,6 +130,7 @@ void main() {
     MockUser user, {
     double width = 1280,
     Future<String?> Function()? pickGoogleAccountToken,
+    List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = Size(width, 1600);
     tester.view.devicePixelRatio = 1;
@@ -107,6 +145,7 @@ void main() {
           pickGoogleAccountTokenProvider.overrideWithValue(
             pickGoogleAccountToken ?? () async => null,
           ),
+          ...overrides,
         ],
         child: MaterialApp.router(routerConfig: settingsRouter()),
       ),
@@ -183,6 +222,73 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('メールアドレスを変更する'), findsNothing);
+    expect(find.text('確認のメールを送りました。'), findsOneWidget);
+  });
+
+  group('メールアドレスを変更する', () {
+    Future<void> submit(
+      WidgetTester tester,
+      MockUser user,
+      String email,
+    ) async {
+      await pumpSettings(tester, user);
+      await tester.tap(find.text('変更する'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), email);
+    }
+
+    MockUser userFailingEmailUpdate(String code) {
+      final user = googleUser();
+      whenCalling(
+        Invocation.method(#verifyBeforeUpdateEmail, [anything, anything]),
+      ).on(user).thenThrow(FirebaseAuthException(code: code));
+      return user;
+    }
+
+    testWidgets('空のまま確かめようとすると、入力を求める', (tester) async {
+      await submit(tester, googleUser(), '');
+
+      await tester.tap(find.text('確認する'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('メールアドレスを入力してください。'), findsOneWidget);
+    });
+
+    testWidgets('形式の違うアドレスは、形式が違うと伝える', (tester) async {
+      await submit(tester, userFailingEmailUpdate('invalid-email'), 'taro@');
+
+      await tester.tap(find.text('確認する'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('メールアドレスの形式が正しくありません。'), findsOneWidget);
+    });
+
+    testWidgets('すでに使われているアドレスでも、確認のメールを送ったときと同じに見せる', (tester) async {
+      await submit(
+        tester,
+        userFailingEmailUpdate('email-already-in-use'),
+        'hanako@example.com',
+      );
+
+      final errors = await tapCollectingErrors(tester, find.text('確認する'));
+
+      expect(find.text('メールアドレスを変更する'), findsNothing);
+      expect(find.text('確認のメールを送りました。'), findsOneWidget);
+      expect(errors, isEmpty);
+    });
+
+    testWidgets('想定していない失敗では、変更できなかったと伝え、エラーとして集める', (tester) async {
+      await submit(
+        tester,
+        userFailingEmailUpdate('network-request-failed'),
+        'hanako@example.com',
+      );
+
+      final errors = await tapCollectingErrors(tester, find.text('確認する'));
+
+      expect(find.text('メールアドレスを変更できませんでした。'), findsOneWidget);
+      expect(errors, [isA<FirebaseAuthException>()]);
+    });
   });
 
   group('パスワードを設定する', () {
@@ -224,6 +330,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('続けるには、もう一度ログインしてください。'), findsOneWidget);
+    });
+
+    testWidgets('想定していない失敗では、設定できなかったと伝え、エラーとして集める', (tester) async {
+      await openDialog(
+        tester,
+        userFailingPasswordUpdate('network-request-failed'),
+      );
+
+      await tester.enterText(find.byType(TextField), 'a-strong-password');
+      final errors = await tapCollectingErrors(tester, submit());
+
+      expect(find.text('パスワードを設定できませんでした。'), findsOneWidget);
+      expect(errors, [isA<FirebaseAuthException>()]);
     });
 
     testWidgets('入力したパスワードを設定できたら、ダイアログが閉じる', (tester) async {
@@ -278,6 +397,123 @@ void main() {
 
     expect(picked, 1);
     expect(find.text('続けるには、もう一度ログインしてください。'), findsNothing);
+  });
+
+  testWidgets('別アカウントとの連携で通信に失敗すると、変更できなかったと伝え、エラーとして集める', (tester) async {
+    final user = MockUser(
+      email: 'taro@example.com',
+      providerData: [_Provider('google.com', email: 'taro.google@example.com')],
+      idTokenResult: _IdToken(DateTime.now()),
+    );
+    await pumpSettings(
+      tester,
+      user,
+      pickGoogleAccountToken: () async => 'access-token',
+      overrides: [
+        apiClientProvider.overrideWith(
+          (ref) => Future.error(Exception('offline')),
+        ),
+      ],
+    );
+
+    final errors = await tapCollectingErrors(tester, find.text('別アカウントと連携する'));
+
+    expect(find.text('連携を変更できませんでした。'), findsOneWidget);
+    expect(errors, hasLength(1));
+  });
+
+  group('もう一度ログインする', () {
+    Future<void> openReauthentication(
+      WidgetTester tester,
+      MockUser user,
+    ) async {
+      whenCalling(Invocation.method(#updatePassword, [anything]))
+          .on(user)
+          .thenThrow(FirebaseAuthException(code: 'requires-recent-login'));
+      await pumpSettings(tester, user);
+      await tester.tap(find.text('設定する'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'a-strong-password');
+      await tester.tap(find.widgetWithText(FilledButton, '設定する'));
+      await tester.pumpAndSettle();
+    }
+
+    MockUser userFailingReauthentication(String code) {
+      final user = googleUser();
+      whenCalling(Invocation.method(#reauthenticateWithCredential, [anything]))
+          .on(user)
+          .thenThrow(FirebaseAuthException(code: code));
+      return user;
+    }
+
+    Future<List<Object>> passwordLogin(WidgetTester tester) async {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'メールアドレス'),
+        'taro@example.com',
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'パスワード'), 'wrong');
+      return tapCollectingErrors(
+        tester,
+        find.widgetWithText(FilledButton, 'ログイン'),
+      );
+    }
+
+    testWidgets('パスワードが違うと、違うと伝える', (tester) async {
+      await openReauthentication(
+        tester,
+        userFailingReauthentication('invalid-credential'),
+      );
+
+      final errors = await passwordLogin(tester);
+
+      expect(find.text('メールアドレスかパスワードが違います。'), findsOneWidget);
+      expect(errors, isEmpty);
+    });
+
+    testWidgets('パスワードでの想定していない失敗では、ログインできなかったと伝え、エラーとして集める', (tester) async {
+      await openReauthentication(
+        tester,
+        userFailingReauthentication('network-request-failed'),
+      );
+
+      final errors = await passwordLogin(tester);
+
+      expect(find.text('ログインできませんでした。'), findsOneWidget);
+      expect(errors, [isA<FirebaseAuthException>()]);
+    });
+
+    testWidgets('Google で別のアカウントを選ぶと、今のアカウントを選ぶよう伝える', (tester) async {
+      await openReauthentication(tester, _PopupFailingUser('user-mismatch'));
+
+      final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
+
+      expect(find.text('今ログインしている Google アカウントを選んでください。'), findsOneWidget);
+      expect(errors, isEmpty);
+    });
+
+    testWidgets('Google での想定していない失敗では、ログインできなかったと伝え、エラーとして集める', (tester) async {
+      await openReauthentication(
+        tester,
+        _PopupFailingUser('network-request-failed'),
+      );
+
+      final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
+
+      expect(find.text('ログインできませんでした。'), findsOneWidget);
+      expect(errors, [isA<FirebaseAuthException>()]);
+    });
+
+    testWidgets('Google のポップアップを閉じたときは、何も伝えない', (tester) async {
+      await openReauthentication(
+        tester,
+        _PopupFailingUser('popup-closed-by-user'),
+      );
+
+      final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
+
+      expect(find.text('ログインできませんでした。'), findsNothing);
+      expect(errors, isEmpty);
+    });
   });
 
   testWidgets('タブレットの幅では、見出しをコンソールと同じ大きさにする', (tester) async {
