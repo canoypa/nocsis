@@ -41,6 +41,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
   }
 
   Future<void> _submit() async {
+    final groupId = _selected!;
     setState(() {
       _submitting = true;
       _error = null;
@@ -50,7 +51,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     try {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdDisplaysPost(
-        groupId: _selected,
+        groupId: groupId,
         body: DisplayCreateJson(code: widget.code, name: _name.text.trim()),
       );
       status = response.isSuccessful ? null : response.statusCode;
@@ -60,7 +61,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     if (!mounted) return;
 
     if (status == null) {
-      ConsoleDisplaysPageRoute(_selected!).go(context);
+      ConsoleDisplaysPageRoute(groupId).go(context);
       return;
     }
 
