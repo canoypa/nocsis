@@ -1,15 +1,15 @@
-import 'package:nocsis/core/text_file_stub.dart'
-    if (dart.library.js_interop) 'package:nocsis/core/text_file_web.dart'
+import 'package:nocsis/features/console/members/text_file_stub.dart'
+    if (dart.library.js_interop) 'package:nocsis/features/console/members/text_file_web.dart'
     as impl;
-import 'package:nocsis/core/text_file_type.dart';
+import 'package:nocsis/features/console/members/text_file_type.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-export 'package:nocsis/core/text_file_stub.dart'
-    if (dart.library.js_interop) 'package:nocsis/core/text_file_web.dart'
+export 'package:nocsis/features/console/members/text_file_stub.dart'
+    if (dart.library.js_interop) 'package:nocsis/features/console/members/text_file_web.dart'
     show listenTextFileDrops;
-export 'package:nocsis/core/text_file_type.dart';
+export 'package:nocsis/features/console/members/text_file_type.dart';
 
-part 'text_file.g.dart';
+part 'text_file_provider.g.dart';
 
 /// 手元のテキストファイルを選ばせる。テストでは、選ばれたことにするファイルに差し替える
 @riverpod

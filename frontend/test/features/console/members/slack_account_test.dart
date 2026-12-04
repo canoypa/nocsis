@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/core/slack_account.dart';
+import 'package:nocsis/features/console/members/slack_account.dart';
 
 void main() {
   const members = [

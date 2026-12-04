@@ -1,26 +1,6 @@
-import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'members.g.dart';
-
-@riverpod
-Future<List<Member>> members(Ref ref, String groupId) async {
-  final client = await ref.watch(apiClientProvider.future);
-  final response = await client.apiV1GroupsGroupIdMembersGet(groupId: groupId);
-
-  if (response.isSuccessful && response.body != null) {
-    return response.body!.items;
-  } else {
-    throw Exception('Members fetch failed: ${response.statusCode}');
-  }
-}
-
-/// 選んだ ID のうち、今の一覧にいる生徒。選んだ後に一覧を読み直して、いなくなった人は数えず送らない
-List<Member> selectedMembers(List<Member> members, Set<String> selection) => [
-  for (final member in members)
-    if (selection.contains(member.id)) member,
-];
+part 'member_delete_selection_provider.g.dart';
 
 /// 削除のモードで選んでいる生徒の ID。null なら削除のモードではない。
 /// 確かめるダイアログはルートで開くので、画面との間で選んだものをここで受け渡す。

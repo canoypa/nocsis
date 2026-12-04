@@ -1,4 +1,4 @@
-import 'package:nocsis/core/text_file_type.dart';
+import 'package:nocsis/features/console/members/text_file_type.dart';
 
 /// 手元のテキストファイルを選ばせて、中身を返す。ブラウザでなければ何もせず null を返す
 Future<TextFile?> pickTextFile({required String accept}) async => null;

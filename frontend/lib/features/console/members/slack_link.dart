@@ -1,5 +1,5 @@
 import 'package:nocsis/generated/api_client/api.swagger.dart';
-import 'package:nocsis/core/slack_account.dart';
+import 'package:nocsis/features/console/members/slack_account.dart';
 
 /// 設定済みの Slack アカウントと、それを設定した生徒の名前。
 /// メンバーから消した生徒の結びつけは、サーバーでも消えているので含めない

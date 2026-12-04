@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/components/slack_account.dart';
-import 'package:nocsis/components/slack_avatar.dart';
-import 'package:nocsis/providers/members.dart';
-import 'package:nocsis/core/slack_account.dart';
-import 'package:nocsis/core/slack_link.dart';
-import 'package:nocsis/providers/slack.dart';
+import 'package:nocsis/features/console/members/slack_account_cell.dart';
+import 'package:nocsis/features/console/members/slack_avatar.dart';
+import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/features/console/members/slack_account.dart';
+import 'package:nocsis/features/console/members/slack_link.dart';
+import 'package:nocsis/features/console/members/slack_provider.dart';
 
 /// 欄に入れた Slack アカウント。[slackUserId] が null なら、設定を外す。
 /// [changed] は、開いたときの設定から変えたか
