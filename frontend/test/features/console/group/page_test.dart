@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,6 +103,26 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     expect(currentLocation(), '/groups/g1/console');
+    expect(find.widgetWithText(TextField, '3年1組'), findsOneWidget);
+  });
+
+  testWidgets('読み込む間も欄と保存のボタンを出し、読み込むまでは入力も保存もできない', (tester) async {
+    final loaded = Completer<chopper.Response<Group>>();
+    when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+        .thenAnswer((_) => loaded.future);
+    await pumpApp(tester, '/groups/g1/console');
+
+    TextField field() => tester.widget<TextField>(find.byType(TextField));
+    FilledButton save() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+    expect(field().decoration?.labelText, 'グループ名');
+    expect(field().enabled, isFalse);
+    expect(save().onPressed, isNull);
+
+    loaded.complete(_response(200, _group('3年1組')));
+    await tester.pumpAndSettle();
+
+    expect(field().enabled, isTrue);
     expect(find.widgetWithText(TextField, '3年1組'), findsOneWidget);
   });
 
