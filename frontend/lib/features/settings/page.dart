@@ -5,7 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/components/page_title.dart';
-import 'package:nocsis/features/settings/google_account_token.dart';
+import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/routes/router.dart';
@@ -40,7 +40,7 @@ class SettingsTopPage extends ConsumerWidget {
       }
 
       // ポップアップは押した直後にしか開けないので、アカウント選択より前に await しない
-      final accessToken = await pickGoogleAccountToken();
+      final accessToken = await ref.read(pickGoogleAccountTokenProvider)();
       if (accessToken == null) return;
 
       final result = await submitGoogleAccount(
