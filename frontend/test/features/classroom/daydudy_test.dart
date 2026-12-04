@@ -5,13 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nocsis/components/daydudy.dart';
-import 'package:nocsis/components/daydudy_names.dart';
+import 'package:nocsis/features/classroom/daydudy.dart';
+import 'package:nocsis/features/classroom/daydudy_names.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 
-import '../helpers/mock_api_client.dart';
+import '../../helpers/mock_api_client.dart';
 
 void main() {
   Future<void> pumpDaydudy(WidgetTester tester, Dayduty dayduty) async {

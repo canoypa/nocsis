@@ -6,7 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/providers/weather.dart';
+import 'package:nocsis/features/classroom/weather_provider.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])

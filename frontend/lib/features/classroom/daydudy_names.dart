@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/daydudy_dots.dart';
-import 'package:nocsis/components/daydudy_rotation.dart';
+import 'package:nocsis/features/classroom/daydudy_dots.dart';
+import 'package:nocsis/features/classroom/daydudy_rotation.dart';
 
 class DaydudyNames extends StatefulWidget {
   const DaydudyNames({

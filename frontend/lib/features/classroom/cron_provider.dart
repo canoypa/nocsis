@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:nocsis/core/cron.dart';
+import 'package:nocsis/features/classroom/cron.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'cron.g.dart';
+part 'cron_provider.g.dart';
 
 @riverpod
 DateTime cron(Ref ref, String cronFormat) {

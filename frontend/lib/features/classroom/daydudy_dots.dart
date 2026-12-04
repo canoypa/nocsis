@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/daydudy_rotation.dart';
+import 'package:nocsis/features/classroom/daydudy_rotation.dart';
 
 class DaydudyDots extends StatelessWidget {
   const DaydudyDots({

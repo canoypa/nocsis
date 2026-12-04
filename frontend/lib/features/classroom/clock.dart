@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/providers/cron.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
 
 class Clock extends ConsumerStatefulWidget {
   const Clock({super.key});

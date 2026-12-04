@@ -1,10 +1,10 @@
 import 'package:collection/collection.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/providers/classes.dart';
-import 'package:nocsis/providers/cron.dart';
+import 'package:nocsis/features/classroom/classes_provider.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'during_class_data.g.dart';
+part 'during_class_data_provider.g.dart';
 
 @riverpod
 Future<Class?> duringClassData(Ref ref, String groupId) async {

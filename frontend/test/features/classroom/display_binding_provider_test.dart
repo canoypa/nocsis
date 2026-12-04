@@ -1,7 +1,7 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nocsis/providers/display_binding.dart';
+import 'package:nocsis/features/classroom/display_binding_provider.dart';
 import 'package:nocsis/providers/firebase.dart';
 
 void main() {

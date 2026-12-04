@@ -1,7 +1,7 @@
 import 'package:nocsis/providers/firebase.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'display_binding.g.dart';
+part 'display_binding_provider.g.dart';
 
 /// 端末にそのグループの付与が残っているか。登録が解除されると false が届く
 @riverpod

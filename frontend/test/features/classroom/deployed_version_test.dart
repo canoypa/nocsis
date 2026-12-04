@@ -2,7 +2,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:nocsis/core/deployed_version.dart';
+import 'package:nocsis/features/classroom/deployed_version.dart';
 
 void main() {
   final base = Uri.parse('https://nocsis.app/groups/g1/classroom');

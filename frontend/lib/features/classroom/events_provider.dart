@@ -1,12 +1,12 @@
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/providers/cron.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'classes.g.dart';
+part 'events_provider.g.dart';
 
 @riverpod
-Future<ApiV1GroupsGroupIdClassesGet$Response> classes(
+Future<ApiV1GroupsGroupIdEventsGet$Response> events(
   Ref ref,
   String groupId,
 ) async {
@@ -15,10 +15,10 @@ Future<ApiV1GroupsGroupIdClassesGet$Response> classes(
 
   final now = DateTime.now();
   final from = DateTime(now.year, now.month, now.day);
-  final to = DateTime(now.year, now.month, now.day + 1);
+  final to = DateTime(now.year, now.month, now.day + 30); // 1か月分取得
 
   final client = await ref.read(apiClientProvider.future);
-  final response = await client.apiV1GroupsGroupIdClassesGet(
+  final response = await client.apiV1GroupsGroupIdEventsGet(
     groupId: groupId,
     from: from,
     to: to,
@@ -27,6 +27,6 @@ Future<ApiV1GroupsGroupIdClassesGet$Response> classes(
   if (response.isSuccessful && response.body != null) {
     return response.body!;
   } else {
-    throw Exception('Classes fetch failed: ${response.statusCode}');
+    throw Exception('Events fetch failed: ${response.statusCode}');
   }
 }
