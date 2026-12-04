@@ -10,13 +10,10 @@ import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/features/settings/settings_dialog.dart';
 import 'package:nocsis/features/settings/dialog_form.dart';
 
-/// 連携する Google アカウントを選んでもらう。
+/// もう一度ログインしてもらってから、連携する Google アカウントを選んでもらう。
 /// ポップアップは押した直後にしか開けないので、もう一度ログインしたあとは、押してもらうまで待つ
 class ReplaceGoogleAccountDialog extends ConsumerStatefulWidget {
-  /// 開いてすぐ、もう一度ログインを求める
-  final bool reauthenticate;
-
-  const ReplaceGoogleAccountDialog({super.key, this.reauthenticate = false});
+  const ReplaceGoogleAccountDialog({super.key});
 
   @override
   ConsumerState<ReplaceGoogleAccountDialog> createState() =>
@@ -26,17 +23,16 @@ class ReplaceGoogleAccountDialog extends ConsumerStatefulWidget {
 class ReplaceGoogleAccountDialogState
     extends ConsumerState<ReplaceGoogleAccountDialog>
     with ContinueAfterReauthentication {
-  /// 端末の時計がずれていても、ログインし直したことで決める
-  late bool _reauthenticating = widget.reauthenticate;
+  /// 開くのは、設定の画面で連携を変えるのにログインし直しが要ったときなので、いつも先に求める。
+  /// ログインからの時間で省くと、端末の時計がずれているときに、backend が拒むのに省き続ける
+  bool _reauthenticating = true;
 
   @override
   void initState() {
     super.initState();
-    if (_reauthenticating) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _reauthenticate();
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reauthenticate();
+    });
   }
 
   void _reauthenticate() {
@@ -57,7 +53,6 @@ class ReplaceGoogleAccountDialogState
     final router = GoRouter.of(context);
     final reauthentication = ReplaceGoogleAccountDialogRoute(
       GoRouterState.of(context).pathParameters['groupId']!,
-      reauthenticate: true,
     );
     closeDialog(context);
 

@@ -80,20 +80,13 @@ class ReplaceGoogleAccountDialogRoute extends GoRouteData
 
   final String groupId;
 
-  /// 開いてすぐ、もう一度ログインを求める
-  final bool reauthenticate;
-
-  const ReplaceGoogleAccountDialogRoute(
-    this.groupId, {
-    this.reauthenticate = false,
-  });
+  const ReplaceGoogleAccountDialogRoute(this.groupId);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return DialogPage(
       key: state.pageKey,
-      builder: (_) =>
-          ReplaceGoogleAccountDialog(reauthenticate: reauthenticate),
+      builder: (_) => const ReplaceGoogleAccountDialog(),
     );
   }
 }
