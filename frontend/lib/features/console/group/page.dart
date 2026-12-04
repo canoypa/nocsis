@@ -71,13 +71,18 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     super.didUpdateWidget(oldWidget);
     // 取り直した名前が保存の前と同じでも、取り直したもののほうを正とする
     final group = widget.group;
-    if (group != null && !identical(group, oldWidget.group)) {
-      _savedName = group.name;
+    if (group == null || identical(group, oldWidget.group)) return;
+
+    // 書き換えている途中の名前は上書きしない
+    final isEdited = _name.text != (_savedName ?? '');
+    if (!isEdited && _name.text != group.name) {
+      _name.value = TextEditingValue(
+        text: group.name,
+        selection: TextSelection.collapsed(offset: group.name.length),
+      );
+      _error = null;
     }
-    // 保存のあとに取り直したときは、入力中の文字を上書きしない
-    if (oldWidget.group == null && group != null) {
-      _name.text = group.name;
-    }
+    _savedName = group.name;
   }
 
   @override
