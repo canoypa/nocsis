@@ -1,0 +1,47 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/features/settings/user_provider.dart';
+import 'package:nocsis/features/settings/google_account_swap_provider.dart';
+
+enum ReplaceGoogleAccountResult { replaced, cancelled, requiresRecentLogin }
+
+/// 選んだアカウントに連携を差し替える
+Future<ReplaceGoogleAccountResult> submitGoogleAccount(
+  ProviderContainer container,
+  ScaffoldMessengerState messenger,
+  String accessToken,
+) async {
+  final swapState = container.read(googleAccountSwapStateProvider.notifier);
+  swapState.set(GoogleAccountSwapState.replacing);
+  try {
+    final client = await container.read(apiClientProvider.future);
+    final response = await client.apiV1MeGoogleAccountPut(
+      body: GoogleAccountPutJson(accessToken: accessToken),
+    );
+
+    if (response.statusCode == 403 &&
+        response.bodyString.contains('requires-recent-login')) {
+      return ReplaceGoogleAccountResult.requiresRecentLogin;
+    }
+    if (response.statusCode == 409 &&
+        response.bodyString.contains('linked-to-another-user')) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('この Google アカウントはすでに別のユーザーと連携されています。')),
+      );
+      return ReplaceGoogleAccountResult.cancelled;
+    }
+    if (!response.isSuccessful) {
+      messenger.showSnackBar(const SnackBar(content: Text('連携を変更できませんでした。')));
+      throw Exception('Google account replace failed: ${response.statusCode}');
+    }
+
+    await container.read(authenticatedUserProvider).reload();
+    container.invalidate(currentUserProvider);
+    messenger.showSnackBar(const SnackBar(content: Text('Google の連携を変更しました。')));
+    return ReplaceGoogleAccountResult.replaced;
+  } finally {
+    swapState.set(GoogleAccountSwapState.choosing);
+  }
+}
