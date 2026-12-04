@@ -1,33 +1,152 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/features/licenses/page.dart';
 
 void main() {
   tearDown(LicenseRegistry.reset);
 
-  testWidgets('登録されたパッケージのライセンスをすべて並べる', (tester) async {
-    tester.view.physicalSize = const Size(1280, 2000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  void registerLicenses() {
     // 本物の LicenseRegistry もファイルを読みながら少しずつ流す
     LicenseRegistry.addLicense(() async* {
-      for (final package in ['package_a', 'package_b', 'package_c']) {
+      for (final package in ['package_c', 'package_a', 'package_b']) {
         await Future<void>.delayed(const Duration(seconds: 1));
         yield LicenseEntryWithLineBreaks([package], '$package の条文');
       }
+      yield LicenseEntryWithLineBreaks(['package_a'], 'package_a の2つ目の条文');
+    });
+  }
+
+  Future<GoRouter> pumpPage(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    registerLicenses();
+
+    final router = GoRouter(
+      initialLocation: '/licenses',
+      routes: [
+        GoRoute(
+          path: '/licenses',
+          builder: (_, state) =>
+              LicensesPage(package: state.uri.queryParameters['package']),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp.router(routerConfig: router)),
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpAndSettle();
+    return router;
+  }
+
+  double topOf(WidgetTester tester, String text) =>
+      tester.getTopLeft(find.text(text)).dy;
+
+  testWidgets('登録されたパッケージを名前の順に並べる', (tester) async {
+    await pumpPage(tester, const Size(400, 800));
+
+    expect(topOf(tester, 'package_a'), lessThan(topOf(tester, 'package_b')));
+    expect(topOf(tester, 'package_b'), lessThan(topOf(tester, 'package_c')));
+  });
+
+  testWidgets('名前で絞り込む', (tester) async {
+    await pumpPage(tester, const Size(400, 800));
+
+    await tester.enterText(find.byType(SearchBar), 'GE_B');
+    await tester.pump();
+
+    expect(find.text('package_a'), findsNothing);
+    expect(find.text('package_b'), findsOneWidget);
+    expect(find.text('package_c'), findsNothing);
+  });
+
+  testWidgets('一致するパッケージが無ければそう出す', (tester) async {
+    await pumpPage(tester, const Size(400, 800));
+
+    await tester.enterText(find.byType(SearchBar), 'nothing');
+    await tester.pump();
+
+    expect(find.text('一致するパッケージはありません。'), findsOneWidget);
+  });
+
+  testWidgets('狭い幅では、押したパッケージの全文に移り、戻ると一覧に戻る', (tester) async {
+    final router = await pumpPage(tester, const Size(400, 800));
+
+    await tester.tap(find.text('package_a'));
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.queryParameters['package'], 'package_a');
+    expect(find.text('package_a の条文'), findsOneWidget);
+    expect(find.text('package_a の2つ目の条文'), findsOneWidget);
+    expect(find.text('ライセンス 2 件'), findsOneWidget);
+    expect(find.text('package_b'), findsNothing);
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('package_b'), findsOneWidget);
+    expect(find.text('package_a の条文'), findsNothing);
+  });
+
+  testWidgets('狭い幅では、端末の戻る操作で全文から一覧に戻る', (tester) async {
+    final router = await pumpPage(tester, const Size(400, 800));
+
+    await tester.tap(find.text('package_a'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(router.state.uri.queryParameters, isEmpty);
+    expect(find.text('package_b'), findsOneWidget);
+  });
+
+  testWidgets('広い幅では、一覧の横に、押したパッケージの全文を出す', (tester) async {
+    await pumpPage(tester, const Size(1280, 800));
+
+    expect(find.text('パッケージが選択されていません。'), findsOneWidget);
+
+    await tester.tap(find.text('package_b'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('package_b の条文'), findsOneWidget);
+    expect(find.text('package_a'), findsOneWidget);
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, 'package_b')),
+      isA<ListTile>().having((tile) => tile.selected, 'selected', isTrue),
+    );
+  });
+
+  testWidgets('URL のパッケージが無ければそう出す', (tester) async {
+    final router = await pumpPage(tester, const Size(1280, 800));
+
+    router.go('/licenses?package=unknown');
+    await tester.pumpAndSettle();
+
+    expect(find.text('パッケージが見つかりません。'), findsOneWidget);
+  });
+
+  testWidgets('読み込めなければそう出す', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    LicenseRegistry.addLicense(() async* {
+      throw Exception('読めない');
     });
 
     await tester.pumpWidget(
       const ProviderScope(child: MaterialApp(home: LicensesPage())),
     );
-    for (var i = 0; i < 3; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
+    // 読み直しを待たずに出す
+    await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('package_a'), findsOneWidget);
-    expect(find.text('package_b'), findsOneWidget);
-    expect(find.text('package_c'), findsOneWidget);
+    expect(find.text('ライセンスを読み込めませんでした。'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
   });
 }
