@@ -31,6 +31,7 @@ const _manageMembers = {
 };
 
 /// キーは go_router のルートのパス（`:groupId` のようなパラメータを含む形）
+// グループの画面のルートを参照すると、ここが currentGroupId に依存することになる
 const routeAccess = <String, RouteAccess>{
   '/login': PublicAccess(),
   '/': SignedInAccess(),

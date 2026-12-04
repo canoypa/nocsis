@@ -1,13 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/routes/router.dart';
 
-Uri _displayUrl() => Uri(
-  scheme: Uri.base.scheme,
-  host: Uri.base.host,
-  port: Uri.base.hasPort ? Uri.base.port : null,
-  path: '/display',
-);
+Uri _displayUrl() => Uri.base.resolve(const DisplayPageRoute().location);
 
 class DisplayUrlField extends StatefulWidget {
   const DisplayUrlField({super.key});
