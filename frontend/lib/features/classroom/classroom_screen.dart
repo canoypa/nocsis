@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:nocsis/components/home_info.dart';
-import 'package:nocsis/components/home_schedules.dart';
-import 'package:nocsis/components/weather_graph.dart';
+import 'package:nocsis/features/classroom/home_info.dart';
+import 'package:nocsis/features/classroom/home_schedules.dart';
+import 'package:nocsis/features/classroom/weather_graph.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/components/during_class_progress.dart';
+import 'package:nocsis/features/classroom/during_class_progress.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/providers/cron.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
 
 class DuringClassScreen extends ConsumerWidget {
   final Class? data;

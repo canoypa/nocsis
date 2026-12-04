@@ -7,11 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/providers/classes.dart';
-import 'package:nocsis/providers/cron.dart';
-import 'package:nocsis/providers/daydudy.dart';
-import 'package:nocsis/providers/events.dart';
-import 'package:nocsis/providers/weather.dart';
+import 'package:nocsis/features/classroom/classes_provider.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
+import 'package:nocsis/features/classroom/daydudy_provider.dart';
+import 'package:nocsis/features/classroom/events_provider.dart';
+import 'package:nocsis/features/classroom/weather_provider.dart';
 
 typedef _Case = ({
   String name,

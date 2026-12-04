@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nocsis/core/route_access.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
-import 'package:nocsis/pages/classroom.dart';
+import 'package:nocsis/features/classroom/page.dart';
 import 'package:nocsis/features/console/calendar/page.dart';
 import 'package:nocsis/features/console/dayduty/page.dart';
 import 'package:nocsis/features/console/displays/page.dart';

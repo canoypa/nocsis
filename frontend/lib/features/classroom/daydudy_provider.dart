@@ -1,9 +1,9 @@
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/providers/cron.dart';
+import 'package:nocsis/features/classroom/cron_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'daydudy.g.dart';
+part 'daydudy_provider.g.dart';
 
 @riverpod
 Future<Dayduty> daydudy(Ref ref, String groupId) async {

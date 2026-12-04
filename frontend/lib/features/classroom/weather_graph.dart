@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/providers/weather.dart';
+import 'package:nocsis/features/classroom/weather_provider.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 // 初回読み込み中のデータ

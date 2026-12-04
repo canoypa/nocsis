@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nocsis/components/daydudy_rotation.dart';
+import 'package:nocsis/features/classroom/daydudy_rotation.dart';
 
 void main() {
   test('はじめは1人目を見せている', () {
