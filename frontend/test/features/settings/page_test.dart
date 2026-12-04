@@ -523,7 +523,7 @@ void main() {
     expect(errors, hasLength(1));
   });
 
-  testWidgets('連携に失敗したあとにやり直して変更できたら、失敗を消して変更したと伝える', (tester) async {
+  testWidgets('連携に失敗したあとに「もう一度」で変更できたら、失敗を消して変更したと伝える', (tester) async {
     final user = MockUser(
       email: 'taro@example.com',
       providerData: [_Provider('google.com', email: 'taro.google@example.com')],
@@ -551,7 +551,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('この Google アカウントはすでに別のユーザーと連携されています。'), findsOneWidget);
 
-    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.tap(find.text('もう一度'));
     await tester.pumpAndSettle();
 
     expect(find.text('この Google アカウントはすでに別のユーザーと連携されています。'), findsNothing);

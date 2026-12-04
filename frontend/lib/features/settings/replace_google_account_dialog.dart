@@ -1,10 +1,7 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/routes/dialog_page.dart';
-import 'package:nocsis/routes/router.dart';
-import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 import 'package:nocsis/features/settings/replace_google_account.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/features/settings/settings_dialog.dart';
@@ -50,28 +47,9 @@ class ReplaceGoogleAccountDialogState
     final accessToken = await ref.read(pickGoogleAccountTokenProvider)();
     if (accessToken == null || !mounted) return;
 
-    final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    final reauthentication = ReplaceGoogleAccountDialogRoute(
-      GoRouterState.of(context).pathParameters['groupId']!,
-    );
+    final replacement = GoogleAccountReplacement.of(context);
     closeDialog(context);
-
-    try {
-      final result = await submitGoogleAccount(
-        container,
-        messenger,
-        accessToken,
-      );
-      if (result == ReplaceGoogleAccountResult.requiresRecentLogin) {
-        router.push(reauthentication.location);
-      }
-    } finally {
-      container
-          .read(googleAccountSwapStateProvider.notifier)
-          .set(GoogleAccountSwapState.idle);
-    }
+    await replacement.submit(accessToken);
   }
 
   @override
