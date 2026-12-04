@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:go_router/go_router.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,8 +86,7 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
         final groupId = memberships.first.group.id;
         final preferences = await SharedPreferences.getInstance();
         await preferences.setString('latest_group_id', groupId);
-        // ClassroomPageRoute を参照すると、この画面が currentGroupId に依存することになる
-        if (mounted) context.go('/groups/$groupId/classroom');
+        if (mounted) ClassroomPageRoute(groupId).go(context);
         return;
       }
 

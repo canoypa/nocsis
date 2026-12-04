@@ -1,6 +1,5 @@
 part of 'package:nocsis/routes/router.dart';
 
-@Dependencies([currentGroupId])
 const consoleShellRoute = TypedShellRoute<ConsoleShellRoute>(
   routes: [
     consoleTopPageRoute,
@@ -13,7 +12,6 @@ const consoleShellRoute = TypedShellRoute<ConsoleShellRoute>(
   ],
 );
 
-@Dependencies([currentGroupId])
 class ConsoleShellRoute extends ShellRouteData {
   const ConsoleShellRoute();
 
@@ -25,7 +23,14 @@ class ConsoleShellRoute extends ShellRouteData {
   ) {
     return CustomTransitionPage(
       key: state.pageKey,
-      child: ConsoleLayout(child: navigator),
+      child: ProviderScope(
+        overrides: [
+          currentGroupIdProvider.overrideWithValue(
+            state.pathParameters['groupId']!,
+          ),
+        ],
+        child: ConsoleLayout(child: navigator),
+      ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeThroughTransition(
           animation: animation,

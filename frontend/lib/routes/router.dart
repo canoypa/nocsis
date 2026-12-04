@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/core/route_access.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -25,7 +26,6 @@ import 'package:nocsis/features/console/slack/page.dart';
 import 'package:nocsis/features/console/weather/page.dart';
 import 'package:nocsis/features/display/pairing/page.dart';
 import 'package:nocsis/features/display/register/page.dart';
-import 'package:nocsis/features/group/layout.dart';
 import 'package:nocsis/features/licenses/page.dart';
 import 'package:nocsis/features/login/page.dart';
 import 'package:nocsis/features/personal/events/page.dart';
@@ -43,7 +43,6 @@ import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/providers/me.dart';
-import 'package:riverpod_annotation/experimental/scope.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -122,9 +121,7 @@ GoRouter router(Ref ref) {
     final groupId = sharedPreferences.getString('latest_group_id');
 
     if (groupId != null) {
-      return uri.path == '/'
-          ? "/groups/$groupId"
-          : "/groups/$groupId${uri.path}";
+      return PersonalHomePageRoute(groupId).location;
     }
 
     final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
@@ -141,9 +138,7 @@ GoRouter router(Ref ref) {
 
     sharedPreferences.setString('latest_group_id', firstGroupId);
 
-    return uri.path == '/'
-        ? "/groups/$firstGroupId"
-        : "/groups/$firstGroupId${uri.path}";
+    return PersonalHomePageRoute(firstGroupId).location;
   }
 
   Future<String?> redirectNotLoggedInUser(GoRouterState state) async {
@@ -181,8 +176,7 @@ GoRouter router(Ref ref) {
 
     const deviceRoutes = {
       DisplayPageRoute.path,
-      // ClassroomPageRoute を参照すると、ルーターが currentGroupId に依存することになる
-      '/groups/:groupId/classroom',
+      ClassroomPageRoute.path,
       // 人のアカウントでログインし直せるようにする
       LoginPageRoute.path,
       LicensesPageRoute.path,
@@ -205,7 +199,7 @@ GoRouter router(Ref ref) {
 
       return groupId == null
           ? DisplayPageRoute.path
-          : '/groups/$groupId/classroom';
+          : ClassroomPageRoute(groupId).location;
     } catch (_) {
       ref.invalidate(meProvider(currentUser.uid));
       // 止めると、登録済みの端末が通信の回復を待てない
@@ -214,7 +208,7 @@ GoRouter router(Ref ref) {
 
       return groupId == null
           ? DisplayPageRoute.path
-          : '/groups/$groupId/classroom';
+          : ClassroomPageRoute(groupId).location;
     }
   }
 

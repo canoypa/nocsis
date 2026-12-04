@@ -60,8 +60,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     if (!mounted) return;
 
     if (status == null) {
-      // ConsoleDisplaysPageRoute を参照すると、この画面が currentGroupId に依存することになる
-      context.go('/groups/$_selected/console/displays');
+      ConsoleDisplaysPageRoute(_selected!).go(context);
       return;
     }
 
