@@ -1,57 +1,54 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
+import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
+import 'package:nocsis/features/login/login_failure.dart';
 
-class LoginPage extends StatelessWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
-  Future<bool> _passwordLogin(
-    BuildContext context,
-    String email,
-    String password,
-  ) async {
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  String? _googleError;
+  String? _passwordError;
+
+  void _showError({String? google, String? password}) {
+    if (!mounted) return;
+    setState(() {
+      _googleError = google;
+      _passwordError = password;
+    });
+  }
+
+  Future<bool> _passwordLogin(String email, String password) async {
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      return true;
-    } catch (e) {
-      if (kDebugMode) {
-        print(e);
-      }
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text("ログイン出来ませんでした"),
-          ),
-        );
-      }
+    } on FirebaseAuthException catch (e) {
+      final message = passwordLoginFailureMessage(e.code);
+      _showError(password: message ?? 'ログインできませんでした。');
+      // 想定していない失敗は、エラーとして集める
+      if (message == null) rethrow;
       return false;
     }
+    return true;
   }
 
-  void _googleLogin(BuildContext context) async {
+  Future<void> _googleLogin() async {
     try {
-      final provider = GoogleAuthProvider();
-      await FirebaseAuth.instance.signInWithPopup(provider);
-    } catch (e) {
-      if (kDebugMode) {
-        print(e);
-      }
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text("ログイン出来ませんでした"),
-          ),
-        );
-      }
+      await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+    } on FirebaseAuthException catch (e) {
+      if (popupDismissedCodes.contains(e.code)) return;
+      final message = googleLoginFailureMessage(e.code);
+      _showError(google: message ?? 'ログインできませんでした。');
+      // 想定していない失敗は、エラーとして集める
+      if (message == null) rethrow;
     }
   }
 
@@ -68,9 +65,10 @@ class LoginPage extends StatelessWidget {
                 ? const EdgeInsets.fromLTRB(16, 48, 16, 24)
                 : const EdgeInsets.all(24),
             child: LoginForm(
-              onGoogleLogin: () => _googleLogin(context),
-              onPasswordLogin: (email, password) =>
-                  _passwordLogin(context, email, password),
+              googleError: _googleError,
+              passwordError: _passwordError,
+              onGoogleLogin: _googleLogin,
+              onPasswordLogin: _passwordLogin,
             ),
           ),
         ),
