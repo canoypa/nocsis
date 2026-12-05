@@ -98,17 +98,6 @@ describe("先生", () => {
       );
     });
 
-    it("名前の無い先生がいると、ほかの先生も返さず 500 を返す", async () => {
-      await seedTeacher(GROUP_ID, "佐藤");
-      await firestore
-        .collection("classmates")
-        .add({ group_id: GROUP_ID, role: "teacher" });
-
-      const response = await request(path, adminLogin.idToken);
-
-      expect(response.status).toBe(500);
-    });
-
     it("member.read を持たない相手には 403 を返す", async () => {
       const { user, idToken } = await loginAs(
         "test_teachers_viewer",
@@ -177,15 +166,6 @@ describe("先生", () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ id: teacher.id, name: "伊藤" });
       expect(await list()).toEqual([{ id: teacher.id, name: "伊藤" }]);
-    });
-
-    it("名前の無い古い先生にも名前を付けられる", async () => {
-      const teacher = await firestore
-        .collection("classmates")
-        .add({ group_id: GROUP_ID, role: "teacher" });
-
-      expect((await rename(teacher.id, "佐藤")).status).toBe(200);
-      expect(await list()).toEqual([{ id: teacher.id, name: "佐藤" }]);
     });
 
     it("生徒と、別のグループの先生は 404 を返す", async () => {

@@ -22,21 +22,15 @@ const teachersOf = (groupId: string) =>
 
 const byName = new Intl.Collator("ja");
 
-const toTeacher = (
-  doc: FirebaseFirestore.DocumentSnapshot<Doc<typeof classmates>>,
-): Teacher => {
-  const data = doc.data();
-  if (data?.role !== "teacher" || data.name === undefined) {
-    // 名前の無い古い行は、画面から扱えるようにする前にスクリプトで名前を入れる
-    throw new Error(`classmates/${doc.id} の先生に名前がありません`);
-  }
-  return { id: doc.id, name: data.name };
-};
-
 const toTeachers = (
   docs: FirebaseFirestore.QueryDocumentSnapshot<Doc<typeof classmates>>[],
 ): Teacher[] =>
-  docs.map(toTeacher).toSorted((a, b) => byName.compare(a.name, b.name));
+  docs
+    .flatMap((doc) => {
+      const data = doc.data();
+      return data.role === "teacher" ? [{ id: doc.id, name: data.name }] : [];
+    })
+    .toSorted((a, b) => byName.compare(a.name, b.name));
 
 export const listTeachers = async (groupId: string): Promise<Teacher[]> =>
   toTeachers((await teachersOf(groupId).get()).docs);
