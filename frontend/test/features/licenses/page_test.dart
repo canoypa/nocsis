@@ -122,6 +122,28 @@ void main() {
     );
   });
 
+  testWidgets('読み込む間も、URL のパッケージ名を出す', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    registerLicenses();
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: LicensesPage(package: 'package_b')),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('package_b'), findsOneWidget);
+    expect(find.text('package_b の条文'), findsNothing);
+
+    // 読み終えるまで流してから閉じる
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
   testWidgets('広い幅で選び直すと、前の全文が消えてから次の全文に入れ替わる', (tester) async {
     final router = await pumpPage(tester, const Size(1280, 800));
     router.go('/licenses?package=package_a');
