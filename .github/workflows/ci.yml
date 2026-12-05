@@ -117,8 +117,9 @@ jobs:
       - name: Verify lockfile
         run: gh actions-lock --verify
 
-  # 前提の PR より先に develop へ入れない。issue を閉じたときや、PR の Resolves を
-  # 書き換えたときは流れ直さないので、失敗したジョブを再実行する。
+  # 前提の PR より先に develop へ入れない。issue を閉じたときは recheck_pr_dependencies.yml が
+  # 流し直す。sub-issue の並べ替え・blocked by の付け替え・Resolves の書き換えでは流れ直さないので、
+  # 手で再実行する。
   # ci-ok には入れず、ruleset で別の必須チェックにする。順番待ちが ci-ok の失敗に混ざる
   pr-dependencies:
     runs-on: ubuntu-latest
@@ -186,6 +187,7 @@ jobs:
 
   # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
+  # pr-dependencies だけは別に並べる (上のコメント)。
   ci-ok:
     if: ${{ always() }}
     needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
