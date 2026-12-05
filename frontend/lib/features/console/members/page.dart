@@ -82,7 +82,11 @@ class ConsoleMemberPage extends ConsumerWidget {
                     slackConnected: slackConnected,
                   ),
                   AsyncError() => const Text('生徒を読み込めませんでした。'),
-                  _ => const _ListSkeleton(),
+                  _ => _ListSkeleton(
+                    withNumber: true,
+                    withSlack: _showsSlack(context) && slackConnected,
+                    actionCount: 2,
+                  ),
                 },
               ],
             ),
@@ -283,11 +287,60 @@ class _EmptyList extends StatelessWidget {
   }
 }
 
+/// 表の見出しの行。生徒の表と先生の表、読み込み中の表で同じものを出す
+class _TableHeading extends StatelessWidget {
+  final Widget? checkbox;
+
+  /// 出席番号の列を出すか
+  final bool withNumber;
+
+  /// Slack アカウントの列を出すか
+  final bool withSlack;
+
+  final int actionCount;
+
+  const _TableHeading({
+    this.checkbox,
+    required this.withNumber,
+    required this.withSlack,
+    required this.actionCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final headingStyle = Theme.of(context).textTheme.titleSmall
+        ?.copyWith(color: colorScheme.onSurfaceVariant);
+
+    return ColoredBox(
+      color: colorScheme.surfaceContainerLow,
+      child: _TableRow(
+        height: 48,
+        checkbox: checkbox,
+        number: withNumber ? Text('番号', style: headingStyle) : null,
+        name: Text('名前', style: headingStyle),
+        slack: withSlack ? Text(slackAccountLabel, style: headingStyle) : null,
+        actionCount: actionCount,
+      ),
+    );
+  }
+}
+
+/// 読み込み中の表。見出しの行はそのまま出し、行だけを skeleton にする
 class _ListSkeleton extends StatelessWidget {
   /// 出席番号の列を出すか
   final bool withNumber;
 
-  const _ListSkeleton({this.withNumber = true});
+  /// Slack アカウントの列を出すか
+  final bool withSlack;
+
+  final int actionCount;
+
+  const _ListSkeleton({
+    required this.withNumber,
+    required this.withSlack,
+    required this.actionCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -296,28 +349,48 @@ class _ListSkeleton extends StatelessWidget {
     return Card.outlined(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: Skeleton(
-        child: Column(
-          children: [
-            for (final (index, width) in [120.0, 100.0, 140.0].indexed) ...[
-              if (index > 0)
-                Divider(height: 1, color: colorScheme.outlineVariant),
-              _TableRow(
-                height: 52,
-                number: withNumber
-                    ? const Align(
+      child: Column(
+        children: [
+          _TableHeading(
+            withNumber: withNumber,
+            withSlack: withSlack,
+            actionCount: actionCount,
+          ),
+          Skeleton(
+            child: Column(
+              children: [
+                for (final width in [120.0, 100.0, 140.0])
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: colorScheme.outlineVariant),
+                      ),
+                    ),
+                    child: _TableRow(
+                      height: 52,
+                      number: withNumber
+                          ? const Align(
+                              alignment: Alignment.centerLeft,
+                              child: SkeletonBlock(width: 16, height: 16),
+                            )
+                          : null,
+                      name: Align(
                         alignment: Alignment.centerLeft,
-                        child: SkeletonBlock(width: 16, height: 16),
-                      )
-                    : null,
-                name: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SkeletonBlock(width: width),
-                ),
-              ),
-            ],
-          ],
-        ),
+                        child: SkeletonBlock(width: width),
+                      ),
+                      slack: withSlack
+                          ? const Align(
+                              alignment: Alignment.centerLeft,
+                              child: SkeletonBlock(width: 120),
+                            )
+                          : null,
+                      actionCount: actionCount,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -424,38 +497,29 @@ class _MemberListState extends ConsumerState<_MemberList> {
     final notifier = ref.read(
       memberDeleteSelectionProvider(widget.groupId).notifier,
     );
-    final headingStyle = textTheme.titleSmall?.copyWith(
-      color: colorScheme.onSurfaceVariant,
-    );
 
     final selectedCount = selection == null
         ? 0
         : selectedMembers(_members, selection).length;
     final allSelected = selectedCount == _members.length;
-    final heading = ColoredBox(
-      color: colorScheme.surfaceContainerLow,
-      child: _TableRow(
-        height: 48,
-        checkbox: selection == null
-            ? null
-            : Checkbox(
-                tristate: true,
-                value: selectedCount == 0
-                    ? false
-                    : allSelected
-                    ? true
-                    : null,
-                // 一部だけ選んでいるときは、すべて選ぶ
-                onChanged: (_) => notifier.selectAll(
-                  allSelected ? const [] : _members.map((m) => m.id),
-                ),
+    final heading = _TableHeading(
+      checkbox: selection == null
+          ? null
+          : Checkbox(
+              tristate: true,
+              value: selectedCount == 0
+                  ? false
+                  : allSelected
+                  ? true
+                  : null,
+              // 一部だけ選んでいるときは、すべて選ぶ
+              onChanged: (_) => notifier.selectAll(
+                allSelected ? const [] : _members.map((m) => m.id),
               ),
-        number: Text('番号', style: headingStyle),
-        name: Text('名前', style: headingStyle),
-        slack: _showsSlack(context) && widget.slackConnected
-            ? Text(slackAccountLabel, style: headingStyle)
-            : null,
-      ),
+            ),
+      withNumber: true,
+      withSlack: _showsSlack(context) && widget.slackConnected,
+      actionCount: 2,
     );
 
     return Card.outlined(
@@ -633,7 +697,11 @@ class _TeacherSection extends ConsumerWidget {
             slackConnected: slackConnected,
           ),
           AsyncError() => const Text('先生を読み込めませんでした。'),
-          _ => const _ListSkeleton(withNumber: false),
+          _ => _ListSkeleton(
+            withNumber: false,
+            withSlack: _showsSlack(context) && slackConnected,
+            actionCount: 1,
+          ),
         },
       ],
     );
@@ -707,9 +775,6 @@ class _TeacherList extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final selection = this.selection;
     final notifier = ref.read(teacherDeleteSelectionProvider(groupId).notifier);
-    final headingStyle = textTheme.titleSmall?.copyWith(
-      color: colorScheme.onSurfaceVariant,
-    );
     final showsSlack = _showsSlack(context) && slackConnected;
 
     final selectedCount = selection == null
@@ -722,30 +787,24 @@ class _TeacherList extends ConsumerWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          ColoredBox(
-            color: colorScheme.surfaceContainerLow,
-            child: _TableRow(
-              height: 48,
-              checkbox: selection == null
-                  ? null
-                  : Checkbox(
-                      tristate: true,
-                      value: selectedCount == 0
-                          ? false
-                          : allSelected
-                          ? true
-                          : null,
-                      // 一部だけ選んでいるときは、すべて選ぶ
-                      onChanged: (_) => notifier.selectAll(
-                        allSelected ? const [] : teachers.map((t) => t.id),
-                      ),
+          _TableHeading(
+            checkbox: selection == null
+                ? null
+                : Checkbox(
+                    tristate: true,
+                    value: selectedCount == 0
+                        ? false
+                        : allSelected
+                        ? true
+                        : null,
+                    // 一部だけ選んでいるときは、すべて選ぶ
+                    onChanged: (_) => notifier.selectAll(
+                      allSelected ? const [] : teachers.map((t) => t.id),
                     ),
-              name: Text('名前', style: headingStyle),
-              slack: showsSlack
-                  ? Text(slackAccountLabel, style: headingStyle)
-                  : null,
-              actionCount: 1,
-            ),
+                  ),
+            withNumber: false,
+            withSlack: showsSlack,
+            actionCount: 1,
           ),
           for (final teacher in teachers)
             DecoratedBox(
