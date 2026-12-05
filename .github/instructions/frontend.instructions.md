@@ -59,9 +59,9 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 
 ## 読み込み中も、データが無くても描けるものは描く
 
-見出し・欄の名前・ボタンは読み込み中も描き、読み込みの前後で画面の形を変えない。例は `lib/features/console/group/page.dart`。
+見出し・欄の名前・ボタンのように、データを待たずに描けるものは読み込み中も描き、読み込みの前後で画面の形を変えない。
 
-`lib/components/skeleton.dart` の skeleton は、一覧の行のように、データが来るまで形が決まらない中身にだけ使う。1つの値は skeleton にせず、場所を空けておく。
+データから来る中身 (一覧の各行のタイトルや本文、天気など) は、`lib/components/skeleton.dart` の skeleton で場所を示す。欄に入る値は skeleton にせず、欄を描いて値の所を空けておく。例は `lib/features/console/group/page.dart`。
 
 ## 画面を足したら、本物のルーターで URL を開くテストも書く
 
