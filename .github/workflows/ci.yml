@@ -117,11 +117,72 @@ jobs:
       - name: Verify lockfile
         run: gh actions-lock --verify
 
+  # 前提の PR より先に develop へ入れない。issue を閉じても、このジョブは流れ直さないので、
+  # 前の issue が閉じたら失敗したジョブを再実行する
+  pr-dependencies:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      BASE_REF: ${{ github.base_ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check prerequisite issues
+        run: |
+          if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "$BASE_REF 向けの PR なので見ない"
+            exit 0
+          fi
+          if [ "$PR_AUTHOR" = "renovate[bot]" ]; then
+            echo "Renovate の PR なので見ない"
+            exit 0
+          fi
+
+          # 本文の Resolves を自分で読まない。Development の欄で手でつないだ issue も含めるため
+          issues=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$PR_NUMBER" -f query='
+            query ($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  closingIssuesReferences(first: 10) { nodes { number } }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].number')
+          if [ -z "$issues" ]; then
+            echo "::error::Resolves する issue がない"
+            exit 1
+          fi
+
+          open=""
+          add() { if [ -n "$1" ]; then open+="$1"$'\n'; fi; }
+          for issue in $issues; do
+            # add "$(...)" と書くと、gh が失敗しても止まらない
+            blockers=$(gh api "repos/$REPO/issues/$issue/dependencies/blocked_by?per_page=100" \
+              --jq '.[] | select(.state == "open") | "#\(.number) \(.title)"')
+            add "$blockers"
+            parent=$(gh api "repos/$REPO/issues/$issue" --jq '(.parent_issue_url // "") | sub(".*/"; "")')
+            if [ -n "$parent" ]; then
+              earlier=$(gh api "repos/$REPO/issues/$parent/sub_issues?per_page=100" \
+                --jq ".[:map(.number) | index($issue)][] | select(.state == \"open\") | \"#\\(.number) \\(.title)\"")
+              add "$earlier"
+            fi
+          done
+
+          if [ -n "$open" ]; then
+            echo "::error::先に閉じる issue が開いている"
+            printf '%s' "$open"
+            exit 1
+          fi
+
   # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
   ci-ok:
     if: ${{ always() }}
-    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
+    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock, pr-dependencies]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
