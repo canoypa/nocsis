@@ -35,7 +35,6 @@ class SettingsTopPage extends ConsumerWidget {
     final compact = context.windowSizeClass < .medium;
 
     return PageBody(
-      title: '設定',
       children: [
         PageSection(
           title: 'アカウント',

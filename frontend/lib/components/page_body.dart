@@ -3,7 +3,8 @@ import 'package:nocsis/components/page_title.dart';
 
 /// ページの見出しと説明、その下に並ぶ区画。区画どうしの間はここで決める
 class PageBody extends StatelessWidget {
-  final String title;
+  /// アプリバーが画面の題を出しているときは null
+  final String? title;
   final String? description;
 
   /// 区画。ふつうは [PageSection]
@@ -11,13 +12,14 @@ class PageBody extends StatelessWidget {
 
   const PageBody({
     super.key,
-    required this.title,
+    this.title,
     this.description,
     required this.children,
   });
 
   @override
   Widget build(BuildContext context) {
+    final title = this.title;
     final description = this.description;
 
     return Align(
@@ -28,14 +30,15 @@ class PageBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 48,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 24,
-              children: [
-                PageTitle(title),
-                if (description != null) Text(description),
-              ],
-            ),
+            if (title != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 24,
+                children: [
+                  PageTitle(title),
+                  if (description != null) Text(description),
+                ],
+              ),
             ...children,
           ],
         ),
