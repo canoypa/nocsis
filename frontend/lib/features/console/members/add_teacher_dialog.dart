@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/members/slack_account_field.dart';
 import 'package:nocsis/features/console/members/slack_link.dart';
@@ -88,41 +89,34 @@ class _AddTeacherDialogState extends ConsumerState<AddTeacherDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('先生を追加'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            TextField(
-              controller: _name,
-              autofocus: true,
-              maxLength: 50,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _canSubmit ? _submit() : null,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                labelText: '名前',
-                errorText: _error,
-              ),
+    return BasicDialog(
+      title: '先生を追加',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: 50,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _canSubmit ? _submit() : null,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: '名前',
             ),
-            if (ref.watch(connectedSlackMembersProvider(widget.groupId)) !=
-                null)
-              SlackAccountField(
-                groupId: widget.groupId,
-                memberId: null,
-                onChanged: (choice) => setState(() => _slack = choice),
-              ),
-          ],
-        ),
+          ),
+          if (ref.watch(connectedSlackMembersProvider(widget.groupId)) != null)
+            SlackAccountField(
+              groupId: widget.groupId,
+              memberId: null,
+              onChanged: (choice) => setState(() => _slack = choice),
+            ),
+          if (_error case final error?) BasicDialogError(error),
+        ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => closeDialog(context),
-          child: const Text('キャンセル'),
-        ),
+        const BasicDialogCancelButton(),
         TextButton(
           onPressed: _canSubmit ? _submit : null,
           child: const Text('追加'),
