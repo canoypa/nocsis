@@ -32,6 +32,7 @@ class SettingsLayout extends ConsumerWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Symbols.arrow_back),
+          tooltip: '戻る',
           onPressed: () {
             if (GoRouter.of(context).canPop()) {
               GoRouter.of(context).pop();
@@ -40,6 +41,7 @@ class SettingsLayout extends ConsumerWidget {
             }
           },
         ),
+        title: const Text('設定'),
         actions: const [SelectGroupMenu(), AccountMenu()],
         centerTitle: false,
         backgroundColor: background,

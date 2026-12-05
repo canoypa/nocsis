@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/features/console/displays/display_list.dart';
 import 'package:nocsis/features/console/displays/display_url.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -17,20 +17,16 @@ class ConsoleDisplaysPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
     final displays = ref.watch(displaysProvider(groupId));
-    final textTheme = Theme.of(context).textTheme;
 
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
+    return PageBody(
+      title: '教室ディスプレイ',
+      description: '教室に予定や天気を出しておく画面です。表示に使う端末のブラウザで、次の URL を開いて登録します。',
+      lead: [
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
           children: [
-            const PageTitle('教室ディスプレイ'),
-            const SizedBox(height: 24),
-            const Text('教室に予定や天気を出しておく画面です。表示に使う端末のブラウザで、次の URL を開いて登録します。'),
             const DisplayUrl(),
-            const SizedBox(height: 16),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -48,9 +44,13 @@ class ConsoleDisplaysPage extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 32),
-            Text('登録済みの端末', style: textTheme.titleMedium),
-            const SizedBox(height: 8),
+          ],
+        ),
+      ],
+      children: [
+        PageSection(
+          title: '登録済みの端末',
+          children: [
             switch (displays) {
               AsyncData(:final value) when value.isEmpty =>
                 const EmptyDisplayList(),
@@ -63,7 +63,7 @@ class ConsoleDisplaysPage extends ConsumerWidget {
             },
           ],
         ),
-      ),
+      ],
     );
   }
 }
