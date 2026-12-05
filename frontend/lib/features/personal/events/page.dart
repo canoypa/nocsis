@@ -5,7 +5,6 @@ import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/features/personal/events/events_provider.dart';
 import 'package:nocsis/providers/current_group_id.dart';

@@ -4,7 +4,6 @@ import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/features/personal/home/class_list.dart';
 import 'package:nocsis/features/personal/home/event_list.dart';
