@@ -103,7 +103,6 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
             },
             decoration: InputDecoration(
               labelText: '新しいパスワード',
-              border: const OutlineInputBorder(),
               // TODO(#1905): パスワードのポリシーが決まったら、条件をそれに合わせる
               helperText: '6 文字以上で入力してください',
               errorText: _fieldError,

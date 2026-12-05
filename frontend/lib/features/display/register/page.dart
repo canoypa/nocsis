@@ -145,10 +145,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
                 controller: _name,
                 maxLength: 50,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: '名前（任意）',
-                ),
+                decoration: const InputDecoration(labelText: '名前（任意）'),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),

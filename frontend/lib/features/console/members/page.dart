@@ -100,7 +100,6 @@ class _Actions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     // 狭い幅では3つが1行に収まらないので、文字だけにする (ボタンのアイコンは任意)
     final withIcons = context.windowSizeClass >= .medium;
     Widget? icon(IconData data) => withIcons ? Icon(data) : null;
@@ -129,18 +128,13 @@ class _Actions extends ConsumerWidget {
             ],
           ),
         ),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: colorScheme.error,
-            side: BorderSide(color: colorScheme.error),
-          ),
+        _StartDeleteButton(
+          withIcon: withIcons,
           onPressed: canDelete
               ? () => ref
                     .read(memberDeleteSelectionProvider(groupId).notifier)
                     .start()
               : null,
-          icon: icon(Symbols.delete),
-          label: const Text('削除'),
         ),
       ],
     );
@@ -187,6 +181,30 @@ class _DeleteActions extends StatelessWidget {
           label: const Text('削除'),
         ),
       ],
+    );
+  }
+}
+
+/// 削除のモードに入るボタン
+class _StartDeleteButton extends StatelessWidget {
+  /// 追加のボタンとそろえる
+  final bool withIcon;
+  final VoidCallback? onPressed;
+
+  const _StartDeleteButton({required this.withIcon, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colorScheme.error,
+        side: BorderSide(color: colorScheme.error),
+      ),
+      onPressed: onPressed,
+      icon: withIcon ? const Icon(Symbols.delete) : null,
+      label: const Text('削除'),
     );
   }
 }
@@ -689,7 +707,6 @@ class _TeacherActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     // 生徒の区画のボタンとそろえる
     final withIcons = context.windowSizeClass >= .medium;
     Widget? icon(IconData data) => withIcons ? Icon(data) : null;
@@ -707,18 +724,13 @@ class _TeacherActions extends ConsumerWidget {
             ),
           ),
         ),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: colorScheme.error,
-            side: BorderSide(color: colorScheme.error),
-          ),
+        _StartDeleteButton(
+          withIcon: withIcons,
           onPressed: canDelete
               ? () => ref
                     .read(teacherDeleteSelectionProvider(groupId).notifier)
                     .start()
               : null,
-          icon: icon(Symbols.delete),
-          label: const Text('削除'),
         ),
       ],
     );

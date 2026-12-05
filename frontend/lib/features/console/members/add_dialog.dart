@@ -104,10 +104,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
             maxLength: 50,
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _canSubmit ? _submit() : null,
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              labelText: '名前',
-            ),
+            decoration: InputDecoration(labelText: '名前'),
           ),
           if (ref.watch(connectedSlackMembersProvider(widget.groupId)) != null)
             SlackAccountField(
