@@ -57,6 +57,15 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 - 二択は `context.windowSizeClass >= .expanded` や `< .medium` で書く
 - 3 つ以上に分けるときは、`switch` で大きい方から `>= .large => …, >= .medium => …, _ => …` と並べる
 
+## 読み込み中も、データを待たずに描けるものは描く
+
+見出し・欄の名前・表の見出しの行・ボタンは、データが無くても描ける。読み込み中も描き、読み込みの前後で画面の形を変えない。欄は値が入るまで入力できない状態にし、ボタンは押せない状態にする。
+
+`lib/components/skeleton.dart` の skeleton は、数や長さがデータで決まる中身 (一覧の行、天気など) の場所を示すときだけに使う。
+
+- 中身が1つの値だけなら skeleton にしない。欄をそのまま出し、値の所を空けておく。例は `lib/features/console/group/page.dart`
+- skeleton は本物と同じ部品と寸法で組み、読み込みが終わっても周りが動かないようにする
+
 ## 画面を足したら、本物のルーターで URL を開くテストも書く
 
 画面のウィジェットを `pumpWidget` するテストとは別に、`routerProvider` でその画面の URL を開き、その URL に留まることを確かめるテストを 1 つ書く (`test/routes/router_test.dart` の `pumpRouter`)。
