@@ -14,7 +14,7 @@ ThemeData _createTheme({required ThemeMode mode}) {
     elevatedButtonTheme: ElevatedButtonThemeData(style: buttonStyle),
     outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
     textButtonTheme: TextButtonThemeData(style: buttonStyle),
-    inputDecorationTheme: const InputDecorationTheme(
+    inputDecorationTheme: const InputDecorationThemeData(
       border: OutlineInputBorder(),
     ),
     actionIconTheme: ActionIconThemeData(

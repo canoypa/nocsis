@@ -133,6 +133,7 @@ class _Actions extends ConsumerWidget {
           ),
         ),
         _StartDeleteButton(
+          withIcon: withIcons,
           onPressed: canDelete
               ? () => ref
                     .read(memberDeleteSelectionProvider(groupId).notifier)
@@ -190,9 +191,11 @@ class _DeleteActions extends StatelessWidget {
 
 /// 削除のモードに入るボタン
 class _StartDeleteButton extends StatelessWidget {
+  /// 追加のボタンとそろえる
+  final bool withIcon;
   final VoidCallback? onPressed;
 
-  const _StartDeleteButton({required this.onPressed});
+  const _StartDeleteButton({required this.withIcon, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -204,10 +207,7 @@ class _StartDeleteButton extends StatelessWidget {
         side: BorderSide(color: colorScheme.error),
       ),
       onPressed: onPressed,
-      // 追加のボタンとそろえる
-      icon: context.windowSizeClass >= .medium
-          ? const Icon(Symbols.delete)
-          : null,
+      icon: withIcon ? const Icon(Symbols.delete) : null,
       label: const Text('削除'),
     );
   }
@@ -686,6 +686,7 @@ class _TeacherActions extends ConsumerWidget {
           ),
         ),
         _StartDeleteButton(
+          withIcon: withIcons,
           onPressed: canDelete
               ? () => ref
                     .read(teacherDeleteSelectionProvider(groupId).notifier)
