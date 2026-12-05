@@ -117,8 +117,8 @@ jobs:
       - name: Verify lockfile
         run: gh actions-lock --verify
 
-  # 前提の PR より先に develop へ入れない。issue を閉じても、このジョブは流れ直さないので、
-  # 前の issue が閉じたら失敗したジョブを再実行する
+  # 前提の PR より先に develop へ入れない。issue を閉じたときや、PR の Resolves を
+  # 書き換えたときは流れ直さないので、失敗したジョブを再実行する
   pr-dependencies:
     runs-on: ubuntu-latest
     permissions:
@@ -133,6 +133,7 @@ jobs:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - name: Check prerequisite issues
+        shell: bash
         run: |
           if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
             echo "$BASE_REF 向けの PR なので見ない"
@@ -148,33 +149,37 @@ jobs:
             query ($owner: String!, $name: String!, $number: Int!) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $number) {
-                  closingIssuesReferences(first: 10) { nodes { number } }
+                  closingIssuesReferences(first: 50) { nodes { url } }
                 }
               }
-            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].number')
+            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].url')
           if [ -z "$issues" ]; then
             echo "::error::Resolves する issue がない"
             exit 1
           fi
 
+          # この PR が閉じる issue は、マージするまで開いているので数えない
+          own=$(jq -Rnc '[inputs]' <<<"$issues")
+          not_own=".[] | select(.state == \"open\" and ((.html_url | IN(\$own[])) | not)) | .html_url"
+
           open=""
-          add() { if [ -n "$1" ]; then open+="$1"$'\n'; fi; }
-          for issue in $issues; do
-            # add "$(...)" と書くと、gh が失敗しても止まらない
-            blockers=$(gh api "repos/$REPO/issues/$issue/dependencies/blocked_by?per_page=100" \
-              --jq '.[] | select(.state == "open") | "#\(.number) \(.title)"')
-            add "$blockers"
-            parent=$(gh api "repos/$REPO/issues/$issue" --jq '(.parent_issue_url // "") | sub(".*/"; "")')
+          for url in $issues; do
+            api="repos/${url#https://github.com/}"
+              blockers=$(gh api "$api/dependencies/blocked_by?per_page=100" | jq -r --argjson own "$own" "$not_own")
+            open+="$blockers"$'\n'
+            parent=$(gh api "$api" --jq '.parent_issue_url // ""')
             if [ -n "$parent" ]; then
-              earlier=$(gh api "repos/$REPO/issues/$parent/sub_issues?per_page=100" \
-                --jq ".[:map(.number) | index($issue)][] | select(.state == \"open\") | \"#\\(.number) \\(.title)\"")
-              add "$earlier"
+              earlier=$(gh api "$parent/sub_issues?per_page=100" | jq -r --argjson own "$own" --arg url "$url" \
+                "(map(.html_url) | index(\$url)) as \$i | if \$i == null then empty else .[:\$i] | $not_own end")
+              open+="$earlier"$'\n'
             fi
           done
 
+          open=$(grep -v '^$' <<<"$open" | sort -u || true)
           if [ -n "$open" ]; then
-            echo "::error::先に閉じる issue が開いている"
-            printf '%s' "$open"
+            while read -r issue; do
+              echo "::error::先に閉じる issue が開いている: $issue"
+            done <<<"$open"
             exit 1
           fi
 
