@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 
@@ -61,6 +62,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     if (!mounted) return;
 
     if (status == null) {
+      ref.invalidate(displaysProvider(groupId));
       ConsoleDisplaysPageRoute(groupId).go(context);
       return;
     }
