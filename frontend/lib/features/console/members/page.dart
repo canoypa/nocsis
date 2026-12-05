@@ -3,7 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/empty_list.dart';
 import 'package:nocsis/components/notice_text.dart';
-import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/api_client/member_move.dart';
 import 'package:nocsis/core/window_size_class.dart';
@@ -33,65 +33,55 @@ class ConsoleMemberPage extends ConsumerWidget {
     final slackConnected =
         ref.watch(connectedSlackMembersProvider(groupId)) != null;
 
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 48,
+    return PageBody(
+      title: 'メンバー',
+      children: [
+        PageSection(
+          title: '生徒',
           children: [
-            const PageTitle('メンバー'),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [
-                const SectionTitle('生徒'),
-                // 削除の選択中はアイコンボタンが並び、ボタンより高い。
-                // 切り替えで表が上下に動かないよう、同じ高さの中で縦の中央に置く
-                ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: _targetSize(context)),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: selection == null
-                        ? _Actions(
-                            groupId: groupId,
-                            canDelete: members.value?.isNotEmpty ?? false,
-                          )
-                        : _DeleteActions(
-                            count: selectedMembers(
-                              members.value ?? const [],
-                              selection,
-                            ).length,
-                            onCancel: ref
-                                .read(
-                                  memberDeleteSelectionProvider(groupId)
-                                      .notifier,
-                                )
-                                .cancel,
-                            onDelete: () =>
-                                DeleteMembersDialogRoute(groupId).push(context),
-                          ),
-                  ),
-                ),
-                switch (members) {
-                  AsyncValue(:final value?) when value.isEmpty =>
-                    const EmptyList('まだいません。'),
-                  AsyncValue(:final value?) => _MemberList(
-                    groupId: groupId,
-                    members: value,
-                    selection: selection,
-                    slackConnected: slackConnected,
-                  ),
-                  AsyncError() => const NoticeText('生徒を読み込めませんでした。'),
-                  _ => const _ListSkeleton(),
-                },
-              ],
+            // 削除の選択中はアイコンボタンが並び、ボタンより高い。
+            // 切り替えで表が上下に動かないよう、同じ高さの中で縦の中央に置く
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: _targetSize(context)),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: selection == null
+                    ? _Actions(
+                        groupId: groupId,
+                        canDelete: members.value?.isNotEmpty ?? false,
+                      )
+                    : _DeleteActions(
+                        count: selectedMembers(
+                          members.value ?? const [],
+                          selection,
+                        ).length,
+                        onCancel: ref
+                            .read(
+                              memberDeleteSelectionProvider(groupId).notifier,
+                            )
+                            .cancel,
+                        onDelete: () =>
+                            DeleteMembersDialogRoute(groupId).push(context),
+                      ),
+              ),
             ),
-            _TeacherSection(groupId: groupId, slackConnected: slackConnected),
+            switch (members) {
+              AsyncValue(:final value?) when value.isEmpty => const EmptyList(
+                'まだいません。',
+              ),
+              AsyncValue(:final value?) => _MemberList(
+                groupId: groupId,
+                members: value,
+                selection: selection,
+                slackConnected: slackConnected,
+              ),
+              AsyncError() => const NoticeText('生徒を読み込めませんでした。'),
+              _ => const _ListSkeleton(),
+            },
           ],
         ),
-      ),
+        _TeacherSection(groupId: groupId, slackConnected: slackConnected),
+      ],
     );
   }
 }
@@ -579,11 +569,9 @@ class _TeacherSection extends ConsumerWidget {
     final selection = ref.watch(teacherDeleteSelectionProvider(groupId));
     final notifier = ref.read(teacherDeleteSelectionProvider(groupId).notifier);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
+    return PageSection(
+      title: '先生',
       children: [
-        const SectionTitle('先生'),
         // 生徒の区画と同じく、削除の選択中に表が上下に動かないようにする
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: _targetSize(context)),
