@@ -756,11 +756,11 @@ void main() {
     expect(find.text('確認メールを送信しました'), findsOneWidget);
   });
 
-  testWidgets('タブレットの幅では、見出しをコンソールと同じ大きさにする', (tester) async {
+  testWidgets('画面の題はアプリバーに任せ、小見出しはコンソールと同じ大きさにする', (tester) async {
     await pumpSettings(tester, googleUser(), width: 1000);
-    final textTheme = Theme.of(tester.element(find.text('設定'))).textTheme;
+    final textTheme = Theme.of(tester.element(find.text('アカウント'))).textTheme;
 
-    expect(tester.widget<Text>(find.text('設定')).style, textTheme.headlineLarge);
+    expect(find.text('設定'), findsNothing);
     expect(tester.widget<Text>(find.text('アカウント')).style, textTheme.titleLarge);
   });
 

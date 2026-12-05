@@ -290,5 +290,14 @@ void main() {
       expect(find.text('メールアドレスを変更する'), findsNothing);
       expect(find.text('設定'), findsWidgets);
     });
+
+    testWidgets('設定の画面の題は、アプリバーに出す', (tester) async {
+      await open(tester, '/groups/g1/settings');
+
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('設定')),
+        findsOneWidget,
+      );
+    });
   });
 }
