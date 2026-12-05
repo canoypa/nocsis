@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:nocsis/features/console/displays/code_field.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -70,6 +74,32 @@ Future<void> pumpUntil(
     }
   }
   throw TestFailure('$timeout 以内に$descriptionになりませんでした');
+}
+
+/// 教室ディスプレイにする端末と同じく、匿名のアカウントで登録のコードを出す。
+/// アプリは管理者でサインインしたままにしておくため、アプリの外から出す
+Future<String> issuePairingCode() async {
+  final signUp = await http.post(
+    Uri.parse(
+      'http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${firebaseOptions.apiKey}',
+    ),
+    headers: {'content-type': 'application/json'},
+    body: jsonEncode({'returnSecureToken': true}),
+  );
+  if (signUp.statusCode != 200) {
+    throw TestFailure('匿名でサインインできませんでした: ${signUp.body}');
+  }
+  final idToken = (jsonDecode(signUp.body) as Map)['idToken'] as String;
+  final pairing = await http.post(
+    Uri.parse(
+      '${const String.fromEnvironment('API_BASE_URL')}/api/v1/display-pairings',
+    ),
+    headers: {'authorization': 'Bearer $idToken'},
+  );
+  if (pairing.statusCode ~/ 100 != 2) {
+    throw TestFailure('コードを出せませんでした: ${pairing.statusCode} ${pairing.body}');
+  }
+  return (jsonDecode(pairing.body) as Map)['code'] as String;
 }
 
 Finder inDialog(Finder finder) =>
@@ -376,5 +406,103 @@ void main() {
     await tester.tap(inDialog(find.widgetWithText(TextButton, '削除')));
     await pumpUntilGone(tester, find.byType(AlertDialog));
     await pumpUntilGone(tester, find.text(renamed));
+  });
+
+  e2eTest('教室ディスプレイをコードと QR コードの画面で登録し、名前を変えて登録を解除できる', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final byCode = 'E2E コード $stamp';
+    final byQr = 'E2E QR $stamp';
+    final renamed = 'E2E 改 $stamp';
+    final names = {byCode, byQr, renamed};
+
+    // 途中で落ちても、作った端末を残さない
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final displays = (await client.apiV1GroupsGroupIdDisplaysGet(
+        groupId: _groupId,
+      )).body!.items.where((d) => names.contains(d.name));
+      for (final display in displays) {
+        await client.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+          groupId: _groupId,
+          displayId: display.id,
+        );
+      }
+    });
+
+    Finder actionOf(String name, String tooltip) => find.descendant(
+      of: find.widgetWithText(ListTile, name),
+      matching: find.byTooltip(tooltip),
+    );
+
+    Future<void> remove(String name) async {
+      await tester.tap(actionOf(name, '登録を解除'));
+      await pumpUntilFound(tester, find.text('「$name」の登録を解除しますか？'));
+      await tester.tap(inDialog(find.text('登録を解除')));
+      await pumpUntilGone(tester, find.byType(AlertDialog));
+      await pumpUntilGone(tester, find.text(name));
+    }
+
+    await pumpApp(tester);
+    registerTextInput(tester);
+
+    // 管理者がコンソールでコードを打つ
+    container.read(routerProvider).go('/groups/$_groupId/console/displays');
+    await pumpUntilFound(tester, find.text('コードで登録'));
+    await tester.tap(find.text('コードで登録'));
+    await pumpUntilFound(tester, find.byType(CodeField));
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(CodeField),
+        matching: find.byType(TextField),
+      ),
+      await issuePairingCode(),
+    );
+    await tester.enterText(
+      inDialog(find.widgetWithText(TextField, '名前（任意）')),
+      byCode,
+    );
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '登録')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(byCode));
+
+    await tester.tap(actionOf(byCode, '名前を変更'));
+    await pumpUntilFound(
+      tester,
+      inDialog(find.widgetWithText(TextField, '名前')),
+    );
+    await tester.enterText(
+      inDialog(find.widgetWithText(TextField, '名前')),
+      renamed,
+    );
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '保存')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(renamed));
+    await remove(renamed);
+
+    // 管理者がディスプレイの QR コードを読み取って開く画面。登録するとコンソールの一覧に戻る
+    container
+        .read(routerProvider)
+        .go(
+          Uri(
+            path: '/display/register',
+            queryParameters: {'code': await issuePairingCode()},
+          ).toString(),
+        );
+    await pumpUntilFound(tester, find.text('教室ディスプレイを登録'));
+    await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), byQr);
+    // 参加しているグループを読み終えると、最初のグループが選ばれて押せるようになる
+    final register = find.widgetWithText(FilledButton, '登録');
+    await pumpUntil(
+      tester,
+      () => tester.widget<FilledButton>(register).onPressed != null,
+      '「登録」が押せる状態',
+    );
+    await tester.tap(register);
+    // 登録の画面の名前の欄にも同じ文字があるので、一覧に戻るのを待ってから探す
+    await pumpUntilGone(tester, find.text('教室ディスプレイを登録'));
+    await pumpUntilFound(tester, find.widgetWithText(ListTile, byQr));
+    await remove(byQr);
   });
 }
