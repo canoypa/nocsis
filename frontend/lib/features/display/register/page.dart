@@ -47,6 +47,8 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
       _submitting = true;
       _error = null;
     });
+    // 返事を待つ間に閉じられても、一覧は読み直す
+    final container = ProviderScope.containerOf(context);
 
     int? status;
     try {
@@ -59,10 +61,10 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     } catch (_) {
       status = -1;
     }
+    if (status == null) container.invalidate(displaysProvider(groupId));
     if (!mounted) return;
 
     if (status == null) {
-      ref.invalidate(displaysProvider(groupId));
       ConsoleDisplaysPageRoute(groupId).go(context);
       return;
     }
