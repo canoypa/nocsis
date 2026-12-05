@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import 'package:nocsis/features/personal/basic_card.dart';
+import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/core/event_date.dart';
 
@@ -11,22 +11,14 @@ class EventListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return ScheduleList(
+      heading: const Text('イベント'),
       children: [
-        const ListTile(title: Text("イベント")),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: (items).map((data) {
-              return BasicCard(
-                primary: Text(data.title),
-                secondary: Text(DateFormat("M月d日").format(data.startDate)),
-              );
-            }).toList(),
+        for (final data in items)
+          ListTile(
+            title: Text(data.title),
+            subtitle: Text(DateFormat('M月d日').format(data.startDate)),
           ),
-        ),
       ],
     );
   }

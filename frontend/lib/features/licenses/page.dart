@@ -2,6 +2,7 @@ import 'package:animations/animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/features/licenses/package_licenses_view.dart';
@@ -183,39 +184,34 @@ class _TwoPaneLayout extends StatelessWidget {
           ),
           Expanded(
             child: Pane(
-              child: switch (package) {
-                null => const _NoPackageSelected(),
-                final package => PackageLicensesView(
-                  key: ValueKey(('package', package)),
-                  package: package,
-                  padding: paneContentPadding(context),
-                ),
-              },
+              // 選び直すと、前のパッケージとつながりのない全文に入れ替わるので、M3 の
+              // top level の動き (消えきってから現れる) で入れ替える
+              child: PageTransitionSwitcher(
+                // 既定の中央寄せだと、短い文や読み込み中の形がペインの中央に寄る
+                layoutBuilder: (entries) =>
+                    Stack(fit: StackFit.expand, children: entries),
+                transitionBuilder: (child, animation, secondaryAnimation) {
+                  return FadeThroughTransition(
+                    animation: animation,
+                    secondaryAnimation: secondaryAnimation,
+                    fillColor: colorScheme.surface,
+                    child: child,
+                  );
+                },
+                child: switch (package) {
+                  null => const EmptyState(
+                    key: ValueKey(('none',)),
+                    icon: Symbols.license,
+                    text: 'パッケージが選択されていません。',
+                  ),
+                  final package => PackageLicensesView(
+                    key: ValueKey(('package', package)),
+                    package: package,
+                    padding: paneContentPadding(context),
+                  ),
+                },
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoPackageSelected extends StatelessWidget {
-  const _NoPackageSelected();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Symbols.license, size: 48, color: color),
-          const SizedBox(height: 16),
-          Text(
-            'パッケージが選択されていません。',
-            style: theme.textTheme.bodyLarge?.copyWith(color: color),
           ),
         ],
       ),
