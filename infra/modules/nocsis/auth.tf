@@ -16,6 +16,17 @@ resource "google_identity_platform_config" "this" {
     }
   }
 
+  # MANDATORY にしない。Google だけでログインする人や、教室ディスプレイの匿名アカウントにもかかり得る
+  mfa {
+    state = "ENABLED"
+    provider_configs {
+      state = "ENABLED"
+      totp_provider_config {
+        adjacent_intervals = 5
+      }
+    }
+  }
+
   lifecycle {
     # ブロッキング関数は functions のデプロイ (firebase deploy) が登録する。
     ignore_changes = [blocking_functions]
