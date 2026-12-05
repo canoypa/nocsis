@@ -22,6 +22,17 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
   final _code = TextEditingController();
   final _name = TextEditingController();
   bool _submitting = false;
+  ModalRoute<void>? _route;
+
+  // 閉じ始めたダイアログもしばらく mounted のままなので、mounted では見分けない
+  bool get _isOpen => _route?.isCurrent ?? false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
   String? _error;
 
   bool get _canSubmit =>
@@ -60,7 +71,7 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
 
     if (status == null) {
       container.invalidate(displaysProvider(widget.groupId));
-      if (mounted) closeDialog(context);
+      if (mounted && _isOpen) closeDialog(context);
       return;
     }
 
@@ -72,7 +83,7 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
   }
 
   void _fail(String message, ScaffoldMessengerState messenger) {
-    if (!mounted) {
+    if (!_isOpen) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
       return;
     }

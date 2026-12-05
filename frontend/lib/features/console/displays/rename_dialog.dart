@@ -25,6 +25,17 @@ class RenameDisplayDialog extends ConsumerStatefulWidget {
 class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
   late final _name = TextEditingController(text: widget.display.name);
   bool _submitting = false;
+  ModalRoute<void>? _route;
+
+  // 閉じ始めたダイアログもしばらく mounted のままなので、mounted では見分けない
+  bool get _isOpen => _route?.isCurrent ?? false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
   String? _error;
 
   bool get _canSubmit => !_submitting && isValidDisplayName(_name.text);
@@ -59,12 +70,12 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
 
     if (succeeded) {
       container.invalidate(displaysProvider(widget.groupId));
-      if (mounted) closeDialog(context);
+      if (mounted && _isOpen) closeDialog(context);
       return;
     }
 
     const message = '名前を変更できませんでした。';
-    if (!mounted) {
+    if (!_isOpen) {
       messenger.showSnackBar(const SnackBar(content: Text(message)));
       return;
     }
