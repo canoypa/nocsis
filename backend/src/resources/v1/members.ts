@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { countGraphemes } from "../../utils/graphemes.js";
 
-const memberName = z
+export const memberName = z
   .string()
   .trim()
   .min(1)
@@ -60,7 +60,7 @@ export const memberPatchJsonSchema = z
     description: "生徒の更新に使う JSON データ",
   });
 
-const memberIds = z
+export const memberIds = z
   .array(z.string())
   .min(1)
   .max(MEMBER_IDS_LIMIT)

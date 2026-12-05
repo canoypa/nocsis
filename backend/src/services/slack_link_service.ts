@@ -1,7 +1,9 @@
 import { FieldValue } from "firebase-admin/firestore";
 
 import { firestore } from "../clients/firebase.js";
-import { isEnrolled, MEMBER_LINKS, studentsOf } from "./member_service.js";
+import { collection } from "../firestore/collection.js";
+import { classmates } from "../firestore/schema.js";
+import { isEnrolled, MEMBER_LINKS } from "./member_service.js";
 
 /**
  * メンバーと Slack の人との結びつけ。メンバーは Slack を知らないので、ここが member_links に置く。
@@ -14,6 +16,10 @@ const PROVIDER = "slack";
 
 const linkRef = (memberId: string) =>
   firestore.collection(MEMBER_LINKS).doc(`${PROVIDER}_${memberId}`);
+
+/** 生徒も先生も結びつけられる。抜けた生徒は、読むときに isEnrolled で除く */
+const membersOf = (groupId: string) =>
+  collection(classmates).where("group_id", "==", groupId);
 
 const linksOf = (groupId: string) =>
   firestore
@@ -52,13 +58,13 @@ export const slackUserIdsOf = async (
 ): Promise<Map<string, string>> =>
   resolve(docs, (await linksOf(groupId).get()).docs);
 
-/** 今いる生徒の結びつけ */
+/** 今いるメンバー (生徒と先生) の結びつけ */
 export const listSlackLinks = async (groupId: string): Promise<SlackLink[]> => {
-  const [students, links] = await Promise.all([
-    studentsOf(groupId).get(),
+  const [members, links] = await Promise.all([
+    membersOf(groupId).get(),
     linksOf(groupId).get(),
   ]);
-  const enrolled = students.docs.filter(isEnrolled);
+  const enrolled = members.docs.filter(isEnrolled);
   return [...resolve(enrolled, links.docs)].map(([memberId, slackUserId]) => ({
     memberId,
     slackUserId,
@@ -66,8 +72,8 @@ export const listSlackLinks = async (groupId: string): Promise<SlackLink[]> => {
 };
 
 /**
- * 生徒に Slack の人を結びつける。null なら外す。
- * 生徒がいなければ "not_found"、ほかの生徒が結びついている人なら "taken" を返す
+ * メンバー (生徒か先生) に Slack の人を結びつける。null なら外す。
+ * メンバーがいなければ "not_found"、ほかのメンバーが結びついている人なら "taken" を返す
  * (同じ人に通知が2回届く)
  */
 export const setSlackLink = (
@@ -76,11 +82,11 @@ export const setSlackLink = (
   slackUserId: string | null,
 ): Promise<SlackLink | null | "not_found" | "taken"> =>
   firestore.runTransaction(async (tx) => {
-    const [students, links] = await Promise.all([
-      tx.get(studentsOf(groupId)),
+    const [members, links] = await Promise.all([
+      tx.get(membersOf(groupId)),
       tx.get(linksOf(groupId)),
     ]);
-    const enrolled = students.docs.filter(isEnrolled);
+    const enrolled = members.docs.filter(isEnrolled);
     if (!enrolled.some((doc) => doc.id === memberId)) return "not_found";
 
     const current = resolve(enrolled, links.docs);
@@ -94,7 +100,7 @@ export const setSlackLink = (
     }
 
     // 古い置き場は、移し終えるまで消すだけにする
-    tx.update(firestore.collection("classmates").doc(memberId), {
+    tx.update(collection(classmates).doc(memberId), {
       slackUserId: FieldValue.delete(),
     });
     if (slackUserId === null) {

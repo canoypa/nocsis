@@ -21,7 +21,7 @@ export const slackLinkSchema = z
 export const slackLinksSchema = z
   .object({
     items: z.array(slackLinkSchema).meta({
-      description: "今いる生徒のうち、結びついている人だけ",
+      description: "今いるメンバー (生徒と先生) のうち、結びついている人だけ",
     }),
   })
   .meta({
@@ -37,5 +37,5 @@ export const slackLinkPutJsonSchema = z
   })
   .meta({
     $id: "SlackLinkPutJson",
-    description: "生徒に Slack の人を結びつけるのに使う JSON データ",
+    description: "メンバーに Slack の人を結びつけるのに使う JSON データ",
   });
