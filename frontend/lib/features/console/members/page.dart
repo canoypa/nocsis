@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/empty_list.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/api_client/member_move.dart';
@@ -64,15 +66,16 @@ class ConsoleMemberPage extends ConsumerWidget {
               ),
             ),
             switch (members) {
-              AsyncValue(:final value?) when value.isEmpty =>
-                const _EmptyList(),
+              AsyncValue(:final value?) when value.isEmpty => const EmptyList(
+                'まだいません。',
+              ),
               AsyncValue(:final value?) => _MemberList(
                 groupId: groupId,
                 members: value,
                 selection: selection,
                 slackConnected: slackConnected,
               ),
-              AsyncError() => const Text('生徒を読み込めませんでした。'),
+              AsyncError() => const NoticeText('生徒を読み込めませんでした。'),
               _ => const _ListSkeleton(),
             },
           ],
@@ -246,27 +249,6 @@ class _TableRow extends StatelessWidget {
           // 削除の選択中も空けておき、列が横に動かないようにする
           SizedBox(width: target * actionCount, child: actions),
         ],
-      ),
-    );
-  }
-}
-
-class _EmptyList extends StatelessWidget {
-  const _EmptyList();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          'まだいません。',
-          style: TextStyle(color: colorScheme.onSurfaceVariant),
-        ),
       ),
     );
   }
@@ -612,14 +594,16 @@ class _TeacherSection extends ConsumerWidget {
           ),
         ),
         switch (teachers) {
-          AsyncValue(:final value?) when value.isEmpty => const _EmptyList(),
+          AsyncValue(:final value?) when value.isEmpty => const EmptyList(
+            'まだいません。',
+          ),
           AsyncValue(:final value?) => _TeacherList(
             groupId: groupId,
             teachers: value,
             selection: selection,
             slackConnected: slackConnected,
           ),
-          AsyncError() => const Text('先生を読み込めませんでした。'),
+          AsyncError() => const NoticeText('先生を読み込めませんでした。'),
           _ => const _ListSkeleton(withNumber: false),
         },
       ],
