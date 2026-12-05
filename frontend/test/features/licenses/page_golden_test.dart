@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/features/licenses/page.dart';
 import 'package:nocsis/themes/app.dart';
 
@@ -164,6 +165,8 @@ void main() {
           });
           await pumpPage(tester, size: size, location: location);
           await tester.pump();
+          // ignore: avoid_print
+          print('DEBUG $name $state texts=${tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).toList()} skeletons=${find.byType(Skeleton).evaluate().length} rich=${tester.widgetList<RichText>(find.byType(RichText)).map((t) => t.text.toPlainText()).toList()}');
 
           await expectLater(
             find.byType(LicensesPage),
