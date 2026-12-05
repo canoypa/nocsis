@@ -163,7 +163,7 @@ void main() {
     expect(find.text('まだありません。'), findsOneWidget);
   });
 
-  testWidgets('端末で開く URL をコピーできる', (tester) async {
+  testWidgets('端末で開く URL をコピーすると、SnackBar とボタンの両方で知らせる', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -181,6 +181,14 @@ void main() {
 
     expect(copied, endsWith('/display'));
     expect(find.text('URL をコピーしました'), findsOneWidget);
+    expect(find.byTooltip('コピーしました'), findsOneWidget);
+
+    // SnackBar は出きってから数え始め、4 秒で消える
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('URL をコピーしました'), findsNothing);
+    expect(find.byTooltip('URL をコピー'), findsOneWidget);
   });
 
   testWidgets('確かめてから登録を解除する', (tester) async {

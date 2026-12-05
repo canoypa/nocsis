@@ -7,6 +7,9 @@ class PageBody extends StatelessWidget {
   final String? title;
   final String? description;
 
+  /// 説明のすぐ下に、区画に分けずに置くもの。説明が指す URL など
+  final List<Widget> lead;
+
   /// 区画。ふつうは [PageSection]
   final List<Widget> children;
 
@@ -14,6 +17,7 @@ class PageBody extends StatelessWidget {
     super.key,
     this.title,
     this.description,
+    this.lead = const [],
     required this.children,
   }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
@@ -37,6 +41,7 @@ class PageBody extends StatelessWidget {
                 children: [
                   PageTitle(title),
                   if (description != null) Text(description),
+                  ...lead,
                 ],
               ),
             ...children,
