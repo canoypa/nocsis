@@ -143,27 +143,36 @@ class _LicenseTextsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
       padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(package, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Skeleton(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SkeletonBlock(width: 96),
-                const SizedBox(height: 24),
-                for (final width in [320.0, 280.0, 300.0, 180.0]) ...[
-                  SkeletonBlock(width: width),
-                  const SizedBox(height: 12),
-                ],
-              ],
-            ),
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxTextWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(package, style: textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              // 件数は1つの値なので skeleton にせず、行の高さだけ空けておく
+              Text('', style: textTheme.bodyMedium),
+              const SizedBox(height: 24),
+              Skeleton(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final width in [320.0, 280.0, 300.0, 180.0]) ...[
+                      SkeletonBlock(width: width),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
