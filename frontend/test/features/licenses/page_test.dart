@@ -196,6 +196,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  group('広い幅で読み込めなければ、全文の側にだけ出す', () {
+    for (final (name, package) in [
+      ('パッケージを選んでいないとき', null),
+      ('パッケージを選んだとき', 'package_a'),
+    ]) {
+      testWidgets(name, (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        LicenseRegistry.addLicense(() async* {
+          throw Exception('読めない');
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(home: LicensesPage(package: package)),
+          ),
+        );
+        // 読み直しを待たずに出す
+        await tester.pump(const Duration(milliseconds: 100));
+        // 広い幅では、未選択から失敗に入れ替わる動きを終わらせる
+        await tester.pumpAndSettle();
+
+        expect(find.text('ライセンスを読み込めませんでした。'), findsOneWidget);
+        expect(find.text('パッケージが選択されていません。'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  });
+
   group('スクロールしたときのアプリバー', () {
     Future<Material> appBarAfterScroll(
       WidgetTester tester, {
