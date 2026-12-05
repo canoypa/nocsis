@@ -35,12 +35,12 @@ class Panes extends StatelessWidget {
         Expanded(
           child: Padding(
             // M3 の図では、ナビゲーションのすぐ横から面を置く。
-            // 上下は M3 に定義がなく、上はアプリバーが区切るので、下だけ少し空ける
+            // 上下は M3 に定義がないので、上はアプリバーに任せ、下は左右とそろえる
             padding: EdgeInsets.fromLTRB(
               navigation == null ? margin : 0,
               0,
               margin,
-              8,
+              margin,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

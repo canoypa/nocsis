@@ -107,9 +107,8 @@ class MainPage extends ConsumerWidget {
 
         final colorScheme = Theme.of(context).colorScheme;
         final compact = context.windowSizeClass < .medium;
-        final background = compact
-            ? colorScheme.surface
-            : colorScheme.surfaceContainer;
+        // compact では、中身がアプリバーの下をくぐったときの色の変化を残す
+        final background = compact ? null : colorScheme.surfaceContainer;
 
         return Scaffold(
           backgroundColor: background,
