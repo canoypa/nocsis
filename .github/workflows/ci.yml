@@ -165,7 +165,7 @@ jobs:
           open=""
           for url in $issues; do
             api="repos/${url#https://github.com/}"
-              blockers=$(gh api "$api/dependencies/blocked_by?per_page=100" | jq -r --argjson own "$own" "$not_own")
+            blockers=$(gh api "$api/dependencies/blocked_by?per_page=100" | jq -r --argjson own "$own" "$not_own")
             open+="$blockers"$'\n'
             parent=$(gh api "$api" --jq '.parent_issue_url // ""')
             if [ -n "$parent" ]; then
