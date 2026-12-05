@@ -1,12 +1,24 @@
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:nocsis/features/console/displays/code_field.dart';
+import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/features/console/members/slack_provider.dart';
+import 'package:nocsis/generated/api_client/api.swagger.dart';
+import 'package:nocsis/features/settings/auth_time_provider.dart';
+import 'package:nocsis/features/settings/google_account_picker_loaded_provider.dart';
+import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/firebase_environment.dart';
 import 'package:nocsis/main.dart';
+import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/routes/router.dart';
 
 // backend/scripts/seed.ts がエミュレータに作るデータと、backend/e2e/fake_external_apis.ts が
@@ -17,6 +29,10 @@ const _groupId = 'test_group';
 const _student = 'テスト 太郎';
 const _className = 'E2E 国語';
 const _eventName = 'E2E 遠足';
+const _slackUserId = 'UE2E0001';
+const _slackHandle = '@E2E 一郎';
+const _googleAccessToken = 'e2e-google-access-token';
+const _googleEmail = 'google@example.com';
 
 /// pumpAndSettle を使わない。時計とアニメーションが常に動いていて落ち着かない。
 Future<void> pumpUntilFound(
@@ -34,6 +50,79 @@ Future<void> pumpUntilFound(
   throw TestFailure('$finder が $timeout 以内に見つかりませんでした');
 }
 
+Future<void> pumpUntilGone(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isEmpty) {
+      return;
+    }
+  }
+  throw TestFailure('$finder が $timeout 以内に消えませんでした');
+}
+
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition,
+  String description, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (condition()) {
+      return;
+    }
+  }
+  throw TestFailure('$timeout 以内に$descriptionになりませんでした');
+}
+
+/// 教室ディスプレイにする端末と同じく、匿名のアカウントで登録のコードを出す。
+/// アプリは管理者でサインインしたままにしておくため、アプリの外から出す
+Future<String> issuePairingCode() async {
+  final signUp = await http.post(
+    Uri.parse(
+      'http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${firebaseOptions.apiKey}',
+    ),
+    headers: {'content-type': 'application/json'},
+    body: jsonEncode({'returnSecureToken': true}),
+  );
+  if (signUp.statusCode != 200) {
+    throw TestFailure('匿名でサインインできませんでした: ${signUp.body}');
+  }
+  final idToken = (jsonDecode(signUp.body) as Map)['idToken'] as String;
+  final pairing = await http.post(
+    Uri.parse(
+      '${const String.fromEnvironment('API_BASE_URL')}/api/v1/display-pairings',
+    ),
+    headers: {'authorization': 'Bearer $idToken'},
+  );
+  if (pairing.statusCode ~/ 100 != 2) {
+    throw TestFailure('コードを出せませんでした: ${pairing.statusCode} ${pairing.body}');
+  }
+  return (jsonDecode(pairing.body) as Map)['code'] as String;
+}
+
+Finder inDialog(Finder finder) =>
+    find.descendant(of: find.byType(AlertDialog), matching: finder);
+
+/// ログイン画面は Google のポップアップしか持たず、ブラウザ自動操作では通せない。
+Future<void> signIn() async {
+  try {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: _email,
+      password: _password,
+    );
+  } on FirebaseException catch (e) {
+    // profile ビルドは例外の型名が minify され、そのまま投げると原因が読めない。
+    throw TestFailure('ログインに失敗しました: ${e.code} ${e.message}');
+  }
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -41,22 +130,22 @@ void main() {
     await Firebase.initializeApp(options: firebaseOptions);
     await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
     await initializeDateFormatting('ja_JP');
-    // ログイン画面は Google のポップアップしか持たず、ブラウザ自動操作では通せない。
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _email,
-        password: _password,
-      );
-    } on FirebaseException catch (e) {
-      // profile ビルドは例外の型名が minify され、そのまま投げると原因が読めない。
-      throw TestFailure('ログインに失敗しました: ${e.code} ${e.message}');
-    }
+    await signIn();
   });
 
   late ProviderContainer container;
 
   setUp(() {
-    container = ProviderContainer();
+    container = ProviderContainer(
+      overrides: [
+        // Google のアカウント選択はポップアップで、ブラウザ自動操作では通せない。
+        // backend/e2e/fake_external_apis.ts がこのトークンを受け付ける
+        googleAccountPickerLoadedProvider.overrideWith((ref) async {}),
+        pickGoogleAccountTokenProvider.overrideWithValue(
+          () async => _googleAccessToken,
+        ),
+      ],
+    );
     addTearDown(container.dispose);
   });
 
@@ -94,6 +183,12 @@ void main() {
     });
   }
 
+  // integration_test の binding は入力の差し替えを登録しないので、enterText の前に自分で登録する
+  void registerTextInput(WidgetTester tester) {
+    tester.testTextInput.register();
+    addTearDown(tester.testTextInput.unregister);
+  }
+
   e2eTest('トップを開くと参加しているグループの今日の授業とイベントが出る', (tester) async {
     await pumpApp(tester);
 
@@ -125,9 +220,7 @@ void main() {
       tester,
       find.byWidgetPredicate((w) => w is TextField && w.enabled == true),
     );
-    // integration_test の binding は入力の差し替えを登録しないので、enterText の前に自分で登録する
-    tester.testTextInput.register();
-    addTearDown(tester.testTextInput.unregister);
+    registerTextInput(tester);
     await tester.enterText(
       find.byType(TextField),
       'E2E ${DateTime.now().millisecondsSinceEpoch}',
@@ -136,5 +229,331 @@ void main() {
     await tester.tap(find.text('保存'));
 
     await pumpUntilFound(tester, find.text('グループ名を保存しました。'));
+  });
+
+  // seed の生徒は教室画面のテストが日直として読むので触らず、作った2人だけを並べ替えて消す
+  e2eTest('メンバーの画面で生徒を追加・編集・並べ替え・削除し、Slack アカウントを設定して外せる', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final first = 'E2E 一 $stamp';
+    final renamed = 'E2E 一改 $stamp';
+    final second = 'E2E 二 $stamp';
+    final slackField = inDialog(find.widgetWithText(TextField, 'Slack アカウント'));
+    List<Member> members() =>
+        container.read(membersProvider(_groupId)).value ?? const [];
+    String idOf(String name) => members().firstWhere((m) => m.name == name).id;
+
+    // 途中で落ちても、作った生徒を在籍のまま残さない。残ると日直に入り、Slack の人も設定済みのままになる
+    final created = <String>{};
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final remaining = (await client.apiV1GroupsGroupIdMembersGet(
+        groupId: _groupId,
+      )).body!.items.where((m) => created.contains(m.id));
+      if (remaining.isEmpty) return;
+      await client.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: _groupId,
+        body: MembersDeleteJson(ids: [for (final m in remaining) m.id]),
+      );
+    });
+
+    // 保存のあと、一覧と結びつけは別々に読み直す。結びつけを読み終える前に編集を開くと、欄に前の設定が入る
+    Future<void> waitForSlackLink(String memberId, String? slackUserId) =>
+        pumpUntil(tester, () {
+          final links = container.read(slackLinksProvider(_groupId));
+          return !links.isLoading &&
+              links.value
+                      ?.where((l) => l.memberId == memberId)
+                      .firstOrNull
+                      ?.slackUserId ==
+                  slackUserId;
+        }, '$memberId の Slack アカウントが $slackUserId');
+
+    Future<void> openEditDialog(String name) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(ValueKey(idOf(name))),
+          matching: find.byTooltip('編集'),
+        ),
+      );
+      await pumpUntilFound(tester, slackField);
+    }
+
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/member');
+    await pumpUntilFound(tester, find.text(_student));
+    registerTextInput(tester);
+
+    Future<void> add(String name, {String? slack}) async {
+      // 先生の区画にも「追加」がある。生徒の区画が上にある
+      await tester.tap(find.widgetWithText(FilledButton, '追加').first);
+      await pumpUntilFound(tester, slackField);
+      await tester.enterText(
+        inDialog(find.widgetWithText(TextField, '名前')),
+        name,
+      );
+      if (slack != null) await tester.enterText(slackField, slack);
+      await tester.pump();
+      await tester.tap(inDialog(find.widgetWithText(TextButton, '追加')));
+      await pumpUntilGone(tester, find.byType(AlertDialog));
+      await pumpUntilFound(tester, find.text(name));
+      created.add(idOf(name));
+    }
+
+    await add(first, slack: _slackHandle);
+    await add(second);
+
+    await waitForSlackLink(idOf(first), _slackUserId);
+    await openEditDialog(first);
+    expect(
+      find.descendant(of: slackField, matching: find.text(_slackHandle)),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      inDialog(find.widgetWithText(TextField, '名前')),
+      renamed,
+    );
+    await tester.tap(
+      find.descendant(of: slackField, matching: find.byTooltip('消す')),
+    );
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '保存')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(renamed));
+
+    await waitForSlackLink(idOf(renamed), null);
+    await openEditDialog(renamed);
+    expect(
+      find.descendant(of: slackField, matching: find.text(_slackHandle)),
+      findsNothing,
+    );
+    await tester.tap(inDialog(find.widgetWithText(TextButton, 'キャンセル')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+
+    // 末尾へ動かす。遠くまでドラッグしても行は一覧の枠に留まり、末尾に入る
+    final gesture = await tester.startGesture(
+      tester.getCenter(
+        find.descendant(
+          of: find.byKey(ValueKey(idOf(renamed))),
+          matching: find.byIcon(Symbols.drag_indicator),
+        ),
+      ),
+    );
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 2000));
+    await tester.pump();
+    await gesture.up();
+    // 保存し終えると一覧を読み直すので、読み直した並びで確かめる
+    List<String> names() => [for (final m in members()) m.name];
+    await pumpUntil(
+      tester,
+      () =>
+          names().contains(second) &&
+          names().indexOf(second) < names().indexOf(renamed),
+      '$second が $renamed より前',
+    );
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
+    await tester.pump();
+    await tester.tap(find.text(renamed));
+    await tester.tap(find.text(second));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await pumpUntilFound(tester, find.text('2人を削除しますか？'));
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '削除')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilGone(tester, find.text(renamed));
+    await pumpUntilGone(tester, find.text(second));
+  });
+
+  e2eTest('メンバーの画面で先生を追加・編集・削除できる', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final name = 'E2E 先生 $stamp';
+    final renamed = 'E2E 先生改 $stamp';
+    final nameField = inDialog(find.widgetWithText(TextField, '名前'));
+
+    // 途中で落ちても、作った先生を残さない
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final remaining = (await client.apiV1GroupsGroupIdTeachersGet(
+        groupId: _groupId,
+      )).body!.items.where((t) => t.name == name || t.name == renamed);
+      if (remaining.isEmpty) return;
+      await client.apiV1GroupsGroupIdTeachersDeletePost(
+        groupId: _groupId,
+        body: TeachersDeleteJson(ids: [for (final t in remaining) t.id]),
+      );
+    });
+
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/member');
+    await pumpUntilFound(tester, find.text(_student));
+    registerTextInput(tester);
+
+    // 生徒の区画にも「追加」と「削除」がある。先生の区画が下にある
+    await tester.tap(find.widgetWithText(FilledButton, '追加').last);
+    await pumpUntilFound(tester, find.text('先生を追加'));
+    await tester.enterText(nameField, name);
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '追加')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(name));
+
+    // 先生の行にはキーが無いので、名前に最も近い InkWell (行) からたどる
+    await tester.tap(
+      find.descendant(
+        of: find
+            .ancestor(of: find.text(name), matching: find.byType(InkWell))
+            .first,
+        matching: find.byTooltip('編集'),
+      ),
+    );
+    await pumpUntilFound(tester, find.text('先生を編集'));
+    await tester.enterText(nameField, renamed);
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '保存')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(renamed));
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').last);
+    await tester.pump();
+    await tester.tap(find.text(renamed));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await pumpUntilFound(tester, find.text('1人を削除しますか？'));
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '削除')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilGone(tester, find.text(renamed));
+  });
+
+  e2eTest('教室ディスプレイをコードと QR コードの画面で登録し、名前を変えて登録を解除できる', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final byCode = 'E2E コード $stamp';
+    final byQr = 'E2E QR $stamp';
+    final renamed = 'E2E 改 $stamp';
+    final names = {byCode, byQr, renamed};
+
+    // 途中で落ちても、作った端末を残さない
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final displays = (await client.apiV1GroupsGroupIdDisplaysGet(
+        groupId: _groupId,
+      )).body!.items.where((d) => names.contains(d.name));
+      for (final display in displays) {
+        await client.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+          groupId: _groupId,
+          displayId: display.id,
+        );
+      }
+    });
+
+    Finder actionOf(String name, String tooltip) => find.descendant(
+      of: find.widgetWithText(ListTile, name),
+      matching: find.byTooltip(tooltip),
+    );
+
+    Future<void> remove(String name) async {
+      await tester.tap(actionOf(name, '登録を解除'));
+      await pumpUntilFound(tester, find.text('「$name」の登録を解除しますか？'));
+      await tester.tap(inDialog(find.text('登録を解除')));
+      await pumpUntilGone(tester, find.byType(AlertDialog));
+      await pumpUntilGone(tester, find.text(name));
+    }
+
+    await pumpApp(tester);
+    registerTextInput(tester);
+
+    // 管理者がコンソールでコードを打つ
+    container.read(routerProvider).go('/groups/$_groupId/console/displays');
+    await pumpUntilFound(tester, find.text('コードで登録'));
+    await tester.tap(find.text('コードで登録'));
+    await pumpUntilFound(tester, find.byType(CodeField));
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(CodeField),
+        matching: find.byType(TextField),
+      ),
+      await issuePairingCode(),
+    );
+    await tester.enterText(
+      inDialog(find.widgetWithText(TextField, '名前（任意）')),
+      byCode,
+    );
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '登録')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(byCode));
+
+    await tester.tap(actionOf(byCode, '名前を変更'));
+    await pumpUntilFound(
+      tester,
+      inDialog(find.widgetWithText(TextField, '名前')),
+    );
+    await tester.enterText(
+      inDialog(find.widgetWithText(TextField, '名前')),
+      renamed,
+    );
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '保存')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(renamed));
+    await remove(renamed);
+
+    // 管理者がディスプレイの QR コードを読み取って開く画面。登録するとコンソールの一覧に戻る
+    container
+        .read(routerProvider)
+        .go(
+          Uri(
+            path: '/display/register',
+            queryParameters: {'code': await issuePairingCode()},
+          ).toString(),
+        );
+    await pumpUntilFound(tester, find.text('教室ディスプレイを登録'));
+    await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), byQr);
+    // 参加しているグループを読み終えると、最初のグループが選ばれて押せるようになる
+    final register = find.widgetWithText(FilledButton, '登録');
+    await pumpUntil(
+      tester,
+      () => tester.widget<FilledButton>(register).onPressed != null,
+      '「登録」が押せる状態',
+    );
+    await tester.tap(register);
+    // 登録の画面の名前の欄にも同じ文字があるので、一覧に戻るのを待ってから探す
+    await pumpUntilGone(tester, find.text('教室ディスプレイを登録'));
+    await pumpUntilFound(tester, find.widgetWithText(ListTile, byQr));
+    await remove(byQr);
+  });
+
+  e2eTest('個人の設定で別の Google アカウントと連携できる', (tester) async {
+    // 差し替えは最近ログインしていないと、ログインし直すダイアログに進む。ほかのテストの間に時間がたっている
+    await signIn();
+    // 次の実行でも、連携していない状態から差し替える
+    addTearDown(() async {
+      try {
+        await FirebaseAuth.instance.currentUser?.unlink('google.com');
+      } on FirebaseException catch (_) {
+        // 連携する前に落ちたときは外すものがない
+      }
+    });
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/settings');
+
+    final link = find.widgetWithText(TextButton, '別アカウントと連携する');
+    await pumpUntilFound(tester, link);
+    await pumpUntil(
+      tester,
+      () => tester.widget<TextButton>(link).onPressed != null,
+      '「別アカウントと連携する」が押せる状態',
+    );
+    // ログインした時刻を読み終える前に押すと、ログインし直すダイアログに進む
+    await pumpUntil(
+      tester,
+      () => loggedInRecently(container.read(authTimeProvider).value),
+      'ログインした時刻を読み終えた状態',
+    );
+    await tester.tap(link);
+
+    await pumpUntilFound(tester, find.text('Google の連携を変更しました。'));
+    await pumpUntilFound(tester, find.text(_googleEmail));
   });
 }

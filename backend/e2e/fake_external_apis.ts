@@ -6,6 +6,7 @@ import { DateTime } from "luxon";
 import { getResponse, HttpResponse, http } from "msw";
 
 import { secretManagerClient } from "../src/clients/secret_manager.js";
+import { AppConfig } from "../src/config/app_config.js";
 
 // 鍵をリポジトリに置かない。JWT の署名に本物の RSA 鍵が要るので起動のたびに作る。
 const { privateKey } = generateKeyPairSync("rsa", {
@@ -18,6 +19,8 @@ const secrets: Record<string, string> = {
     client_email: "e2e@example.iam.gserviceaccount.com",
     private_key: privateKey,
   }),
+  // scripts/seed.ts のグループを Slack と連携させ、メンバーの画面に Slack アカウントの欄を出す
+  "group_test_group-slack_token": "xoxb-e2e",
 };
 
 // Secret Manager は msw で差し替えない。クライアントが gRPC で fetch を通らない。
@@ -33,6 +36,14 @@ secretManagerClient.accessSecretVersion = (async ({
     throw new Error(`E2E に偽のシークレットがありません: ${name}`);
   return [{ payload: { data } }];
 }) as unknown as typeof secretManagerClient.accessSecretVersion;
+
+// frontend/integration_test/app_test.dart が個人の設定で連携する Google アカウント。
+// エミュレータのプロジェクトには OAuth クライアントが無いので、偽の ID を足す
+const GOOGLE_CLIENT_ID = "e2e.apps.googleusercontent.com";
+AppConfig.GOOGLE_OAUTH_CLIENT_IDS[
+  process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? ""
+] = GOOGLE_CLIENT_ID;
+const googleAccessToken = "e2e-google-access-token";
 
 /** scripts/seed.ts のグループが指すカレンダー ID ごとの予定名 */
 const calendarTitles: Record<string, string[]> = {
@@ -75,12 +86,37 @@ const handlers = [
       expires_in: 3600,
     }),
   ),
+  http.post("https://oauth2.googleapis.com/tokeninfo", ({ request }) =>
+    request.headers.get("authorization") === `Bearer ${googleAccessToken}`
+      ? HttpResponse.json({
+          aud: GOOGLE_CLIENT_ID,
+          sub: "e2e-google-user",
+          email: "google@example.com",
+          email_verified: "true",
+          expires_in: 3600,
+          scope: "openid email",
+        })
+      : HttpResponse.json({ error: "invalid_token" }, { status: 400 }),
+  ),
   http.get(
     "https://www.googleapis.com/calendar/v3/calendars/:calendarId/events",
     ({ params, request }) =>
       HttpResponse.json(
         calendarEvents(String(params.calendarId), new URL(request.url)),
       ),
+  ),
+  http.post("https://slack.com/api/users.list", () =>
+    HttpResponse.json({
+      ok: true,
+      members: [
+        {
+          id: "UE2E0001",
+          name: "e2e-ichiro",
+          profile: { display_name: "E2E 一郎", real_name: "E2E 一郎" },
+        },
+      ],
+      response_metadata: { next_cursor: "" },
+    }),
   ),
   http.get("https://api.open-meteo.com/v1/forecast", () =>
     HttpResponse.json({
@@ -102,6 +138,7 @@ const fakedHosts = new Set([
   "oauth2.googleapis.com",
   "www.googleapis.com",
   "api.open-meteo.com",
+  "slack.com",
 ]);
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input);
@@ -111,7 +148,11 @@ globalThis.fetch = async (input, init) => {
 
   const request = new Request(input, init);
   const response = await getResponse(handlers, request.clone());
-  return response ?? originalFetch(request);
+  if (response) return response;
+  // 偽のトークンを本物の Slack に送らない
+  if (url.hostname === "slack.com")
+    return HttpResponse.json({ ok: false, error: "not_faked" });
+  return originalFetch(request);
 };
 
 // googleapis の HTTP クライアント (gaxios) は fetch ではなく node-fetch を読み込むので、
