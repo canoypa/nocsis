@@ -1,5 +1,6 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/outlined_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/remove_dialog.dart';
@@ -66,23 +67,14 @@ class DisplayList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          for (final (index, display) in displays.indexed) ...[
-            if (index > 0)
-              Divider(height: 1, color: colorScheme.outlineVariant),
-            if (display.removedAt == null)
-              _ActiveTile(groupId: groupId, display: display)
-            else
-              _RemovedTile(groupId: groupId, display: display),
-          ],
-        ],
-      ),
+    return OutlinedList(
+      children: [
+        for (final display in displays)
+          if (display.removedAt == null)
+            _ActiveTile(groupId: groupId, display: display)
+          else
+            _RemovedTile(groupId: groupId, display: display),
+      ],
     );
   }
 }
