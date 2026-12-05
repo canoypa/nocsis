@@ -187,14 +187,26 @@ class _TwoPaneLayout extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _Pane(
-                child: switch (package) {
-                  null => const _NoPackageSelected(),
-                  final package => PackageLicensesView(
-                    key: ValueKey(('package', package)),
-                    package: package,
-                    padding: EdgeInsets.all(contentPadding),
-                  ),
-                },
+                // 選び直すと、前のパッケージとつながりのない全文に入れ替わるので、M3 の
+                // top level の動き (消えきってから現れる) で入れ替える
+                child: PageTransitionSwitcher(
+                  transitionBuilder: (child, animation, secondaryAnimation) {
+                    return FadeThroughTransition(
+                      animation: animation,
+                      secondaryAnimation: secondaryAnimation,
+                      fillColor: colorScheme.surface,
+                      child: child,
+                    );
+                  },
+                  child: switch (package) {
+                    null => const _NoPackageSelected(),
+                    final package => PackageLicensesView(
+                      key: ValueKey(('package', package)),
+                      package: package,
+                      padding: EdgeInsets.all(contentPadding),
+                    ),
+                  },
+                ),
               ),
             ),
           ],
@@ -224,7 +236,7 @@ class _Pane extends StatelessWidget {
 }
 
 class _NoPackageSelected extends StatelessWidget {
-  const _NoPackageSelected();
+  const _NoPackageSelected() : super(key: const ValueKey(('none',)));
 
   @override
   Widget build(BuildContext context) {

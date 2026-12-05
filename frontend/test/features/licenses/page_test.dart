@@ -122,6 +122,23 @@ void main() {
     );
   });
 
+  testWidgets('広い幅で選び直すと、前の全文が消えてから次の全文に入れ替わる', (tester) async {
+    final router = await pumpPage(tester, const Size(1280, 800));
+    router.go('/licenses?package=package_a');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('package_b'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('package_a の条文'), findsOneWidget);
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('package_a の条文'), findsNothing);
+    expect(find.text('package_b の条文'), findsOneWidget);
+  });
+
   testWidgets('URL のパッケージが無ければそう出す', (tester) async {
     final router = await pumpPage(tester, const Size(1280, 800));
 
