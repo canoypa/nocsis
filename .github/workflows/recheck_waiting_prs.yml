@@ -1,6 +1,6 @@
 name: Recheck Waiting Pull Requests
 
-# issue が閉じたら、順番待ちで ci-ok が進行中のままの PR の report-ci-ok を流し直す
+# issue が閉じたら、順番待ちの PR を流し直す
 on:
   issues:
     types: [closed]
@@ -25,13 +25,12 @@ jobs:
       - name: Rerun waiting pull requests
         shell: bash
         run: |
-          # 閉じた issue を待っている PR に絞らない。何を待つかは sub-issue の並びからも決まり、
-          # 絞るには ci.yml の report-ci-ok と同じ計算をここにも持つことになる
+          # 閉じた issue を待つ PR に絞らない。絞るには ci.yml と同じ計算がここにも要る
           prs=$(gh api "repos/$REPO/pulls?state=open&base=$DEFAULT_BRANCH&per_page=100" --jq '.[] | [.number, .head.sha] | @tsv')
           while IFS=$'\t' read -r number sha; do
             [ -n "$number" ] || continue
 
-            # 14日進行中のままのチェックは、GitHub が stale にして完了扱いにする
+            # 14日進行中のチェックは GitHub が stale で完了にする
             waiting=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=ci-ok&filter=latest" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions" and (.status != "completed" or .conclusion == "stale"))] | length') \
               || { echo "::warning::#$number の ci-ok を読めなかった"; continue; }
@@ -44,7 +43,6 @@ jobs:
               job=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" \
                 --jq '.jobs[] | select(.name == "report-ci-ok") | .id') || job=""
             fi
-            # 再実行できるのは最初の実行から30日まで
             if [ -z "$job" ] || ! gh api -X POST "repos/$REPO/actions/jobs/$job/rerun" > /dev/null; then
               echo "::warning::#$number の report-ci-ok を流し直せなかった。PR に push し直すと流れる"
               continue
