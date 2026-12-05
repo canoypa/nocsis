@@ -9,6 +9,7 @@ import 'package:nocsis/features/console/members/file_slot.dart';
 import 'package:nocsis/features/console/members/slack_account_cell.dart';
 import 'package:nocsis/features/console/members/slack_link.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
+import 'package:nocsis/features/console/members/teachers_provider.dart';
 import 'package:nocsis/features/console/members/member_name.dart';
 import 'package:nocsis/features/console/members/sheet.dart';
 import 'package:nocsis/features/console/members/text_file_provider.dart';
@@ -215,9 +216,13 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       connectedSlackMembersProvider(widget.groupId),
     );
     final slackLinks = ref.watch(slackLinksProvider(widget.groupId));
+    final teachers = ref.watch(teachersProvider(widget.groupId)).value;
     // 設定済みの人と見比べられるまでは、Slack アカウントの列を読まない
     final slackReady =
-        slackMembers != null && members != null && slackLinks.hasValue;
+        slackMembers != null &&
+        members != null &&
+        teachers != null &&
+        slackLinks.hasValue;
     final sheet = _sheet;
     final hasNameColumn = sheet?.headings.contains(_nameHeading) ?? false;
 
@@ -238,7 +243,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
             imports: checkSlackImports(
               [for (final row in rows) row.values[slackAccountLabel]!],
               slackMembers,
-              slackLinkOwners(members, slackLinks.requireValue),
+              slackLinkOwners(
+                memberNames(members, teachers),
+                slackLinks.requireValue,
+              ),
             ),
           )
         : null;

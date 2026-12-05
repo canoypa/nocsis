@@ -1,21 +1,27 @@
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/features/console/members/slack_account.dart';
 
-/// 設定済みの Slack アカウントと、それを設定した生徒の名前。
-/// メンバーから消した生徒の結びつけは、サーバーでも消えているので含めない
+/// メンバー (生徒と先生) の ID ごとの名前。Slack アカウントを誰に設定済みかを言うのに使う
+Map<String, String> memberNames(List<Member> members, List<Teacher> teachers) =>
+    {
+      for (final m in members) m.id: m.name,
+      for (final t in teachers) t.id: t.name,
+    };
+
+/// 設定済みの Slack アカウントと、それを設定したメンバーの名前。[names] はメンバーの ID ごとの名前。
+/// メンバーから消した人の結びつけは、サーバーでも消えているので含めない
 Map<String, String> slackLinkOwners(
-  List<Member> members,
+  Map<String, String> names,
   List<SlackLink> links, {
   String? except,
 }) {
-  final names = {for (final m in members) m.id: m.name};
   return {
     for (final link in links)
       if (link.memberId != except) link.slackUserId: ?names[link.memberId],
   };
 }
 
-/// 生徒に Slack アカウントを設定する。null なら外す。成功したかを返す
+/// メンバー (生徒か先生) に Slack アカウントを設定する。null なら外す。成功したかを返す
 Future<bool> saveSlackLink(
   Api client, {
   required String groupId,
@@ -45,7 +51,7 @@ typedef SlackImport = ({String? slackUserId, String? problem});
 
 /// CSV の Slack アカウントの列の値を、上の行から順に確かめる。値はメンバー ID か @表示名で受け付ける。
 /// 先生が普段目にするのは @表示名なので、ワークスペースの人から探して ID にする。
-/// [takenBy] は、ほかの生徒に設定済みのアカウントと、その生徒の名前
+/// [takenBy] は、ほかのメンバーに設定済みのアカウントと、その人の名前
 List<SlackImport> checkSlackImports(
   List<String> values,
   SlackMembers slackMembers,

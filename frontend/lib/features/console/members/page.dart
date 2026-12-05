@@ -12,6 +12,9 @@ import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/selected_members.dart';
 import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
+import 'package:nocsis/features/console/members/selected_teachers.dart';
+import 'package:nocsis/features/console/members/teacher_delete_selection_provider.dart';
+import 'package:nocsis/features/console/members/teachers_provider.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
@@ -40,6 +43,7 @@ class ConsoleMemberPage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 16,
               children: [
+                const SectionTitle('生徒'),
                 // 削除の選択中はアイコンボタンが並び、ボタンより高い。
                 // 切り替えで表が上下に動かないよう、同じ高さの中で縦の中央に置く
                 ConstrainedBox(
@@ -52,11 +56,18 @@ class ConsoleMemberPage extends ConsumerWidget {
                             canDelete: members.value?.isNotEmpty ?? false,
                           )
                         : _DeleteActions(
-                            groupId: groupId,
                             count: selectedMembers(
                               members.value ?? const [],
                               selection,
                             ).length,
+                            onCancel: ref
+                                .read(
+                                  memberDeleteSelectionProvider(groupId)
+                                      .notifier,
+                                )
+                                .cancel,
+                            onDelete: () =>
+                                DeleteMembersDialogRoute(groupId).push(context),
                           ),
                   ),
                 ),
@@ -69,11 +80,12 @@ class ConsoleMemberPage extends ConsumerWidget {
                     selection: selection,
                     slackConnected: slackConnected,
                   ),
-                  AsyncError() => const Text('メンバーを読み込めませんでした。'),
+                  AsyncError() => const Text('生徒を読み込めませんでした。'),
                   _ => const _ListSkeleton(),
                 },
               ],
             ),
+            _TeacherSection(groupId: groupId, slackConnected: slackConnected),
           ],
         ),
       ),
@@ -138,25 +150,32 @@ class _Actions extends ConsumerWidget {
   }
 }
 
-class _DeleteActions extends ConsumerWidget {
-  final String groupId;
-
+/// 削除のモードの操作。生徒と先生で、選んだものの持ち方と確かめるダイアログだけが違う
+class _DeleteActions extends StatelessWidget {
   /// 選んでいる人のうち、今の一覧にいる人数
   final int count;
 
-  const _DeleteActions({required this.groupId, required this.count});
+  final VoidCallback onCancel;
+
+  /// 確かめるダイアログを開く
+  final VoidCallback onDelete;
+
+  const _DeleteActions({
+    required this.count,
+    required this.onCancel,
+    required this.onDelete,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final notifier = ref.read(memberDeleteSelectionProvider(groupId).notifier);
 
     return Row(
       spacing: 8,
       children: [
         IconButton(
-          onPressed: notifier.cancel,
+          onPressed: onCancel,
           tooltip: 'キャンセル',
           icon: const Icon(Symbols.close),
         ),
@@ -166,9 +185,7 @@ class _DeleteActions extends ConsumerWidget {
             backgroundColor: colorScheme.error,
             foregroundColor: colorScheme.onError,
           ),
-          onPressed: count == 0
-              ? null
-              : () => DeleteMembersDialogRoute(groupId).push(context),
+          onPressed: count == 0 ? null : onDelete,
           icon: const Icon(Symbols.delete),
           label: const Text('削除'),
         ),
@@ -185,7 +202,7 @@ double _targetSize(BuildContext context) =>
 /// Slack アカウントの列を表に出せる幅か。M3 は狭い幅では出す情報を減らす。名前の幅を残し、Slack アカウントは編集で見る
 bool _showsSlack(BuildContext context) => context.windowSizeClass >= .medium;
 
-/// 表の1行の並び。見出しの行と生徒の行で列の位置をそろえるため、並べ方はここだけが決める。
+/// 表の1行の並び。見出しの行とメンバーの行、生徒の表と先生の表で列の位置をそろえるため、並べ方はここだけが決める。
 ///
 /// 見える端 (文字、アイコンの 24dp の枠、チェックボックスの枠) を、カードの端から 16dp に置く。
 /// 押せる部品は見える部分の外に余白を持つ (押せる範囲の中央に 24dp のアイコン) ので、その分を行の余白から引く。
@@ -195,25 +212,32 @@ class _TableRow extends StatelessWidget {
 
   final double height;
   final Widget? checkbox;
-  final Widget number;
+
+  /// 出席番号の列。先生の表には無い
+  final Widget? number;
   final Widget name;
 
   /// Slack アカウントの列。見出しと生徒の行の両方に渡すか、両方に渡さない
   final Widget? slack;
   final Widget? actions;
 
+  /// 操作の列に並べる押せる部品の数。生徒は編集とつまみの2つ、先生は編集だけ
+  final int actionCount;
+
   const _TableRow({
     required this.height,
     this.checkbox,
-    required this.number,
+    this.number,
     required this.name,
     this.slack,
     this.actions,
+    this.actionCount = 2,
   });
 
   @override
   Widget build(BuildContext context) {
     final checkbox = this.checkbox;
+    final number = this.number;
     final target = _targetSize(context);
 
     return Container(
@@ -226,11 +250,11 @@ class _TableRow extends StatelessWidget {
         spacing: 16,
         children: [
           if (checkbox != null) SizedBox(width: target, child: checkbox),
-          SizedBox(width: 40, child: number),
+          if (number != null) SizedBox(width: 40, child: number),
           Expanded(child: name),
           if (slack != null) SizedBox(width: 200, child: slack),
-          // 操作の列は編集とつまみの2つ分。削除の選択中も空けておき、列が横に動かないようにする
-          SizedBox(width: target * 2, child: actions),
+          // 削除の選択中も空けておき、列が横に動かないようにする
+          SizedBox(width: target * actionCount, child: actions),
         ],
       ),
     );
@@ -259,7 +283,10 @@ class _EmptyList extends StatelessWidget {
 }
 
 class _ListSkeleton extends StatelessWidget {
-  const _ListSkeleton();
+  /// 出席番号の列を出すか
+  final bool withNumber;
+
+  const _ListSkeleton({this.withNumber = true});
 
   @override
   Widget build(BuildContext context) {
@@ -276,10 +303,12 @@ class _ListSkeleton extends StatelessWidget {
                 Divider(height: 1, color: colorScheme.outlineVariant),
               _TableRow(
                 height: 52,
-                number: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: SkeletonBlock(width: 16, height: 16),
-                ),
+                number: withNumber
+                    ? const Align(
+                        alignment: Alignment.centerLeft,
+                        child: SkeletonBlock(width: 16, height: 16),
+                      )
+                    : null,
                 name: Align(
                   alignment: Alignment.centerLeft,
                   child: SkeletonBlock(width: width),
@@ -480,7 +509,7 @@ class _MemberListState extends ConsumerState<_MemberList> {
                         slack: _showsSlack(context) && widget.slackConnected
                             ? SlackAccountCell(
                                 groupId: widget.groupId,
-                                member: member,
+                                memberId: member.id,
                               )
                             : null,
                         actions: selection != null
@@ -549,6 +578,225 @@ class _RowBoundary extends DragBoundaryDelegate<Rect> {
     return draggedObject.translate(
       0,
       draggedObject.top.clamp(list.top, list.bottom + 1) - draggedObject.top,
+    );
+  }
+}
+
+/// 先生の区画。日直に選ばれないので、出席番号も並べ替えも無い
+class _TeacherSection extends ConsumerWidget {
+  final String groupId;
+
+  /// Slack と連携しているか
+  final bool slackConnected;
+
+  const _TeacherSection({required this.groupId, required this.slackConnected});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final teachers = ref.watch(teachersProvider(groupId));
+    final selection = ref.watch(teacherDeleteSelectionProvider(groupId));
+    final notifier = ref.read(teacherDeleteSelectionProvider(groupId).notifier);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        const SectionTitle('先生'),
+        // 生徒の区画と同じく、削除の選択中に表が上下に動かないようにする
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _targetSize(context)),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: selection == null
+                ? _TeacherActions(
+                    groupId: groupId,
+                    canDelete: teachers.value?.isNotEmpty ?? false,
+                  )
+                : _DeleteActions(
+                    count: selectedTeachers(
+                      teachers.value ?? const [],
+                      selection,
+                    ).length,
+                    onCancel: notifier.cancel,
+                    onDelete: () =>
+                        DeleteTeachersDialogRoute(groupId).push(context),
+                  ),
+          ),
+        ),
+        switch (teachers) {
+          AsyncValue(:final value?) when value.isEmpty => const _EmptyList(),
+          AsyncValue(:final value?) => _TeacherList(
+            groupId: groupId,
+            teachers: value,
+            selection: selection,
+            slackConnected: slackConnected,
+          ),
+          AsyncError() => const Text('先生を読み込めませんでした。'),
+          _ => const _ListSkeleton(withNumber: false),
+        },
+      ],
+    );
+  }
+}
+
+class _TeacherActions extends ConsumerWidget {
+  final String groupId;
+
+  /// 先生がいないときや読み込めていないときは、選ぶ相手がいないので削除のモードに入れない
+  final bool canDelete;
+
+  const _TeacherActions({required this.groupId, required this.canDelete});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // 生徒の区画のボタンとそろえる
+    final withIcons = context.windowSizeClass >= .medium;
+    Widget? icon(IconData data) => withIcons ? Icon(data) : null;
+
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: () => AddTeacherDialogRoute(groupId).push(context),
+              icon: icon(Symbols.person_add),
+              label: const Text('追加'),
+            ),
+          ),
+        ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colorScheme.error,
+            side: BorderSide(color: colorScheme.error),
+          ),
+          onPressed: canDelete
+              ? () => ref
+                    .read(teacherDeleteSelectionProvider(groupId).notifier)
+                    .start()
+              : null,
+          icon: icon(Symbols.delete),
+          label: const Text('削除'),
+        ),
+      ],
+    );
+  }
+}
+
+class _TeacherList extends ConsumerWidget {
+  final String groupId;
+  final List<Teacher> teachers;
+  final Set<String>? selection;
+
+  /// Slack と連携しているか
+  final bool slackConnected;
+
+  const _TeacherList({
+    required this.groupId,
+    required this.teachers,
+    required this.selection,
+    required this.slackConnected,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final selection = this.selection;
+    final notifier = ref.read(teacherDeleteSelectionProvider(groupId).notifier);
+    final headingStyle = textTheme.titleSmall?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+    final showsSlack = _showsSlack(context) && slackConnected;
+
+    final selectedCount = selection == null
+        ? 0
+        : selectedTeachers(teachers, selection).length;
+    final allSelected = selectedCount == teachers.length;
+
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ColoredBox(
+            color: colorScheme.surfaceContainerLow,
+            child: _TableRow(
+              height: 48,
+              checkbox: selection == null
+                  ? null
+                  : Checkbox(
+                      tristate: true,
+                      value: selectedCount == 0
+                          ? false
+                          : allSelected
+                          ? true
+                          : null,
+                      // 一部だけ選んでいるときは、すべて選ぶ
+                      onChanged: (_) => notifier.selectAll(
+                        allSelected ? const [] : teachers.map((t) => t.id),
+                      ),
+                    ),
+              name: Text('名前', style: headingStyle),
+              slack: showsSlack
+                  ? Text(slackAccountLabel, style: headingStyle)
+                  : null,
+              actionCount: 1,
+            ),
+          ),
+          for (final teacher in teachers)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colorScheme.outlineVariant),
+                ),
+              ),
+              child: Material(
+                color: selection?.contains(teacher.id) ?? false
+                    ? colorScheme.secondaryContainer
+                    : Colors.transparent,
+                child: InkWell(
+                  onTap: selection == null
+                      ? null
+                      : () => notifier.toggle(teacher.id),
+                  child: _TableRow(
+                    height: 52,
+                    checkbox: selection == null
+                        ? null
+                        : Checkbox(
+                            value: selection.contains(teacher.id),
+                            onChanged: (_) => notifier.toggle(teacher.id),
+                          ),
+                    name: Text(
+                      teacher.name,
+                      style: textTheme.bodyLarge,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    slack: showsSlack
+                        ? SlackAccountCell(
+                            groupId: groupId,
+                            memberId: teacher.id,
+                          )
+                        : null,
+                    actionCount: 1,
+                    actions: selection != null
+                        ? null
+                        : IconButton(
+                            tooltip: '編集',
+                            onPressed: () => EditTeacherDialogRoute(
+                              groupId,
+                              teacher.id,
+                            ).push(context),
+                            icon: const Icon(Symbols.edit),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

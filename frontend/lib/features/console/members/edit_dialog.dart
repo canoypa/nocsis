@@ -103,7 +103,7 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('メンバーを編集'),
+      title: const Text('生徒を編集'),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -126,7 +126,7 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
                 null)
               SlackAccountField(
                 groupId: widget.groupId,
-                member: widget.member,
+                memberId: widget.member.id,
                 onChanged: (choice) => setState(() => _slack = choice),
               ),
           ],

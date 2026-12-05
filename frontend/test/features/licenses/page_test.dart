@@ -149,4 +149,82 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  group('スクロールしたときのアプリバー', () {
+    Future<Material> appBarAfterScroll(
+      WidgetTester tester, {
+      required Size size,
+      required String location,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      LicenseRegistry.addLicense(() async* {
+        for (var i = 0; i < 40; i++) {
+          yield LicenseEntryWithLineBreaks([
+            'package_$i',
+          ], List.filled(40, 'package_$i の条文').join('\n\n'));
+        }
+      });
+      final router = GoRouter(
+        initialLocation: location,
+        routes: [
+          GoRoute(
+            path: '/licenses',
+            builder: (_, state) =>
+                LicensesPage(package: state.uri.queryParameters['package']),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+      await tester.pumpAndSettle();
+
+      return tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+    }
+
+    testWidgets('狭い幅の一覧は、検索ボックスの下で流れるので色を変えない', (tester) async {
+      final appBar = await appBarAfterScroll(
+        tester,
+        size: const Size(400, 800),
+        location: '/licenses',
+      );
+
+      expect(appBar.color, ThemeData().colorScheme.surface);
+      expect(appBar.elevation, 0);
+    });
+
+    testWidgets('狭い幅の全文は、アプリバーの下をくぐるので色を変える', (tester) async {
+      final appBar = await appBarAfterScroll(
+        tester,
+        size: const Size(400, 800),
+        location: '/licenses?package=package_1',
+      );
+
+      expect(appBar.color, isNot(ThemeData().colorScheme.surface));
+      expect(appBar.elevation, greaterThan(0));
+    });
+
+    testWidgets('広い幅は、ペインの中で流れるので色を変えない', (tester) async {
+      final appBar = await appBarAfterScroll(
+        tester,
+        size: const Size(1280, 800),
+        location: '/licenses?package=package_1',
+      );
+
+      expect(appBar.color, ThemeData().colorScheme.surfaceContainer);
+      expect(appBar.elevation, 0);
+    });
+  });
 }
