@@ -18,6 +18,8 @@ const secrets: Record<string, string> = {
     client_email: "e2e@example.iam.gserviceaccount.com",
     private_key: privateKey,
   }),
+  // scripts/seed.ts のグループを Slack と連携させ、メンバーの画面に Slack アカウントの欄を出す
+  "group_test_group-slack_token": "xoxb-e2e",
 };
 
 // Secret Manager は msw で差し替えない。クライアントが gRPC で fetch を通らない。
@@ -82,6 +84,19 @@ const handlers = [
         calendarEvents(String(params.calendarId), new URL(request.url)),
       ),
   ),
+  http.post("https://slack.com/api/users.list", () =>
+    HttpResponse.json({
+      ok: true,
+      members: [
+        {
+          id: "UE2E0001",
+          name: "e2e-ichiro",
+          profile: { display_name: "E2E 一郎", real_name: "E2E 一郎" },
+        },
+      ],
+      response_metadata: { next_cursor: "" },
+    }),
+  ),
   http.get("https://api.open-meteo.com/v1/forecast", () =>
     HttpResponse.json({
       current: { temperature_2m: 20, weather_code: 0 },
@@ -102,6 +117,7 @@ const fakedHosts = new Set([
   "oauth2.googleapis.com",
   "www.googleapis.com",
   "api.open-meteo.com",
+  "slack.com",
 ]);
 globalThis.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : input);
