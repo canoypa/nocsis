@@ -1,8 +1,10 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/panes.dart';
+import 'package:nocsis/components/empty_state.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/features/personal/events/events_provider.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -28,11 +30,9 @@ class EventsView extends ConsumerWidget {
     return snap.when(
       data: (monthGroups) {
         if (monthGroups.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [Icon(Symbols.event_available), Text("予定なし")],
-            ),
+          return const EmptyState(
+            icon: Symbols.event_available,
+            text: '予定はありません。',
           );
         }
 
@@ -70,7 +70,15 @@ class EventsView extends ConsumerWidget {
         );
       },
       error: (error, stackTrace) {
-        return const Center(child: Text('Something went wrong'));
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: paneMargin(context)),
+            child: const NoticeText(
+              '予定を読み込めませんでした。',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        );
       },
       loading: () {
         return Align(

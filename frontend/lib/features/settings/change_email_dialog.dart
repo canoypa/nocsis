@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
-import 'package:nocsis/features/settings/settings_dialog.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 /// @ の前後に文字があるまで送信を押せない。形式の細かい誤りは、送ったあとに Firebase が返す
@@ -97,9 +97,9 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
 
     final sentTo = _sentTo;
     if (sentTo != null) {
-      return SettingsDialog(
+      return BasicDialog(
         title: '確認メールを送信しました',
-        content: SettingsDialogSupportingText(
+        content: BasicDialogSupportingText(
           '$sentTo 宛てのメールに記載されたリンクから、変更を完了してください。',
         ),
         actions: [
@@ -111,14 +111,14 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
       );
     }
 
-    return SettingsDialog(
+    return BasicDialog(
       title: 'メールアドレスを変更する',
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 24,
         children: [
-          const SettingsDialogSupportingText(
+          const BasicDialogSupportingText(
             '新しいメールアドレスに確認メールを送信します。メールに記載されたリンクから、変更を完了してください。',
           ),
           TextField(
@@ -141,11 +141,11 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
                   : const Icon(Symbols.error),
             ),
           ),
-          if (_error case final error?) SettingsDialogError(error),
+          if (_error case final error?) BasicDialogError(error),
         ],
       ),
       actions: [
-        const SettingsDialogCancelButton(),
+        const BasicDialogCancelButton(),
         TextButton(
           onPressed: _canSend ? () => _send(user) : null,
           child: const Text('送信'),

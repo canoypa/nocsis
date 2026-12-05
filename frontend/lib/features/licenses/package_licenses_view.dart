@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/features/licenses/licenses_provider.dart';
 import 'package:nocsis/features/licenses/package_licenses.dart';
@@ -120,17 +121,7 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: padding,
-      child: Text(
-        text,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
+    return Padding(padding: padding, child: NoticeText(text));
   }
 }
 
