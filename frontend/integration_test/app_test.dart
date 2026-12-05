@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -112,5 +112,26 @@ void main() {
     await pumpUntilFound(tester, find.text(_student));
     await pumpUntilFound(tester, find.text(_className));
     await pumpUntilFound(tester, find.text('℃'));
+  });
+
+  // 送る JSON の形は生成コードが作るので、本物の backend の検証まで通して確かめる
+  e2eTest('コンソールでグループ名を保存できる', (tester) async {
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console');
+
+    // 読み込むまで欄は入力できない。前の実行で名前が変わっていてもよいよう、
+    // 種から入れた名前ではなく、入力できるようになるのを待つ
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate((w) => w is TextField && w.enabled == true),
+    );
+    await tester.enterText(
+      find.byType(TextField),
+      'E2E ${DateTime.now().millisecondsSinceEpoch}',
+    );
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+
+    await pumpUntilFound(tester, find.text('グループ名を保存しました。'));
   });
 }

@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/core/api_client/member_move.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/features/console/members/slack_account_cell.dart';
