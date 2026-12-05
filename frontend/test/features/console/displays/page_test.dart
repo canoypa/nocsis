@@ -380,4 +380,66 @@ void main() {
     verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
         .called(2);
   });
+
+  testWidgets('登録の返事を待つ間にダイアログを閉じて登録できなかったら、SnackBar で知らせる', (tester) async {
+    final response = Completer<chopper.Response<Display>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => response.future);
+    await pumpPage(tester);
+
+    await tester.tap(find.text('コードで登録'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '登録'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    response.complete(_response(404));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('名前の変更の返事を待つ間にダイアログを閉じて変えられなかったら、SnackBar で知らせる', (tester) async {
+    final response = Completer<chopper.Response<Display>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+        groupId: 'g1',
+        displayId: 'd1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => response.future);
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('名前を変更'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    response.completeError(Exception('network'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('名前を変更できませんでした。'),
+      ),
+      findsOneWidget,
+    );
+  });
 }

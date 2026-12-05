@@ -41,8 +41,9 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
       _error = null;
     });
 
-    // 返事を待つ間に閉じられても、一覧は読み直す
+    // 返事を待つ間に閉じられても、一覧は読み直し、失敗は SnackBar で知らせる
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     bool succeeded;
     try {
       final client = await container.read(apiClientProvider.future);
@@ -55,17 +56,21 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
     } catch (_) {
       succeeded = false;
     }
-    if (succeeded) container.invalidate(displaysProvider(widget.groupId));
-    if (!mounted) return;
 
     if (succeeded) {
-      closeDialog(context);
+      container.invalidate(displaysProvider(widget.groupId));
+      if (mounted) closeDialog(context);
       return;
     }
 
+    const message = '名前を変更できませんでした。';
+    if (!mounted) {
+      messenger.showSnackBar(const SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {
       _submitting = false;
-      _error = '名前を変更できませんでした。';
+      _error = message;
     });
   }
 

@@ -42,8 +42,9 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
       _error = null;
     });
 
-    // 返事を待つ間に閉じられても、一覧は読み直す
+    // 返事を待つ間に閉じられても、一覧は読み直し、失敗は SnackBar で知らせる
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final int? status;
     try {
       final client = await container.read(apiClientProvider.future);
@@ -53,28 +54,31 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
       );
       status = response.isSuccessful ? null : response.statusCode;
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = '登録できませんでした。';
-      });
+      _fail('登録できませんでした。', messenger);
       return;
     }
-    if (status == null) container.invalidate(displaysProvider(widget.groupId));
-    if (!mounted) return;
 
     if (status == null) {
-      closeDialog(context);
+      container.invalidate(displaysProvider(widget.groupId));
+      if (mounted) closeDialog(context);
       return;
     }
 
+    _fail(switch (status) {
+      404 => 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。',
+      429 => '間違いが続いたため、少し時間をおいてから入力してください。',
+      _ => '登録できませんでした。',
+    }, messenger);
+  }
+
+  void _fail(String message, ScaffoldMessengerState messenger) {
+    if (!mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {
       _submitting = false;
-      _error = switch (status) {
-        404 => 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。',
-        429 => '間違いが続いたため、少し時間をおいてから入力してください。',
-        _ => '登録できませんでした。',
-      };
+      _error = message;
     });
   }
 
