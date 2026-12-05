@@ -105,14 +105,14 @@ membersRoutes
     "/:groupId/members/order",
     describeRoute({
       description:
-        "生徒を1人ずつ、ほかの生徒の後ろか先頭へ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
+        "生徒を1人ずつ、ほかの生徒の前か後ろへ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
       responses: {
         200: membersResponse("並べ替えた後の全員"),
         400: { description: "Bad Request" },
         ...errors,
         409: {
           description:
-            "動かす生徒か前に来る生徒がいない。ほかの人が消した。何も変えない",
+            "動かす生徒か、指した前後の生徒がいない。ほかの人が消した。何も変えない",
         },
       },
       security: [{ bearer: [] }],

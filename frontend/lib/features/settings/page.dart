@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/routes/router.dart';
@@ -34,17 +34,11 @@ class SettingsTopPage extends ConsumerWidget {
     ref.watch(authTimeProvider);
     final compact = context.windowSizeClass < .medium;
 
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return PageBody(
+      children: [
+        PageSection(
+          title: 'アカウント',
           children: [
-            const PageTitle('設定'),
-            const SizedBox(height: 48),
-            const SectionTitle('アカウント'),
-            const SizedBox(height: 24),
             Container(
               width: double.infinity,
               decoration: BoxDecoration(
@@ -75,9 +69,11 @@ class SettingsTopPage extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 48),
-            const SectionTitle('ログイン'),
-            const SizedBox(height: 24),
+          ],
+        ),
+        PageSection(
+          title: 'ログイン',
+          children: [
             Container(
               decoration: BoxDecoration(
                 border: Border.all(
@@ -173,7 +169,7 @@ class SettingsTopPage extends ConsumerWidget {
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

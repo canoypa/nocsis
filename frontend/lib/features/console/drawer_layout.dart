@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nocsis/components/account_menu.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/components/select_group_menu.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/routes/router.dart';
@@ -37,13 +38,11 @@ class DrawerLayout extends ConsumerWidget {
             context,
             groupId,
             navigation: _buildDrawer(context),
-            contentPadding: 64,
           ),
           >= .medium => _buildWithPane(
             context,
             groupId,
             navigation: _buildRail(context),
-            contentPadding: 24,
           ),
           _ => _buildCompact(context, groupId),
         };
@@ -119,17 +118,7 @@ class DrawerLayout extends ConsumerWidget {
           children: navigationItems,
         ),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            child: Container(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-              child: child,
-            ),
-          );
-        },
-      ),
+      body: PaneScrollView(child: child),
     );
   }
 
@@ -166,7 +155,6 @@ class DrawerLayout extends ConsumerWidget {
     BuildContext context,
     String groupId, {
     required Widget navigation,
-    required double contentPadding,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -180,34 +168,11 @@ class DrawerLayout extends ConsumerWidget {
         backgroundColor: colorScheme.surfaceContainer,
         surfaceTintColor: colorScheme.surfaceContainer,
       ),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: Panes(
+        navigation: navigation,
         children: [
-          navigation,
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Container(
-                clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: const BorderRadius.all(Radius.circular(28)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      child: Container(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight,
-                        ),
-                        padding: EdgeInsets.all(contentPadding),
-                        child: child,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
+            child: Pane(child: PaneScrollView(child: child)),
           ),
         ],
       ),

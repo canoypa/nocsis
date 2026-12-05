@@ -110,12 +110,17 @@ export const renameMember = (
     return { id: memberId, number: data.stuNo, name };
   });
 
-export type MemberMove = { id: string; after: string | null };
+/** after と before は、どちらか1つだけが入っている (API の検証で確かめてある) */
+export type MemberMove = {
+  id: string;
+  after?: string | null;
+  before?: string;
+};
 
 /**
- * 1人ずつ、ほかの生徒の後ろ (after が null なら先頭) へ動かし、出席番号を振り直す。
- * 番号ではなく前の人で指すので、ほかの人が足したり動かしたりしていても、送った人が見ていた並びのとおりに置ける。
- * 動かす生徒か前の生徒がいなければ、何も変えない
+ * 1人ずつ、ほかの生徒の前か後ろ (after が null なら先頭) へ動かし、出席番号を振り直す。
+ * 番号ではなく前後の人で指すので、ほかの人が足したり動かしたりしていても、送った人が見ていた並びのとおりに置ける。
+ * 動かす生徒か、指した前後の生徒がいなければ、何も変えない
  */
 export const moveMembers = (
   groupId: string,
@@ -124,20 +129,32 @@ export const moveMembers = (
   firestore.runTransaction(async (tx) => {
     const order = toMembers((await tx.get(studentsOf(groupId))).docs);
 
-    for (const { id, after } of moves) {
-      const from = order.findIndex((member) => member.id === id);
+    for (const move of moves) {
+      const from = order.findIndex((member) => member.id === move.id);
       if (from === -1) return "not_found";
       const [moved] = order.splice(from, 1);
-      const to =
-        after === null
-          ? 0
-          : order.findIndex((member) => member.id === after) + 1;
-      if (to === 0 && after !== null) return "not_found";
+      const to = destinationOf(order, move);
+      if (to === undefined) return "not_found";
       order.splice(to, 0, moved);
     }
 
     return renumber(tx, order);
   });
+
+/** 指した生徒がいなければ undefined */
+const destinationOf = (
+  order: Member[],
+  move: MemberMove,
+): number | undefined => {
+  const { after, before } = move;
+  if (before !== undefined) {
+    const index = order.findIndex((member) => member.id === before);
+    return index === -1 ? undefined : index;
+  }
+  if (after === null) return 0;
+  const index = order.findIndex((member) => member.id === after);
+  return index === -1 ? undefined : index + 1;
+};
 
 /**
  * 抜けた日を書き、残りを詰めて振り直す。
