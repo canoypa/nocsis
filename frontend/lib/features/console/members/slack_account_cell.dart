@@ -1,22 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/features/console/members/slack_member_label.dart';
 
 /// 表の見出し、欄の名前、CSV の列の見出しに使う、Slack アカウントの呼び名
 const slackAccountLabel = 'Slack アカウント';
 
-/// 生徒に設定した Slack アカウント。Slack での見え方 (アイコンと @表示名) で出す。
+/// メンバー (生徒か先生) に設定した Slack アカウント。Slack での見え方 (アイコンと @表示名) で出す。
 /// 一覧を読めないときや、もう一覧にいない人は ID だけ。設定していなければ何も出さない
 class SlackAccountCell extends ConsumerWidget {
   final String groupId;
-  final Member member;
+
+  /// メンバー (生徒か先生) の ID
+  final String memberId;
 
   const SlackAccountCell({
     super.key,
     required this.groupId,
-    required this.member,
+    required this.memberId,
   });
 
   @override
@@ -24,7 +25,7 @@ class SlackAccountCell extends ConsumerWidget {
     final slackUserId = ref
         .watch(slackLinksProvider(groupId))
         .value
-        ?.where((link) => link.memberId == member.id)
+        ?.where((link) => link.memberId == memberId)
         .firstOrNull
         ?.slackUserId;
     if (slackUserId == null) return const SizedBox.shrink();
