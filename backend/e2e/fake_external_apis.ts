@@ -6,6 +6,7 @@ import { DateTime } from "luxon";
 import { getResponse, HttpResponse, http } from "msw";
 
 import { secretManagerClient } from "../src/clients/secret_manager.js";
+import { AppConfig } from "../src/config/app_config.js";
 
 // 鍵をリポジトリに置かない。JWT の署名に本物の RSA 鍵が要るので起動のたびに作る。
 const { privateKey } = generateKeyPairSync("rsa", {
@@ -35,6 +36,14 @@ secretManagerClient.accessSecretVersion = (async ({
     throw new Error(`E2E に偽のシークレットがありません: ${name}`);
   return [{ payload: { data } }];
 }) as unknown as typeof secretManagerClient.accessSecretVersion;
+
+// frontend/integration_test/app_test.dart が個人の設定で連携する Google アカウント。
+// エミュレータのプロジェクトには OAuth クライアントが無いので、偽の ID を足す
+const GOOGLE_CLIENT_ID = "e2e.apps.googleusercontent.com";
+AppConfig.GOOGLE_OAUTH_CLIENT_IDS[
+  process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT ?? ""
+] = GOOGLE_CLIENT_ID;
+const googleAccessToken = "e2e-google-access-token";
 
 /** scripts/seed.ts のグループが指すカレンダー ID ごとの予定名 */
 const calendarTitles: Record<string, string[]> = {
@@ -76,6 +85,18 @@ const handlers = [
       token_type: "Bearer",
       expires_in: 3600,
     }),
+  ),
+  http.post("https://oauth2.googleapis.com/tokeninfo", ({ request }) =>
+    request.headers.get("authorization") === `Bearer ${googleAccessToken}`
+      ? HttpResponse.json({
+          aud: GOOGLE_CLIENT_ID,
+          sub: "e2e-google-user",
+          email: "google@example.com",
+          email_verified: "true",
+          expires_in: 3600,
+          scope: "openid email",
+        })
+      : HttpResponse.json({ error: "invalid_token" }, { status: 400 }),
   ),
   http.get(
     "https://www.googleapis.com/calendar/v3/calendars/:calendarId/events",
