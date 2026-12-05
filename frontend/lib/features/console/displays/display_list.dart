@@ -5,27 +5,6 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/remove_dialog.dart';
 import 'package:nocsis/routes/router.dart';
 
-class EmptyDisplayList extends StatelessWidget {
-  const EmptyDisplayList({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Card.outlined(
-      margin: EdgeInsets.zero,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          'まだありません。',
-          style: TextStyle(color: colorScheme.onSurfaceVariant),
-        ),
-      ),
-    );
-  }
-}
-
 /// 読み込み中の [DisplayList]。端末の数は分からないので 2 行出す
 class DisplayListSkeleton extends StatelessWidget {
   const DisplayListSkeleton({super.key});

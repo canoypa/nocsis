@@ -2,6 +2,7 @@ import 'package:animations/animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/features/licenses/package_licenses_view.dart';
@@ -184,7 +185,10 @@ class _TwoPaneLayout extends StatelessWidget {
           Expanded(
             child: Pane(
               child: switch (package) {
-                null => const _NoPackageSelected(),
+                null => const EmptyState(
+                  icon: Symbols.license,
+                  text: 'パッケージが選択されていません。',
+                ),
                 final package => PackageLicensesView(
                   key: ValueKey(('package', package)),
                   package: package,
@@ -192,30 +196,6 @@ class _TwoPaneLayout extends StatelessWidget {
                 ),
               },
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoPackageSelected extends StatelessWidget {
-  const _NoPackageSelected();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Symbols.license, size: 48, color: color),
-          const SizedBox(height: 16),
-          Text(
-            'パッケージが選択されていません。',
-            style: theme.textTheme.bodyLarge?.copyWith(color: color),
           ),
         ],
       ),
