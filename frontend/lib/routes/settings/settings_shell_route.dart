@@ -13,8 +13,9 @@ class SettingsShellRoute extends ShellRouteData {
     GoRouterState state,
     Widget navigator,
   ) {
-    return CustomTransitionPage(
+    return TransitionPage(
       key: state.pageKey,
+      transition: .forwardBackward,
       child: ProviderScope(
         overrides: [
           currentGroupIdProvider.overrideWithValue(
@@ -23,13 +24,6 @@ class SettingsShellRoute extends ShellRouteData {
         ],
         child: SettingsLayout(child: navigator),
       ),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }

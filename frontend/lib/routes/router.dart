@@ -1,11 +1,9 @@
 import 'dart:async';
 
-import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/core/route_access.dart';
-import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/classroom/page.dart';
 import 'package:nocsis/features/console/calendar/page.dart';
@@ -43,6 +41,7 @@ import 'package:nocsis/features/settings/change_password_dialog.dart';
 import 'package:nocsis/features/settings/page.dart';
 import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
 import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/routes/transition_page.dart';
 import 'package:nocsis/features/settings/layout.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -294,7 +293,11 @@ GoRouter router(Ref ref) {
     routes: $appRoutes,
     refreshListenable: refresher,
     // redirect で投げた例外もここに来る。どれも開けるページが無いという意味なので 404 に寄せる
-    errorBuilder: (context, state) => const ErrorPage(),
+    errorPageBuilder: (context, state) => TransitionPage(
+      key: state.pageKey,
+      transition: .topLevel,
+      child: const ErrorPage(),
+    ),
     redirect: (context, state) async {
       return await redirectNotLoggedInUser(state) ??
           await redirectDevice(state) ??

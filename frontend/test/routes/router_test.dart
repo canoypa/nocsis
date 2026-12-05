@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,6 +118,24 @@ void main() {
       .value
       .uri
       .toString();
+
+  testWidgets('無い URL の画面も、ほかの画面と同じく前の画面が消えてから現れる', (tester) async {
+    await pumpRouter(
+      tester,
+      '/no-such-page',
+      MockFirebaseAuth(signedIn: true, mockUser: _UserWithoutPhoto()),
+      me: const Me(memberships: []),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.ancestor(
+        of: find.text('404: Page not found'),
+        matching: find.byType(FadeThroughTransition),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('端末の匿名アカウントのままでも、ログイン画面を開ける', (tester) async {
     final container = await pumpRouter(

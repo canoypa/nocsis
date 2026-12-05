@@ -16,16 +16,10 @@ class DisplayPageRoute extends GoRouteData with $DisplayPageRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return CustomTransitionPage(
+    return TransitionPage(
       key: state.pageKey,
+      transition: .topLevel,
       child: const DisplayPairingPage(),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }
@@ -45,16 +39,10 @@ class DisplayRegisterPageRoute extends GoRouteData
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return CustomTransitionPage(
+    return TransitionPage(
       key: state.pageKey,
+      transition: .topLevel,
       child: DisplayRegisterPage(code: code ?? ''),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }

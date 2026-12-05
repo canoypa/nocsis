@@ -14,30 +14,13 @@ class PersonalEventsPageRoute extends GoRouteData
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    final isMobile = context.windowSizeClass < .large;
-
-    return CustomTransitionPage(
+    return TransitionPage(
       key: state.pageKey,
+      transition: .topLevel,
       child: ProviderScope(
         overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
         child: const EventsView(),
       ),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        if (isMobile) {
-          return SharedAxisTransition(
-            animation: animation,
-            secondaryAnimation: secondaryAnimation,
-            transitionType: SharedAxisTransitionType.vertical,
-            child: child,
-          );
-        }
-
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }

@@ -21,19 +21,13 @@ class ConsoleDisplaysPageRoute extends GoRouteData
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return CustomTransitionPage(
+    return TransitionPage(
       key: state.pageKey,
+      transition: .topLevel,
       child: ProviderScope(
         overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
         child: const ConsoleDisplaysPage(),
       ),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }

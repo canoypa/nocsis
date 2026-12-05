@@ -15,16 +15,10 @@ class LicensesPageRoute extends GoRouteData with $LicensesPageRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return CustomTransitionPage(
+    return TransitionPage(
       key: state.pageKey,
+      transition: .forwardBackward,
       child: LicensesPage(package: package),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
     );
   }
 }
