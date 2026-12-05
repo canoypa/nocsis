@@ -15,7 +15,7 @@ class PageBody extends StatelessWidget {
     this.title,
     this.description,
     required this.children,
-  });
+  }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
   @override
   Widget build(BuildContext context) {
