@@ -41,9 +41,11 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
       _error = null;
     });
 
+    // 返事を待つ間に閉じられても、一覧は読み直す
+    final container = ProviderScope.containerOf(context);
     bool succeeded;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
         groupId: widget.groupId,
         displayId: widget.display.id,
@@ -53,10 +55,10 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
     } catch (_) {
       succeeded = false;
     }
+    if (succeeded) container.invalidate(displaysProvider(widget.groupId));
     if (!mounted) return;
 
     if (succeeded) {
-      ref.invalidate(displaysProvider(widget.groupId));
       closeDialog(context);
       return;
     }
