@@ -221,6 +221,9 @@ class _TableRow extends StatelessWidget {
   final Widget? slack;
   final Widget? actions;
 
+  /// 操作の列に並べる押せる部品の数。生徒は編集とつまみの2つ、先生は編集だけ
+  final int actionCount;
+
   const _TableRow({
     required this.height,
     this.checkbox,
@@ -228,6 +231,7 @@ class _TableRow extends StatelessWidget {
     required this.name,
     this.slack,
     this.actions,
+    this.actionCount = 2,
   });
 
   @override
@@ -249,8 +253,8 @@ class _TableRow extends StatelessWidget {
           if (number != null) SizedBox(width: 40, child: number),
           Expanded(child: name),
           if (slack != null) SizedBox(width: 200, child: slack),
-          // 操作の列は編集とつまみの2つ分。削除の選択中も空けておき、列が横に動かないようにする
-          SizedBox(width: target * 2, child: actions),
+          // 削除の選択中も空けておき、列が横に動かないようにする
+          SizedBox(width: target * actionCount, child: actions),
         ],
       ),
     );
@@ -739,6 +743,7 @@ class _TeacherList extends ConsumerWidget {
               slack: showsSlack
                   ? Text(slackAccountLabel, style: headingStyle)
                   : null,
+              actionCount: 1,
             ),
           ),
           for (final teacher in teachers)
@@ -775,19 +780,16 @@ class _TeacherList extends ConsumerWidget {
                             memberId: teacher.id,
                           )
                         : null,
+                    actionCount: 1,
                     actions: selection != null
                         ? null
-                        : Row(
-                            children: [
-                              IconButton(
-                                tooltip: '編集',
-                                onPressed: () => EditTeacherDialogRoute(
-                                  groupId,
-                                  teacher.id,
-                                ).push(context),
-                                icon: const Icon(Symbols.edit),
-                              ),
-                            ],
+                        : IconButton(
+                            tooltip: '編集',
+                            onPressed: () => EditTeacherDialogRoute(
+                              groupId,
+                              teacher.id,
+                            ).push(context),
+                            icon: const Icon(Symbols.edit),
                           ),
                   ),
                 ),
