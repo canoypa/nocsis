@@ -5,7 +5,7 @@ resource "google_identity_platform_config" "this" {
   sign_in {
     email {
       enabled           = true
-      password_required = var.auth_email_password_required
+      password_required = true
     }
     phone_number {
       enabled = false

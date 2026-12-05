@@ -235,10 +235,7 @@ class _LoginFormState extends State<LoginForm> {
                     autofillHints: const [AutofillHints.username],
                     keyboardType: TextInputType.emailAddress,
                     autovalidateMode: AutovalidateMode.onUserInteraction,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      labelText: 'メールアドレス',
-                    ),
+                    decoration: const InputDecoration(labelText: 'メールアドレス'),
                     validator: _validateEmailField,
                     onFieldSubmitted: (value) {
                       FocusScope.of(context).requestFocus(_passwordFocusNode);
@@ -250,7 +247,6 @@ class _LoginFormState extends State<LoginForm> {
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   focusNode: _passwordFocusNode,
                   decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
                     labelText: 'パスワード',
                     errorText: widget.passwordError,
                     suffixIcon: IconButton(

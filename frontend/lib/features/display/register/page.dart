@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 
@@ -46,6 +47,8 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
       _submitting = true;
       _error = null;
     });
+    // 返事を待つ間に閉じられても、一覧は読み直す
+    final container = ProviderScope.containerOf(context);
 
     int? status;
     try {
@@ -58,6 +61,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
     } catch (_) {
       status = -1;
     }
+    if (status == null) container.invalidate(displaysProvider(groupId));
     if (!mounted) return;
 
     if (status == null) {
@@ -145,10 +149,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
                 controller: _name,
                 maxLength: 50,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: '名前（任意）',
-                ),
+                decoration: const InputDecoration(labelText: '名前（任意）'),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),

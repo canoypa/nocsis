@@ -9,12 +9,14 @@ import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/display/register/page.dart';
 import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/providers/me.dart';
 
 import '../../../helpers/mock_api_client.dart';
 
 void main() {
   late MockApi mockApi;
+  late ProviderContainer container;
 
   setUpAll(() {
     registerFallbackValue(const DisplayCreateJson(code: '', name: ''));
@@ -24,6 +26,7 @@ void main() {
     WidgetTester tester,
     int status, {
     String name = '黒板横',
+    void Function()? beforeSubmit,
   }) async {
     mockApi = MockApi();
     when(
@@ -33,6 +36,10 @@ void main() {
       ),
     ).thenAnswer(
       (_) async => chopper.Response(http.Response('', status), null),
+    );
+    when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1')).thenAnswer(
+      (_) async =>
+          chopper.Response(http.Response('', 200), const Displays(items: [])),
     );
 
     final router = GoRouter(
@@ -49,32 +56,37 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          apiClientProvider.overrideWith((ref) async => mockApi),
-          currentUidProvider.overrideWithValue('u1'),
-          meProvider('u1').overrideWith(
-            (ref) async => const Me(
-              memberships: [
-                Membership(
-                  group: MembershipGroup(id: 'viewer', name: '閲覧だけ'),
-                  permissions: [Permission.groupRead],
-                ),
-                Membership(
-                  group: MembershipGroup(id: 'g1', name: '1年1組'),
-                  permissions: [Permission.roleBindingCreate],
-                ),
-              ],
-            ),
+    container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWith((ref) async => mockApi),
+        currentUidProvider.overrideWithValue('u1'),
+        meProvider('u1').overrideWith(
+          (ref) async => const Me(
+            memberships: [
+              Membership(
+                group: MembershipGroup(id: 'viewer', name: '閲覧だけ'),
+                permissions: [Permission.groupRead],
+              ),
+              Membership(
+                group: MembershipGroup(id: 'g1', name: '1年1組'),
+                permissions: [Permission.roleBindingCreate],
+              ),
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
         child: MaterialApp.router(routerConfig: router),
       ),
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), name);
     await tester.pump();
+    beforeSubmit?.call();
     await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
   }
@@ -109,5 +121,17 @@ void main() {
         body: const DisplayCreateJson(code: '482913', name: ''),
       ),
     ).called(1);
+  });
+
+  testWidgets('登録したら、そのグループの端末の一覧を読み直す', (tester) async {
+    // コンソールの一覧から開いたときは、一覧の画面が消えきる前に登録し終えることがある
+    await pumpPage(
+      tester,
+      201,
+      beforeSubmit: () => container.listen(displaysProvider('g1'), (_, _) {}),
+    );
+
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
   });
 }

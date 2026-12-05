@@ -4,7 +4,7 @@ import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 import 'package:nocsis/features/settings/replace_google_account.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
-import 'package:nocsis/features/settings/settings_dialog.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -61,15 +61,15 @@ class ReplaceGoogleAccountDialogState
         .firstWhereOrNull((e) => e.providerId == GoogleAuthProvider.PROVIDER_ID)
         ?.email;
 
-    return SettingsDialog(
+    return BasicDialog(
       title: '別アカウントと連携する',
-      content: SettingsDialogSupportingText(
+      content: BasicDialogSupportingText(
         googleEmail == null
             ? '選択した Google アカウントでログインするように変更します。'
             : '選択した Google アカウントでログインするように変更します。現在の $googleEmail ではログインできなくなります。',
       ),
       actions: [
-        const SettingsDialogCancelButton(),
+        const BasicDialogCancelButton(),
         TextButton(onPressed: _pick, child: const Text('アカウントを選択')),
       ],
     );

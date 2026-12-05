@@ -7,7 +7,7 @@ import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/features/console/displays/display_list.dart';
 import 'package:nocsis/features/console/displays/display_url.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/features/console/displays/displays_provider.dart';
+import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 

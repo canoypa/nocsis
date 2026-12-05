@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/features/console/displays/displays_provider.dart';
+import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 class RenameDisplayDialog extends ConsumerStatefulWidget {
@@ -68,28 +69,25 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('名前を変更'),
-      content: SizedBox(
-        width: 400,
-        child: TextField(
-          controller: _name,
-          autofocus: true,
-          maxLength: 50,
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _canSubmit ? _submit() : null,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: '名前',
-            errorText: _error,
+    return BasicDialog(
+      title: '名前を変更',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: 50,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _canSubmit ? _submit() : null,
+            decoration: const InputDecoration(labelText: '名前'),
           ),
-        ),
+          if (_error case final error?) BasicDialogError(error),
+        ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => closeDialog(context),
-          child: const Text('キャンセル'),
-        ),
+        const BasicDialogCancelButton(),
         TextButton(
           onPressed: _canSubmit ? _submit : null,
           child: const Text('保存'),
