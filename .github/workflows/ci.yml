@@ -117,10 +117,8 @@ jobs:
       - name: Verify lockfile
         run: gh actions-lock --verify
 
-  # 前提の PR より先に develop へ入れない。issue を閉じたときは recheck_pr_dependencies.yml が
-  # 流し直す。sub-issue の並べ替え・blocked by の付け替え・Resolves の書き換えでは流れ直さないので、
-  # 手で再実行する。
-  # ci-ok には入れず、ruleset で別の必須チェックにする。順番待ちが ci-ok の失敗に混ざる
+  # ci-ok に入れない。順番待ちが ci-ok の失敗に見える。ruleset で別の必須チェックにしている。
+  # sub-issue の並べ替え・blocked by・Resolves を変えたときは流れ直さないので、手で再実行する。
   pr-dependencies:
     runs-on: ubuntu-latest
     permissions:
