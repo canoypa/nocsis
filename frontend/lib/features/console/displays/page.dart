@@ -3,7 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/features/console/displays/display_list.dart';
-import 'package:nocsis/features/console/displays/url_field.dart';
+import 'package:nocsis/features/console/displays/display_url.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/features/console/displays/displays_provider.dart';
 import 'package:nocsis/routes/router.dart';
@@ -28,17 +28,9 @@ class ConsoleDisplaysPage extends ConsumerWidget {
           children: [
             const PageTitle('教室ディスプレイ'),
             const SizedBox(height: 24),
-            const Text('教室に予定や天気を出しておく画面です。'),
+            const Text('教室に予定や天気を出しておく画面です。表示に使う端末のブラウザで、次の URL を開いて登録します。'),
+            const DisplayUrl(),
             const SizedBox(height: 16),
-            Text('登録方法', style: textTheme.titleMedium),
-            const SizedBox(height: 8),
-            const Text('1. 表示に使う端末のブラウザで、次の URL を開く。'),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 0, 8),
-              child: DisplayUrlField(),
-            ),
-            const Text('2. 表示された QR コードをスマートフォンで読み取る。'),
-            const SizedBox(height: 24),
             Wrap(
               spacing: 8,
               runSpacing: 8,
