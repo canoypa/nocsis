@@ -10,3 +10,11 @@ targets:
           input_folder: swagger/
           output_folder: lib/generated/api_client/
           separate_models: true
+          # PATCH で項目を送らないことは「変えない」、null は「消す」と意味が違うので、
+          # 指定していない (null の) 項目は送らない
+          include_if_null: false
+          overriden_models:
+            - file_name: api
+              import_url: ../../core/api_client/member_move.dart
+              overriden_models:
+                - MemberMove

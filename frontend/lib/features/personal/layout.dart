@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nocsis/components/account_menu.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/components/select_group_menu.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/routes/router.dart';
@@ -36,6 +37,7 @@ class MainPage extends ConsumerWidget {
     String groupId,
   ) {
     return NavigationRail(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       // top padding, but it doesn't look like it
       leading: const SizedBox(height: 8),
       selectedIndex: navigation.index,
@@ -103,14 +105,26 @@ class MainPage extends ConsumerWidget {
         final isLargeScreen =
             WindowSizeClass.fromWidth(constraints.minWidth) >= .large;
 
+        final colorScheme = Theme.of(context).colorScheme;
+        final compact = context.windowSizeClass < .medium;
+        // compact では、中身がアプリバーの下をくぐったときの色の変化を残す
+        final background = compact ? null : colorScheme.surfaceContainer;
+
         return Scaffold(
-          appBar: AppBar(actions: const [SelectGroupMenu(), AccountMenu()]),
-          body: Row(
-            children: [
-              if (isLargeScreen) _buildNavRail(context, nav, groupId),
-              Expanded(child: child),
-            ],
+          backgroundColor: background,
+          appBar: AppBar(
+            actions: const [SelectGroupMenu(), AccountMenu()],
+            backgroundColor: background,
+            surfaceTintColor: background,
           ),
+          body: compact
+              ? child
+              : Panes(
+                  navigation: isLargeScreen
+                      ? _buildNavRail(context, nav, groupId)
+                      : null,
+                  children: [Expanded(child: Pane(child: child))],
+                ),
           bottomNavigationBar: !isLargeScreen
               ? _buildNavBar(context, nav, groupId)
               : null,

@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nocsis/components/account_menu.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/components/select_group_menu.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/routes/router.dart';
@@ -45,34 +46,14 @@ class SettingsLayout extends ConsumerWidget {
         surfaceTintColor: background,
       ),
       body: compact
-          ? _scrollable(padding: const EdgeInsets.fromLTRB(16, 24, 16, 24))
-          : Padding(
-              padding: const EdgeInsets.all(8),
-              child: Container(
-                clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  color: colorScheme.surface,
-                  borderRadius: const BorderRadius.all(Radius.circular(28)),
+          ? PaneScrollView(child: child)
+          : Panes(
+              children: [
+                Expanded(
+                  child: Pane(child: PaneScrollView(child: child)),
                 ),
-                child: _scrollable(
-                  padding: EdgeInsets.all(sizeClass >= .large ? 64 : 24),
-                ),
-              ),
+              ],
             ),
-    );
-  }
-
-  Widget _scrollable({required EdgeInsets padding}) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          child: Container(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            padding: padding,
-            child: child,
-          ),
-        );
-      },
     );
   }
 }
