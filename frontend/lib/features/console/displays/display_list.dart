@@ -113,7 +113,6 @@ class _RemovedTile extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return ListTile(
-      tileColor: colorScheme.surfaceContainer,
       leading: Icon(Symbols.tv_off, color: colorScheme.onSurfaceVariant),
       title: Text(
         display.name,
