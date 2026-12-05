@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/features/licenses/page.dart';
 
 void main() {
@@ -144,6 +145,20 @@ void main() {
 
     expect(find.text('package_a の条文'), findsNothing);
     expect(find.text('package_b の条文'), findsOneWidget);
+  });
+
+  testWidgets('広い幅の全文のペインで、短い文をペインの左上の余白の位置に置く', (tester) async {
+    final router = await pumpPage(tester, const Size(1280, 800));
+
+    router.go('/licenses?package=unknown');
+    await tester.pumpAndSettle();
+
+    final message = find.text('パッケージが見つかりません。');
+    final pane = find.ancestor(of: message, matching: find.byType(Pane));
+    expect(
+      tester.getTopLeft(message) - tester.getTopLeft(pane),
+      const Offset(64, 64),
+    );
   });
 
   testWidgets('URL のパッケージが無ければそう出す', (tester) async {
