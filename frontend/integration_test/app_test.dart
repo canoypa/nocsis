@@ -317,4 +317,64 @@ void main() {
     await pumpUntilGone(tester, find.text(renamed));
     await pumpUntilGone(tester, find.text(second));
   });
+
+  e2eTest('メンバーの画面で先生を追加・編集・削除できる', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final name = 'E2E 先生 $stamp';
+    final renamed = 'E2E 先生改 $stamp';
+    final nameField = inDialog(find.widgetWithText(TextField, '名前'));
+
+    // 途中で落ちても、作った先生を残さない
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final remaining = (await client.apiV1GroupsGroupIdTeachersGet(
+        groupId: _groupId,
+      )).body!.items.where((t) => t.name == name || t.name == renamed);
+      if (remaining.isEmpty) return;
+      await client.apiV1GroupsGroupIdTeachersDeletePost(
+        groupId: _groupId,
+        body: TeachersDeleteJson(ids: [for (final t in remaining) t.id]),
+      );
+    });
+
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/member');
+    await pumpUntilFound(tester, find.text(_student));
+    registerTextInput(tester);
+
+    // 生徒の区画にも「追加」と「削除」がある。先生の区画が下にある
+    await tester.tap(find.widgetWithText(FilledButton, '追加').last);
+    await pumpUntilFound(tester, find.text('先生を追加'));
+    await tester.enterText(nameField, name);
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '追加')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(name));
+
+    // 先生の行にはキーが無いので、名前に最も近い InkWell (行) からたどる
+    await tester.tap(
+      find.descendant(
+        of: find
+            .ancestor(of: find.text(name), matching: find.byType(InkWell))
+            .first,
+        matching: find.byTooltip('編集'),
+      ),
+    );
+    await pumpUntilFound(tester, find.text('先生を編集'));
+    await tester.enterText(nameField, renamed);
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '保存')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(renamed));
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').last);
+    await tester.pump();
+    await tester.tap(find.text(renamed));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await pumpUntilFound(tester, find.text('1人を削除しますか？'));
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '削除')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilGone(tester, find.text(renamed));
+  });
 }
