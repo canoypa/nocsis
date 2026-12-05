@@ -77,6 +77,11 @@ void main() {
     );
   }
 
+  // 一覧と全文はそれぞれ読み込みを待つので、パッケージを選んだ URL を開いたときも撮る
+  const states = [
+    ('list', '/licenses'),
+    ('package', '/licenses?package=go_router'),
+  ];
   const sizes = {'compact': Size(400, 800), 'expanded': Size(1280, 800)};
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
@@ -135,38 +140,40 @@ void main() {
         );
       });
 
-      testWidgets('読み込み失敗', (tester) async {
-        LicenseRegistry.addLicense(() async* {
-          throw Exception('読めない');
+      for (final (state, location) in states) {
+        testWidgets('読み込み失敗 ($state)', (tester) async {
+          LicenseRegistry.addLicense(() async* {
+            throw Exception('読めない');
+          });
+          await pumpPage(tester, size: size, location: location);
+          // 読み直しを待たずに出す
+          await tester.pump(const Duration(milliseconds: 100));
+
+          await expectLater(
+            find.byType(LicensesPage),
+            matchesGoldenFile('goldens/${name}_${state}_error.png'),
+          );
+
+          await tester.pumpWidget(const SizedBox());
         });
-        await pumpPage(tester, size: size);
-        // 読み直しを待たずに出す
-        await tester.pump(const Duration(milliseconds: 100));
 
-        await expectLater(
-          find.byType(LicensesPage),
-          matchesGoldenFile('goldens/${name}_error.png'),
-        );
+        testWidgets('読み込み中 ($state)', (tester) async {
+          final loaded = Completer<void>();
+          LicenseRegistry.addLicense(() async* {
+            await loaded.future;
+          });
+          await pumpPage(tester, size: size, location: location);
+          await tester.pump();
 
-        await tester.pumpWidget(const SizedBox());
-      });
+          await expectLater(
+            find.byType(LicensesPage),
+            matchesGoldenFile('goldens/${name}_${state}_loading.png'),
+          );
 
-      testWidgets('読み込み中', (tester) async {
-        final loaded = Completer<void>();
-        LicenseRegistry.addLicense(() async* {
-          await loaded.future;
+          loaded.complete();
+          await tester.pumpWidget(const SizedBox());
         });
-        await pumpPage(tester, size: size);
-        await tester.pump();
-
-        await expectLater(
-          find.byType(LicensesPage),
-          matchesGoldenFile('goldens/${name}_loading.png'),
-        );
-
-        loaded.complete();
-        await tester.pumpWidget(const SizedBox());
-      });
+      }
     });
   }
 }
