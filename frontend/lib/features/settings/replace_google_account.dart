@@ -107,7 +107,6 @@ class GoogleAccountReplacement {
     _show(
       SnackBar(
         content: Text(message),
-        behavior: SnackBarBehavior.floating,
         action: SnackBarAction(label: 'もう一度', onPressed: start),
         showCloseIcon: true,
         persist: true,
