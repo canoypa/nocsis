@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/components/outlined_list.dart';
+import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -40,7 +40,7 @@ class SettingsTopPage extends ConsumerWidget {
         PageSection(
           title: 'アカウント',
           children: [
-            OutlinedList(
+            SegmentedList(
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -72,7 +72,7 @@ class SettingsTopPage extends ConsumerWidget {
         PageSection(
           title: 'ログイン',
           children: [
-            OutlinedList(
+            SegmentedList(
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),

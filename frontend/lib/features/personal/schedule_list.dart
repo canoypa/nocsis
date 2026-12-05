@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/outlined_list.dart';
+import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 
 /// 見出しと、その下の予定の一覧
@@ -23,7 +23,7 @@ class ScheduleList extends StatelessWidget {
           style: Theme.of(context).textTheme.titleMedium,
           child: heading,
         ),
-        OutlinedList(children: children),
+        SegmentedList(children: children),
       ],
     );
   }
