@@ -32,6 +32,7 @@ void main() {
   TextFile? pickedFile;
   final savedFiles = <TextFile>[];
   late List<Member> members;
+  late List<Teacher> teachers;
 
   void givenMembers(List<String> names) {
     members = [
@@ -46,6 +47,9 @@ void main() {
     registerFallbackValue(const MembersOrderJson(moves: []));
     registerFallbackValue(const MemberPatchJson(name: ''));
     registerFallbackValue(const SlackLinkPutJson(slackUserId: ''));
+    registerFallbackValue(const TeacherCreateJson(name: ''));
+    registerFallbackValue(const TeacherPatchJson(name: ''));
+    registerFallbackValue(const TeachersDeleteJson(ids: []));
   });
 
   setUp(() {
@@ -54,6 +58,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     mockApi = MockApi();
     givenMembers(['生徒 一郎', '生徒 二郎', '生徒 三郎']);
+    teachers = const [Teacher(id: 't1', name: '先生 花子')];
     when(() => mockApi.apiV1MeGet()).thenAnswer(
       (_) async => _response(
         200,
@@ -69,6 +74,8 @@ void main() {
     );
     when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
         .thenAnswer((_) async => _response(200, Members(items: members)));
+    when(() => mockApi.apiV1GroupsGroupIdTeachersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response(200, Teachers(items: teachers)));
     // Slack と連携していないグループ
     when(() => mockApi.apiV1GroupsGroupIdSlackMembersGet(groupId: 'g1'))
         .thenAnswer((_) async => _response<SlackMembers>(409));
@@ -182,7 +189,7 @@ void main() {
             ).captured.single
             as MembersCreateJson;
     expect(body.names, ['生徒 四郎']);
-    expect(find.text('メンバーを追加'), findsNothing);
+    expect(find.text('生徒を追加'), findsNothing);
   });
 
   testWidgets('CSV で一括追加は、「名前」の列を上から順に送る', (tester) async {
@@ -386,7 +393,7 @@ void main() {
     ).thenAnswer((_) async => _response(200, const Members(items: [])));
     await pumpApp(tester, _path);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
     await tester.pump();
     await tester.tap(find.text('生徒 一郎'));
     await tester.tap(find.text('生徒 三郎'));
@@ -422,7 +429,7 @@ void main() {
     ).thenAnswer((_) async => _response(200, const Members(items: [])));
     await pumpApp(tester, _path);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
     await tester.pump();
     await tester.tap(find.text('生徒 一郎'));
     await tester.tap(find.text('生徒 三郎'));
@@ -453,7 +460,7 @@ void main() {
   testWidgets('見出しのチェックボックスで、全員を選んで外す', (tester) async {
     await pumpApp(tester, _path);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
     await tester.pump();
     await tester.tap(find.byType(Checkbox).first);
     await tester.pump();
@@ -470,7 +477,9 @@ void main() {
 
     expect(
       tester
-          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, '削除'))
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, '削除').first,
+          )
           .onPressed,
       isNull,
     );
@@ -479,7 +488,7 @@ void main() {
   testWidgets('削除のモードはキャンセルで抜け、何も消さない', (tester) async {
     await pumpApp(tester, _path);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, '削除'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
     await tester.pump();
     await tester.tap(find.byTooltip('キャンセル'));
     await tester.pump();
@@ -646,7 +655,7 @@ void main() {
     await pumpApp(tester, _path);
     await pumpApp(tester, '$_path/m9/edit');
 
-    expect(find.text('メンバーを編集'), findsNothing);
+    expect(find.text('生徒を編集'), findsNothing);
     expect(currentLocation(), _path);
   });
 
@@ -669,7 +678,7 @@ void main() {
 
     await tester.tap(find.byTooltip('編集').at(1));
     await tester.pumpAndSettle();
-    expect(find.text('メンバーを編集'), findsOneWidget);
+    expect(find.text('生徒を編集'), findsOneWidget);
 
     await tester.enterText(nameField(), '生徒 二子');
     await tester.pump();
@@ -686,20 +695,173 @@ void main() {
             ).captured.single
             as MemberPatchJson;
     expect(body.name, '生徒 二子');
-    expect(find.text('メンバーを編集'), findsNothing);
+    expect(find.text('生徒を編集'), findsNothing);
   });
 
   testWidgets('編集のダイアログの URL に留まる', (tester) async {
     await pumpApp(tester, '$_path/m2/edit');
 
     expect(currentLocation(), '$_path/m2/edit');
-    expect(find.text('メンバーを編集'), findsOneWidget);
+    expect(find.text('生徒を編集'), findsOneWidget);
   });
 
   testWidgets('Slack と連携していなければ、表にも編集にも Slack アカウントを出さない', (tester) async {
     await pumpApp(tester, '$_path/m2/edit');
 
     expect(find.text('Slack アカウント'), findsNothing);
+  });
+
+  group('先生', () {
+    Finder teacherSection(Finder finder) => find.descendant(
+      of: find
+          .ancestor(of: find.text('先生'), matching: find.byType(Column))
+          .first,
+      matching: finder,
+    );
+
+    testWidgets('生徒の表の下に、先生を名前で並べる', (tester) async {
+      teachers = const [
+        Teacher(id: 't1', name: '先生 花子'),
+        Teacher(id: 't2', name: '先生 健'),
+      ];
+      await pumpApp(tester, _path);
+
+      expect(find.text('先生'), findsOneWidget);
+      double top(String text) => tester.getCenter(find.text(text)).dy;
+      expect(top('生徒 三郎'), lessThan(top('先生 花子')));
+      expect(top('先生 花子'), lessThan(top('先生 健')));
+    });
+
+    testWidgets('いなければ、まだいないと出し、削除のモードに入れない', (tester) async {
+      teachers = const [];
+      await pumpApp(tester, _path);
+
+      expect(find.text('まだいません。'), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              teacherSection(find.widgetWithText(OutlinedButton, '削除')),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('追加のダイアログで、名前を送って閉じる', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => _response(201, const Teacher(id: 't2', name: '先生 健')),
+      );
+      await pumpApp(tester, _path);
+
+      await tester.tap(teacherSection(find.text('追加')));
+      await tester.pumpAndSettle();
+      expect(find.text('先生を追加'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), ' 先生 健 ');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      final body =
+          verify(
+                () => mockApi.apiV1GroupsGroupIdTeachersPost(
+                  groupId: 'g1',
+                  body: captureAny(named: 'body'),
+                ),
+              ).captured.single
+              as TeacherCreateJson;
+      expect(body.name, '先生 健');
+      expect(find.text('先生を追加'), findsNothing);
+    });
+
+    testWidgets('編集のダイアログで、名前を送る', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersTeacherIdPatch(
+          groupId: 'g1',
+          teacherId: 't1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async => _response(200, const Teacher(id: 't1', name: '先生 花')),
+      );
+      await pumpApp(tester, _path);
+
+      await tester.tap(teacherSection(find.byTooltip('編集')));
+      await tester.pumpAndSettle();
+      expect(find.text('先生を編集'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '先生 花');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pumpAndSettle();
+
+      final body =
+          verify(
+                () => mockApi.apiV1GroupsGroupIdTeachersTeacherIdPatch(
+                  groupId: 'g1',
+                  teacherId: 't1',
+                  body: captureAny(named: 'body'),
+                ),
+              ).captured.single
+              as TeacherPatchJson;
+      expect(body.name, '先生 花');
+      expect(find.text('先生を編集'), findsNothing);
+    });
+
+    testWidgets('一覧にいない先生の編集の URL は、ダイアログを閉じる', (tester) async {
+      await pumpApp(tester, '$_path/teachers/gone/edit');
+
+      expect(find.text('先生を編集'), findsNothing);
+      expect(currentLocation(), _path);
+    });
+
+    testWidgets('削除のモードで選んだ先生を、確かめてから削除する。生徒の選択とは別', (tester) async {
+      teachers = const [
+        Teacher(id: 't1', name: '先生 花子'),
+        Teacher(id: 't2', name: '先生 健'),
+      ];
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersDeletePost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => _response(200, const Teachers(items: [])));
+      await pumpApp(tester, _path);
+
+      await tester.tap(
+        teacherSection(find.widgetWithText(OutlinedButton, '削除')),
+      );
+      await tester.pump();
+      // 生徒の区画は、削除のモードに入らない
+      expect(find.widgetWithText(OutlinedButton, 'CSV で一括追加'), findsOneWidget);
+      await tester.tap(find.text('先生 健'));
+      await tester.pump();
+      expect(find.text('1人を選択中'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, '削除'));
+      await tester.pumpAndSettle();
+      expect(find.text('1人を削除しますか？'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '削除'));
+      await tester.pumpAndSettle();
+
+      final body =
+          verify(
+                () => mockApi.apiV1GroupsGroupIdTeachersDeletePost(
+                  groupId: 'g1',
+                  body: captureAny(named: 'body'),
+                ),
+              ).captured.single
+              as TeachersDeleteJson;
+      expect(body.ids, ['t2']);
+      verifyNever(
+        () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+          groupId: any(named: 'groupId'),
+          body: any(named: 'body'),
+        ),
+      );
+    });
   });
 
   group('Slack', () {
@@ -770,7 +932,8 @@ void main() {
     testWidgets('表に、設定したアカウントを @表示名で出す', (tester) async {
       await pumpApp(tester, _path);
 
-      expect(find.text('Slack アカウント'), findsOneWidget);
+      // 生徒と先生の表の見出し
+      expect(find.text('Slack アカウント'), findsNWidgets(2));
       expect(find.text('@いち'), findsOneWidget);
     });
 
@@ -868,6 +1031,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('生徒 一郎さんに設定済みです。'), findsOneWidget);
       expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
+    });
+
+    testWidgets('生徒に設定したアカウントは、先生にも選べない', (tester) async {
+      await pumpApp(tester, '$_path/teachers/t1/edit');
+
+      await tester.enterText(slackField(), 'U1');
+      await tester.pumpAndSettle();
+
+      expect(find.text('生徒 一郎さんに設定済みです。'), findsOneWidget);
+      expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
+    });
+
+    testWidgets('先生に設定したアカウントは、生徒にも選べない', (tester) async {
+      when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => _response(
+              200,
+              const SlackLinks(
+                items: [SlackLink(memberId: 't1', slackUserId: 'U3')],
+              ),
+            ),
+          );
+      await pumpApp(tester, '$_path/m2/edit');
+
+      await tester.enterText(slackField(), 'U3');
+      await tester.pumpAndSettle();
+
+      expect(find.text('先生 花子さんに設定済みです。'), findsOneWidget);
     });
 
     testWidgets('メンバーから消した生徒に設定してあったアカウントは、選べる', (tester) async {

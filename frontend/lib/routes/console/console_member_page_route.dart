@@ -7,6 +7,11 @@ const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
     TypedGoRoute<ImportMembersDialogRoute>(path: ImportMembersDialogRoute.path),
     TypedGoRoute<DeleteMembersDialogRoute>(path: DeleteMembersDialogRoute.path),
     TypedGoRoute<EditMemberDialogRoute>(path: EditMemberDialogRoute.path),
+    TypedGoRoute<AddTeacherDialogRoute>(path: AddTeacherDialogRoute.path),
+    TypedGoRoute<DeleteTeachersDialogRoute>(
+      path: DeleteTeachersDialogRoute.path,
+    ),
+    TypedGoRoute<EditTeacherDialogRoute>(path: EditTeacherDialogRoute.path),
   ],
 );
 
@@ -106,6 +111,64 @@ class EditMemberDialogRoute extends GoRouteData with $EditMemberDialogRoute {
         groupId: groupId,
         memberId: memberId,
         builder: (member) => EditMemberDialog(groupId: groupId, member: member),
+      ),
+    );
+  }
+}
+
+class AddTeacherDialogRoute extends GoRouteData with $AddTeacherDialogRoute {
+  static const path = 'teachers/add';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+
+  const AddTeacherDialogRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      builder: (_) => AddTeacherDialog(groupId: groupId),
+    );
+  }
+}
+
+class DeleteTeachersDialogRoute extends GoRouteData
+    with $DeleteTeachersDialogRoute {
+  static const path = 'teachers/delete';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+
+  const DeleteTeachersDialogRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      builder: (_) => DeleteTeachersDialog(groupId: groupId),
+    );
+  }
+}
+
+class EditTeacherDialogRoute extends GoRouteData with $EditTeacherDialogRoute {
+  static const path = 'teachers/:teacherId/edit';
+  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  final String groupId;
+  final String teacherId;
+
+  const EditTeacherDialogRoute(this.groupId, this.teacherId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      builder: (_) => TeacherBuilder(
+        groupId: groupId,
+        teacherId: teacherId,
+        builder: (teacher) =>
+            EditTeacherDialog(groupId: groupId, teacher: teacher),
       ),
     );
   }

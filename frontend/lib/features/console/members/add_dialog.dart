@@ -92,7 +92,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('メンバーを追加'),
+      title: const Text('生徒を追加'),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -115,7 +115,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                 null)
               SlackAccountField(
                 groupId: widget.groupId,
-                member: null,
+                memberId: null,
                 onChanged: (choice) => setState(() => _slack = choice),
               ),
           ],
