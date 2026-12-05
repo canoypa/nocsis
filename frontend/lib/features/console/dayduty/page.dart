@@ -28,7 +28,6 @@ class ConsoleDayDutyPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '開始日',
               ),
             ),

@@ -24,7 +24,6 @@ class ConsoleSlackPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: 'トークン',
               ),
             ),
@@ -44,7 +43,6 @@ class ConsoleSlackPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '通知時刻',
               ),
             ),
@@ -54,7 +52,6 @@ class ConsoleSlackPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '通知するチャンネル',
               ),
             ),
@@ -74,7 +71,6 @@ class ConsoleSlackPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '通知時刻',
               ),
             ),
@@ -84,7 +80,6 @@ class ConsoleSlackPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '通知するチャンネル',
               ),
             ),

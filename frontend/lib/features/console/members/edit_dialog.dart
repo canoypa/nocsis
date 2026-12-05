@@ -116,11 +116,7 @@ class _EditMemberDialogState extends ConsumerState<EditMemberDialog> {
               maxLength: 50,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _canSubmit ? _submit() : null,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                labelText: '名前',
-                errorText: _error,
-              ),
+              decoration: InputDecoration(labelText: '名前', errorText: _error),
             ),
             if (ref.watch(connectedSlackMembersProvider(widget.groupId)) !=
                 null)

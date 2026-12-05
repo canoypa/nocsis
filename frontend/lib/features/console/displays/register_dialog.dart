@@ -101,10 +101,7 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
               maxLength: 50,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _canSubmit ? _submit() : null,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: '名前（任意）',
-              ),
+              decoration: const InputDecoration(labelText: '名前（任意）'),
             ),
           ],
         ),
