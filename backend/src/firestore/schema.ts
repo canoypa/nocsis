@@ -223,8 +223,8 @@ export const classmates = define({
       role: z
         .literal("teacher")
         .register(fieldMeta, { description: "先生。日直の通知を受け取る" }),
-      name: name().optional().register(fieldMeta, {
-        description: "名前。50文字まで。古い行には無い",
+      name: name().register(fieldMeta, {
+        description: "名前。50文字まで",
         pii: true,
       }),
       slackUserId: z.string().optional().register(fieldMeta, {
