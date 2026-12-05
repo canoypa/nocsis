@@ -1,26 +1,19 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/page_body.dart';
 
 class ConsoleWeatherPage extends StatelessWidget {
   const ConsoleWeatherPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return PageBody(
+      title: '気象データ連携',
+      description: '気象データの取得に関する設定を行えます。',
+      children: [
+        PageSection(
+          title: '気象データを取得する地点',
           children: [
-            const PageTitle('気象データ連携'),
-            const SizedBox(height: 24),
-            const Text('気象データの取得に関する設定を行えます。'),
-            const SizedBox(height: 48),
-            const SectionTitle('気象データを取得する地点'),
-            const SizedBox(height: 24),
             const Text('天気/降水確率データを取得する地点の緯度経度を入力してください。'),
-            const SizedBox(height: 24),
             TextField(
               controller: TextEditingController(text: 'WIP'),
               enabled: false,
@@ -29,7 +22,6 @@ class ConsoleWeatherPage extends StatelessWidget {
                 labelText: '緯度',
               ),
             ),
-            const SizedBox(height: 24),
             TextField(
               controller: TextEditingController(text: 'WIP'),
               enabled: false,
@@ -40,7 +32,7 @@ class ConsoleWeatherPage extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
