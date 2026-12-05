@@ -42,7 +42,7 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
     });
 
     // 返事を待つ間に閉じられても、一覧は読み直す
-    final container = ProviderScope.containerOf(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     bool succeeded;
     try {
       final client = await container.read(apiClientProvider.future);

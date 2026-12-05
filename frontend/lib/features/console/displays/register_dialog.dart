@@ -43,7 +43,7 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
     });
 
     // 返事を待つ間に閉じられても、一覧は読み直す
-    final container = ProviderScope.containerOf(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     final int? status;
     try {
       final client = await container.read(apiClientProvider.future);
