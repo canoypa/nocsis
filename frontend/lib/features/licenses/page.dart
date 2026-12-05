@@ -75,6 +75,8 @@ class _LicensesPageState extends State<LicensesPage> {
             leading: _BackButton(onPressed: _leave),
             title: const Text('ライセンス'),
             centerTitle: false,
+            // 一覧は検索ボックスの下で流れ、アプリバーの下をくぐらないので、分けるための色を付けない
+            notificationPredicate: (_) => false,
           ),
           body: Column(
             children: [
@@ -146,7 +148,8 @@ class _TwoPaneLayout extends StatelessWidget {
         title: const Text('ライセンス'),
         centerTitle: false,
         backgroundColor: colorScheme.surfaceContainer,
-        surfaceTintColor: colorScheme.surfaceContainer,
+        // 中身はペインの中で流れ、アプリバーの下をくぐらないので、分けるための色を付けない
+        notificationPredicate: (_) => false,
       ),
       body: Padding(
         padding: const EdgeInsets.all(8),
