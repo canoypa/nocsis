@@ -132,6 +132,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('package_a の条文'), findsOneWidget);
+    final fades = tester.widgetList<FadeTransition>(
+      find.ancestor(
+        of: find.text('package_b の条文'),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(fades.fold(1.0, (opacity, f) => opacity * f.opacity.value), 0);
 
     await tester.pumpAndSettle();
 
