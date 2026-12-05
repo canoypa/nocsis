@@ -117,42 +117,48 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
                   if (!isDevice)
                     Theme(
                       data: appTheme,
-                      child: AnimatedOpacity(
-                        opacity: _isMouseMoving ? 1 : 0,
-                        duration: const Duration(milliseconds: 100),
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: Container(
-                              constraints: const BoxConstraints(maxWidth: 600),
-                              decoration: BoxDecoration(
-                                color: appTheme
-                                    .colorScheme
-                                    .surfaceContainerHighest,
-                                border: Border.all(
-                                  width: 2,
-                                  color: appTheme.colorScheme.outline,
+                      // 文字の土台 (DefaultTextStyle) も普段のテーマにする
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: AnimatedOpacity(
+                          opacity: _isMouseMoving ? 1 : 0,
+                          duration: const Duration(milliseconds: 100),
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Align(
+                              alignment: Alignment.topLeft,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 600,
                                 ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              padding: const EdgeInsets.all(16),
-                              child: ListView(
-                                physics: const NeverScrollableScrollPhysics(),
-                                shrinkWrap: true,
-                                children: [
-                                  ListTile(
-                                    title: const Text('教室ディスプレイを終了'),
-                                    onTap: () {
-                                      if (GoRouter.of(context).canPop()) {
-                                        GoRouter.of(context).pop();
-                                      } else {
-                                        ConsoleTopPageRoute(groupId)
-                                            .go(context);
-                                      }
-                                    },
+                                decoration: BoxDecoration(
+                                  color: appTheme
+                                      .colorScheme
+                                      .surfaceContainerHighest,
+                                  border: Border.all(
+                                    width: 2,
+                                    color: appTheme.colorScheme.outline,
                                   ),
-                                ],
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: const EdgeInsets.all(16),
+                                child: ListView(
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  shrinkWrap: true,
+                                  children: [
+                                    ListTile(
+                                      title: const Text('教室ディスプレイを終了'),
+                                      onTap: () {
+                                        if (GoRouter.of(context).canPop()) {
+                                          GoRouter.of(context).pop();
+                                        } else {
+                                          ConsoleTopPageRoute(groupId)
+                                              .go(context);
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
