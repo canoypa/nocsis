@@ -3,6 +3,7 @@ resource "google_identity_platform_config" "this" {
   authorized_domains = var.auth_authorized_domains
 
   sign_in {
+    # メールリンクは開かない。パスワードのない人がメールだけでログインでき、パスワードと認証アプリの組を通らない
     email {
       enabled           = true
       password_required = true
