@@ -163,18 +163,6 @@ void main() {
     expect(find.text('まだありません。'), findsOneWidget);
   });
 
-  testWidgets('端末で開く URL は、打ち込む分だけを出す', (tester) async {
-    await pumpPage(tester);
-
-    final shown = tester.widget<SelectableText>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is SelectableText && widget.data!.endsWith('/display'),
-      ),
-    );
-    expect(shown.data, isNot(contains('://')));
-  });
-
   testWidgets('端末で開く URL をコピーできる', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

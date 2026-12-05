@@ -5,8 +5,11 @@ import 'package:nocsis/routes/router.dart';
 
 Uri _displayUrl() => Uri.base.resolve(const DisplayPageRoute().location);
 
-/// 別の端末で読んで打ち込む URL なので、ブラウザが補う https:// は見せない
-String _withoutScheme(Uri url) => '${url.authority}${url.path}';
+/// 別の端末で読んで打ち込む URL なので、ブラウザが補う https:// は見せない。
+/// http は補われないので、そのまま見せる
+@visibleForTesting
+String typedDisplayUrl(Uri url) =>
+    url.isScheme('https') ? '${url.authority}${url.path}' : url.toString();
 
 class DisplayUrl extends StatelessWidget {
   const DisplayUrl({super.key});
@@ -19,9 +22,8 @@ class DisplayUrl extends StatelessWidget {
       children: [
         Flexible(
           child: SelectableText(
-            _withoutScheme(_displayUrl()),
+            typedDisplayUrl(_displayUrl()),
             style: textTheme.bodyLarge,
-            maxLines: 1,
           ),
         ),
         IconButton(
