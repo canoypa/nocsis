@@ -19,7 +19,7 @@ const _notoSansJpFiles = {
 
 /// ゴールデンテストで、アプリと同じフォントで描けるようにする
 ///
-/// 読み込まないと、テストの既定の Ahem で四角が並ぶ
+/// 読み込まないと、テストの既定の FlutterTest フォントで四角が並ぶ
 Future<void> loadAppFonts() async {
   await _loadFontManifest();
   await _loadNotoSansJp();
@@ -57,11 +57,12 @@ Future<Uint8List> _cachedFont(String hash) async {
     if (sha256.convert(bytes).toString() == hash) return bytes;
   }
 
+  // 通信が詰まったときは、CI のジョブを上限まで止めずに落とす
   final bytes = await HttpOverrides.runWithHttpOverrides(
     () => _download(Uri.https('fonts.gstatic.com', '/s/a/$hash.ttf')),
     // テストのバインディングは HTTP をすべて 400 にするので、ここだけ本物の通信にする
     _RealHttpOverrides(),
-  );
+  ).timeout(const Duration(minutes: 1));
   if (sha256.convert(bytes).toString() != hash) {
     throw StateError('Noto Sans JP のファイルが期待と違う: $hash');
   }
@@ -71,13 +72,19 @@ Future<Uint8List> _cachedFont(String hash) async {
     '${file.path}.${pid}_${DateTime.now().microsecondsSinceEpoch}',
   );
   await temp.parent.create(recursive: true);
-  await temp.writeAsBytes(bytes);
-  await temp.rename(file.path);
+  try {
+    await temp.writeAsBytes(bytes);
+    await temp.rename(file.path);
+  } finally {
+    if (temp.existsSync()) temp.deleteSync();
+  }
   return bytes;
 }
 
 Future<Uint8List> _download(Uri uri) async {
-  final client = HttpClient()..findProxy = HttpClient.findProxyFromEnvironment;
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 30)
+    ..findProxy = HttpClient.findProxyFromEnvironment;
   try {
     final response = await (await client.getUrl(uri)).close();
     if (response.statusCode != HttpStatus.ok) {
