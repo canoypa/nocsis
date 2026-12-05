@@ -5,8 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/features/console/members/slack_provider.dart';
+import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/firebase_environment.dart';
 import 'package:nocsis/main.dart';
+import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/routes/router.dart';
 
 // backend/scripts/seed.ts がエミュレータに作るデータと、backend/e2e/fake_external_apis.ts が
@@ -17,6 +22,8 @@ const _groupId = 'test_group';
 const _student = 'テスト 太郎';
 const _className = 'E2E 国語';
 const _eventName = 'E2E 遠足';
+const _slackUserId = 'UE2E0001';
+const _slackHandle = '@E2E 一郎';
 
 /// pumpAndSettle を使わない。時計とアニメーションが常に動いていて落ち着かない。
 Future<void> pumpUntilFound(
@@ -33,6 +40,40 @@ Future<void> pumpUntilFound(
   }
   throw TestFailure('$finder が $timeout 以内に見つかりませんでした');
 }
+
+Future<void> pumpUntilGone(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isEmpty) {
+      return;
+    }
+  }
+  throw TestFailure('$finder が $timeout 以内に消えませんでした');
+}
+
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition,
+  String description, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (condition()) {
+      return;
+    }
+  }
+  throw TestFailure('$timeout 以内に$descriptionになりませんでした');
+}
+
+Finder inDialog(Finder finder) =>
+    find.descendant(of: find.byType(AlertDialog), matching: finder);
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +135,12 @@ void main() {
     });
   }
 
+  // integration_test の binding は入力の差し替えを登録しないので、enterText の前に自分で登録する
+  void registerTextInput(WidgetTester tester) {
+    tester.testTextInput.register();
+    addTearDown(tester.testTextInput.unregister);
+  }
+
   e2eTest('トップを開くと参加しているグループの今日の授業とイベントが出る', (tester) async {
     await pumpApp(tester);
 
@@ -125,9 +172,7 @@ void main() {
       tester,
       find.byWidgetPredicate((w) => w is TextField && w.enabled == true),
     );
-    // integration_test の binding は入力の差し替えを登録しないので、enterText の前に自分で登録する
-    tester.testTextInput.register();
-    addTearDown(tester.testTextInput.unregister);
+    registerTextInput(tester);
     await tester.enterText(
       find.byType(TextField),
       'E2E ${DateTime.now().millisecondsSinceEpoch}',
@@ -136,5 +181,140 @@ void main() {
     await tester.tap(find.text('保存'));
 
     await pumpUntilFound(tester, find.text('グループ名を保存しました。'));
+  });
+
+  // seed の生徒は教室画面のテストが日直として読むので触らず、作った2人だけを並べ替えて消す
+  e2eTest('メンバーの画面で生徒を追加・編集・並べ替え・削除し、Slack アカウントを設定して外せる', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final first = 'E2E 一 $stamp';
+    final renamed = 'E2E 一改 $stamp';
+    final second = 'E2E 二 $stamp';
+    final slackField = inDialog(find.widgetWithText(TextField, 'Slack アカウント'));
+    List<Member> members() =>
+        container.read(membersProvider(_groupId)).value ?? const [];
+    String idOf(String name) => members().firstWhere((m) => m.name == name).id;
+
+    // 途中で落ちても、作った生徒を在籍のまま残さない。残ると日直に入り、Slack の人も設定済みのままになる
+    final created = <String>{};
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final remaining = (await client.apiV1GroupsGroupIdMembersGet(
+        groupId: _groupId,
+      )).body!.items.where((m) => created.contains(m.id));
+      if (remaining.isEmpty) return;
+      await client.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: _groupId,
+        body: MembersDeleteJson(ids: [for (final m in remaining) m.id]),
+      );
+    });
+
+    // 保存のあと、一覧と結びつけは別々に読み直す。結びつけを読み終える前に編集を開くと、欄に前の設定が入る
+    Future<void> waitForSlackLink(String memberId, String? slackUserId) =>
+        pumpUntil(tester, () {
+          final links = container.read(slackLinksProvider(_groupId));
+          return !links.isLoading &&
+              links.value
+                      ?.where((l) => l.memberId == memberId)
+                      .firstOrNull
+                      ?.slackUserId ==
+                  slackUserId;
+        }, '$memberId の Slack アカウントが $slackUserId');
+
+    Future<void> openEditDialog(String name) async {
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(ValueKey(idOf(name))),
+          matching: find.byTooltip('編集'),
+        ),
+      );
+      await pumpUntilFound(tester, slackField);
+    }
+
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/member');
+    await pumpUntilFound(tester, find.text(_student));
+    registerTextInput(tester);
+
+    Future<void> add(String name, {String? slack}) async {
+      // 先生の区画にも「追加」がある。生徒の区画が上にある
+      await tester.tap(find.widgetWithText(FilledButton, '追加').first);
+      await pumpUntilFound(tester, slackField);
+      await tester.enterText(
+        inDialog(find.widgetWithText(TextField, '名前')),
+        name,
+      );
+      if (slack != null) await tester.enterText(slackField, slack);
+      await tester.pump();
+      await tester.tap(inDialog(find.widgetWithText(TextButton, '追加')));
+      await pumpUntilGone(tester, find.byType(AlertDialog));
+      await pumpUntilFound(tester, find.text(name));
+      created.add(idOf(name));
+    }
+
+    await add(first, slack: _slackHandle);
+    await add(second);
+
+    await waitForSlackLink(idOf(first), _slackUserId);
+    await openEditDialog(first);
+    expect(
+      find.descendant(of: slackField, matching: find.text(_slackHandle)),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      inDialog(find.widgetWithText(TextField, '名前')),
+      renamed,
+    );
+    await tester.tap(
+      find.descendant(of: slackField, matching: find.byTooltip('消す')),
+    );
+    await tester.pump();
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '保存')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilFound(tester, find.text(renamed));
+
+    await waitForSlackLink(idOf(renamed), null);
+    await openEditDialog(renamed);
+    expect(
+      find.descendant(of: slackField, matching: find.text(_slackHandle)),
+      findsNothing,
+    );
+    await tester.tap(inDialog(find.widgetWithText(TextButton, 'キャンセル')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+
+    // 末尾へ動かす。遠くまでドラッグしても行は一覧の枠に留まり、末尾に入る
+    final gesture = await tester.startGesture(
+      tester.getCenter(
+        find.descendant(
+          of: find.byKey(ValueKey(idOf(renamed))),
+          matching: find.byIcon(Symbols.drag_indicator),
+        ),
+      ),
+    );
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 2000));
+    await tester.pump();
+    await gesture.up();
+    // 保存し終えると一覧を読み直すので、読み直した並びで確かめる
+    List<String> names() => [for (final m in members()) m.name];
+    await pumpUntil(
+      tester,
+      () =>
+          names().contains(second) &&
+          names().indexOf(second) < names().indexOf(renamed),
+      '$second が $renamed より前',
+    );
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
+    await tester.pump();
+    await tester.tap(find.text(renamed));
+    await tester.tap(find.text(second));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await pumpUntilFound(tester, find.text('2人を削除しますか？'));
+    await tester.tap(inDialog(find.widgetWithText(TextButton, '削除')));
+    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await pumpUntilGone(tester, find.text(renamed));
+    await pumpUntilGone(tester, find.text(second));
   });
 }
