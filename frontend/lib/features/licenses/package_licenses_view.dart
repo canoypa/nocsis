@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/features/licenses/licenses_load_error.dart';
 import 'package:nocsis/features/licenses/licenses_provider.dart';
 import 'package:nocsis/features/licenses/package_licenses.dart';
 
@@ -32,10 +33,7 @@ class PackageLicensesView extends ConsumerWidget {
         null => _Message(padding: padding, text: 'パッケージが見つかりません。'),
       },
       // 失敗すると Riverpod は読み込み中に戻して読み直し続けるので、その間も失敗を出す
-      _ when snapshot.hasError => _Message(
-        padding: padding,
-        text: 'ライセンスを読み込めませんでした。',
-      ),
+      _ when snapshot.hasError => LicensesLoadError(padding: padding),
       _ => _LicenseTextsSkeleton(package: package, padding: padding),
     };
   }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/features/licenses/licenses_load_error.dart';
 import 'package:nocsis/features/licenses/licenses_provider.dart';
 
 /// 名前に [query] を含むパッケージの一覧
@@ -14,6 +15,9 @@ class PackageList extends ConsumerWidget {
   final EdgeInsets padding;
   final ShapeBorder? itemShape;
 
+  /// 読み込めなかったことを出すか。一覧と全文を並べるときは、全文の側にだけ出すので false にする
+  final bool showsLoadError;
+
   const PackageList({
     super.key,
     required this.query,
@@ -21,6 +25,7 @@ class PackageList extends ConsumerWidget {
     required this.padding,
     this.selected,
     this.itemShape,
+    this.showsLoadError = true,
   });
 
   @override
@@ -58,10 +63,10 @@ class PackageList extends ConsumerWidget {
         );
       }(),
       // 失敗すると Riverpod は読み込み中に戻して読み直し続けるので、その間も失敗を出す
-      _ when snapshot.hasError => _Message(
-        padding: padding,
-        text: 'ライセンスを読み込めませんでした。',
-      ),
+      _ when snapshot.hasError =>
+        showsLoadError
+            ? LicensesLoadError(padding: padding + const EdgeInsets.all(16))
+            : const SizedBox.shrink(),
       _ => _PackageListSkeleton(padding: padding),
     };
   }

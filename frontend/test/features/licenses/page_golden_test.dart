@@ -148,6 +148,8 @@ void main() {
           await pumpPage(tester, size: size, location: location);
           // 読み直しを待たずに出す
           await tester.pump(const Duration(milliseconds: 100));
+          // 広い幅では、未選択から失敗に入れ替わる動きを終わらせる
+          await tester.pumpAndSettle();
 
           await expectLater(
             find.byType(LicensesPage),

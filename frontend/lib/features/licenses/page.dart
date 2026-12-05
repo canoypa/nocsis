@@ -1,10 +1,13 @@
 import 'package:animations/animations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/core/window_size_class.dart';
+import 'package:nocsis/features/licenses/licenses_load_error.dart';
+import 'package:nocsis/features/licenses/licenses_provider.dart';
 import 'package:nocsis/features/licenses/package_licenses_view.dart';
 import 'package:nocsis/features/licenses/package_list.dart';
 import 'package:nocsis/features/licenses/package_search_bar.dart';
@@ -123,7 +126,7 @@ class _LicensesPageState extends State<LicensesPage> {
   }
 }
 
-class _TwoPaneLayout extends StatelessWidget {
+class _TwoPaneLayout extends ConsumerWidget {
   final String? package;
   final TextEditingController query;
   final WindowSizeClass sizeClass;
@@ -139,8 +142,11 @@ class _TwoPaneLayout extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final loadFailed = ref.watch(
+      licensesProvider.select((snapshot) => snapshot.hasError),
+    );
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
@@ -175,6 +181,8 @@ class _TwoPaneLayout extends StatelessWidget {
                           borderRadius: BorderRadius.all(Radius.circular(16)),
                         ),
                         onSelected: onSelected,
+                        // 読み込みは一覧と全文で1回なので、失敗も1か所にだけ出す
+                        showsLoadError: false,
                       ),
                     ),
                   ),
@@ -199,6 +207,10 @@ class _TwoPaneLayout extends StatelessWidget {
                   );
                 },
                 child: switch (package) {
+                  null when loadFailed => LicensesLoadError(
+                    key: const ValueKey(('error',)),
+                    padding: paneContentPadding(context),
+                  ),
                   null => const EmptyState(
                     key: ValueKey(('none',)),
                     icon: Symbols.license,
