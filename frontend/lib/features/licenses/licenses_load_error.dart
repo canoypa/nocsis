@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 
-/// ライセンスを読み込めなかったことを、全文の場所に出す
+/// ライセンスを読み込めなかったことを出す
 class LicensesLoadError extends StatelessWidget {
   final EdgeInsets padding;
 
