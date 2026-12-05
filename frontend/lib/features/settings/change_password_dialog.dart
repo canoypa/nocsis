@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
-import 'package:nocsis/features/settings/settings_dialog.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 class ChangePasswordDialog extends ConsumerStatefulWidget {
@@ -82,7 +82,7 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
       return const SizedBox.shrink();
     }
 
-    return SettingsDialog(
+    return BasicDialog(
       title: 'パスワードを設定する',
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -119,11 +119,11 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
               ),
             ),
           ),
-          if (_error case final error?) SettingsDialogError(error),
+          if (_error case final error?) BasicDialogError(error),
         ],
       ),
       actions: [
-        const SettingsDialogCancelButton(),
+        const BasicDialogCancelButton(),
         TextButton(
           onPressed: _canSet ? () => _set(user) : null,
           child: const Text('設定'),

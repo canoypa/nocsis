@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/members/selected_teachers.dart';
 import 'package:nocsis/features/console/members/teacher_delete_selection_provider.dart';
@@ -80,26 +81,20 @@ class _DeleteTeachersDialogState extends ConsumerState<DeleteTeachersDialog> {
     final names = [for (final teacher in _targets) teacher.name];
     final colorScheme = Theme.of(context).colorScheme;
 
-    return AlertDialog(
-      title: Text('${names.length}人を削除しますか？'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Text(names.join('、')),
-            if (_error case final error?)
-              Text(error, style: TextStyle(color: colorScheme.error)),
-          ],
-        ),
+    return BasicDialog(
+      title: '${names.length}人を削除しますか？',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          Text(names.join('、')),
+          if (_error case final error?)
+            Text(error, style: TextStyle(color: colorScheme.error)),
+        ],
       ),
       actions: [
-        TextButton(
-          onPressed: () => closeDialog(context),
-          child: const Text('キャンセル'),
-        ),
+        const BasicDialogCancelButton(),
         TextButton(
           onPressed: _submitting || names.isEmpty ? null : _submit,
           child: const Text('削除'),
