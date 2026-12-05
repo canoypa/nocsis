@@ -125,6 +125,9 @@ void main() {
       tester,
       find.byWidgetPredicate((w) => w is TextField && w.enabled == true),
     );
+    // integration_test の binding は入力の差し替えを登録しないので、enterText の前に自分で登録する
+    tester.testTextInput.register();
+    addTearDown(tester.testTextInput.unregister);
     await tester.enterText(
       find.byType(TextField),
       'E2E ${DateTime.now().millisecondsSinceEpoch}',
