@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -47,7 +48,15 @@ class DaySchedule extends ConsumerWidget {
         );
       },
       error: (error, stackTrace) {
-        return const Center(child: NoticeText('予定を読み込めませんでした。'));
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: paneMargin(context)),
+            child: const NoticeText(
+              '予定を読み込めませんでした。',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        );
       },
     );
   }

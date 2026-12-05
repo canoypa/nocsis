@@ -13,13 +13,20 @@ class EmptyState extends StatelessWidget {
     final color = theme.colorScheme.onSurfaceVariant;
 
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Icon(icon, size: 48, color: color),
-          Text(text, style: theme.textTheme.bodyLarge?.copyWith(color: color)),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Icon(icon, size: 48, color: color),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(color: color),
+            ),
+          ],
+        ),
       ),
     );
   }
