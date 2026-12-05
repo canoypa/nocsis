@@ -13,6 +13,9 @@ import 'package:nocsis/features/console/displays/code_field.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
+import 'package:nocsis/features/settings/auth_time_provider.dart';
+import 'package:nocsis/features/settings/google_account_picker_loaded_provider.dart';
+import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/firebase_environment.dart';
 import 'package:nocsis/main.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -28,6 +31,8 @@ const _className = 'E2E 国語';
 const _eventName = 'E2E 遠足';
 const _slackUserId = 'UE2E0001';
 const _slackHandle = '@E2E 一郎';
+const _googleAccessToken = 'e2e-google-access-token';
+const _googleEmail = 'google@example.com';
 
 /// pumpAndSettle を使わない。時計とアニメーションが常に動いていて落ち着かない。
 Future<void> pumpUntilFound(
@@ -105,6 +110,19 @@ Future<String> issuePairingCode() async {
 Finder inDialog(Finder finder) =>
     find.descendant(of: find.byType(AlertDialog), matching: finder);
 
+/// ログイン画面は Google のポップアップしか持たず、ブラウザ自動操作では通せない。
+Future<void> signIn() async {
+  try {
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: _email,
+      password: _password,
+    );
+  } on FirebaseException catch (e) {
+    // profile ビルドは例外の型名が minify され、そのまま投げると原因が読めない。
+    throw TestFailure('ログインに失敗しました: ${e.code} ${e.message}');
+  }
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -112,22 +130,22 @@ void main() {
     await Firebase.initializeApp(options: firebaseOptions);
     await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
     await initializeDateFormatting('ja_JP');
-    // ログイン画面は Google のポップアップしか持たず、ブラウザ自動操作では通せない。
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _email,
-        password: _password,
-      );
-    } on FirebaseException catch (e) {
-      // profile ビルドは例外の型名が minify され、そのまま投げると原因が読めない。
-      throw TestFailure('ログインに失敗しました: ${e.code} ${e.message}');
-    }
+    await signIn();
   });
 
   late ProviderContainer container;
 
   setUp(() {
-    container = ProviderContainer();
+    container = ProviderContainer(
+      overrides: [
+        // Google のアカウント選択はポップアップで、ブラウザ自動操作では通せない。
+        // backend/e2e/fake_external_apis.ts がこのトークンを受け付ける
+        googleAccountPickerLoadedProvider.overrideWith((ref) async {}),
+        pickGoogleAccountTokenProvider.overrideWithValue(
+          () async => _googleAccessToken,
+        ),
+      ],
+    );
     addTearDown(container.dispose);
   });
 
@@ -504,5 +522,38 @@ void main() {
     await pumpUntilGone(tester, find.text('教室ディスプレイを登録'));
     await pumpUntilFound(tester, find.widgetWithText(ListTile, byQr));
     await remove(byQr);
+  });
+
+  e2eTest('個人の設定で別の Google アカウントと連携できる', (tester) async {
+    // 差し替えは最近ログインしていないと、ログインし直すダイアログに進む。ほかのテストの間に時間がたっている
+    await signIn();
+    // 次の実行でも、連携していない状態から差し替える
+    addTearDown(() async {
+      try {
+        await FirebaseAuth.instance.currentUser?.unlink('google.com');
+      } on FirebaseException catch (_) {
+        // 連携する前に落ちたときは外すものがない
+      }
+    });
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/settings');
+
+    final link = find.widgetWithText(TextButton, '別アカウントと連携する');
+    await pumpUntilFound(tester, link);
+    await pumpUntil(
+      tester,
+      () => tester.widget<TextButton>(link).onPressed != null,
+      '「別アカウントと連携する」が押せる状態',
+    );
+    // ログインした時刻を読み終える前に押すと、ログインし直すダイアログに進む
+    await pumpUntil(
+      tester,
+      () => loggedInRecently(container.read(authTimeProvider).value),
+      'ログインした時刻を読み終えた状態',
+    );
+    await tester.tap(link);
+
+    await pumpUntilFound(tester, find.text('Google の連携を変更しました。'));
+    await pumpUntilFound(tester, find.text(_googleEmail));
   });
 }
