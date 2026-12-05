@@ -117,35 +117,24 @@ jobs:
       - name: Verify lockfile
         run: gh actions-lock --verify
 
-  # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
-  # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
-  #
-  # ci-ok をジョブの結果にしない。順番待ちが失敗と同じ赤になる。
-  # このジョブの名前も ci-ok にしない。ジョブ自身の成功で ci-ok が満たされてしまう。
-  # sub-issue の並べ替え・blocked by の付け替え・Resolves の書き換えでは流れ直さないので、手で再実行する
-  report-ci-ok:
-    if: ${{ always() }}
-    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
+  # 前提の PR より先に develop へ入れない。issue を閉じたときや、PR の Resolves を
+  # 書き換えたときは流れ直さないので、失敗したジョブを再実行する。
+  # ci-ok には入れず、ruleset で別の必須チェックにする。順番待ちが ci-ok の失敗に混ざる
+  pr-dependencies:
     runs-on: ubuntu-latest
     permissions:
-      checks: write
       issues: read
       pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
-      # 必須チェックは merge コミットではなく PR の先頭のコミットで見られる
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      NEEDS: ${{ toJSON(needs) }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      BASE_REF: ${{ github.base_ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - name: Check prerequisite issues
-        id: check
         shell: bash
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-          BASE_REF: ${{ github.base_ref }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
             echo "$BASE_REF 向けの PR なので見ない"
@@ -190,46 +179,22 @@ jobs:
           open=$(grep -v '^$' <<<"$open" | sort -u || true)
           if [ -n "$open" ]; then
             while read -r issue; do
-              echo "::notice::先に閉じる issue が開いている: $issue"
+              echo "::error::先に閉じる issue が開いている: $issue"
             done <<<"$open"
-            echo "waiting=$(jq -Rnc '[inputs]' <<<"$open")" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
 
-      - name: Report ci-ok
-        if: ${{ always() }}
-        shell: bash
+  # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
+  # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
+  ci-ok:
+    if: ${{ always() }}
+    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check results
         env:
-          CHECK_OUTCOME: ${{ steps.check.outcome }}
-          WAITING: ${{ steps.check.outputs.waiting }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | .key' <<<"$NEEDS")
-          if [ "$CHECK_OUTCOME" != "success" ]; then
-            failed+=$'\n'"前提の issue の確認"
-          fi
-          failed=$(grep -v '^$' <<<"$failed" || true)
-          if [ -n "$failed" ]; then
-            check=$(jq -n --arg sha "$HEAD_SHA" --arg failed "$failed" '{
-              name: "ci-ok", head_sha: $sha, status: "completed", conclusion: "failure",
-              output: { title: "失敗したジョブがある", summary: ($failed | split("\n") | map("- " + .) | join("\n")) }
-            }')
-          elif [ -n "$WAITING" ]; then
-            check=$(jq -n --arg sha "$HEAD_SHA" --argjson waiting "$WAITING" '{
-              name: "ci-ok", head_sha: $sha, status: "in_progress",
-              output: { title: "順番待ち", summary: (["次の issue が閉じると流れ直す。"] + ($waiting | map("- " + .)) | join("\n")) }
-            }')
-          else
-            check=$(jq -n --arg sha "$HEAD_SHA" '{
-              name: "ci-ok", head_sha: $sha, status: "completed", conclusion: "success",
-              output: { title: "通った", summary: "すべてのジョブが通った。" }
-            }')
-          fi
-          jq . <<<"$check"
-
-          # 新しく付けると、順番待ちのときの ci-ok が進行中のまま残る
-          pending=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=ci-ok&filter=latest" \
-            --jq '[.check_runs[] | select(.app.slug == "github-actions" and .status != "completed")][0].id // ""')
-          if [ -n "$pending" ]; then
-            jq 'del(.head_sha)' <<<"$check" | gh api -X PATCH "repos/$REPO/check-runs/$pending" --input - > /dev/null
-          else
-            gh api "repos/$REPO/check-runs" --input - <<<"$check" > /dev/null
-          fi
+          echo "$RESULTS"
+          jq -e 'all(. == "success")' <<<"$RESULTS" > /dev/null
