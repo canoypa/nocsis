@@ -184,17 +184,33 @@ class _TwoPaneLayout extends StatelessWidget {
           ),
           Expanded(
             child: Pane(
-              child: switch (package) {
-                null => const EmptyState(
-                  icon: Symbols.license,
-                  text: 'パッケージが選択されていません。',
-                ),
-                final package => PackageLicensesView(
-                  key: ValueKey(('package', package)),
-                  package: package,
-                  padding: paneContentPadding(context),
-                ),
-              },
+              // 選び直すと、前のパッケージとつながりのない全文に入れ替わるので、M3 の
+              // top level の動き (消えきってから現れる) で入れ替える
+              child: PageTransitionSwitcher(
+                // 既定の中央寄せだと、短い文や読み込み中の形がペインの中央に寄る
+                layoutBuilder: (entries) =>
+                    Stack(fit: StackFit.expand, children: entries),
+                transitionBuilder: (child, animation, secondaryAnimation) {
+                  return FadeThroughTransition(
+                    animation: animation,
+                    secondaryAnimation: secondaryAnimation,
+                    fillColor: colorScheme.surface,
+                    child: child,
+                  );
+                },
+                child: switch (package) {
+                  null => const EmptyState(
+                    key: ValueKey(('none',)),
+                    icon: Symbols.license,
+                    text: 'パッケージが選択されていません。',
+                  ),
+                  final package => PackageLicensesView(
+                    key: ValueKey(('package', package)),
+                    package: package,
+                    padding: paneContentPadding(context),
+                  ),
+                },
+              ),
             ),
           ),
         ],
