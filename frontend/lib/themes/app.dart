@@ -14,6 +14,7 @@ ThemeData _createTheme({required ThemeMode mode}) {
     elevatedButtonTheme: ElevatedButtonThemeData(style: buttonStyle),
     outlinedButtonTheme: OutlinedButtonThemeData(style: buttonStyle),
     textButtonTheme: TextButtonThemeData(style: buttonStyle),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     actionIconTheme: ActionIconThemeData(
       backButtonIconBuilder: (_) => const Icon(Symbols.arrow_back),
       closeButtonIconBuilder: (_) => const Icon(Symbols.close),

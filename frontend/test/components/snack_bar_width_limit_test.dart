@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/floating_snack_bar_scope.dart';
+import 'package:nocsis/components/snack_bar_width_limit.dart';
 import 'package:nocsis/themes/app.dart';
 
 Future<void> showSnackBarAt(WidgetTester tester, double width) async {
@@ -10,7 +10,7 @@ Future<void> showSnackBarAt(WidgetTester tester, double width) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: lightTheme,
-      builder: (context, child) => FloatingSnackBarScope(child: child!),
+      builder: (context, child) => SnackBarWidthLimit(child: child!),
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
