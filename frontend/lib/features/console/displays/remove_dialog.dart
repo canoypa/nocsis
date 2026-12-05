@@ -47,7 +47,7 @@ Future<void> removeDisplay(
   required String failure,
 }) async {
   // 応答を待つあいだに行やダイアログが消えるので、context は最初に読むだけにする
-  final container = ProviderScope.containerOf(context);
+  final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
 
   try {

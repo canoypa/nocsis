@@ -48,7 +48,7 @@ class _DisplayRegisterPageState extends ConsumerState<DisplayRegisterPage> {
       _error = null;
     });
     // 返事を待つ間に閉じられても、一覧は読み直す
-    final container = ProviderScope.containerOf(context);
+    final container = ProviderScope.containerOf(context, listen: false);
 
     int? status;
     try {

@@ -42,9 +42,11 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
       _error = null;
     });
 
+    // 返事を待つ間に閉じられても、一覧は読み直す
+    final container = ProviderScope.containerOf(context, listen: false);
     final int? status;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdDisplaysPost(
         groupId: widget.groupId,
         body: DisplayCreateJson(code: _code.text, name: _name.text.trim()),
@@ -58,10 +60,10 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
       });
       return;
     }
+    if (status == null) container.invalidate(displaysProvider(widget.groupId));
     if (!mounted) return;
 
     if (status == null) {
-      ref.invalidate(displaysProvider(widget.groupId));
       closeDialog(context);
       return;
     }
