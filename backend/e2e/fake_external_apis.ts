@@ -127,7 +127,11 @@ globalThis.fetch = async (input, init) => {
 
   const request = new Request(input, init);
   const response = await getResponse(handlers, request.clone());
-  return response ?? originalFetch(request);
+  if (response) return response;
+  // 偽のトークンを本物の Slack に送らない
+  if (url.hostname === "slack.com")
+    return HttpResponse.json({ ok: false, error: "not_faked" });
+  return originalFetch(request);
 };
 
 // googleapis の HTTP クライアント (gaxios) は fetch ではなく node-fetch を読み込むので、
