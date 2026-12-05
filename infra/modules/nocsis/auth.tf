@@ -22,7 +22,7 @@ resource "google_identity_platform_config" "this" {
     provider_configs {
       state = "ENABLED"
       totp_provider_config {
-        adjacent_intervals = 5
+        adjacent_intervals = 1
       }
     }
   }
