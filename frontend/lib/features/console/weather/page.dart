@@ -26,7 +26,6 @@ class ConsoleWeatherPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '緯度',
               ),
             ),
@@ -36,7 +35,6 @@ class ConsoleWeatherPage extends StatelessWidget {
               enabled: false,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(maxWidth: 800),
-                border: OutlineInputBorder(),
                 labelText: '経度',
               ),
             ),

@@ -26,10 +26,7 @@ class ConsoleCalendarPage extends StatelessWidget {
             TextField(
               controller: TextEditingController(text: 'WIP'),
               enabled: false,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'サービスアカウント',
-              ),
+              decoration: const InputDecoration(labelText: 'サービスアカウント'),
             ),
             const SizedBox(height: 48),
             const SectionTitle('授業'),
@@ -39,10 +36,7 @@ class ConsoleCalendarPage extends StatelessWidget {
             TextField(
               controller: TextEditingController(text: 'WIP'),
               enabled: false,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'カレンダー ID',
-              ),
+              decoration: const InputDecoration(labelText: 'カレンダー ID'),
             ),
             const SizedBox(height: 48),
             const SectionTitle('イベント'),
@@ -52,10 +46,7 @@ class ConsoleCalendarPage extends StatelessWidget {
             TextField(
               controller: TextEditingController(text: 'WIP'),
               enabled: false,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'カレンダー ID',
-              ),
+              decoration: const InputDecoration(labelText: 'カレンダー ID'),
             ),
           ],
         ),

@@ -135,7 +135,6 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
             },
             decoration: InputDecoration(
               labelText: '新しいメールアドレス',
-              border: const OutlineInputBorder(),
               errorText: _fieldError,
               suffixIcon: _fieldError == null
                   ? null

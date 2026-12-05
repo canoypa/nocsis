@@ -29,7 +29,6 @@ class _DisplayUrlFieldState extends State<DisplayUrlField> {
         controller: _controller,
         readOnly: true,
         decoration: InputDecoration(
-          border: const OutlineInputBorder(),
           isDense: true,
           suffixIcon: IconButton(
             tooltip: 'URL をコピー',

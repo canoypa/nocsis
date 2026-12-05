@@ -126,11 +126,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
           maxLength: 50,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _canSubmit ? _submit() : null,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: 'グループ名',
-            errorText: _error,
-          ),
+          decoration: InputDecoration(labelText: 'グループ名', errorText: _error),
         ),
         FilledButton(
           onPressed: _canSubmit ? _submit : null,
