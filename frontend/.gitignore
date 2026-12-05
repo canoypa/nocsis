@@ -37,6 +37,8 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+# ゴールデンテストが落ちたときに差分の画像を書き出す
+**/failures/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages

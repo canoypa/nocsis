@@ -80,3 +80,11 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 ウィジェットのテストは API クライアントをモックし、backend のテストは手で書いた本文を送る。生成した API クライアントが送る形と、backend が受ける形を突き合わせるのは e2e だけ。両方が緑でも、形がずれていれば本番で 400 になる。
 
 ほかのテストが読む seed のデータ (授業・行事・生徒など) は変えたり消したりしない。手元ではデータが前の実行から残るので、消す・並べ替えるテストは自分で作ったデータに対して行い、もう一度流しても通るようにする。
+
+## 見た目はゴールデンテストで比べる
+
+画面の状態 (中身あり・空・失敗・読み込み中) ごとに、狭い幅と広い幅で画像を撮り、`matchesGoldenFile` で比べる。例は `test/features/licenses/page_golden_test.dart`。
+
+- 字形の描き方が OS で違うので、撮るのも比べるのも Linux だけ。ファイルの先頭に `@TestOn('linux')` を付ける。macOS では回らない
+- `setUpAll(loadAppFonts)` (`test/helpers/app_fonts.dart`) で、アプリと同じフォントを読み込む。Noto Sans JP は初回に fonts.gstatic.com から取り、`.dart_tool/app_fonts/` に置く
+- 見た目を意図して変える PR では、Linux で `flutter test --update-goldens <ファイル>` を回し、同じ PR で画像を撮り直す。PR の差分に前後の画像が出る
