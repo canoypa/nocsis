@@ -35,7 +35,7 @@ class PackageLicensesView extends ConsumerWidget {
         padding: padding,
         text: 'ライセンスを読み込めませんでした。',
       ),
-      _ => _LicenseTextsSkeleton(padding: padding),
+      _ => _LicenseTextsSkeleton(package: package, padding: padding),
     };
   }
 }
@@ -134,27 +134,36 @@ class _Message extends StatelessWidget {
   }
 }
 
+/// 読み込み中の [_LicenseTexts]
 class _LicenseTextsSkeleton extends StatelessWidget {
+  final String package;
   final EdgeInsets padding;
 
-  const _LicenseTextsSkeleton({required this.padding});
+  const _LicenseTextsSkeleton({required this.package, required this.padding});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: Skeleton(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SkeletonBlock(width: 200, height: 24),
-            const SizedBox(height: 40),
-            for (final width in [320.0, 280.0, 300.0, 180.0]) ...[
-              SkeletonBlock(width: width),
-              const SizedBox(height: 12),
-            ],
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(package, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Skeleton(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SkeletonBlock(width: 96),
+                const SizedBox(height: 24),
+                for (final width in [320.0, 280.0, 300.0, 180.0]) ...[
+                  SkeletonBlock(width: width),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
