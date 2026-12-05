@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/floating_snack_bar_scope.dart';
 import 'package:nocsis/core/window_size_class.dart';
 
 /// 窓の左右の端から中身まで、と面と面の間の余白。
@@ -42,10 +43,18 @@ class Panes extends StatelessWidget {
               margin,
               margin,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: margin,
-              children: children,
+            // 中で出した SnackBar を、ナビゲーションの前でなく面の下に出す (M3 Snackbar の Placement)
+            child: FloatingSnackBarScope(
+              child: ScaffoldMessenger(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: margin,
+                    children: children,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
