@@ -7,13 +7,17 @@ const licensesPageRoute = TypedGoRoute<LicensesPageRoute>(
 class LicensesPageRoute extends GoRouteData with $LicensesPageRoute {
   static const path = '/licenses';
 
-  const LicensesPageRoute();
+  /// 全文を開いているパッケージ。一覧と全文を並べる幅では、選び直しても同じページのまま
+  /// 中身だけが変わるよう、パスでなくクエリで持つ
+  final String? package;
+
+  const LicensesPageRoute({this.package});
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
-      child: const LicensesPage(),
+      child: LicensesPage(package: package),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeThroughTransition(
           animation: animation,

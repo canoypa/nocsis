@@ -1,0 +1,115 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/features/licenses/licenses_provider.dart';
+
+/// 名前に [query] を含むパッケージの一覧
+class PackageList extends ConsumerWidget {
+  final String query;
+
+  /// 選ばれている印を付けるパッケージ。一覧と全文を並べるときだけ渡す
+  final String? selected;
+  final ValueChanged<String> onSelected;
+  final EdgeInsets padding;
+  final ShapeBorder? itemShape;
+
+  const PackageList({
+    super.key,
+    required this.query,
+    required this.onSelected,
+    required this.padding,
+    this.selected,
+    this.itemShape,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final snapshot = ref.watch(licensesProvider);
+
+    return switch (snapshot) {
+      AsyncData(value: final packages) => () {
+        final keyword = query.trim().toLowerCase();
+        final names = [
+          for (final package in packages)
+            if (package.name.toLowerCase().contains(keyword)) package.name,
+        ];
+
+        if (names.isEmpty) {
+          return _Message(padding: padding, text: '一致するパッケージはありません。');
+        }
+
+        return ListView.builder(
+          key: const PageStorageKey(('packages',)),
+          padding: padding,
+          itemCount: names.length,
+          itemBuilder: (context, i) {
+            final name = names[i];
+            return ListTile(
+              title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              selected: name == selected,
+              selectedColor: colorScheme.onSecondaryContainer,
+              selectedTileColor: colorScheme.secondaryContainer,
+              shape: itemShape,
+              onTap: () => onSelected(name),
+            );
+          },
+        );
+      }(),
+      // 失敗すると Riverpod は読み込み中に戻して読み直し続けるので、その間も失敗を出す
+      _ when snapshot.hasError => _Message(
+        padding: padding,
+        text: 'ライセンスを読み込めませんでした。',
+      ),
+      _ => _PackageListSkeleton(padding: padding),
+    };
+  }
+}
+
+class _Message extends StatelessWidget {
+  final EdgeInsets padding;
+  final String text;
+
+  const _Message({required this.padding, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: padding.add(const EdgeInsets.all(16)),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _PackageListSkeleton extends StatelessWidget {
+  final EdgeInsets padding;
+
+  const _PackageListSkeleton({required this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Skeleton(
+        child: Column(
+          children: [
+            for (final width in [120.0, 80.0, 160.0, 100.0, 140.0, 90.0])
+              ListTile(
+                title: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SkeletonBlock(width: width),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
