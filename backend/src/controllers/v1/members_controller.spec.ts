@@ -99,6 +99,7 @@ describe("生徒", () => {
       await firestore.collection("classmates").add({
         group_id: GROUP_ID,
         role: "teacher",
+        name: "先生",
         slackUserId: "UT",
       });
 
