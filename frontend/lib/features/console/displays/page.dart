@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/empty_list.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/features/console/displays/display_list.dart';
 import 'package:nocsis/features/console/displays/display_url.dart';
@@ -52,13 +54,14 @@ class ConsoleDisplaysPage extends ConsumerWidget {
             Text('登録済みの端末', style: textTheme.titleMedium),
             const SizedBox(height: 8),
             switch (displays) {
-              AsyncData(:final value) when value.isEmpty =>
-                const EmptyDisplayList(),
+              AsyncData(:final value) when value.isEmpty => const EmptyList(
+                'まだありません。',
+              ),
               AsyncData(:final value) => DisplayList(
                 groupId: groupId,
                 displays: value,
               ),
-              AsyncError() => const Text('教室ディスプレイを読み込めませんでした。'),
+              AsyncError() => const NoticeText('教室ディスプレイを読み込めませんでした。'),
               _ => const DisplayListSkeleton(),
             },
           ],

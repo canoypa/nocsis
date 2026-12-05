@@ -113,7 +113,7 @@ void main() {
 
       expect(find.text('文化祭'), findsOneWidget);
       expect(find.text(DateFormat('M月d日').format(now)), findsOneWidget);
-      expect(find.text('予定なし'), findsNothing);
+      expect(find.text('予定はありません。'), findsNothing);
     });
 
     testWidgets('終日のイベントは、その日の日付で出す', (tester) async {
@@ -135,13 +135,13 @@ void main() {
       expect(find.text(DateFormat('M月d日').format(today)), findsOneWidget);
     });
 
-    testWidgets('授業もイベントもない日は「予定なし」を出す', (tester) async {
+    testWidgets('授業もイベントもない日は「予定はありません。」を出す', (tester) async {
       await pump(tester, const MainView(), {
         _classes: {'items': []},
         _events: {'items': []},
       });
 
-      expect(find.text('予定なし'), findsOneWidget);
+      expect(find.text('予定はありません。'), findsOneWidget);
     });
 
     testWidgets('取得に失敗したら、失敗したことを出す', (tester) async {
@@ -150,7 +150,7 @@ void main() {
         _events: {'items': []},
       });
 
-      expect(find.text('Something went wrong'), findsOneWidget);
+      expect(find.text('予定を読み込めませんでした。'), findsOneWidget);
     });
 
     testWidgets('次の日へ進むと日付が変わり、前の日へ戻ると元の日付に戻る', (tester) async {
@@ -245,18 +245,18 @@ void main() {
       expect(find.text('6月1日'), findsOneWidget);
     });
 
-    testWidgets('イベントがなければ「予定なし」を出す', (tester) async {
+    testWidgets('イベントがなければ「予定はありません。」を出す', (tester) async {
       await pump(tester, const EventsView(), {
         _events: {'items': []},
       });
 
-      expect(find.text('予定なし'), findsOneWidget);
+      expect(find.text('予定はありません。'), findsOneWidget);
     });
 
     testWidgets('取得に失敗したら、失敗したことを出す', (tester) async {
       await pump(tester, const EventsView(), {_events: http.Response('', 500)});
 
-      expect(find.text('Something went wrong'), findsOneWidget);
+      expect(find.text('予定を読み込めませんでした。'), findsOneWidget);
     });
 
     testWidgets('画面を離れて戻ると、一覧を取り直す', (tester) async {

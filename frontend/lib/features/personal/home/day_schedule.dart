@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/panes.dart';
+import 'package:nocsis/components/empty_state.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/personal/basic_card.dart';
@@ -22,11 +25,9 @@ class DaySchedule extends ConsumerWidget {
     return snapshot.when(
       data: (data) {
         if (data.classes.items.isEmpty && data.events.items.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [Icon(Symbols.event_available), Text("予定なし")],
-            ),
+          return const EmptyState(
+            icon: Symbols.event_available,
+            text: '予定はありません。',
           );
         }
 
@@ -47,7 +48,15 @@ class DaySchedule extends ConsumerWidget {
         );
       },
       error: (error, stackTrace) {
-        return const Center(child: Text('Something went wrong'));
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: paneMargin(context)),
+            child: const NoticeText(
+              '予定を読み込めませんでした。',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        );
       },
     );
   }
