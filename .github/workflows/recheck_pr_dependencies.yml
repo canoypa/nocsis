@@ -1,6 +1,5 @@
 name: Recheck PR Dependencies
 
-# issue が閉じたら、pr-dependencies が通っていない PR を流し直す
 on:
   issues:
     types: [closed]
@@ -36,8 +35,7 @@ jobs:
           while IFS=$'\t' read -r number sha; do
             [ -n "$number" ] || continue
 
-            # 実行中のものは、issue が閉じる前の状態を読んでいるかもしれないので、終わるのを待つ。
-            # 同じ CI の実行のほかのジョブが終わるまでは再実行できない
+            # 実行中のものを飛ばさない。issue が閉じる前の状態を読んでいるかもしれない
             for _ in $(seq 40); do
               read -r job status conclusion <<<"$(latest "$sha" || true)"
               [ -n "$job" ] || break

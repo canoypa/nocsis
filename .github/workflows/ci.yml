@@ -184,7 +184,6 @@ jobs:
 
   # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
-  # pr-dependencies だけは needs に入れず、ruleset に並べる。順番待ちが ci-ok の失敗に見えるため。
   ci-ok:
     if: ${{ always() }}
     needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
