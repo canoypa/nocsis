@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -39,133 +40,119 @@ class SettingsTopPage extends ConsumerWidget {
         PageSection(
           title: 'アカウント',
           children: [
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.all(16),
-              child: _ActionRow(
-                compact: compact,
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'メールアドレス',
-                      style: Theme.of(context).textTheme.titleMedium,
+            SegmentedList(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _ActionRow(
+                    compact: compact,
+                    content: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'メールアドレス',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(user.email ?? ''),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(user.email ?? ''),
-                  ],
+                    action: TextButton(
+                      onPressed: () {
+                        ChangeEmailDialogRoute(_groupId(context)).push(context);
+                      },
+                      child: const Text('変更する'),
+                    ),
+                  ),
                 ),
-                action: TextButton(
-                  onPressed: () {
-                    ChangeEmailDialogRoute(_groupId(context)).push(context);
-                  },
-                  child: const Text('変更する'),
-                ),
-              ),
+              ],
             ),
           ],
         ),
         PageSection(
           title: 'ログイン',
           children: [
-            Container(
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _ActionRow(
-                      compact: compact,
-                      content: Row(
-                        children: [
-                          const Icon(CustomIcons.google),
-                          const SizedBox(width: 16),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Google'),
-                                if (replacing)
-                                  // メールアドレスの行と同じ高さ
-                                  Container(
-                                    width: 200,
-                                    height: 16,
-                                    margin: const EdgeInsets.symmetric(
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                  )
-                                else if (googleEmail != null)
-                                  Text(
-                                    googleEmail,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
+            SegmentedList(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _ActionRow(
+                    compact: compact,
+                    content: Row(
+                      children: [
+                        const Icon(CustomIcons.google),
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Google'),
+                              if (replacing)
+                                // メールアドレスの行と同じ高さ
+                                Container(
+                                  width: 200,
+                                  height: 16,
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: 2,
                                   ),
-                              ],
-                            ),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                )
+                              else if (googleEmail != null)
+                                Text(
+                                  googleEmail,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                ),
+                            ],
                           ),
-                        ],
-                      ),
-                      action: TextButton(
-                        onPressed:
-                            pickerLoaded &&
-                                swapState == GoogleAccountSwapState.idle
-                            ? () => GoogleAccountReplacement.of(context).start()
-                            : null,
-                        child: const Text("別アカウントと連携する"),
-                      ),
+                        ),
+                      ],
+                    ),
+                    action: TextButton(
+                      onPressed:
+                          pickerLoaded &&
+                              swapState == GoogleAccountSwapState.idle
+                          ? () => GoogleAccountReplacement.of(context).start()
+                          : null,
+                      child: const Text("別アカウントと連携する"),
                     ),
                   ),
-                  const Divider(),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _ActionRow(
-                      compact: compact,
-                      content: const Row(
-                        children: [
-                          Icon(Symbols.password),
-                          SizedBox(width: 8),
-                          Text('パスワード'),
-                        ],
-                      ),
-                      action: TextButton(
-                        onPressed: () {
-                          ChangePasswordDialogRoute(_groupId(context))
-                              .push(context);
-                        },
-                        child:
-                            user.providerData.any(
-                              (e) => e.providerId == 'password',
-                            )
-                            ? const Text('変更する')
-                            : const Text('設定する'),
-                      ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _ActionRow(
+                    compact: compact,
+                    content: const Row(
+                      children: [
+                        Icon(Symbols.password),
+                        SizedBox(width: 8),
+                        Text('パスワード'),
+                      ],
+                    ),
+                    action: TextButton(
+                      onPressed: () {
+                        ChangePasswordDialogRoute(_groupId(context))
+                            .push(context);
+                      },
+                      child:
+                          user.providerData.any(
+                            (e) => e.providerId == 'password',
+                          )
+                          ? const Text('変更する')
+                          : const Text('設定する'),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
