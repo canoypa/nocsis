@@ -1,0 +1,62 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/page_title.dart';
+
+/// ページの見出しと説明、その下に並ぶ区画。区画どうしの間はここで決める
+class PageBody extends StatelessWidget {
+  final String title;
+  final String? description;
+
+  /// 区画。ふつうは [PageSection]
+  final List<Widget> children;
+
+  const PageBody({
+    super.key,
+    required this.title,
+    this.description,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final description = this.description;
+
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 48,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                PageTitle(title),
+                if (description != null) Text(description),
+              ],
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 小見出しと、その下に並ぶ中身
+class PageSection extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+
+  const PageSection({super.key, required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 24,
+      children: [SectionTitle(title), ...children],
+    );
+  }
+}
