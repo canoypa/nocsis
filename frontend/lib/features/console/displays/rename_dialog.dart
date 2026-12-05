@@ -71,17 +71,23 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
   Widget build(BuildContext context) {
     return BasicDialog(
       title: '名前を変更',
-      content: TextField(
-        controller: _name,
-        autofocus: true,
-        maxLength: 50,
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _canSubmit ? _submit() : null,
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          labelText: '名前',
-          errorText: _error,
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            maxLength: 50,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _canSubmit ? _submit() : null,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              labelText: '名前',
+            ),
+          ),
+          if (_error case final error?) BasicDialogError(error),
+        ],
       ),
       actions: [
         const BasicDialogCancelButton(),

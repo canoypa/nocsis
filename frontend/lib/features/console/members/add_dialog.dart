@@ -107,7 +107,6 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: '名前',
-              errorText: _error,
             ),
           ),
           if (ref.watch(connectedSlackMembersProvider(widget.groupId)) != null)
@@ -116,6 +115,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
               memberId: null,
               onChanged: (choice) => setState(() => _slack = choice),
             ),
+          if (_error case final error?) BasicDialogError(error),
         ],
       ),
       actions: [
