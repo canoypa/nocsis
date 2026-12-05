@@ -11,8 +11,30 @@ Uri _displayUrl() => Uri.base.resolve(const DisplayPageRoute().location);
 String typedDisplayUrl(Uri url) =>
     url.isScheme('https') ? '${url.authority}${url.path}' : url.toString();
 
-class DisplayUrl extends StatelessWidget {
+class DisplayUrl extends StatefulWidget {
   const DisplayUrl({super.key});
+
+  @override
+  State<DisplayUrl> createState() => _DisplayUrlState();
+}
+
+class _DisplayUrlState extends State<DisplayUrl> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _displayUrl().toString()));
+    if (!mounted) return;
+
+    setState(() => _copied = true);
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    // Web では自動で消える SnackBar だけでは届かない人がいるので、ボタンの側でも
+    // 同じことを知らせる (M3 Snackbar の Accessibility)。戻すのは SnackBar が消えるとき
+    await messenger
+        .showSnackBar(const SnackBar(content: Text('URL をコピーしました')))
+        .closed;
+    if (!mounted) return;
+    setState(() => _copied = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,20 +49,11 @@ class DisplayUrl extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'URL をコピー',
-          onPressed: () => _copyDisplayUrl(context),
-          icon: const Icon(Symbols.content_copy),
+          tooltip: _copied ? 'コピーしました' : 'URL をコピー',
+          onPressed: _copy,
+          icon: Icon(_copied ? Symbols.check : Symbols.content_copy),
         ),
       ],
     );
   }
-}
-
-Future<void> _copyDisplayUrl(BuildContext context) async {
-  await Clipboard.setData(ClipboardData(text: _displayUrl().toString()));
-  if (!context.mounted) return;
-
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(const SnackBar(content: Text('URL をコピーしました')));
 }
