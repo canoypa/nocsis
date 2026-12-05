@@ -79,7 +79,6 @@ class _DeleteTeachersDialogState extends ConsumerState<DeleteTeachersDialog> {
   @override
   Widget build(BuildContext context) {
     final names = [for (final teacher in _targets) teacher.name];
-    final colorScheme = Theme.of(context).colorScheme;
 
     return BasicDialog(
       title: '${names.length}人を削除しますか？',
@@ -89,8 +88,7 @@ class _DeleteTeachersDialogState extends ConsumerState<DeleteTeachersDialog> {
         spacing: 16,
         children: [
           Text(names.join('、')),
-          if (_error case final error?)
-            Text(error, style: TextStyle(color: colorScheme.error)),
+          if (_error case final error?) BasicDialogError(error),
         ],
       ),
       actions: [
