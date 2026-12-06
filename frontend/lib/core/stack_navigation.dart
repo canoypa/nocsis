@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/browser_history.dart';
 
+final _leaving = Expando<bool>();
+
 /// 開いた元の上に積んで開いた画面にいる
 bool isStacked(BuildContext context) => _isStacked(GoRouter.of(context));
 
@@ -39,7 +41,15 @@ void leaveScreen(
   int addedToHistory = 0,
 }) {
   final router = GoRouter.of(context);
-  if (_isStacked(router) && backInBrowserHistory(addedToHistory + 1)) return;
+  if (_isStacked(router)) {
+    // 履歴を戻った知らせが届く前に続けて押されても、開いた元を越えて戻らない
+    final route = ModalRoute.of(context);
+    if (route != null) {
+      if (_leaving[route] ?? false) return;
+      _leaving[route] = true;
+    }
+    if (backInBrowserHistory(addedToHistory + 1)) return;
+  }
   if (router.canPop()) {
     router.pop();
   } else {

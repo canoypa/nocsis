@@ -8,7 +8,8 @@ import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/core/stack_navigation.dart';
+import 'package:nocsis/routes/router.dart';
 
 /// 操作が再認証を求めたときに、その画面の上に開く。ログインし直せたら、開いた画面に戻る
 class ReauthenticationPage extends ConsumerStatefulWidget {
@@ -31,10 +32,13 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     });
   }
 
+  // URL で直接開くと下に画面が無いので、トップへ移る
+  void _close() => leaveScreen(context, const TopPageRoute().location);
+
   /// ログインし直している間に戻られても、開いた画面には知らせる
   void _onReauthenticated(ReauthenticationNotifier reauthentication) {
     reauthentication.complete();
-    if (mounted) closeDialog(context);
+    if (mounted) _close();
   }
 
   Future<void> _googleLogin(User user) async {
@@ -95,7 +99,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: '戻る',
-          onPressed: () => closeDialog(context),
+          onPressed: _close,
           icon: const Icon(Symbols.arrow_back),
         ),
       ),

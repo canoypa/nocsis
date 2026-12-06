@@ -36,8 +36,13 @@ class _LicensesPageState extends State<LicensesPage> {
   @override
   void didUpdateWidget(LicensesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // ブラウザの戻るで一覧へ戻ったときも、積んだ履歴はもう無い
-    if (widget.package == null) _packageInHistory = false;
+    // ブラウザの戻る・進むで一覧と全文を行き来したときも、積んだ履歴があるかを合わせる
+    if (widget.package == null) {
+      _packageInHistory = false;
+    } else if (oldWidget.package == null) {
+      _packageInHistory =
+          context.windowSizeClass < .expanded && isStacked(context);
+    }
   }
 
   @override
@@ -53,18 +58,19 @@ class _LicensesPageState extends State<LicensesPage> {
   );
 
   void _select(String package) {
-    final addToHistory =
-        context.windowSizeClass < .expanded && widget.package == null;
-    _packageInHistory |= addToHistory && isStacked(context);
     goWithinStack(
       context,
       LicensesPageRoute(package: package).location,
-      addToHistory: addToHistory,
+      addToHistory: context.windowSizeClass < .expanded,
     );
   }
 
   void _backToList() {
-    if (_packageInHistory && backInBrowserHistory()) return;
+    if (_packageInHistory && backInBrowserHistory()) {
+      // 戻った知らせが届く前に続けて押されても、2つ戻らない
+      _packageInHistory = false;
+      return;
+    }
     goWithinStack(context, const LicensesPageRoute().location);
   }
 
