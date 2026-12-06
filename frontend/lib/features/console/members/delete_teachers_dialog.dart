@@ -66,17 +66,6 @@ class _DeleteTeachersDialogState extends ConsumerState<DeleteTeachersDialog> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    // URL で直接開いたときは、選んだ人がいない
-    if (ref.read(teacherDeleteSelectionProvider(widget.groupId)) == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) closeDialog(context);
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final names = [for (final teacher in _targets) teacher.name];
 

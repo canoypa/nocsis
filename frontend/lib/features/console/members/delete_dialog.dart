@@ -64,17 +64,6 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    // URL で直接開いたときは、選んだ人がいない
-    if (ref.read(memberDeleteSelectionProvider(widget.groupId)) == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) closeDialog(context);
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final names = [for (final member in _targets) member.name];
 

@@ -12,6 +12,8 @@ Future<void> showHistoryDialog(
 }) async {
   final provider = GoRouter.of(context).routeInformationProvider;
   final opened = provider.value;
+  // ダイアログの下の画面の履歴。ここまで戻ったらダイアログを閉じる
+  final below = browserHistoryPosition();
   SystemNavigator.routeInformationUpdated(uri: opened.uri, state: opened.state);
 
   late final _HistoryDialogRoute route;
@@ -22,7 +24,17 @@ Future<void> showHistoryDialog(
     if (identical(value, opened) || value.state is RouteInformationState) {
       return;
     }
-    if (route.isCurrent) route.navigator!.pop();
+    // ダイアログの履歴と下の画面の履歴は URL も state も同じなので、位置でしか分けられない。
+    // 位置が読めないときは、ダイアログが一番上のときに届いた戻るだけを、ダイアログを閉じる戻るとみなす
+    final position = below == null ? null : browserHistoryPosition();
+    final wentBelow = position == null ? route.isCurrent : position <= below!;
+    if (!wentBelow || !route.isActive) return;
+    if (route.isCurrent) {
+      route.navigator!.pop();
+    } else {
+      // ダイアログの上に開いた画面ごと、2つ以上まとめて戻ったとき
+      route.navigator!.removeRoute(route);
+    }
   }
 
   route = _HistoryDialogRoute(
@@ -46,19 +58,27 @@ Future<void> showHistoryDialog(
 
 class _HistoryDialogRoute extends DialogRoute<void> {
   _HistoryDialogRoute({required super.context, required super.builder});
+
+  /// 履歴を戻して閉じ始めた。戻った知らせが届く前に閉じる操作が重なっても、2つ戻らないようにする
+  bool closing = false;
 }
 
 /// ダイアログや、履歴に積んで開いた画面を閉じる。
 /// pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで開き直してしまうので、
 /// 積んだ履歴を戻して閉じる
 void closeDialog(BuildContext context) {
-  final opened = switch (ModalRoute.of(context)) {
-    _HistoryDialogRoute() => true,
-    // URL で直接開いた画面は、戻る先がこのアプリの外かもしれない
-    _ =>
+  final route = ModalRoute.of(context);
+  if (route is _HistoryDialogRoute) {
+    if (route.closing) return;
+    route.closing = true;
+    if (backInBrowserHistory()) return;
+    route.navigator!.pop();
+    return;
+  }
+  // URL で直接開いた画面は、戻る先がこのアプリの外かもしれない
+  final pushed =
       GoRouter.of(context).routerDelegate.currentConfiguration.matches.last
-          is ImperativeRouteMatch,
-  };
-  if (opened && backInBrowserHistory()) return;
+          is ImperativeRouteMatch;
+  if (pushed && backInBrowserHistory()) return;
   Navigator.of(context).pop();
 }
