@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:nocsis/core/stack_navigation.dart';
 import 'package:nocsis/components/account_menu.dart';
 import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/components/select_group_menu.dart';
@@ -33,13 +33,8 @@ class SettingsLayout extends ConsumerWidget {
         leading: IconButton(
           icon: const Icon(Symbols.arrow_back),
           tooltip: '戻る',
-          onPressed: () {
-            if (GoRouter.of(context).canPop()) {
-              GoRouter.of(context).pop();
-            } else {
-              PersonalHomePageRoute(groupId).go(context);
-            }
-          },
+          onPressed: () =>
+              leaveScreen(context, PersonalHomePageRoute(groupId).location),
         ),
         title: const Text('設定'),
         actions: const [SelectGroupMenu(), AccountMenu()],

@@ -3,8 +3,8 @@ import 'dart:js_interop_unsafe';
 
 import 'package:web/web.dart' as web;
 
-bool backInBrowserHistory() {
-  web.window.history.back();
+bool backInBrowserHistory([int steps = 1]) {
+  web.window.history.go(-steps);
   return true;
 }
 

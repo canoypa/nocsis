@@ -44,7 +44,7 @@ class ConsoleDisplaysPage extends ConsumerWidget {
                   label: const Text('コードで登録'),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => ClassroomPageRoute(groupId).go(context),
+                  onPressed: () => ClassroomPageRoute(groupId).push(context),
                   icon: const Icon(Symbols.open_in_new),
                   label: const Text('この端末で表示'),
                 ),
