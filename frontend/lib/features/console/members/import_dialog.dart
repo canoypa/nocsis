@@ -16,7 +16,7 @@ import 'package:nocsis/features/console/members/text_file_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_member_label.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 /// 一度に追加できる人数。API の上限と同じ
 const _limit = 100;

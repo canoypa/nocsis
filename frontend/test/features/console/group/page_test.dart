@@ -204,20 +204,4 @@ void main() {
 
     expect(find.text('グループを読み込めませんでした。'), findsOneWidget);
   });
-
-  testWidgets('教室ディスプレイのダイアログの URL を開いても、ナビは教室ディスプレイを選んだままにする', (tester) async {
-    when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
-        .thenAnswer((_) async => _response(200, const Displays(items: [])));
-    await pumpApp(tester, '/groups/g1/console/displays/register');
-
-    expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
-    final drawer = tester.widget<NavigationDrawer>(
-      find.byType(NavigationDrawer),
-    );
-    final destinations = drawer.children
-        .whereType<NavigationDrawerDestination>()
-        .toList();
-    final selected = destinations[drawer.selectedIndex!].label as Text;
-    expect(selected.data, '教室ディスプレイ');
-  });
 }

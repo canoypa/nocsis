@@ -115,14 +115,8 @@ Future<List<Object>> tapCollectingErrors(
   return errors;
 }
 
-/// 設定の画面とダイアログのルートだけを持つルーター
+/// 設定の画面と本人確認のルートだけを持つルーター
 GoRouter settingsRouter() {
-  GoRoute dialog(String path, GoRouteData Function() route) => GoRoute(
-    path: path,
-    parentNavigatorKey: rootNavigatorKey,
-    pageBuilder: (context, state) => route().buildPage(context, state),
-  );
-
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/groups/g1/settings',
@@ -130,20 +124,6 @@ GoRouter settingsRouter() {
       GoRoute(
         path: '/groups/:groupId/settings',
         builder: (context, state) => const Scaffold(body: SettingsTopPage()),
-        routes: [
-          dialog(
-            ChangeEmailDialogRoute.path,
-            () => const ChangeEmailDialogRoute('g1'),
-          ),
-          dialog(
-            ChangePasswordDialogRoute.path,
-            () => const ChangePasswordDialogRoute('g1'),
-          ),
-          dialog(
-            ReplaceGoogleAccountDialogRoute.path,
-            () => const ReplaceGoogleAccountDialogRoute('g1'),
-          ),
-        ],
       ),
       GoRoute(
         path: ReauthenticationPageRoute.path,

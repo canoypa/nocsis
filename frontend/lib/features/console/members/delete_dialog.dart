@@ -6,7 +6,7 @@ import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/selected_members.dart';
 import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 class DeleteMembersDialog extends ConsumerStatefulWidget {
   final String groupId;

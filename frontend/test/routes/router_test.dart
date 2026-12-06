@@ -226,39 +226,6 @@ void main() {
       return container;
     }
 
-    for (final (path, title) in [
-      ('email', 'メールアドレスを変更する'),
-      ('password', 'パスワードを設定する'),
-    ]) {
-      testWidgets('/settings/$path を開くと「$title」のダイアログに留まる', (tester) async {
-        final container = await open(tester, '/groups/g1/settings/$path');
-
-        expect(currentLocation(container), '/groups/g1/settings/$path');
-        expect(find.text(title), findsWidgets);
-      });
-    }
-
-    testWidgets(
-      '/settings/google-account を開くと、「別アカウントと連携する」のダイアログの上に本人確認を重ねる',
-      (tester) async {
-        final container = await open(
-          tester,
-          '/groups/g1/settings/google-account',
-        );
-
-        expect(find.text('本人確認'), findsOneWidget);
-
-        await tester.tap(find.byTooltip('戻る'));
-        await tester.pumpAndSettle();
-
-        expect(
-          currentLocation(container),
-          '/groups/g1/settings/google-account',
-        );
-        expect(find.text('別アカウントと連携する'), findsWidgets);
-      },
-    );
-
     testWidgets('/reauthenticate を開くと「本人確認」に留まる', (tester) async {
       final container = await open(tester, '/reauthenticate');
 
@@ -283,8 +250,10 @@ void main() {
 
       await tester.tap(find.text('変更する'));
       await tester.pumpAndSettle();
-      // ブラウザの戻るは、開く前の履歴の URL と state を渡してくる
-      provider.didPushRouteInformation(beforeOpening);
+      // ブラウザの戻るは、開く前の履歴の URL と state を、新しく作って渡してくる
+      provider.didPushRouteInformation(
+        RouteInformation(uri: beforeOpening.uri, state: beforeOpening.state),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('メールアドレスを変更する'), findsNothing);

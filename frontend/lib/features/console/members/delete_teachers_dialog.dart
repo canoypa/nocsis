@@ -6,7 +6,7 @@ import 'package:nocsis/features/console/members/selected_teachers.dart';
 import 'package:nocsis/features/console/members/teacher_delete_selection_provider.dart';
 import 'package:nocsis/features/console/members/teachers_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 class DeleteTeachersDialog extends ConsumerStatefulWidget {
   final String groupId;

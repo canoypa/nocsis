@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/features/settings/replace_google_account.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/components/basic_dialog.dart';

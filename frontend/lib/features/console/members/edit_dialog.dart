@@ -8,7 +8,7 @@ import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/features/console/members/member_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 /// 生徒の名前と、連携しているサービスのアカウントを変える
 class EditMemberDialog extends ConsumerStatefulWidget {
