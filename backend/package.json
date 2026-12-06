@@ -36,7 +36,7 @@
     "@types/node": "^24.19.4",
     "@vitest/coverage-v8": "5.1.2",
     "firebase": "^13.4.0",
-    "firebase-tools": "^15.37.0",
+    "firebase-tools": "^15.38.0",
     "msw": "^3.0.8",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",

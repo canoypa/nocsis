@@ -241,7 +241,7 @@ importers:
         specifier: ^13.4.0
         version: 13.4.0(supports-color@7.2.0)
       firebase-tools:
-        specifier: ^15.37.0
+        specifier: ^15.38.0
         version: 15.38.1(@types/node@24.19.4)(bare-buffer@3.7.4)(supports-color@7.2.0)
       msw:
         specifier: ^3.0.8
