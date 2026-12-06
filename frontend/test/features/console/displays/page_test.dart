@@ -19,17 +19,8 @@ import '../../../helpers/mock_api_client.dart';
 chopper.Response<T> _response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
-/// 教室ディスプレイの画面とダイアログのルートだけを持つルーター
+/// 教室ディスプレイの画面だけを持つルーター
 GoRouter displaysRouter(String initialLocation) {
-  GoRoute dialog(
-    String path,
-    GoRouteData Function(GoRouterState state) route,
-  ) => GoRoute(
-    path: path,
-    parentNavigatorKey: rootNavigatorKey,
-    pageBuilder: (context, state) => route(state).buildPage(context, state),
-  );
-
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
@@ -42,26 +33,6 @@ GoRouter displaysRouter(String initialLocation) {
             body: SingleChildScrollView(child: ConsoleDisplaysPage()),
           ),
         ),
-        routes: [
-          dialog(
-            RegisterDisplayDialogRoute.path,
-            (_) => const RegisterDisplayDialogRoute('g1'),
-          ),
-          dialog(
-            RenameDisplayDialogRoute.path,
-            (state) => RenameDisplayDialogRoute(
-              'g1',
-              state.pathParameters['displayId']!,
-            ),
-          ),
-          dialog(
-            RemoveDisplayDialogRoute.path,
-            (state) => RemoveDisplayDialogRoute(
-              'g1',
-              state.pathParameters['displayId']!,
-            ),
-          ),
-        ],
       ),
     ],
   );
@@ -275,22 +246,6 @@ void main() {
     expect(currentLocation(router), '/groups/g1/console/displays');
     expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
   });
-
-  for (final (path, text) in [
-    ('register', 'ディスプレイに表示されているコードを入力してください。'),
-    ('d1/name', '名前を変更'),
-    ('d1/remove', '「1年1組 黒板横」の登録を解除しますか？'),
-  ]) {
-    testWidgets('/displays/$path を開くと、そのダイアログに留まる', (tester) async {
-      final router = await pumpPage(
-        tester,
-        location: '/groups/g1/console/displays/$path',
-      );
-
-      expect(currentLocation(router), '/groups/g1/console/displays/$path');
-      expect(find.text(text), findsOneWidget);
-    });
-  }
 
   testWidgets('名前を変えると、ダイアログを閉じて一覧に新しい名前を出す', (tester) async {
     when(

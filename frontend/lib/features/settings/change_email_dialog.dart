@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/components/basic_dialog.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 /// @ の前後に文字があるまで送信を押せない。形式の細かい誤りは、送ったあとに Firebase が返す
 final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+$');

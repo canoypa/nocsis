@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
-/// URL の生徒が一覧にいれば作る。読み込み中は何も出さない。
-/// 一覧を読めたのにいない (消された人や、URL の打ち間違い) か、読めなかったときは、開くものがないので閉じる
+/// 編集する生徒が一覧にいれば作る。読み込み中は何も出さない。
+/// 一覧を読めたのにいない (ほかの所で消された) か、読めなかったときは、開くものがないので閉じる
 class MemberBuilder extends ConsumerStatefulWidget {
   final String groupId;
   final String memberId;

@@ -2,15 +2,6 @@ part of 'package:nocsis/routes/router.dart';
 
 const settingsTopPageRoute = TypedGoRoute<SettingsTopPageRoute>(
   path: SettingsTopPageRoute.path,
-  routes: [
-    TypedGoRoute<ChangeEmailDialogRoute>(path: ChangeEmailDialogRoute.path),
-    TypedGoRoute<ChangePasswordDialogRoute>(
-      path: ChangePasswordDialogRoute.path,
-    ),
-    TypedGoRoute<ReplaceGoogleAccountDialogRoute>(
-      path: ReplaceGoogleAccountDialogRoute.path,
-    ),
-  ],
 );
 
 class SettingsTopPageRoute extends GoRouteData with $SettingsTopPageRoute {
@@ -32,59 +23,6 @@ class SettingsTopPageRoute extends GoRouteData with $SettingsTopPageRoute {
           child: child,
         );
       },
-    );
-  }
-}
-
-class ChangeEmailDialogRoute extends GoRouteData with $ChangeEmailDialogRoute {
-  static const path = 'email';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
-
-  final String groupId;
-
-  const ChangeEmailDialogRoute(this.groupId);
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => const ChangeEmailDialog(),
-    );
-  }
-}
-
-class ChangePasswordDialogRoute extends GoRouteData
-    with $ChangePasswordDialogRoute {
-  static const path = 'password';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
-
-  final String groupId;
-
-  const ChangePasswordDialogRoute(this.groupId);
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => const ChangePasswordDialog(),
-    );
-  }
-}
-
-class ReplaceGoogleAccountDialogRoute extends GoRouteData
-    with $ReplaceGoogleAccountDialogRoute {
-  static const path = 'google-account';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
-
-  final String groupId;
-
-  const ReplaceGoogleAccountDialogRoute(this.groupId);
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => const ReplaceGoogleAccountDialog(),
     );
   }
 }

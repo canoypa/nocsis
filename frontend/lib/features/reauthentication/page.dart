@@ -8,7 +8,7 @@ import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 /// 操作が再認証を求めたときに、その画面の上に開く。ログインし直せたら、開いた画面に戻る
 class ReauthenticationPage extends ConsumerStatefulWidget {

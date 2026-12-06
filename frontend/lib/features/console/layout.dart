@@ -26,12 +26,8 @@ class ConsoleLayout extends ConsumerWidget {
   ];
 
   int _getNavigationIndex(BuildContext context) {
-    final location = GoRouterState.of(context).fullPath!;
-    // ダイアログは画面の子ルートなので、開いている間も元の画面を選んだままにする
-    final index = _destinationPaths.indexWhere(
-      (path) =>
-          path != ConsoleTopPageRoute.path &&
-          (location == path || location.startsWith('$path/')),
+    final index = _destinationPaths.indexOf(
+      GoRouterState.of(context).fullPath!,
     );
     return index == -1 ? 0 : index;
   }

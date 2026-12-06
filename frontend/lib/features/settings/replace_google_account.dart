@@ -1,10 +1,10 @@
 import 'package:chopper/chopper.dart' show Response;
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/routes/router.dart';
+import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
 import 'package:nocsis/features/settings/auth_time_provider.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -15,14 +15,12 @@ import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 class GoogleAccountReplacement {
   final ProviderContainer _container;
   final ScaffoldMessengerState _messenger;
-  final GoRouter _router;
-  final String _groupId;
+  final NavigatorState _navigator;
 
   GoogleAccountReplacement.of(BuildContext context)
     : _container = ProviderScope.containerOf(context, listen: false),
       _messenger = ScaffoldMessenger.of(context),
-      _router = GoRouter.of(context),
-      _groupId = GoRouterState.of(context).pathParameters['groupId']!;
+      _navigator = Navigator.of(context, rootNavigator: true);
 
   GoogleAccountSwapStateNotifier get _swapState =>
       _container.read(googleAccountSwapStateProvider.notifier);
@@ -98,7 +96,11 @@ class GoogleAccountReplacement {
   }
 
   void _openDialog() {
-    _router.push(ReplaceGoogleAccountDialogRoute(_groupId).location);
+    // 開いた画面やダイアログはもう閉じているかもしれないので、アプリ全体の Navigator の上に開く
+    showHistoryDialog(
+      _navigator.overlay!.context,
+      builder: (_) => const ReplaceGoogleAccountDialog(),
+    );
   }
 
   /// Web では自動で消えると読み終える前に消えることがあるので、操作を付けて、押すか閉じるまで出しておく。

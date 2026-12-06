@@ -1,6 +1,8 @@
+import 'package:nocsis/features/settings/change_password_dialog.dart';
+import 'package:nocsis/features/settings/change_email_dialog.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,15 +10,11 @@ import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/features/settings/auth_time_provider.dart';
 import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 import 'package:nocsis/features/settings/replace_google_account.dart';
 import 'package:nocsis/features/settings/google_account_picker_loaded_provider.dart';
-
-String _groupId(BuildContext context) =>
-    GoRouterState.of(context).pathParameters['groupId']!;
 
 class SettingsTopPage extends ConsumerWidget {
   const SettingsTopPage({super.key});
@@ -59,7 +57,10 @@ class SettingsTopPage extends ConsumerWidget {
                     ),
                     action: TextButton(
                       onPressed: () {
-                        ChangeEmailDialogRoute(_groupId(context)).push(context);
+                        showHistoryDialog(
+                          context,
+                          builder: (_) => const ChangeEmailDialog(),
+                        );
                       },
                       child: const Text('変更する'),
                     ),
@@ -140,8 +141,10 @@ class SettingsTopPage extends ConsumerWidget {
                     ),
                     action: TextButton(
                       onPressed: () {
-                        ChangePasswordDialogRoute(_groupId(context))
-                            .push(context);
+                        showHistoryDialog(
+                          context,
+                          builder: (_) => const ChangePasswordDialog(),
+                        );
                       },
                       child:
                           user.providerData.any(

@@ -1,3 +1,5 @@
+import 'package:nocsis/features/console/displays/register_dialog.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,8 +36,10 @@ class ConsoleDisplaysPage extends ConsumerWidget {
               runSpacing: 8,
               children: [
                 FilledButton.tonalIcon(
-                  onPressed: () =>
-                      RegisterDisplayDialogRoute(groupId).push(context),
+                  onPressed: () => showHistoryDialog(
+                    context,
+                    builder: (_) => RegisterDisplayDialog(groupId: groupId),
+                  ),
                   icon: const Icon(Symbols.keyboard),
                   label: const Text('コードで登録'),
                 ),
