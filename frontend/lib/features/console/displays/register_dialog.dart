@@ -5,7 +5,7 @@ import 'package:nocsis/features/console/displays/code_field.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/features/console/displays/displays_provider.dart';
+import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/routes/dialog_page.dart';
 
 class RegisterDisplayDialog extends ConsumerStatefulWidget {
@@ -22,6 +22,17 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
   final _code = TextEditingController();
   final _name = TextEditingController();
   bool _submitting = false;
+  ModalRoute<void>? _route;
+
+  // 閉じ始めたダイアログもしばらく mounted のままなので、mounted では見分けない
+  bool get _isOpen => _route?.isCurrent ?? false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
   String? _error;
 
   bool get _canSubmit =>
@@ -42,37 +53,43 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
       _error = null;
     });
 
+    // 返事を待つ間に閉じられても、一覧は読み直し、失敗は SnackBar で知らせる
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     final int? status;
     try {
-      final client = await ref.read(apiClientProvider.future);
+      final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdDisplaysPost(
         groupId: widget.groupId,
         body: DisplayCreateJson(code: _code.text, name: _name.text.trim()),
       );
       status = response.isSuccessful ? null : response.statusCode;
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = '登録できませんでした。';
-      });
+      _fail('登録できませんでした。', messenger);
       return;
     }
-    if (!mounted) return;
 
     if (status == null) {
-      ref.invalidate(displaysProvider(widget.groupId));
-      closeDialog(context);
+      container.invalidate(displaysProvider(widget.groupId));
+      if (mounted && _isOpen) closeDialog(context);
       return;
     }
 
+    _fail(switch (status) {
+      404 => 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。',
+      429 => '間違いが続いたため、少し時間をおいてから入力してください。',
+      _ => '登録できませんでした。',
+    }, messenger);
+  }
+
+  void _fail(String message, ScaffoldMessengerState messenger) {
+    if (!_isOpen) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     setState(() {
       _submitting = false;
-      _error = switch (status) {
-        404 => 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。',
-        429 => '間違いが続いたため、少し時間をおいてから入力してください。',
-        _ => '登録できませんでした。',
-      };
+      _error = message;
     });
   }
 
@@ -101,10 +118,7 @@ class _RegisterDisplayDialogState extends ConsumerState<RegisterDisplayDialog> {
               maxLength: 50,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _canSubmit ? _submit() : null,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: '名前（任意）',
-              ),
+              decoration: const InputDecoration(labelText: '名前（任意）'),
             ),
           ],
         ),

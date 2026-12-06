@@ -5,7 +5,7 @@ resource "google_identity_platform_config" "this" {
   sign_in {
     email {
       enabled           = true
-      password_required = var.auth_email_password_required
+      password_required = true
     }
     phone_number {
       enabled = false
@@ -13,6 +13,17 @@ resource "google_identity_platform_config" "this" {
     # 教室ディスプレイの端末が使う。使われなくなったアカウントは functions の定期実行が消す
     anonymous {
       enabled = true
+    }
+  }
+
+  # MANDATORY にしない。Google だけでログインする人や、教室ディスプレイの匿名アカウントにもかかり得る
+  mfa {
+    state = "ENABLED"
+    provider_configs {
+      state = "ENABLED"
+      totp_provider_config {
+        adjacent_intervals = 1
+      }
     }
   }
 

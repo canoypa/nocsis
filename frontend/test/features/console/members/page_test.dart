@@ -158,6 +158,22 @@ void main() {
     expect(find.text('まだいません。'), findsOneWidget);
   });
 
+  testWidgets('読み込む間も、生徒と先生の表の見出しの行を出す', (tester) async {
+    // skeleton の明滅が止まらないと、画面が落ち着くのを待てない
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+        .thenAnswer((_) => Completer<chopper.Response<Members>>().future);
+    when(() => mockApi.apiV1GroupsGroupIdTeachersGet(groupId: 'g1'))
+        .thenAnswer((_) => Completer<chopper.Response<Teachers>>().future);
+
+    await pumpApp(tester, _path);
+
+    expect(find.text('番号'), findsOneWidget);
+    expect(find.text('名前'), findsNWidgets(2));
+  });
+
   testWidgets('追加のダイアログの URL に留まり、名前を送って閉じる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -15,6 +16,7 @@ import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/fake_backend.dart';
 import '../../../helpers/mock_api_client.dart';
 
 chopper.Response<T> _response<T>(int status, [T? body]) =>
@@ -142,16 +144,24 @@ void main() {
     expect(save().onPressed, isNull);
   });
 
-  testWidgets('保存すると、前後の空白を除いた名前を送り、保存したと出す', (tester) async {
+  testWidgets('保存すると、前後の空白を除いた名前だけを送り、保存したと出す', (tester) async {
+    Object? sentJson;
+    // 送る JSON は生成コードが作るので、本物のクライアントを通して確かめる
+    final backend = fakeBackend({
+      '/api/v1/groups/g1': _group('3年2組').toJson(),
+    }, onRequest: (request) => sentJson = jsonDecode(request.body));
     when(
       () => mockApi.apiV1GroupsIdPatch(
         id: 'g1',
         body: any(named: 'body'),
       ),
-    ).thenAnswer((_) async {
+    ).thenAnswer((invocation) async {
       when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
           .thenAnswer((_) async => _response(200, _group('3年2組')));
-      return _response(200, _group('3年2組'));
+      return backend.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: invocation.namedArguments[#body] as GroupPatchJson,
+      );
     });
     await pumpApp(tester, '/groups/g1/console');
 
@@ -160,15 +170,7 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    final body =
-        verify(
-              () => mockApi.apiV1GroupsIdPatch(
-                id: 'g1',
-                body: captureAny(named: 'body'),
-              ),
-            ).captured.single
-            as GroupPatchJson;
-    expect(body.name, '3年2組');
+    expect(sentJson, {'name': '3年2組'});
     expect(find.text('グループ名を保存しました。'), findsOneWidget);
     expect(find.widgetWithText(TextField, '3年2組'), findsOneWidget);
     final save = tester.widget<FilledButton>(

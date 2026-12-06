@@ -1,8 +1,13 @@
 import 'package:animations/animations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/empty_state.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/core/window_size_class.dart';
+import 'package:nocsis/features/licenses/licenses_load_error.dart';
+import 'package:nocsis/features/licenses/licenses_provider.dart';
 import 'package:nocsis/features/licenses/package_licenses_view.dart';
 import 'package:nocsis/features/licenses/package_list.dart';
 import 'package:nocsis/features/licenses/package_search_bar.dart';
@@ -55,7 +60,7 @@ class _LicensesPageState extends State<LicensesPage> {
       );
     }
 
-    final horizontal = sizeClass < .medium ? 16.0 : 24.0;
+    final horizontal = paneMargin(context);
     final bottom = MediaQuery.paddingOf(context).bottom + horizontal;
 
     return PageTransitionSwitcher(
@@ -121,7 +126,7 @@ class _LicensesPageState extends State<LicensesPage> {
   }
 }
 
-class _TwoPaneLayout extends StatelessWidget {
+class _TwoPaneLayout extends ConsumerWidget {
   final String? package;
   final TextEditingController query;
   final WindowSizeClass sizeClass;
@@ -137,9 +142,11 @@ class _TwoPaneLayout extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final contentPadding = sizeClass >= .large ? 64.0 : 24.0;
+    final loadFailed = ref.watch(
+      licensesProvider.select((snapshot) => snapshot.hasError),
+    );
 
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainer,
@@ -151,95 +158,72 @@ class _TwoPaneLayout extends StatelessWidget {
         // 中身はペインの中で流れ、アプリバーの下をくぐらないので、分けるための色を付けない
         notificationPredicate: (_) => false,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              // M3 の list-detail の固定ペインの幅
-              width: sizeClass >= .large ? 412 : 360,
-              child: _Pane(
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: PackageSearchBar(controller: query),
-                    ),
-                    Expanded(
-                      child: ListenableBuilder(
-                        listenable: query,
-                        builder: (context, _) => PackageList(
-                          query: query.text,
-                          selected: package,
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                          itemShape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(16)),
-                          ),
-                          onSelected: onSelected,
+      body: Panes(
+        children: [
+          SizedBox(
+            // M3 の list-detail の固定ペインの幅
+            width: sizeClass >= .large ? 412 : 360,
+            child: Pane(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: PackageSearchBar(controller: query),
+                  ),
+                  Expanded(
+                    child: ListenableBuilder(
+                      listenable: query,
+                      builder: (context, _) => PackageList(
+                        query: query.text,
+                        selected: package,
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                        itemShape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
                         ),
+                        onSelected: onSelected,
+                        // 読み込みは一覧と全文で1回なので、失敗も1か所にだけ出す
+                        showsLoadError: false,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _Pane(
+          ),
+          Expanded(
+            child: Pane(
+              // 選び直すと、前のパッケージとつながりのない全文に入れ替わるので、M3 の
+              // top level の動き (消えきってから現れる) で入れ替える
+              child: PageTransitionSwitcher(
+                // 既定の中央寄せだと、短い文や読み込み中の形がペインの中央に寄る
+                layoutBuilder: (entries) =>
+                    Stack(fit: StackFit.expand, children: entries),
+                transitionBuilder: (child, animation, secondaryAnimation) {
+                  return FadeThroughTransition(
+                    animation: animation,
+                    secondaryAnimation: secondaryAnimation,
+                    fillColor: colorScheme.surface,
+                    child: child,
+                  );
+                },
                 child: switch (package) {
-                  null => const _NoPackageSelected(),
+                  null when loadFailed => LicensesLoadError(
+                    key: const ValueKey(('error',)),
+                    padding: paneContentPadding(context),
+                  ),
+                  null => const EmptyState(
+                    key: ValueKey(('none',)),
+                    icon: Symbols.license,
+                    text: 'パッケージが選択されていません。',
+                  ),
                   final package => PackageLicensesView(
                     key: ValueKey(('package', package)),
                     package: package,
-                    padding: EdgeInsets.all(contentPadding),
+                    padding: paneContentPadding(context),
                   ),
                 },
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Pane extends StatelessWidget {
-  final Widget child;
-
-  const _Pane({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.all(Radius.circular(28)),
-      ),
-      // 一覧の押したときの波紋をペインの上に描く
-      child: Material(type: MaterialType.transparency, child: child),
-    );
-  }
-}
-
-class _NoPackageSelected extends StatelessWidget {
-  const _NoPackageSelected();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Symbols.license, size: 48, color: color),
-          const SizedBox(height: 16),
-          Text(
-            'パッケージが選択されていません。',
-            style: theme.textTheme.bodyLarge?.copyWith(color: color),
           ),
         ],
       ),

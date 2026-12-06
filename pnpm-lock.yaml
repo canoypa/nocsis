@@ -186,7 +186,7 @@ importers:
   .:
     devDependencies:
       firebase-tools:
-        specifier: ^15.37.0
+        specifier: ^15.38.0
         version: 15.38.1(@types/node@26.6.11)(bare-buffer@3.7.4)(supports-color@7.2.0)
       oxfmt:
         specifier: ^0.81.0

@@ -2,7 +2,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'displays_provider.g.dart';
+part 'displays.g.dart';
 
 @riverpod
 Future<List<Display>> displays(Ref ref, String groupId) async {

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/notice_text.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/group/group_name.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -18,23 +19,15 @@ class ConsoleGroupPage extends ConsumerWidget {
     final groupId = ref.watch(currentGroupIdProvider);
     final group = ref.watch(groupProvider(groupId));
 
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 48,
-          children: [
-            const PageTitle('グループ'),
-            if (group case AsyncValue(hasError: true, hasValue: false))
-              const Text('グループを読み込めませんでした。')
-            else
-              // グループを切り替えたら、前のグループの入力を残さない
-              _GroupNameForm(key: ValueKey(groupId), group: group.value),
-          ],
-        ),
-      ),
+    return PageBody(
+      title: 'グループ',
+      children: [
+        if (group case AsyncValue(hasError: true, hasValue: false))
+          const NoticeText('グループを読み込めませんでした。')
+        else
+          // グループを切り替えたら、前のグループの入力を残さない
+          _GroupNameForm(key: ValueKey(groupId), group: group.value),
+      ],
     );
   }
 }
@@ -126,11 +119,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
           maxLength: 50,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _canSubmit ? _submit() : null,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: 'グループ名',
-            errorText: _error,
-          ),
+          decoration: InputDecoration(labelText: 'グループ名', errorText: _error),
         ),
         FilledButton(
           onPressed: _canSubmit ? _submit : null,

@@ -229,7 +229,6 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
             onChanged: _onTextChanged,
             onSubmitted: (_) => onSubmitted(),
             decoration: InputDecoration(
-              border: const OutlineInputBorder(),
               labelText: slackAccountLabel,
               hintText: '名前かメンバー ID',
               errorText: error,
