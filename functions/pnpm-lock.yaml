@@ -226,7 +226,7 @@ importers:
         specifier: ^3.5.0
         version: 3.5.0(firebase-admin@14.5.1(supports-color@8.1.1))(firebase-functions@7.4.0(firebase-admin@14.5.1(supports-color@8.1.1))(supports-color@8.1.1))(jest@30.5.2(@types/node@24.19.4)(supports-color@8.1.1))
       firebase-tools:
-        specifier: ^15.38.0
+        specifier: ^15.38.1
         version: 15.38.1(@types/node@24.19.4)(bare-buffer@3.7.4)(supports-color@8.1.1)
       msw:
         specifier: ^3.0.8
