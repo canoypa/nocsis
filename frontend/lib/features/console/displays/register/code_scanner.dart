@@ -41,6 +41,7 @@ class CodeScanner extends StatefulWidget {
 
 class _CodeScannerState extends State<CodeScanner> {
   MobileScannerController? _controller;
+  bool _starting = false;
   bool _failed = false;
   bool _denied = false;
 
@@ -59,7 +60,10 @@ class _CodeScannerState extends State<CodeScanner> {
   void _onAvailability(CameraAvailability? availability) {
     switch (availability) {
       case .granted:
-        _start();
+        // build の最中なので、起動は次のフレームで始める
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _start();
+        });
       case .denied:
         _denied = true;
       case .prompt || .none || null:
@@ -74,18 +78,26 @@ class _CodeScannerState extends State<CodeScanner> {
   }
 
   Future<void> _start() async {
+    if (_starting || _controller != null) return;
+    setState(() => _starting = true);
     try {
       await loadBarcodeLibrary();
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted) {
+        setState(() {
+          _starting = false;
+          _failed = true;
+        });
+      }
       return;
     }
     if (!mounted) return;
-    setState(
-      () => _controller = MobileScannerController(
+    setState(() {
+      _starting = false;
+      _controller = MobileScannerController(
         formats: const [BarcodeFormat.qrCode],
-      ),
-    );
+      );
+    });
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -97,13 +109,13 @@ class _CodeScannerState extends State<CodeScanner> {
     }
   }
 
-  Widget _failure(BuildContext context) {
+  Widget _failure(BuildContext context, {required bool denied}) {
     final colorScheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
-          _denied
+          denied
               ? 'カメラが許可されていません。QR コードを読み取るには、ブラウザの設定でカメラを許可してください。'
               : 'カメラを使えませんでした。',
           textAlign: TextAlign.center,
@@ -125,17 +137,19 @@ class _CodeScannerState extends State<CodeScanner> {
         child: ColoredBox(
           color: colorScheme.surfaceContainerHighest,
           child: switch (_controller) {
-            _ when _failed || _denied => _failure(context),
+            _ when _failed || _denied => _failure(context, denied: _denied),
             final controller? => MobileScanner(
               controller: controller,
               onDetect: _onDetect,
-              errorBuilder: (context, error) {
-                _denied =
-                    error.errorCode == MobileScannerErrorCode.permissionDenied;
-                return _failure(context);
-              },
+              errorBuilder: (context, error) => _failure(
+                context,
+                denied:
+                    error.errorCode == MobileScannerErrorCode.permissionDenied,
+              ),
             ),
-            null when widget.availability == null => const SizedBox.expand(),
+            // 許可があれば、起動を待つ間もボタンを出さない
+            null when widget.availability != .prompt || _starting =>
+              const SizedBox.expand(),
             null => Center(
               child: FilledButton.tonalIcon(
                 onPressed: _start,

@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/code_scanner.dart';
@@ -8,8 +13,11 @@ import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/features/console/displays/register/touch_device_provider.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/me.dart';
+
+import '../../../../helpers/mock_api_client.dart';
 
 void main() {
   Membership membership(String id, String name) => Membership(
@@ -22,6 +30,7 @@ void main() {
     CameraAvailability camera = CameraAvailability.none,
     String? code,
     List<Membership>? memberships,
+    MockApi? api,
   }) async {
     tester.view.physicalSize = const Size(412, 900);
     tester.view.devicePixelRatio = 1;
@@ -31,6 +40,7 @@ void main() {
       ProviderScope(
         overrides: [
           currentGroupIdProvider.overrideWithValue('g1'),
+          if (api != null) apiClientProvider.overrideWith((ref) async => api),
           touchDeviceProvider.overrideWithValue(
             camera != CameraAvailability.none,
           ),
@@ -125,5 +135,36 @@ void main() {
 
     expect(find.text('3年2組'), findsWidgets);
     expect(find.text('見るだけ'), findsNothing);
+  });
+
+  testWidgets('登録の返事を待つ間は、グループを切り替えられない', (tester) async {
+    registerFallbackValue(const DisplayCreateJson(code: '', name: ''));
+    final api = MockApi();
+    final response = Completer<chopper.Response<Display>>();
+    when(
+      () => api.apiV1GroupsGroupIdDisplaysPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => response.future);
+
+    await pumpPage(
+      tester,
+      code: '482915',
+      memberships: [membership('g1', '3年1組'), membership('g2', '3年2組')],
+      api: api,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<DropdownMenu<String>>(find.byType(DropdownMenu<String>))
+          .enabled,
+      isFalse,
+    );
+
+    response.complete(chopper.Response(http.Response('', 404), null));
+    await tester.pumpAndSettle();
   });
 }

@@ -43,11 +43,17 @@ Future<void> _load() async {
   web.document.head!.append(script);
   await loaded.future;
 
-  _setZXingModuleOverrides(
-    _ZXingModuleOverrides(
-      locateFile: (String path, String _) {
-        return Uri.parse(base).resolve('$_zxingWasmPath/$path').toString();
-      }.toJS,
-    ),
-  );
+  try {
+    _setZXingModuleOverrides(
+      _ZXingModuleOverrides(
+        locateFile: (String path, String _) {
+          return Uri.parse(base).resolve('$_zxingWasmPath/$path').toString();
+        }.toJS,
+      ),
+    );
+  } catch (_) {
+    // script を残すと、mobile_scanner は読み込めたものとして扱う
+    script.remove();
+    rethrow;
+  }
 }

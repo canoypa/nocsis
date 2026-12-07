@@ -61,7 +61,10 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
     super.didUpdateWidget(oldWidget);
     // 開いたまま別の QR コードから開き直したとき、画面は作り直されない
     final code = widget.code;
-    if (code != null && code != oldWidget.code) _code.text = code;
+    if (code != null && code != oldWidget.code) {
+      _code.text = code;
+      _error = null;
+    }
   }
 
   /// URL や QR コードから直接開いたときも、一覧へ戻る
@@ -170,6 +173,8 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
                   trailingIcon: const Icon(Symbols.arrow_drop_down),
                   selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
                   initialSelection: groupId,
+                  // 登録の返事を待つ間に切り替えると、別のグループの一覧へ戻ってしまう
+                  enabled: !_submitting,
                   onSelected: (value) {
                     if (value == null || value == groupId) return;
                     // 手で打ったコードを渡すと、QR コードから開いた画面になってしまう
