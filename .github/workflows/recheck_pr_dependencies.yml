@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           latest() {
-            gh api "repos/$REPO/commits/$1/check-runs?check_name=pr-dependencies&filter=latest" \
+            gh api "repos/$REPO/commits/$1/check-runs?check_name=$2&filter=latest" \
               --jq '[.check_runs[] | select(.app.slug == "github-actions")][0] // empty | "\(.id) \(.status) \(.conclusion)"'
           }
 
@@ -37,10 +37,12 @@ jobs:
 
             # 実行中のものを飛ばさない。issue が閉じる前の状態を読んでいるかもしれない
             for _ in $(seq 40); do
-              read -r job status conclusion <<<"$(latest "$sha" || true)"
+              read -r job status _ <<<"$(latest "$sha" report-pr-dependencies || true)"
               [ -n "$job" ] || break
               if [ "$status" = completed ]; then
-                [ "$conclusion" = failure ] || break
+                # 進行中のまま 14 日たつと GitHub が stale で閉じるので、成功のほかはすべて流し直す
+                read -r _ _ conclusion <<<"$(latest "$sha" pr-dependencies || true)"
+                [ "$conclusion" != success ] || break
                 if gh api -X POST "repos/$REPO/actions/jobs/$job/rerun" > /dev/null; then
                   echo "#$number の pr-dependencies を流し直した"
                   break
