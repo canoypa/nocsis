@@ -1,8 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/classroom/cron_provider.dart';
@@ -229,6 +231,12 @@ void main() {
   });
 
   group('設定', () {
+    /// 本文の題の上にある、一覧へ戻るボタン
+    final pageBack = find.descendant(
+      of: find.byType(PageBody),
+      matching: find.byTooltip('戻る'),
+    );
+
     const member = Me(
       memberships: [
         Membership(
@@ -268,17 +276,45 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip('戻る'));
+      await tester.tap(pageBack);
       await tester.pumpAndSettle();
 
       expect(find.text('メールアドレスの変更'), findsNothing);
       expect(find.text('アカウント'), findsOneWidget);
     });
 
+    testWidgets('変更の画面でアプリバーの戻るを押すと、設定の画面を飛ばして設定を出る', (tester) async {
+      // 出た先のホームが日付を出す
+      await initializeDateFormatting('ja_JP');
+      final container = await open(tester, '/groups/g1/settings');
+      await tester.tap(find.text('変更する'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byTooltip('戻る'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(container), '/groups/g1');
+    });
+
+    testWidgets('スマホの幅の変更の画面では、設定のアプリバーを出さず、戻るは本文の1つだけ', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await open(tester, '/groups/g1/settings/email');
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byTooltip('戻る'), findsOneWidget);
+    });
+
     testWidgets('直接開いた変更の画面の戻るで、設定の画面へ移る', (tester) async {
       final container = await open(tester, '/groups/g1/settings/email');
 
-      await tester.tap(find.byTooltip('戻る'));
+      await tester.tap(pageBack);
       await tester.pumpAndSettle();
 
       expect(currentLocation(container), '/groups/g1/settings');
