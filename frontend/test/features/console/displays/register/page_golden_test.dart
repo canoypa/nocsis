@@ -76,6 +76,20 @@ void main() {
     );
   });
 
+  testWidgets('スマートフォンで、QR コードから開いたとき', (tester) async {
+    await pumpPage(
+      tester,
+      size: const Size(412, 915),
+      camera: CameraAvailability.granted,
+      code: '482915',
+    );
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/compact_from_qr_one_group.png'),
+    );
+  });
+
   testWidgets('スマートフォンの幅で、QR コードから開いたとき (グループが2つ)', (tester) async {
     await pumpPage(
       tester,
