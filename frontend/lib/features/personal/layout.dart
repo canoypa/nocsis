@@ -31,6 +31,15 @@ class MainPage extends ConsumerWidget {
     required this.child,
   });
 
+  void _go(BuildContext context, int index, String groupId) {
+    switch (Navigation.values[index]) {
+      case Navigation.home:
+        PersonalHomePageRoute(groupId).go(context);
+      case Navigation.events:
+        PersonalEventsPageRoute(groupId).go(context);
+    }
+  }
+
   Widget _buildNavRail(
     BuildContext context,
     Navigation navigation,
@@ -50,16 +59,28 @@ class MainPage extends ConsumerWidget {
             ),
           )
           .toList(),
-      onDestinationSelected: (value) {
-        final nav = Navigation.values[value];
-
-        if (nav == Navigation.home) {
-          PersonalHomePageRoute(groupId).go(context);
-        } else if (nav == Navigation.events) {
-          PersonalEventsPageRoute(groupId).go(context);
-        }
-      },
+      onDestinationSelected: (value) => _go(context, value, groupId),
       labelType: NavigationRailLabelType.all,
+    );
+  }
+
+  Widget _buildNavDrawer(
+    BuildContext context,
+    Navigation navigation,
+    String groupId,
+  ) {
+    return NavigationDrawer(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      selectedIndex: navigation.index,
+      onDestinationSelected: (value) => _go(context, value, groupId),
+      children: [
+        for (final e in Navigation.values)
+          NavigationDrawerDestination(
+            label: Text(e.label),
+            icon: Icon(e.icon),
+            selectedIcon: Icon(e.icon, fill: 1),
+          ),
+      ],
     );
   }
 
@@ -79,15 +100,7 @@ class MainPage extends ConsumerWidget {
             ),
           )
           .toList(),
-      onDestinationSelected: (value) {
-        final nav = Navigation.values[value];
-
-        if (nav == Navigation.home) {
-          PersonalHomePageRoute(groupId).go(context);
-        } else if (nav == Navigation.events) {
-          PersonalEventsPageRoute(groupId).go(context);
-        }
-      },
+      onDestinationSelected: (value) => _go(context, value, groupId),
     );
   }
 
@@ -100,36 +113,28 @@ class MainPage extends ConsumerWidget {
 
     final groupId = ref.watch(currentGroupIdProvider);
 
-    return LayoutBuilder(
-      builder: ((context, constraints) {
-        final isLargeScreen =
-            WindowSizeClass.fromWidth(constraints.minWidth) >= .large;
+    final sizeClass = context.windowSizeClass;
+    final colorScheme = Theme.of(context).colorScheme;
+    final compact = sizeClass < .medium;
+    // compact では、中身がアプリバーの下をくぐったときの色の変化を残す
+    final background = compact ? null : colorScheme.surfaceContainer;
 
-        final colorScheme = Theme.of(context).colorScheme;
-        final compact = context.windowSizeClass < .medium;
-        // compact では、中身がアプリバーの下をくぐったときの色の変化を残す
-        final background = compact ? null : colorScheme.surfaceContainer;
-
-        return Scaffold(
-          backgroundColor: background,
-          appBar: AppBar(
-            actions: const [SelectGroupMenu(), AccountMenu()],
-            backgroundColor: background,
-            surfaceTintColor: background,
-          ),
-          body: compact
-              ? child
-              : Panes(
-                  navigation: isLargeScreen
-                      ? _buildNavRail(context, nav, groupId)
-                      : null,
-                  children: [Expanded(child: Pane(child: child))],
-                ),
-          bottomNavigationBar: !isLargeScreen
-              ? _buildNavBar(context, nav, groupId)
-              : null,
-        );
-      }),
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        actions: const [SelectGroupMenu(), AccountMenu()],
+        backgroundColor: background,
+        surfaceTintColor: background,
+      ),
+      body: compact
+          ? child
+          : Panes(
+              navigation: sizeClass >= .large
+                  ? _buildNavDrawer(context, nav, groupId)
+                  : _buildNavRail(context, nav, groupId),
+              children: [Expanded(child: Pane(child: child))],
+            ),
+      bottomNavigationBar: compact ? _buildNavBar(context, nav, groupId) : null,
     );
   }
 }

@@ -14,7 +14,7 @@ class PersonalEventsPageRoute extends GoRouteData
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    final isMobile = context.windowSizeClass < .large;
+    final isMobile = context.windowSizeClass < .medium;
 
     return CustomTransitionPage(
       key: state.pageKey,
