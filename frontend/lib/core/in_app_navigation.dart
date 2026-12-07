@@ -13,7 +13,7 @@ final _leaving = Expando<bool>();
 /// URL を直接開いたなら、戻る先はこのアプリの外かもしれないので、親へ移る
 void leaveToParent(BuildContext context, {required VoidCallback goParent}) {
   final route = ModalRoute.of(context);
-  // 履歴を戻った知らせが届く前に続けて押されても、2つ戻らない
+  // 閉じる動きの間や、履歴を戻った知らせが届く前に続けて押されても、2つ戻らない
   if (route != null) {
     if (_leaving[route] ?? false) return;
     _leaving[route] = true;
@@ -22,7 +22,6 @@ void leaveToParent(BuildContext context, {required VoidCallback goParent}) {
       backInBrowserHistory()) {
     return;
   }
-  if (route != null) _leaving[route] = false;
   final router = GoRouter.of(context);
   if (router.canPop()) {
     router.pop();

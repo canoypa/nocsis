@@ -81,6 +81,8 @@ String? _reauthenticationLocation(RouteMatchList matches) {
   final groupId = matches.pathParameters['groupId'];
   if (groupId == null) return null;
   final here = matches.uri.path;
+  // もう開いている本人確認を開き直すと、go が何も変えず、閉じるのを待てない
+  if (here.endsWith('/reauthenticate')) return null;
   final items = [
     SettingsTopPageRoute(groupId).location,
     SettingsPasswordPageRoute(groupId).location,
