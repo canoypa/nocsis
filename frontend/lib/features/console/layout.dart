@@ -14,7 +14,7 @@ class ConsoleLayout extends ConsumerWidget {
 
   const ConsoleLayout({super.key, required this.child});
 
-  /// ドロワーの並びと同じ順
+  /// ナビの行き先と同じ順。区切りは数えない
   static const _destinationPaths = [
     ConsoleTopPageRoute.path,
     ConsoleMemberPageRoute.path,
