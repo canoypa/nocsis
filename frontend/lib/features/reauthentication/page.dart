@@ -10,16 +10,13 @@ import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nocsis/core/browser_history.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 
 /// 操作が本人確認を求めたときに、その画面の上に開く。確かめられたら、開いた画面へ戻る
 class ReauthenticationPage extends ConsumerStatefulWidget {
   /// 開いている本人確認の画面の数。閉じる動きが終わり、画面が片付いたときに減る
   static final ValueListenable<int> openCount = _openCount;
   static final _openCount = ValueNotifier<int>(0);
-
-  /// アプリの中から開いた。閉じるときは、開いたときに積んだ履歴を戻す
-  static var openedInApp = false;
 
   const ReauthenticationPage({super.key});
 
@@ -36,27 +33,16 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   void initState() {
     super.initState();
     ReauthenticationPage._openCount.value++;
-    ReauthenticationPage.openedInApp = false;
   }
 
-  /// 開いた画面へ戻る。pop で閉じると閉じた形が新しい履歴に積まれ、ブラウザの戻るで本人確認が
-  /// 開き直すので、アプリの中から開いたときは、開いたときに積んだ履歴を戻す。
-  /// URL を直接開いたときは、戻る先がこのアプリの外かもしれないので pop する
-  void _close() {
-    if (_closing) return;
-    _closing = true;
-    if (_openedInApp && backInBrowserHistory()) return;
-    final router = GoRouter.of(context);
-    if (router.canPop()) {
-      router.pop();
-    } else {
-      _closing = false;
-    }
-  }
-
-  /// アプリの中から開いたかは、開いたときに受け取っておく。閉じる動きの間に次の本人確認が開くことがある
-  final _openedInApp = ReauthenticationPage.openedInApp;
-  var _closing = false;
+  /// 本人確認を求めた画面へ戻る
+  void _close() => leaveToParent(
+    context,
+    goParent: () => GoRouter.of(context).go(
+      GoRouterState.of(context).uri.path
+          .replaceFirst(RegExp(r'/reauthenticate$'), ''),
+    ),
+  );
 
   @override
   void dispose() {

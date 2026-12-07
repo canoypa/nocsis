@@ -63,7 +63,7 @@ class SettingsTopPage extends ConsumerWidget {
                           SettingsEmailPageRoute(
                             GoRouterState.of(context)
                                 .pathParameters['groupId']!,
-                          ),
+                          ).location,
                         );
                       },
                       child: const Text('変更する'),
@@ -151,7 +151,7 @@ class SettingsTopPage extends ConsumerWidget {
                           SettingsPasswordPageRoute(
                             GoRouterState.of(context)
                                 .pathParameters['groupId']!,
-                          ),
+                          ).location,
                         );
                       },
                       child:
