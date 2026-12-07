@@ -126,7 +126,7 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
   Widget build(BuildContext context) {
     // スマートフォンやタブレットでは、教室ディスプレイの前に立ってカメラで読み取れる。
     // QR コードから開いたときは、もう読み取ってある。
-    // 枠は、カメラがあるか分かる前から場所をとっておく。指で操作する端末なら、ほぼカメラがある
+    // 読み取りの欄は、カメラがあるか分かる前から場所をとっておく。指で操作する端末なら、ほぼカメラがある
     final touch = ref.watch(touchDeviceProvider);
     final camera = ref.watch(cameraAvailabilityProvider).value;
     final canScan =
@@ -161,7 +161,7 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
               CodeField(
                 controller: _code,
                 errorText: _error,
-                // 開いてすぐキーボードが出ると、カメラの枠が隠れる。QR コードから開いたときは打つものが無い
+                // 開いてすぐキーボードが出ると、カメラの映像が隠れる。QR コードから開いたときは打つものが無い
                 autofocus: !touch && widget.code == null,
                 onChanged: (_) => setState(() {}),
                 onSubmitted: () => _canSubmit ? _submit() : null,

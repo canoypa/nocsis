@@ -16,10 +16,23 @@ extension type _ZXingModuleOverrides._(JSObject _) implements JSObject {
   external factory _ZXingModuleOverrides({JSFunction locateFile});
 }
 
+@JS('BarcodeDetector.getSupportedFormats')
+external JSPromise<JSArray<JSString>> _barcodeDetectorFormats();
+
+/// mobile_scanner と同じ見分け方。BarcodeDetector があっても、読める形式が無ければ zxing-wasm を使う
+Future<bool> _hasBarcodeDetector() async {
+  try {
+    return (await _barcodeDetectorFormats().toDart).toDart.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<void>? _loading;
 
-/// BarcodeDetector の無いブラウザで mobile_scanner が使う読み取りの部品を、
-/// 既定の jsDelivr でなくアプリと同じ場所から読み込む
+/// QR コードを読むのは mobile_scanner で、ブラウザの BarcodeDetector があればそれを使い、
+/// 無ければ zxing-wasm を使う。zxing-wasm を、mobile_scanner の既定の jsDelivr でなく
+/// アプリと同じ場所から読み込んでおく。BarcodeDetector があれば何も読み込まない
 Future<void> loadBarcodeLibrary() =>
     _loading ??= _load().catchError((Object error) {
       _loading = null;
@@ -27,6 +40,8 @@ Future<void> loadBarcodeLibrary() =>
     });
 
 Future<void> _load() async {
+  if (await _hasBarcodeDetector()) return;
+
   final base = web.document.baseURI;
   final script = web.HTMLScriptElement()
     ..id = _scriptId

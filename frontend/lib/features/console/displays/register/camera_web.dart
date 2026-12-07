@@ -7,10 +7,10 @@ extension type _PermissionDescriptor._(JSObject _) implements JSObject {
   external factory _PermissionDescriptor({String name});
 }
 
-/// 指で操作する端末か。幅で決めると、スマホを横にしただけで枠が消える
+/// 指で操作する端末か。幅で決めると、スマホを横にしただけで読み取りの欄が消える
 bool isTouchDevice() => web.window.matchMedia('(pointer: coarse)').matches;
 
-/// 枠を出すのは、指で操作する端末にカメラがあるときだけ
+/// 読み取りの欄を出すのは、指で操作する端末にカメラがあるときだけ
 Future<CameraAvailability> checkCamera() async {
   if (!isTouchDevice()) return CameraAvailability.none;
 

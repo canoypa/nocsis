@@ -61,21 +61,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('カメラの許可がまだなら、読み取る枠に起動のボタンを出す', (tester) async {
+  testWidgets('カメラの許可がまだなら、QR コードの読み取りに、カメラを起動するボタンを出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.prompt);
 
     expect(find.byType(CodeScanner), findsOneWidget);
     expect(find.text('QR コードを読み取る'), findsOneWidget);
   });
 
-  testWidgets('カメラが拒まれていれば、読み取る枠に許可の仕方を出す', (tester) async {
+  testWidgets('カメラが拒まれていれば、QR コードの読み取りに、カメラの許可の仕方を出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.denied);
 
     expect(find.textContaining('ブラウザの設定でカメラを許可'), findsOneWidget);
     expect(find.text('QR コードを読み取る'), findsNothing);
   });
 
-  testWidgets('読み取る枠を一番上に、コードの欄をその下に出す', (tester) async {
+  testWidgets('QR コードの読み取りを一番上に、コードの欄をその下に出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.prompt);
 
     expect(
@@ -84,14 +84,14 @@ void main() {
     );
   });
 
-  testWidgets('タッチの端末でないかカメラが無ければ、読み取る枠を出さない', (tester) async {
+  testWidgets('タッチの端末でないかカメラが無ければ、QR コードの読み取りを出さない', (tester) async {
     await pumpPage(tester);
 
     expect(find.byType(CodeScanner), findsNothing);
     expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
   });
 
-  testWidgets('QR コードから開いたときは、コードを入れておき、読み取る枠を出さない', (tester) async {
+  testWidgets('QR コードから開いたときは、コードを入れておき、QR コードの読み取りを出さない', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.granted, code: '482915');
 
     expect(find.byType(CodeScanner), findsNothing);
