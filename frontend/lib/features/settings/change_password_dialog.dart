@@ -8,10 +8,10 @@ import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 
 class ChangePasswordDialog extends ConsumerStatefulWidget {
-  /// 本人確認から戻って開き直したときの、入力していた値。確かめられて戻ったなら、開いたらそのまま続ける
-  final ReauthenticationResume? resume;
+  /// 本人確認から戻って開き直したときの、入力していた値
+  final String? resumedInput;
 
-  const ChangePasswordDialog({super.key, this.resume});
+  const ChangePasswordDialog({super.key, this.resumedInput});
 
   @override
   ChangePasswordDialogState createState() => ChangePasswordDialogState();
@@ -19,24 +19,13 @@ class ChangePasswordDialog extends ConsumerStatefulWidget {
 
 class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
   late final TextEditingController passwordController = TextEditingController(
-    text: widget.resume?.input,
+    text: widget.resumedInput,
   );
 
   bool _invisiblePassword = true;
   bool _setting = false;
   String? _fieldError;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.resume?.reauthenticated ?? false) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final user = ref.read(currentUserProvider);
-        if (mounted && user != null) _set(user);
-      });
-    }
-  }
 
   @override
   void dispose() {

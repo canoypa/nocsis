@@ -11,10 +11,10 @@ import 'package:nocsis/core/dialog.dart';
 final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+$');
 
 class ChangeEmailDialog extends ConsumerStatefulWidget {
-  /// 本人確認から戻って開き直したときの、入力していた値。確かめられて戻ったなら、開いたらそのまま続ける
-  final ReauthenticationResume? resume;
+  /// 本人確認から戻って開き直したときの、入力していた値
+  final String? resumedInput;
 
-  const ChangeEmailDialog({super.key, this.resume});
+  const ChangeEmailDialog({super.key, this.resumedInput});
 
   @override
   ChangeEmailDialogState createState() => ChangeEmailDialogState();
@@ -22,7 +22,7 @@ class ChangeEmailDialog extends ConsumerStatefulWidget {
 
 class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
   late final TextEditingController emailController = TextEditingController(
-    text: widget.resume?.input,
+    text: widget.resumedInput,
   );
 
   bool _sending = false;
@@ -31,17 +31,6 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
 
   /// 確認メールを送ったアドレス。送ったあとは、送ったことを伝える中身に切り替える
   String? _sentTo;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.resume?.reauthenticated ?? false) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final user = ref.read(currentUserProvider);
-        if (mounted && user != null) _send(user);
-      });
-    }
-  }
 
   @override
   void dispose() {

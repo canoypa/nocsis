@@ -631,6 +631,8 @@ void main() {
       expect(find.text('パスワードが正しくありません。'), findsOneWidget);
 
       await passwordLogin(tester);
+      await tester.tap(find.widgetWithText(TextButton, '設定'));
+      await tester.pumpAndSettle();
 
       expect(find.text('本人確認'), findsOneWidget);
       expect(find.text('パスワードが正しくありません。'), findsNothing);
@@ -694,7 +696,7 @@ void main() {
     });
   });
 
-  testWidgets('メールアドレスの変更でもう一度ログインしたら、入力したアドレスに確認メールを送ったと伝える', (tester) async {
+  testWidgets('メールアドレスの変更でもう一度ログインしたら、入力したままのダイアログに戻り、送り直せる', (tester) async {
     final user = googleUser();
     var sent = <String>[];
     var attempts = 0;
@@ -728,6 +730,12 @@ void main() {
 
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'ログイン'));
+    await tester.pumpAndSettle();
+    expect(find.text('本人確認'), findsNothing);
+    expect(sent, ['new@example.com']);
+    expect(find.text('new@example.com'), findsOneWidget);
+
+    await tester.tap(find.text('送信'));
     await tester.pumpAndSettle();
 
     expect(sent, ['new@example.com', 'new@example.com']);

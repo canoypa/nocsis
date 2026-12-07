@@ -7,36 +7,22 @@ import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/routes/router.dart';
 
-/// 本人確認から戻って開き直したダイアログに渡すもの
-class ReauthenticationResume {
-  /// 本人確認を求めたときに入力していた値
-  final String input;
-
-  /// 確かめられて戻った。false なら、確かめずに戻った
-  final bool reauthenticated;
-
-  const ReauthenticationResume({
-    required this.input,
-    required this.reauthenticated,
-  });
-}
-
 /// 本人確認が要るかもしれないダイアログを開く。ダイアログが本人確認を求めたら、閉じて本人確認の
-/// 画面へ移り、戻ってきたら同じダイアログを開き直す。確かめずに戻ったときも、入力していた値のまま
-/// ダイアログに戻す。[reauthenticateFirst] なら、開く前に本人確認の画面へ移り、確かめずに戻ったら開かない。
+/// 画面へ移り、戻ってきたら、入力していた値 ([resumedInput]) のまま同じダイアログを開き直す。
+/// 確かめられたかにかかわらず、押す前の所へ戻し、続けるかは使う人が決める。[reauthenticateFirst] なら、開く前に本人確認の画面へ移り、確かめずに戻ったら開かない。
 /// 本人確認の画面をダイアログの上に積まないのは、積むとブラウザの戻る・進むで、ダイアログの履歴と
 /// その下の画面の履歴 (URL も state も同じ) を見分けられないから
 Future<void> showReauthenticatingDialog(
   BuildContext context, {
-  required Widget Function(ReauthenticationResume? resume) builder,
+  required Widget Function(String? resumedInput) builder,
   bool reauthenticateFirst = false,
 }) async {
   if (reauthenticateFirst && !await _reauthenticate(context)) return;
-  ReauthenticationResume? resume;
+  String? resumedInput;
   while (true) {
     if (!context.mounted) return;
     final request = _ReauthenticationRequest();
-    final opened = resume;
+    final opened = resumedInput;
     await showHistoryDialog(
       context,
       builder: (_) =>
@@ -44,10 +30,8 @@ Future<void> showReauthenticatingDialog(
     );
     final input = request.input;
     if (input == null || !context.mounted) return;
-    resume = ReauthenticationResume(
-      input: input,
-      reauthenticated: await _reauthenticate(context),
-    );
+    await _reauthenticate(context);
+    resumedInput = input;
   }
 }
 

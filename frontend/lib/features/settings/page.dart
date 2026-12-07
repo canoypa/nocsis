@@ -59,8 +59,8 @@ class SettingsTopPage extends ConsumerWidget {
                       onPressed: () {
                         showReauthenticatingDialog(
                           context,
-                          builder: (resume) =>
-                              ChangeEmailDialog(resume: resume),
+                          builder: (input) =>
+                              ChangeEmailDialog(resumedInput: input),
                         );
                       },
                       child: const Text('変更する'),
@@ -144,8 +144,8 @@ class SettingsTopPage extends ConsumerWidget {
                       onPressed: () {
                         showReauthenticatingDialog(
                           context,
-                          builder: (resume) =>
-                              ChangePasswordDialog(resume: resume),
+                          builder: (input) =>
+                              ChangePasswordDialog(resumedInput: input),
                         );
                       },
                       child:
