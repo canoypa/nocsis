@@ -16,7 +16,9 @@ class DrawerLayout extends ConsumerWidget {
   final Widget child;
   final int navigationIndex;
   final void Function(int) onDestinationSelected;
-  final List<NavigationDrawerDestination> navigationItems;
+
+  /// [NavigationDrawerDestination] と、グループを分ける区切りを並べる
+  final List<Widget> navigationItems;
 
   const DrawerLayout({
     super.key,
@@ -131,7 +133,9 @@ class DrawerLayout extends ConsumerWidget {
       groupAlignment: 0,
       scrollable: true,
       destinations: [
-        for (final item in navigationItems)
+        // NavigationRail は目的地しか受け取らず、区切りを出せない
+        for (final item
+            in navigationItems.whereType<NavigationDrawerDestination>())
           NavigationRailDestination(
             icon: item.icon,
             selectedIcon: item.selectedIcon,
