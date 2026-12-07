@@ -231,17 +231,8 @@ class _TwoPaneLayout extends ConsumerWidget {
   }
 }
 
-class _BackButton extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _BackButton({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: const Icon(Symbols.arrow_back),
-      tooltip: '戻る',
-      onPressed: onPressed,
-    );
-  }
+/// アプリバーは leading が [IconButton] のときだけ、押せる範囲の中央に置いて大きさを保つ
+class _BackButton extends IconButton {
+  const _BackButton({required super.onPressed})
+    : super(icon: const Icon(Symbols.arrow_back), tooltip: '戻る');
 }
