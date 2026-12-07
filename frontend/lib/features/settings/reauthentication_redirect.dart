@@ -4,8 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/reauthentication/page.dart';
 import 'package:nocsis/providers/reauthentication.dart';
+import 'package:nocsis/routes/router.dart';
 
 /// backend と Firebase が再認証を求めるまでの時間 (5 分) より少し短くして、入ったあとに弾かれにくくする
 const _recentLogin = Duration(minutes: 4);
@@ -44,17 +46,46 @@ Future<bool> reauthenticate(BuildContext context) async {
     }
   }
 
+  // 本人確認を開けずに終わったとき (権限が無く見つからない画面になったなど) も待ち続けない
+  void watchRoute() {
+    final matches = router.routerDelegate.currentConfiguration;
+    if (!shown &&
+        !left.isCompleted &&
+        (matches.isError || !matches.uri.path.endsWith('/reauthenticate'))) {
+      left.complete();
+    }
+  }
+
+  final location = _reauthenticationLocation(
+    router.routerDelegate.currentConfiguration,
+  );
+  if (location == null) return false;
+
   openCount.addListener(watch);
+  router.routerDelegate.addListener(watchRoute);
   try {
-    // 本人確認は今の画面の子のルートにしてあるので、下に今の画面が残る
-    final here = router.routerDelegate.currentConfiguration.uri.path;
-    ReauthenticationPage.openedInApp = true;
-    router.go('$here/reauthenticate');
+    router.go(location, extra: openedInApp);
     await left.future;
   } finally {
     openCount.removeListener(watch);
+    router.routerDelegate.removeListener(watchRoute);
   }
   // 開いた元の画面ごと片付いたときは、もう知らせる先が無い
   if (!context.mounted) return false;
   return container.read(reauthenticationProvider) != before;
+}
+
+/// 本人確認は、それを求める設定の画面の子のルートにしてあり、下にその画面が残る。
+/// 設定の外 (設定から出たあとに、知らせの「もう一度」を押したなど) では、設定の画面の上に開く
+String? _reauthenticationLocation(RouteMatchList matches) {
+  final groupId = matches.pathParameters['groupId'];
+  if (groupId == null) return null;
+  final here = matches.uri.path;
+  final items = [
+    SettingsTopPageRoute(groupId).location,
+    SettingsPasswordPageRoute(groupId).location,
+    SettingsEmailPageRoute(groupId).location,
+  ];
+  final parent = items.contains(here) ? here : items.first;
+  return '$parent/reauthenticate';
 }

@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/routes/router.dart';
 
@@ -12,7 +13,7 @@ var _opening = false;
 Future<void> openReauthenticatedItem(
   BuildContext context,
   User user,
-  GoRouteData route,
+  String location,
 ) async {
   if (_opening) return;
   _opening = true;
@@ -27,19 +28,16 @@ Future<void> openReauthenticatedItem(
     }
     if (!context.mounted) return;
     if (needed && (!await reauthenticate(context) || !context.mounted)) return;
-    route.go(context);
+    context.go(location, extra: openedInApp);
   } finally {
     _opening = false;
   }
 }
 
 /// 項目の画面を出て、URL の親の設定の画面に戻る
-void leaveSettingsItem(BuildContext context) {
-  final router = GoRouter.of(context);
-  if (router.canPop()) {
-    router.pop();
-  } else {
-    SettingsTopPageRoute(GoRouterState.of(context).pathParameters['groupId']!)
-        .go(context);
-  }
-}
+void leaveSettingsItem(BuildContext context) => leaveToParent(
+  context,
+  goParent: () =>
+      SettingsTopPageRoute(GoRouterState.of(context).pathParameters['groupId']!)
+          .go(context),
+);
