@@ -1,13 +1,15 @@
 name: Deploy to Staging
 
-# 特定のブランチに依存しない。任意のブランチから手動で流して、本番と同じ
-# デプロイ経路を先に通す。デプロイ先は Staging 環境の変数で決まる。
+# develop への push で develop をデプロイする。PR のブランチは、マージの前に手動実行で
+# 本番と同じデプロイ経路を通して確かめる。デプロイ先は Staging 環境の変数で決まる。
 #
 # build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
 # 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先は入力で渡す。
 # デプロイ先と一致しているかは reusable-deploy_frontend.yml の Verify build target が
 # 突き合わせる。
 on:
+  push:
+    branches: [develop]
   workflow_dispatch:
 
 permissions: {}
@@ -17,20 +19,56 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # PR のブランチを Staging で確かめている間は、develop へのマージでデプロイしない。
+  # 確かめている最中かは、最後にデプロイしたブランチの PR が開いているかで判断する。
+  # 手動実行ではいつもデプロイする。
+  gate:
+    permissions:
+      deployments: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - name: Check Staging is not in use by an open PR
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          deploy=true
+          if [ "$EVENT_NAME" = push ]; then
+            ref=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=Staging&per_page=1" --jq '.[0].ref // ""')
+            if [ -n "$ref" ] && [ "$ref" != develop ]; then
+              pr=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$ref" --jq '.[0].number // ""')
+              if [ -n "$pr" ]; then
+                echo "::notice::Staging で PR #$pr のブランチ $ref を確認中のため、develop のデプロイを見送った。develop をデプロイしたいときは、Deploy to Staging を develop で手動実行すればよい。"
+                deploy=false
+              fi
+            fi
+          fi
+          echo "deploy=$deploy" >>"$GITHUB_OUTPUT"
+
   # backend と frontend のデプロイは lint と test を待たない。Staging は変更を
   # 確かめる場所なので、待つより先に載せる。Firestore のルールはテストを通る前に
   # 出すと Staging の実データを開けてしまうので、functions のデプロイだけは待つ。
   lint:
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-lint.yml
 
   test:
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-test.yml
 
   build_backend:
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
       contents: read
       id-token: write
@@ -41,6 +79,8 @@ jobs:
       project_number: "862064818225"
 
   build_functions:
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-build_functions.yml
@@ -48,6 +88,8 @@ jobs:
       persist: true
 
   build_frontend:
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-build_frontend.yml
@@ -59,7 +101,8 @@ jobs:
   # アプリはインフラの上に乗るので、apply が通ってから出す。ほかのブランチの Terraform を Staging に
   # apply すると、develop を出し直しても戻らないので、migrate と同じく develop からだけ流す。
   infra:
-    if: ${{ github.ref == 'refs/heads/develop' }}
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' && github.ref == 'refs/heads/develop' }}
     permissions:
       contents: read
       id-token: write
@@ -118,8 +161,8 @@ jobs:
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
-    if: ${{ !cancelled() }}
+    needs: [gate, lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
+    if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' }}
     environment:
       name: Staging
       url: ${{ vars.APP_URL }}
