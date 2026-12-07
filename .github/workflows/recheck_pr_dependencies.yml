@@ -37,6 +37,8 @@ jobs:
 
             # 実行中のものを飛ばさない。issue が閉じる前の状態を読んでいるかもしれない
             for _ in $(seq 40); do
+              # 待つ間に push されたら、古いコミットを流し直さない。同じ PR の新しい CI が取り消される
+              [ "$(gh api "repos/$REPO/pulls/$number" --jq '.head.sha' || true)" = "$sha" ] || break
               read -r job status _ <<<"$(latest "$sha" report-pr-dependencies || true)"
               [ -n "$job" ] || break
               if [ "$status" = completed ]; then
