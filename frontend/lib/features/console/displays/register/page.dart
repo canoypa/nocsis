@@ -153,6 +153,8 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 40,
             children: [
+              if (canScan)
+                CodeScanner(availability: camera, onCode: _onScanned),
               CodeField(
                 controller: _code,
                 errorText: _error,
@@ -161,8 +163,6 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
                 onChanged: (_) => setState(() {}),
                 onSubmitted: () => _canSubmit ? _submit() : null,
               ),
-              if (canScan)
-                CodeScanner(availability: camera, onCode: _onScanned),
               if (groups.length > 1)
                 DropdownMenu<String>(
                   expandedInsets: EdgeInsets.zero,

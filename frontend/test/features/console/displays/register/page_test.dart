@@ -65,12 +65,12 @@ void main() {
     expect(find.text('QR コードを読み取る'), findsNothing);
   });
 
-  testWidgets('コードの欄を読み取る枠より上に出す', (tester) async {
+  testWidgets('読み取る枠を一番上に、コードの欄をその下に出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.prompt);
 
     expect(
-      tester.getTopLeft(find.widgetWithText(TextField, 'コード')).dy,
-      lessThan(tester.getTopLeft(find.byType(CodeScanner)).dy),
+      tester.getTopLeft(find.byType(CodeScanner)).dy,
+      lessThan(tester.getTopLeft(find.widgetWithText(TextField, 'コード')).dy),
     );
   });
 
