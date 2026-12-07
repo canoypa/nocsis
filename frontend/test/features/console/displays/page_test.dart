@@ -192,9 +192,13 @@ void main() {
   });
 
   testWidgets('知らせが出ている間にもう一度コピーしても、知らせを出し直さず、ボタンの知らせも残す', (tester) async {
+    var copies = 0;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
-      (call) async => null,
+      (call) async {
+        if (call.method == 'Clipboard.setData') copies++;
+        return null;
+      },
     );
     await pumpPage(tester);
 
@@ -205,6 +209,7 @@ void main() {
     await tester.tap(find.byTooltip('コピーしました'));
     await tester.pumpAndSettle();
 
+    expect(copies, 2);
     expect(tester.widget<SnackBar>(find.byType(SnackBar)), same(shown));
     expect(find.byTooltip('コピーしました'), findsOneWidget);
   });
