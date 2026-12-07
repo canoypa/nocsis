@@ -45,21 +45,27 @@ class PackageList extends ConsumerWidget {
           return _Message(padding: padding, text: '一致するパッケージはありません。');
         }
 
-        return ListView.builder(
-          key: const PageStorageKey(('packages',)),
-          padding: padding,
-          itemCount: names.length,
-          itemBuilder: (context, i) {
-            final name = names[i];
-            return ListTile(
-              title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              selected: name == selected,
-              selectedColor: colorScheme.onSecondaryContainer,
-              selectedTileColor: colorScheme.secondaryContainer,
-              shape: itemShape,
-              onTap: () => onSelected(name),
-            );
-          },
+        // 選ばれている印の色は、いちばん近い Material に描かれる。一覧の外の検索欄の後ろに
+        // はみ出さないよう、一覧の範囲に Material を置いて切る
+        return Material(
+          type: MaterialType.transparency,
+          clipBehavior: Clip.hardEdge,
+          child: ListView.builder(
+            key: const PageStorageKey(('packages',)),
+            padding: padding,
+            itemCount: names.length,
+            itemBuilder: (context, i) {
+              final name = names[i];
+              return ListTile(
+                title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                selected: name == selected,
+                selectedColor: colorScheme.onSecondaryContainer,
+                selectedTileColor: colorScheme.secondaryContainer,
+                shape: itemShape,
+                onTap: () => onSelected(name),
+              );
+            },
+          ),
         );
       }(),
       // 失敗すると Riverpod は読み込み中に戻して読み直し続けるので、その間も失敗を出す
