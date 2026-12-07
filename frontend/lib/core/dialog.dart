@@ -12,29 +12,18 @@ Future<void> showHistoryDialog(
 }) async {
   final provider = GoRouter.of(context).routeInformationProvider;
   final opened = provider.value;
-  // ダイアログの下の画面の履歴。ここまで戻ったらダイアログを閉じる
-  final below = browserHistoryPosition();
   SystemNavigator.routeInformationUpdated(uri: opened.uri, state: opened.state);
 
   late final _HistoryDialogRoute route;
   void closeOnBrowserBack() {
     final value = provider.value;
-    // go_router が自分で移るときの state は RouteInformationState で、ブラウザから届く履歴と分けられる。
-    // ダイアログの上に開いた画面 (本人確認など) を戻るときは、上の画面だけが閉じる
+    // go_router が自分で移るときの state は RouteInformationState で、ブラウザから届く履歴と分けられる
     if (identical(value, opened) || value.state is RouteInformationState) {
       return;
     }
-    // ダイアログの履歴と下の画面の履歴は URL も state も同じなので、位置でしか分けられない。
-    // 位置が読めないときは、ダイアログが一番上のときに届いた戻るだけを、ダイアログを閉じる戻るとみなす
-    final position = below == null ? null : browserHistoryPosition();
-    final wentBelow = position == null ? route.isCurrent : position <= below!;
-    if (!wentBelow || !route.isActive) return;
-    if (route.isCurrent) {
-      route.navigator!.pop();
-    } else {
-      // ダイアログの上に開いた画面ごと、2つ以上まとめて戻ったとき
-      route.navigator!.removeRoute(route);
-    }
+    // ダイアログの上には画面を積まないので、ダイアログが一番上のときに届いた戻るは、
+    // ダイアログの履歴から下の画面の履歴へ戻ったもの
+    if (route.isCurrent) route.navigator!.pop();
   }
 
   route = _HistoryDialogRoute(

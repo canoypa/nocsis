@@ -1,7 +1,12 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/classroom/cron_provider.dart';
@@ -10,10 +15,32 @@ import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// ログインした直後のトークン。本人確認が要る画面にも、そのまま入れる
+class _JustLoggedInToken extends Fake implements IdTokenResult {
+  static final _loggedInAt = DateTime(2020);
+
+  @override
+  DateTime get authTime => _loggedInAt;
+
+  @override
+  DateTime get issuedAtTime => _loggedInAt;
+
+  @override
+  String get signInProvider => 'google.com';
+
+  @override
+  Map<String, dynamic>? get claims => null;
+}
+
 /// テストでは画像を取りに行けないので、アイコンの画像を持たない人にする
 // ignore: must_be_immutable
 class _UserWithoutPhoto extends MockUser {
-  _UserWithoutPhoto() : super(uid: 'u1', email: 'taro@example.com');
+  _UserWithoutPhoto()
+    : super(
+        uid: 'u1',
+        email: 'taro@example.com',
+        idTokenResult: _JustLoggedInToken(),
+      );
 
   @override
   String? get photoURL => null;
@@ -205,7 +232,13 @@ void main() {
     });
   });
 
-  group('設定のダイアログ', () {
+  group('設定', () {
+    /// 本文の題の上にある、一覧へ戻るボタン
+    final pageBack = find.descendant(
+      of: find.byType(PageBody),
+      matching: find.byTooltip('戻る'),
+    );
+
     const member = Me(
       memberships: [
         Membership(
@@ -233,31 +266,78 @@ void main() {
       expect(find.text('本人確認'), findsOneWidget);
     });
 
-    testWidgets('メールアドレスの「変更する」で、URL を変えずにダイアログを開く', (tester) async {
-      final container = await open(tester, '/groups/g1/settings');
+    testWidgets('メールアドレスの「変更する」で、設定のアプリバーのまま変更の画面を開き、戻るで設定に戻る', (tester) async {
+      await open(tester, '/groups/g1/settings');
 
       await tester.tap(find.text('変更する'));
       await tester.pumpAndSettle();
 
-      expect(currentLocation(container), '/groups/g1/settings');
-      expect(find.text('メールアドレスを変更する'), findsWidgets);
+      expect(find.text('メールアドレスの変更'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('設定')),
+        findsOneWidget,
+      );
+
+      await tester.tap(pageBack);
+      await tester.pumpAndSettle();
+
+      expect(find.text('メールアドレスの変更'), findsNothing);
+      expect(find.text('アカウント'), findsOneWidget);
     });
 
-    testWidgets('ブラウザの戻るで開く前の履歴に戻ると、ダイアログが閉じる', (tester) async {
+    testWidgets('変更の画面でアプリバーの戻るを押すと、設定の画面を飛ばして設定を出る', (tester) async {
+      // 出た先のホームが日付を出す
+      await initializeDateFormatting('ja_JP');
       final container = await open(tester, '/groups/g1/settings');
-      final provider = container.read(routerProvider).routeInformationProvider;
-      final beforeOpening = provider.value;
-
       await tester.tap(find.text('変更する'));
       await tester.pumpAndSettle();
-      // ブラウザの戻るは、開く前の履歴の URL と state を、新しく作って渡してくる
-      provider.didPushRouteInformation(
-        RouteInformation(uri: beforeOpening.uri, state: beforeOpening.state),
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byTooltip('戻る'),
+        ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('メールアドレスを変更する'), findsNothing);
-      expect(find.text('設定'), findsWidgets);
+      expect(currentLocation(container), '/groups/g1');
+    });
+
+    testWidgets('積んで開いた設定の変更の画面でアプリバーの戻るを押すと、設定を開いた元へ戻る', (tester) async {
+      final container = await open(tester, '/licenses');
+      unawaited(container.read(routerProvider).push('/groups/g1/settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('変更する'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byTooltip('戻る'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(container), '/licenses');
+    });
+
+    testWidgets('スマホの幅の変更の画面では、設定のアプリバーを出さず、戻るは本文の1つだけ', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await open(tester, '/groups/g1/settings/email');
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byTooltip('戻る'), findsOneWidget);
+    });
+
+    testWidgets('直接開いた変更の画面の戻るで、設定の画面へ移る', (tester) async {
+      final container = await open(tester, '/groups/g1/settings/email');
+
+      await tester.tap(pageBack);
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(container), '/groups/g1/settings');
     });
 
     testWidgets('設定の画面の題は、アプリバーに出す', (tester) async {

@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +12,12 @@ import 'package:nocsis/features/settings/user_provider.dart';
 import 'package:nocsis/core/stack_navigation.dart';
 import 'package:nocsis/routes/router.dart';
 
-/// 操作が再認証を求めたときに、その画面の上に開く。ログインし直せたら、開いた画面に戻る
+/// 操作が本人確認を求めたときに開く。確かめられたら、開いた元へ戻る
 class ReauthenticationPage extends ConsumerStatefulWidget {
+  /// 開いている本人確認の画面の数。閉じる動きが終わり、画面が片付いたときに減る
+  static final ValueListenable<int> openCount = _openCount;
+  static final _openCount = ValueNotifier<int>(0);
+
   const ReauthenticationPage({super.key});
 
   @override
@@ -23,6 +28,18 @@ class ReauthenticationPage extends ConsumerStatefulWidget {
 class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   String? _googleError;
   String? _passwordError;
+
+  @override
+  void initState() {
+    super.initState();
+    ReauthenticationPage._openCount.value++;
+  }
+
+  @override
+  void dispose() {
+    ReauthenticationPage._openCount.value--;
+    super.dispose();
+  }
 
   void _showError({String? google, String? password}) {
     if (!mounted) return;
