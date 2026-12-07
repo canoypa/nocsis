@@ -73,7 +73,7 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
       rethrow;
     }
 
-    if (!mounted) return;
+    // 送っている間に画面を出ていても、送れたことは伝える。
     // 変更はメールのリンクを開くまで終わらない。Web では自動で消えると読み終える前に消えることがあるので、閉じるまで出しておく
     messenger.showSnackBar(
       SnackBar(
@@ -82,7 +82,7 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
         persist: true,
       ),
     );
-    leaveSettingsItem(context);
+    if (mounted) leaveSettingsItem(context);
   }
 
   @override

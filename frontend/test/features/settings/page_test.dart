@@ -114,6 +114,25 @@ class _PopupRecordingUser extends MockUser {
   }
 }
 
+/// トークンを取り直す通信が、[token] を完了するまで終わらない
+// ignore: must_be_immutable
+class _SlowTokenUser extends MockUser {
+  final token = Completer<IdTokenResult>();
+
+  _SlowTokenUser()
+    : super(
+        email: 'taro@example.com',
+        providerData: [
+          _Provider('google.com', email: 'taro.google@example.com'),
+        ],
+        idTokenResult: _IdToken(_longAgo),
+      );
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) =>
+      forceRefresh ? token.future : super.getIdTokenResult();
+}
+
 /// 想定していない失敗はエラーとして集めるために投げ直されるので、押したときに出たエラーを返す
 Future<List<Object>> tapCollectingErrors(
   WidgetTester tester,
@@ -307,6 +326,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('本人確認'), findsNothing);
+    expect(find.text('メールアドレスの変更'), findsNothing);
+    expect(find.text('アカウント'), findsOneWidget);
+  });
+
+  testWidgets('確かめている間に押し直しても、変更の画面は1枚だけ開く', (tester) async {
+    final user = _SlowTokenUser();
+    await pumpSettings(tester, user);
+
+    await tester.tap(find.text('変更する'));
+    await tester.pump();
+    await tester.tap(find.text('変更する'));
+    await tester.pump();
+    user.token.complete(_IdToken(_longAgo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
     expect(find.text('メールアドレスの変更'), findsNothing);
     expect(find.text('アカウント'), findsOneWidget);
   });

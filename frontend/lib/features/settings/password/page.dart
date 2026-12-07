@@ -70,11 +70,11 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
       rethrow;
     }
 
-    if (!mounted) return;
+    // 変えている間に画面を出ていても、変えられたことは伝える
     messenger.showSnackBar(
       SnackBar(content: Text(hasPassword ? 'パスワードを変更しました。' : 'パスワードを設定しました。')),
     );
-    leaveSettingsItem(context);
+    if (mounted) leaveSettingsItem(context);
   }
 
   @override
