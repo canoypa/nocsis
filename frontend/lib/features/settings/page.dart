@@ -1,6 +1,6 @@
-import 'package:nocsis/features/settings/change_password_dialog.dart';
-import 'package:nocsis/features/settings/change_email_dialog.dart';
-import 'package:nocsis/features/settings/reauthentication_redirect.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nocsis/features/settings/item_navigation.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -57,10 +57,13 @@ class SettingsTopPage extends ConsumerWidget {
                     ),
                     action: TextButton(
                       onPressed: () {
-                        showReauthenticatingDialog(
+                        openReauthenticatedItem(
                           context,
-                          builder: (input) =>
-                              ChangeEmailDialog(resumedInput: input),
+                          user,
+                          SettingsEmailPageRoute(
+                            GoRouterState.of(context)
+                                .pathParameters['groupId']!,
+                          ),
                         );
                       },
                       child: const Text('変更する'),
@@ -142,10 +145,13 @@ class SettingsTopPage extends ConsumerWidget {
                     ),
                     action: TextButton(
                       onPressed: () {
-                        showReauthenticatingDialog(
+                        openReauthenticatedItem(
                           context,
-                          builder: (input) =>
-                              ChangePasswordDialog(resumedInput: input),
+                          user,
+                          SettingsPasswordPageRoute(
+                            GoRouterState.of(context)
+                                .pathParameters['groupId']!,
+                          ),
                         );
                       },
                       child:

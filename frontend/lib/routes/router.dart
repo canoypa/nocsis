@@ -22,6 +22,8 @@ import 'package:nocsis/features/licenses/page.dart';
 import 'package:nocsis/features/login/page.dart';
 import 'package:nocsis/features/personal/events/page.dart';
 import 'package:nocsis/features/reauthentication/page.dart';
+import 'package:nocsis/features/settings/password/page.dart';
+import 'package:nocsis/features/settings/email/page.dart';
 import 'package:nocsis/features/personal/home/page.dart';
 import 'package:nocsis/features/personal/layout.dart';
 import 'package:nocsis/features/no_group/page.dart';

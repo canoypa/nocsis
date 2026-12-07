@@ -27,6 +27,10 @@ class SettingsLayout extends ConsumerWidget {
         ? colorScheme.surface
         : colorScheme.surfaceContainer;
 
+    // 設定の中の項目の画面では、戻るは設定の画面に戻る
+    final path = GoRouterState.of(context).uri.path;
+    final inItem = !path.endsWith('/settings');
+
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
@@ -36,6 +40,8 @@ class SettingsLayout extends ConsumerWidget {
           onPressed: () {
             if (GoRouter.of(context).canPop()) {
               GoRouter.of(context).pop();
+            } else if (inItem) {
+              SettingsTopPageRoute(groupId).go(context);
             } else {
               PersonalHomePageRoute(groupId).go(context);
             }
