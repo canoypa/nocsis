@@ -2,9 +2,10 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nocsis/features/console/displays/register/barcode_library.dart';
-import 'package:nocsis/features/display/pairing/register_uri.dart';
+import 'package:nocsis/routes/router.dart';
 
-/// 教室ディスプレイの QR コードをカメラで読み取り、登録のコードを渡す
+/// 教室ディスプレイの QR コードをカメラで読み取り、登録のコードを渡す。
+/// 同じ QR を映している間は、続けて同じコードを渡す
 ///
 /// カメラはボタンを押してから起動する。開いただけでブラウザにカメラの許可を求めない
 class CodeScanner extends StatefulWidget {
@@ -12,12 +13,18 @@ class CodeScanner extends StatefulWidget {
 
   const CodeScanner({super.key, required this.onCode});
 
-  /// QR コードが指す登録の URL から、コードを取り出す。この Nocsis の登録の URL でなければ null
-  static String? codeOf(String? rawValue, {Uri? base}) {
+  /// QR コードが指す登録の URL から、コードを取り出す。登録の URL でなければ null。
+  /// ドメインは見ない。Staging はドメインが2つあり、端末とスマホで違うドメインを開いていることがある
+  static String? codeOf(String? rawValue) {
     final uri = rawValue == null ? null : Uri.tryParse(rawValue);
-    final code = uri?.queryParameters['code'];
-    if (code == null || !RegExp(r'^\d{6}$').hasMatch(code)) return null;
-    return uri == registerUri(code, base: base) ? code : null;
+    if (uri == null || uri.path != DisplayRegisterPageRoute.path) return null;
+    final String? code;
+    try {
+      code = uri.queryParameters['code'];
+    } on FormatException {
+      return null;
+    }
+    return code != null && RegExp(r'^\d{6}$').hasMatch(code) ? code : null;
   }
 
   @override
@@ -49,14 +56,10 @@ class _CodeScannerState extends State<CodeScanner> {
     );
   }
 
-  /// 同じ QR を映している間は、続けて同じコードを読む
-  String? _lastCode;
-
   void _onDetect(BarcodeCapture capture) {
     for (final barcode in capture.barcodes) {
       final code = CodeScanner.codeOf(barcode.rawValue);
-      if (code == null || code == _lastCode) continue;
-      _lastCode = code;
+      if (code == null) continue;
       widget.onCode(code);
       return;
     }

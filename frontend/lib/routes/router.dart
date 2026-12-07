@@ -246,16 +246,30 @@ GoRouter router(Ref ref) {
     }
 
     final code = state.uri.queryParameters['code'];
-    final me = await readMe(uid);
-    final groupIds = [
+    final sharedPreferences = await SharedPreferences.getInstance();
+    final latestGroupId = sharedPreferences.getString('latest_group_id');
+
+    List<String> registrableGroupIds(Me me) => [
       for (final membership in me.memberships)
         if (canRegisterDisplay(me, membership.group.id)) membership.group.id,
     ];
-    final sharedPreferences = await SharedPreferences.getInstance();
-    final latestGroupId = sharedPreferences.getString('latest_group_id');
-    final groupId = groupIds.contains(latestGroupId)
-        ? latestGroupId
-        : groupIds.firstOrNull;
+
+    String? groupId;
+    try {
+      var groupIds = registrableGroupIds(await readMe(uid));
+      if (groupIds.isEmpty) {
+        // 後から管理者にされた直後かもしれないので、一度だけ取り直す
+        ref.invalidate(meProvider(uid));
+        groupIds = registrableGroupIds(await readMe(uid));
+      }
+      groupId = groupIds.contains(latestGroupId)
+          ? latestGroupId
+          : groupIds.firstOrNull;
+    } catch (_) {
+      // 読み取ったコードを捨てないよう、最後に開いたグループへ送る。開けるかは次の判定が見る
+      ref.invalidate(meProvider(uid));
+      groupId = latestGroupId;
+    }
 
     if (groupId == null) {
       throw const _PageNotFound();

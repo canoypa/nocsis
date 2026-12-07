@@ -46,10 +46,21 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
     super.dispose();
   }
 
-  void _onScanned(String code) => setState(() {
-    _code.text = code;
-    _error = null;
-  });
+  void _onScanned(String code) {
+    if (code == _code.text) return;
+    setState(() {
+      _code.text = code;
+      _error = null;
+    });
+  }
+
+  @override
+  void didUpdateWidget(RegisterDisplayPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 開いたまま別の QR コードから開き直したとき、画面は作り直されない
+    final code = widget.code;
+    if (code != null && code != oldWidget.code) _code.text = code;
+  }
 
   /// URL や QR コードから直接開いたときも、一覧へ戻る
   void _back(String groupId) {
@@ -145,10 +156,10 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
                   initialSelection: groupId,
                   onSelected: (value) {
                     if (value == null || value == groupId) return;
-                    final code = _code.text;
+                    // 手で打ったコードを渡すと、QR コードから開いた画面になってしまう
                     RegisterDisplayPageRoute(
                       value,
-                      code: RegExp(r'^\d{6}$').hasMatch(code) ? code : null,
+                      code: widget.code,
                     ).go(context);
                   },
                   dropdownMenuEntries: [

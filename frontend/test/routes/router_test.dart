@@ -80,6 +80,7 @@ void main() {
     String location,
     MockFirebaseAuth auth, {
     Me? me,
+    Future<Me> Function()? loadMe,
   }) async {
     tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
     final container = ProviderContainer(
@@ -87,6 +88,8 @@ void main() {
         firebaseAuthProvider.overrideWithValue(auth),
         if (me != null)
           meProvider(auth.currentUser!.uid).overrideWith((ref) async => me),
+        if (loadMe != null)
+          meProvider(auth.currentUser!.uid).overrideWith((ref) => loadMe()),
         // 教室の画面の時計のタイマーは、テストが終わるときにまだ残っている
         for (final format in ['* * * * *', '*/15 * * * *', '0 0 * * *'])
           cronProvider(format).overrideWithValue(DateTime(2026)),
@@ -177,6 +180,43 @@ void main() {
         expect(currentLocation(container), expected);
       });
     }
+
+    testWidgets('登録できるグループが無ければ、一度だけ取り直す（後から管理者にされた直後のため）', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var loads = 0;
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=123456',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        loadMe: () async => Me(
+          memberships: [membership('g1', loads++ == 0 ? viewer : canRegister)],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register?code=123456',
+      );
+    });
+
+    testWidgets('権限が取れなければ、最後に開いたグループへコードを持って移る', (tester) async {
+      SharedPreferences.setMockInitialValues({'latest_group_id': 'g1'});
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=123456',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        loadMe: () async => throw Exception('offline'),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register?code=123456',
+      );
+    });
   });
 
   group('端末の匿名アカウント', () {

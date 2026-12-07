@@ -8,6 +8,8 @@ import 'package:nocsis/features/console/displays/display_list.dart';
 import 'package:nocsis/features/console/displays/display_url.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/displays.dart';
+import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
@@ -19,6 +21,10 @@ class ConsoleDisplaysPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
     final displays = ref.watch(displaysProvider(groupId));
+    final canRegister = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.roleBindingCreate);
 
     return PageBody(
       title: '教室ディスプレイ',
@@ -33,12 +39,13 @@ class ConsoleDisplaysPage extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.tonalIcon(
-                  onPressed: () =>
-                      RegisterDisplayPageRoute(groupId).go(context),
-                  icon: const Icon(Symbols.keyboard),
-                  label: const Text('コードで登録'),
-                ),
+                if (canRegister)
+                  FilledButton.tonalIcon(
+                    onPressed: () =>
+                        RegisterDisplayPageRoute(groupId).go(context),
+                    icon: const Icon(Symbols.keyboard),
+                    label: const Text('コードで登録'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: () => ClassroomPageRoute(groupId).go(context),
                   icon: const Icon(Symbols.open_in_new),

@@ -13,6 +13,8 @@ import 'package:nocsis/features/console/displays/page.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/routes/router.dart';
 
 import '../../../helpers/mock_api_client.dart';
@@ -104,12 +106,26 @@ void main() {
   Future<GoRouter> pumpPage(
     WidgetTester tester, {
     String location = '/groups/g1/console/displays',
+    List<Permission>? permissions,
   }) async {
     final router = displaysRouter(location);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) async => mockApi)],
+        overrides: [
+          apiClientProvider.overrideWith((ref) async => mockApi),
+          currentUidProvider.overrideWithValue('u1'),
+          meProvider('u1').overrideWith(
+            (ref) async => Me(
+              memberships: [
+                Membership(
+                  group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                  permissions: permissions ?? Permission.values.toList(),
+                ),
+              ],
+            ),
+          ),
+        ],
         retry: (_, _) => null,
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -220,6 +236,16 @@ void main() {
         displayId: 'd1',
       ),
     ).called(1);
+  });
+
+  testWidgets('教室ディスプレイを登録できない相手には「コードで登録」を出さない', (tester) async {
+    await pumpPage(
+      tester,
+      permissions: [Permission.roleBindingRead, Permission.displayUpdate],
+    );
+
+    expect(find.text('コードで登録'), findsNothing);
+    expect(find.text('1年1組 黒板横'), findsOneWidget);
   });
 
   testWidgets('コードが見つからなければ、登録の画面にそう出す', (tester) async {

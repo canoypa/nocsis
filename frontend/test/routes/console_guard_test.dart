@@ -280,13 +280,14 @@ void main() {
       expect(currentLocation(), '/groups/g1/console/displays');
     });
 
-    testWidgets('「コードで登録」で開き、ブラウザの戻るで一覧へ戻る', (tester) async {
+    testWidgets('一覧から開き、ブラウザの戻るで一覧へ戻る', (tester) async {
       givenPermissions(Permission.values.toList());
       await pumpApp(tester, '/groups/g1/console/displays');
       final provider = container.read(routerProvider).routeInformationProvider;
       final beforeOpening = provider.value;
 
-      await tester.tap(find.text('コードで登録'));
+      // 「コードで登録」と同じく go で開く。このテストでは権限を読む uid が無く、ボタンは出ない
+      container.read(routerProvider).go(location);
       await tester.pumpAndSettle();
       expect(currentLocation(), location);
 
