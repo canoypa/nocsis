@@ -3,25 +3,40 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
+import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 
 class ChangePasswordDialog extends ConsumerStatefulWidget {
-  const ChangePasswordDialog({super.key});
+  /// 本人確認から戻って開き直したときの、入力していた値。確かめられて戻ったなら、開いたらそのまま続ける
+  final ReauthenticationResume? resume;
+
+  const ChangePasswordDialog({super.key, this.resume});
 
   @override
   ChangePasswordDialogState createState() => ChangePasswordDialogState();
 }
 
-class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
-    with ContinueAfterReauthentication {
-  final TextEditingController passwordController = TextEditingController();
+class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
+  late final TextEditingController passwordController = TextEditingController(
+    text: widget.resume?.input,
+  );
 
   bool _invisiblePassword = true;
   bool _setting = false;
   String? _fieldError;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.resume?.reauthenticated ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final user = ref.read(currentUserProvider);
+        if (mounted && user != null) _set(user);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -45,7 +60,7 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
       final weakPassword = error.code == 'weak-password';
       if (mounted) {
         if (requiresRecentLogin) {
-          reauthenticateThen(() => _set(currentUser));
+          requestReauthentication(context, passwordController.text);
         }
         setState(() {
           _setting = false;
@@ -75,7 +90,6 @@ class ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog>
 
   @override
   Widget build(BuildContext context) {
-    continueAfterReauthentication();
     final user = ref.watch(currentUserProvider);
 
     if (user == null) {

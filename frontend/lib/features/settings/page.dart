@@ -1,6 +1,6 @@
 import 'package:nocsis/features/settings/change_password_dialog.dart';
 import 'package:nocsis/features/settings/change_email_dialog.dart';
-import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -57,9 +57,10 @@ class SettingsTopPage extends ConsumerWidget {
                     ),
                     action: TextButton(
                       onPressed: () {
-                        showHistoryDialog(
+                        showReauthenticatingDialog(
                           context,
-                          builder: (_) => const ChangeEmailDialog(),
+                          builder: (resume) =>
+                              ChangeEmailDialog(resume: resume),
                         );
                       },
                       child: const Text('変更する'),
@@ -141,9 +142,10 @@ class SettingsTopPage extends ConsumerWidget {
                     ),
                     action: TextButton(
                       onPressed: () {
-                        showHistoryDialog(
+                        showReauthenticatingDialog(
                           context,
-                          builder: (_) => const ChangePasswordDialog(),
+                          builder: (resume) =>
+                              ChangePasswordDialog(resume: resume),
                         );
                       },
                       child:

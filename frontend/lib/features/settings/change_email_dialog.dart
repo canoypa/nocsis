@@ -3,7 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
+import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 
@@ -11,15 +11,19 @@ import 'package:nocsis/core/dialog.dart';
 final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+$');
 
 class ChangeEmailDialog extends ConsumerStatefulWidget {
-  const ChangeEmailDialog({super.key});
+  /// 本人確認から戻って開き直したときの、入力していた値。確かめられて戻ったなら、開いたらそのまま続ける
+  final ReauthenticationResume? resume;
+
+  const ChangeEmailDialog({super.key, this.resume});
 
   @override
   ChangeEmailDialogState createState() => ChangeEmailDialogState();
 }
 
-class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
-    with ContinueAfterReauthentication {
-  final TextEditingController emailController = TextEditingController();
+class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog> {
+  late final TextEditingController emailController = TextEditingController(
+    text: widget.resume?.input,
+  );
 
   bool _sending = false;
   String? _fieldError;
@@ -27,6 +31,17 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
 
   /// 確認メールを送ったアドレス。送ったあとは、送ったことを伝える中身に切り替える
   String? _sentTo;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.resume?.reauthenticated ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final user = ref.read(currentUserProvider);
+        if (mounted && user != null) _send(user);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -54,7 +69,7 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
         final invalidEmail = error.code == 'invalid-email';
         if (mounted) {
           if (requiresRecentLogin) {
-            reauthenticateThen(() => _send(currentUser));
+            requestReauthentication(context, emailController.text);
           }
           setState(() {
             _sending = false;
@@ -88,7 +103,6 @@ class ChangeEmailDialogState extends ConsumerState<ChangeEmailDialog>
 
   @override
   Widget build(BuildContext context) {
-    continueAfterReauthentication();
     final user = ref.watch(currentUserProvider);
 
     if (user == null) {

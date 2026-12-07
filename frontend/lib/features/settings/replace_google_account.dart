@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
 import 'package:nocsis/features/settings/auth_time_provider.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
@@ -97,8 +97,11 @@ class GoogleAccountReplacement {
 
   void _openDialog() {
     // 開いた画面やダイアログはもう閉じているかもしれないので、アプリ全体の Navigator の上に開く
-    showHistoryDialog(
+    showReauthenticatingDialog(
       _navigator.overlay!.context,
+      // 連携を変えるのにログインし直しが要ったときに開くので、いつも先に求める。
+      // ログインからの時間で省くと、端末の時計がずれているときに、backend が拒むのに省き続ける
+      reauthenticateFirst: true,
       builder: (_) => const ReplaceGoogleAccountDialog(),
     );
   }

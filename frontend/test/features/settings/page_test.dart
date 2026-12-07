@@ -456,7 +456,7 @@ void main() {
     expect(find.text('本人確認'), findsNothing);
   });
 
-  testWidgets('別アカウントと連携するときにもう一度ログインせずに戻ると、アカウントを選ぶ前にまたログインを求める', (
+  testWidgets('別アカウントと連携するときにもう一度ログインせずに戻ると、アカウントを選ぶダイアログを開かない', (
     tester,
   ) async {
     var picked = 0;
@@ -470,14 +470,13 @@ void main() {
     );
     await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
+    expect(find.text('本人確認'), findsOneWidget);
     await tester.tap(find.byTooltip('戻る'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('アカウントを選択'));
-    await tester.pumpAndSettle();
-
+    expect(find.text('本人確認'), findsNothing);
+    expect(find.text('アカウントを選択'), findsNothing);
     expect(picked, 0);
-    expect(find.text('本人確認'), findsOneWidget);
   });
 
   testWidgets('別アカウントとの連携で通信に失敗すると、変更できなかったと伝え、エラーとして集める', (tester) async {
