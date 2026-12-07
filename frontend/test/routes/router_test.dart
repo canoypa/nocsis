@@ -140,17 +140,43 @@ void main() {
     expect(currentLocation(container), '/display');
   });
 
-  testWidgets('QR コードから開いた登録画面に、そのまま留まる', (tester) async {
-    SharedPreferences.setMockInitialValues({'latest_group_id': 'g1'});
+  group('教室ディスプレイの QR コードから開く', () {
+    Membership membership(String id, List<Permission> permissions) =>
+        Membership(
+          group: MembershipGroup(id: id, name: id),
+          permissions: permissions,
+        );
+    final canRegister = Permission.values.toList();
+    const viewer = [Permission.groupRead];
 
-    final container = await pumpRouter(
-      tester,
-      '/display/register?code=123456',
-      MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
+    for (final (name, latest, memberships, expected) in [
+      (
+        '最後に開いたグループで登録できれば、そのグループ',
+        'g2',
+        [membership('g1', canRegister), membership('g2', canRegister)],
+        '/groups/g2/console/displays/register?code=123456',
+      ),
+      (
+        '最後に開いたグループで登録できなければ、登録できる最初のグループ',
+        'g1',
+        [membership('g1', viewer), membership('g2', canRegister)],
+        '/groups/g2/console/displays/register?code=123456',
+      ),
+    ]) {
+      testWidgets('$nameの登録の画面へ、コードを持って移る', (tester) async {
+        SharedPreferences.setMockInitialValues({'latest_group_id': latest});
 
-    expect(currentLocation(container), '/display/register?code=123456');
+        final container = await pumpRouter(
+          tester,
+          '/display/register?code=123456',
+          MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+          me: Me(memberships: memberships),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(currentLocation(container), expected);
+      });
+    }
   });
 
   group('端末の匿名アカウント', () {

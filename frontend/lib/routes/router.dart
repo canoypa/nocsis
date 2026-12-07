@@ -11,7 +11,7 @@ import 'package:nocsis/features/classroom/page.dart';
 import 'package:nocsis/features/console/calendar/page.dart';
 import 'package:nocsis/features/console/dayduty/page.dart';
 import 'package:nocsis/features/console/displays/page.dart';
-import 'package:nocsis/features/console/displays/register_dialog.dart';
+import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/features/console/displays/remove_dialog.dart';
 import 'package:nocsis/features/console/displays/rename_dialog.dart';
 import 'package:nocsis/features/console/group/page.dart';
@@ -29,7 +29,6 @@ import 'package:nocsis/features/console/members/teacher_builder.dart';
 import 'package:nocsis/features/console/slack/page.dart';
 import 'package:nocsis/features/console/weather/page.dart';
 import 'package:nocsis/features/display/pairing/page.dart';
-import 'package:nocsis/features/display/register/page.dart';
 import 'package:nocsis/features/licenses/page.dart';
 import 'package:nocsis/features/login/page.dart';
 import 'package:nocsis/features/personal/events/page.dart';
@@ -238,6 +237,32 @@ GoRouter router(Ref ref) {
     return await redirectFromTopPage(continueUri) ?? continueUri.toString();
   }
 
+  /// 教室ディスプレイの QR コードはグループを知らないので、最後に開いたグループ、
+  /// 無ければ登録できる最初のグループの登録の画面へ送る
+  Future<String?> redirectDisplayRegister(GoRouterState state) async {
+    final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
+    if (state.fullPath != DisplayRegisterPageRoute.path || uid == null) {
+      return null;
+    }
+
+    final code = state.uri.queryParameters['code'];
+    final me = await readMe(uid);
+    final groupIds = [
+      for (final membership in me.memberships)
+        if (canRegisterDisplay(me, membership.group.id)) membership.group.id,
+    ];
+    final sharedPreferences = await SharedPreferences.getInstance();
+    final latestGroupId = sharedPreferences.getString('latest_group_id');
+    final groupId = groupIds.contains(latestGroupId)
+        ? latestGroupId
+        : groupIds.firstOrNull;
+
+    if (groupId == null) {
+      throw const _PageNotFound();
+    }
+    return RegisterDisplayPageRoute(groupId, code: code).location;
+  }
+
   /// [routeAccess] の宣言を満たさないルートは、URL を変えずにその場で 404 を出す
   Future<String?> redirectByAccess(GoRouterState state) async {
     final path = state.fullPath;
@@ -300,6 +325,7 @@ GoRouter router(Ref ref) {
           await redirectDevice(state) ??
           await redirectLoggedInUser(state) ??
           await redirectFromTopPage(state.uri) ??
+          await redirectDisplayRegister(state) ??
           await redirectByAccess(state);
     },
   );

@@ -35,7 +35,7 @@ class ConsoleDisplaysPage extends ConsumerWidget {
               children: [
                 FilledButton.tonalIcon(
                   onPressed: () =>
-                      RegisterDisplayDialogRoute(groupId).push(context),
+                      RegisterDisplayPageRoute(groupId).go(context),
                   icon: const Icon(Symbols.keyboard),
                   label: const Text('コードで登録'),
                 ),

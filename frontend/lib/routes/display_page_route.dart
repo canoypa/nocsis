@@ -30,31 +30,16 @@ class DisplayPageRoute extends GoRouteData with $DisplayPageRoute {
   }
 }
 
+/// 教室ディスプレイの QR コードが指す URL。ログインしていれば、ルーターがグループの登録の画面へ送る
 class DisplayRegisterPageRoute extends GoRouteData
     with $DisplayRegisterPageRoute {
   static const path = '/display/register';
 
-  /// 手で URL を打つと抜けることがある
   final String? code;
 
   const DisplayRegisterPageRoute({this.code});
 
   @override
   String? redirect(BuildContext context, GoRouterState state) =>
-      code == null ? const TopPageRoute().location : null;
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return CustomTransitionPage(
-      key: state.pageKey,
-      child: DisplayRegisterPage(code: code ?? ''),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
-          secondaryAnimation: secondaryAnimation,
-          child: child,
-        );
-      },
-    );
-  }
+      const TopPageRoute().location;
 }

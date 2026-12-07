@@ -1,0 +1,89 @@
+// 字形の描き方が OS で違い、macOS で撮った画像は CI の ubuntu と合わない
+@TestOn('linux')
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/panes.dart';
+import 'package:nocsis/features/console/displays/register/page.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/themes/app.dart';
+
+import '../../../../helpers/app_fonts.dart';
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  Membership membership(String id, String name) => Membership(
+    group: MembershipGroup(id: id, name: name),
+    permissions: Permission.values.toList(),
+  );
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    required Size size,
+    String? code,
+    List<Membership>? memberships,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentGroupIdProvider.overrideWithValue('g1'),
+          currentUidProvider.overrideWithValue('u1'),
+          meProvider('u1').overrideWith(
+            (ref) async =>
+                Me(memberships: memberships ?? [membership('g1', '3年1組')]),
+          ),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: lightTheme,
+          home: Scaffold(
+            body: PaneScrollView(child: RegisterDisplayPage(code: code)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('スマートフォンの幅', (tester) async {
+    await pumpPage(tester, size: const Size(412, 915));
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/compact.png'),
+    );
+  });
+
+  testWidgets('スマートフォンの幅で、QR コードから開いたとき (グループが2つ)', (tester) async {
+    await pumpPage(
+      tester,
+      size: const Size(412, 915),
+      code: '482915',
+      memberships: [membership('g1', '3年1組'), membership('g2', '3年2組')],
+    );
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/compact_from_qr.png'),
+    );
+  });
+
+  testWidgets('広い幅', (tester) async {
+    await pumpPage(tester, size: const Size(1280, 800));
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/wide.png'),
+    );
+  });
+}

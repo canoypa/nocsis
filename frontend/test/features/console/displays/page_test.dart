@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/page.dart';
+import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/routes/router.dart';
@@ -19,7 +20,7 @@ import '../../../helpers/mock_api_client.dart';
 chopper.Response<T> _response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
-/// 教室ディスプレイの画面とダイアログのルートだけを持つルーター
+/// 教室ディスプレイの画面と、その下の画面・ダイアログのルートだけを持つルーター
 GoRouter displaysRouter(String initialLocation) {
   GoRoute dialog(
     String path,
@@ -43,9 +44,14 @@ GoRouter displaysRouter(String initialLocation) {
           ),
         ),
         routes: [
-          dialog(
-            RegisterDisplayDialogRoute.path,
-            (_) => const RegisterDisplayDialogRoute('g1'),
+          GoRoute(
+            path: RegisterDisplayPageRoute.path,
+            builder: (context, state) => ProviderScope(
+              overrides: [currentGroupIdProvider.overrideWithValue('g1')],
+              child: const Scaffold(
+                body: SingleChildScrollView(child: RegisterDisplayPage()),
+              ),
+            ),
           ),
           dialog(
             RenameDisplayDialogRoute.path,
@@ -216,7 +222,7 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('コードが見つからなければ、ダイアログにそう出す', (tester) async {
+  testWidgets('コードが見つからなければ、登録の画面にそう出す', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
         groupId: 'g1',
@@ -230,7 +236,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), ' 前方 ');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '登録'));
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
 
     verify(
@@ -242,20 +248,21 @@ void main() {
     expect(find.text('コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'), findsOneWidget);
   });
 
-  testWidgets('名前は空のままでも登録できる', (tester) async {
+  testWidgets('名前は空のままでも登録でき、登録したら一覧に戻って読み直す', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
         groupId: 'g1',
         body: any(named: 'body'),
       ),
     ).thenAnswer((_) async => _response(201));
-    await pumpPage(tester);
+    final router = await pumpPage(tester);
 
     await tester.tap(find.text('コードで登録'));
     await tester.pumpAndSettle();
+    expect(currentLocation(router), '/groups/g1/console/displays/register');
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '登録'));
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
 
     verify(
@@ -264,16 +271,30 @@ void main() {
         body: const DisplayCreateJson(code: '123456', name: ''),
       ),
     ).called(1);
+    expect(currentLocation(router), '/groups/g1/console/displays');
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
   });
 
-  testWidgets('ダイアログは URL を変えずに開く', (tester) async {
-    final router = await pumpPage(tester);
+  testWidgets('登録の画面を URL で開いて登録したら、一覧へ移る', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response(201));
+    final router = await pumpPage(
+      tester,
+      location: '/groups/g1/console/displays/register',
+    );
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
 
     expect(currentLocation(router), '/groups/g1/console/displays');
-    expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
+    expect(find.text('1年1組 黒板横'), findsOneWidget);
   });
 
   for (final (path, text) in [
@@ -281,7 +302,7 @@ void main() {
     ('d1/name', '名前を変更'),
     ('d1/remove', '「1年1組 黒板横」の登録を解除しますか？'),
   ]) {
-    testWidgets('/displays/$path を開くと、そのダイアログに留まる', (tester) async {
+    testWidgets('/displays/$path を開くと、その画面やダイアログに留まる', (tester) async {
       final router = await pumpPage(
         tester,
         location: '/groups/g1/console/displays/$path',
@@ -327,7 +348,7 @@ void main() {
     expect(find.text('1年1組 黒板横'), findsNothing);
   });
 
-  testWidgets('登録の返事を待つ間にダイアログを閉じても、登録できたら一覧を読み直す', (tester) async {
+  testWidgets('登録の返事を待つ間に画面を離れても、登録できたら一覧を読み直す', (tester) async {
     final response = Completer<chopper.Response<Display>>();
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
@@ -335,17 +356,17 @@ void main() {
         body: any(named: 'body'),
       ),
     ).thenAnswer((_) => response.future);
-    await pumpPage(tester);
+    final router = await pumpPage(tester);
 
     await tester.tap(find.text('コードで登録'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '登録'));
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    router.pop();
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, '登録'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '登録'), findsNothing);
 
     response.complete(_response(201));
     await tester.pumpAndSettle();
@@ -381,10 +402,8 @@ void main() {
         .called(2);
   });
 
-  for (final (moment, settle) in [('閉じきってから', true), ('閉じる途中で', false)]) {
-    testWidgets('登録の返事を待つ間にダイアログを$moment登録できなかったら、SnackBar で知らせる', (
-      tester,
-    ) async {
+  for (final (moment, settle) in [('離れきってから', true), ('離れる途中で', false)]) {
+    testWidgets('登録の返事を待つ間に画面を$moment登録できなかったら、SnackBar で知らせる', (tester) async {
       final response = Completer<chopper.Response<Display>>();
       when(
         () => mockApi.apiV1GroupsGroupIdDisplaysPost(
@@ -392,15 +411,15 @@ void main() {
           body: any(named: 'body'),
         ),
       ).thenAnswer((_) => response.future);
-      await pumpPage(tester);
+      final router = await pumpPage(tester);
 
       await tester.tap(find.text('コードで登録'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
       await tester.pump();
-      await tester.tap(find.widgetWithText(TextButton, '登録'));
+      await tester.tap(find.widgetWithText(FilledButton, '登録'));
       await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      router.pop();
       await (settle ? tester.pumpAndSettle() : tester.pump());
 
       response.complete(_response(404));
@@ -414,7 +433,9 @@ void main() {
         findsOneWidget,
       );
     });
+  }
 
+  for (final (moment, settle) in [('閉じきってから', true), ('閉じる途中で', false)]) {
     testWidgets('名前の変更の返事を待つ間にダイアログを$moment変えられなかったら、SnackBar で知らせる', (
       tester,
     ) async {

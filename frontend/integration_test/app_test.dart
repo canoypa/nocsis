@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:nocsis/features/console/displays/code_field.dart';
+import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -475,13 +475,10 @@ void main() {
       ),
       await issuePairingCode(),
     );
-    await tester.enterText(
-      inDialog(find.widgetWithText(TextField, '名前（任意）')),
-      byCode,
-    );
+    await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), byCode);
     await tester.pump();
-    await tester.tap(inDialog(find.widgetWithText(TextButton, '登録')));
-    await pumpUntilGone(tester, find.byType(AlertDialog));
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
+    await pumpUntilGone(tester, find.byType(CodeField));
     await pumpUntilFound(tester, find.text(byCode));
 
     await tester.tap(actionOf(byCode, '名前を変更'));

@@ -17,6 +17,7 @@ class CodeField extends StatefulWidget {
   final String? errorText;
   final ValueChanged<String> onChanged;
   final VoidCallback? onSubmitted;
+  final bool autofocus;
 
   const CodeField({
     super.key,
@@ -24,6 +25,7 @@ class CodeField extends StatefulWidget {
     required this.errorText,
     required this.onChanged,
     this.onSubmitted,
+    this.autofocus = true,
   });
 
   @override
@@ -282,7 +284,7 @@ class _CodeFieldState extends State<CodeField> {
                       child: TextField(
                         controller: widget.controller,
                         focusNode: _focusNode,
-                        autofocus: true,
+                        autofocus: widget.autofocus,
                         showCursor: false,
                         keyboardType: TextInputType.number,
                         inputFormatters: [_formatter],

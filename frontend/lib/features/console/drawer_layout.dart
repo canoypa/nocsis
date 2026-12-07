@@ -18,6 +18,9 @@ class DrawerLayout extends ConsumerWidget {
   final void Function(int) onDestinationSelected;
   final List<NavigationDrawerDestination> navigationItems;
 
+  /// 項目の下の画面を開いているか。狭い幅では、本文が自分の ← と題を出すので、アプリバーを出さない
+  final bool isSubpage;
+
   const DrawerLayout({
     super.key,
     required this.title,
@@ -25,6 +28,7 @@ class DrawerLayout extends ConsumerWidget {
     required this.navigationIndex,
     required this.onDestinationSelected,
     required this.navigationItems,
+    this.isSubpage = false,
   });
 
   @override
@@ -74,20 +78,22 @@ class DrawerLayout extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const Icon(Symbols.menu),
-            tooltip: 'メニュー',
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
-        ),
-        actions: const [AccountMenu()],
-        title: title,
-        centerTitle: false,
-        backgroundColor: colorScheme.surface,
-        surfaceTintColor: colorScheme.surface,
-      ),
+      appBar: isSubpage
+          ? null
+          : AppBar(
+              leading: Builder(
+                builder: (context) => IconButton(
+                  icon: const Icon(Symbols.menu),
+                  tooltip: 'メニュー',
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
+              actions: const [AccountMenu()],
+              title: title,
+              centerTitle: false,
+              backgroundColor: colorScheme.surface,
+              surfaceTintColor: colorScheme.surface,
+            ),
       drawer: Builder(
         builder: (context) => NavigationDrawer(
           selectedIndex: navigationIndex,
@@ -118,7 +124,9 @@ class DrawerLayout extends ConsumerWidget {
           children: navigationItems,
         ),
       ),
-      body: PaneScrollView(child: child),
+      body: isSubpage
+          ? SafeArea(child: PaneScrollView(child: child))
+          : PaneScrollView(child: child),
     );
   }
 

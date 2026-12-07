@@ -42,6 +42,9 @@ class ConsoleLayout extends ConsumerWidget {
 
     return DrawerLayout(
       title: const Text('管理コンソール'),
+      isSubpage:
+          GoRouterState.of(context).fullPath ==
+          '${ConsoleDisplaysPageRoute.path}/${RegisterDisplayPageRoute.path}',
       navigationIndex: _getNavigationIndex(context),
       onDestinationSelected: (value) {
         final GoRouteData route = switch (value) {

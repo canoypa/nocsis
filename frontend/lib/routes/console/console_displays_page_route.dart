@@ -3,9 +3,7 @@ part of 'package:nocsis/routes/router.dart';
 const consoleDisplaysPageRoute = TypedGoRoute<ConsoleDisplaysPageRoute>(
   path: ConsoleDisplaysPageRoute.path,
   routes: [
-    TypedGoRoute<RegisterDisplayDialogRoute>(
-      path: RegisterDisplayDialogRoute.path,
-    ),
+    TypedGoRoute<RegisterDisplayPageRoute>(path: RegisterDisplayPageRoute.path),
     TypedGoRoute<RenameDisplayDialogRoute>(path: RenameDisplayDialogRoute.path),
     TypedGoRoute<RemoveDisplayDialogRoute>(path: RemoveDisplayDialogRoute.path),
   ],
@@ -38,20 +36,32 @@ class ConsoleDisplaysPageRoute extends GoRouteData
   }
 }
 
-class RegisterDisplayDialogRoute extends GoRouteData
-    with $RegisterDisplayDialogRoute {
+class RegisterDisplayPageRoute extends GoRouteData
+    with $RegisterDisplayPageRoute {
   static const path = 'register';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   final String groupId;
 
-  const RegisterDisplayDialogRoute(this.groupId);
+  /// 教室ディスプレイの QR コードから開いたときのコード
+  final String? code;
+
+  const RegisterDisplayPageRoute(this.groupId, {this.code});
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
+    return CustomTransitionPage(
       key: state.pageKey,
-      builder: (_) => RegisterDisplayDialog(groupId: groupId),
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: RegisterDisplayPage(code: code),
+      ),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeThroughTransition(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          child: child,
+        );
+      },
     );
   }
 }

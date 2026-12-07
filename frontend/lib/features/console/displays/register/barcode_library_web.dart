@@ -1,0 +1,53 @@
+import 'dart:async';
+import 'dart:js_interop';
+
+import 'package:web/web.dart' as web;
+
+/// mobile_scanner は、この id の script があれば読み込み直さない
+const _scriptId = 'mobile-scanner-zxing-wasm';
+
+/// アプリと一緒に配る zxing-wasm。版は mobile_scanner が使う版にそろえる
+const _zxingWasmPath = 'zxing-wasm';
+
+@JS('ZXingWASM.setZXingModuleOverrides')
+external void _setZXingModuleOverrides(_ZXingModuleOverrides overrides);
+
+extension type _ZXingModuleOverrides._(JSObject _) implements JSObject {
+  external factory _ZXingModuleOverrides({JSFunction locateFile});
+}
+
+Future<void>? _loading;
+
+/// BarcodeDetector の無いブラウザで mobile_scanner が使う読み取りの部品を、
+/// 既定の jsDelivr でなくアプリと同じ場所から読み込む
+Future<void> loadBarcodeLibrary() =>
+    _loading ??= _load().catchError((Object error) {
+      _loading = null;
+      throw error;
+    });
+
+Future<void> _load() async {
+  final base = web.document.baseURI;
+  final script = web.HTMLScriptElement()
+    ..id = _scriptId
+    ..src = Uri.parse(base).resolve('$_zxingWasmPath/index.js').toString();
+  final loaded = Completer<void>();
+  script
+    ..onload = (web.Event _) {
+      loaded.complete();
+    }.toJS
+    ..onerror = (web.Event _) {
+      script.remove();
+      loaded.completeError(StateError('zxing-wasm を読み込めませんでした'));
+    }.toJS;
+  web.document.head!.append(script);
+  await loaded.future;
+
+  _setZXingModuleOverrides(
+    _ZXingModuleOverrides(
+      locateFile: (String path, String _) {
+        return Uri.parse(base).resolve('$_zxingWasmPath/$path').toString();
+      }.toJS,
+    ),
+  );
+}
