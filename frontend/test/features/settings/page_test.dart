@@ -215,9 +215,10 @@ void main() {
     await pumpSettings(tester, user, auth: auth);
 
     await auth.signOut();
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(find.text('taro@example.com'), findsNothing);
   });
 
   testWidgets('ログイン方法は Google、パスワードの順に並べる', (tester) async {
