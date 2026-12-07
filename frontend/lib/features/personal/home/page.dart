@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/features/personal/home/day_schedule.dart';
 import 'package:nocsis/features/personal/home/toggle_day.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -49,8 +50,9 @@ class _MainViewState extends State<MainView> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
+        Container(
           alignment: Alignment.topCenter,
+          padding: EdgeInsets.only(top: paneContentPadding(context).top),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 800),
             child: ToggleDay(
