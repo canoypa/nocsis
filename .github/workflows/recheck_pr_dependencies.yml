@@ -40,8 +40,9 @@ jobs:
               read -r job status _ <<<"$(latest "$sha" report-pr-dependencies || true)"
               [ -n "$job" ] || break
               if [ "$status" = completed ]; then
-                read -r _ waiting _ <<<"$(latest "$sha" pr-dependencies || true)"
-                [ "$waiting" = in_progress ] || break
+                # 進行中のまま 14 日たつと GitHub が stale で閉じるので、成功のほかはすべて流し直す
+                read -r _ _ conclusion <<<"$(latest "$sha" pr-dependencies || true)"
+                [ "$conclusion" != success ] || break
                 if gh api -X POST "repos/$REPO/actions/jobs/$job/rerun" > /dev/null; then
                   echo "#$number の pr-dependencies を流し直した"
                   break
