@@ -19,21 +19,21 @@ class DisplayUrl extends StatefulWidget {
 }
 
 class _DisplayUrlState extends State<DisplayUrl> {
-  bool _copied = false;
+  /// 出ている「URL をコピーしました」。もう一度押しても、同じ知らせを消して出し直さない
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _notice;
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _displayUrl().toString()));
-    if (!mounted) return;
+    if (!mounted || _notice != null) return;
 
-    setState(() => _copied = true);
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     // Web では自動で消える SnackBar だけでは届かない人がいるので、ボタンの側でも
     // 同じことを知らせる (M3 Snackbar の Accessibility)。戻すのは SnackBar が消えるとき
-    await messenger
-        .showSnackBar(const SnackBar(content: Text('URL をコピーしました')))
-        .closed;
+    final notice = (ScaffoldMessenger.of(context)..hideCurrentSnackBar())
+        .showSnackBar(const SnackBar(content: Text('URL をコピーしました')));
+    setState(() => _notice = notice);
+    await notice.closed;
     if (!mounted) return;
-    setState(() => _copied = false);
+    setState(() => _notice = null);
   }
 
   @override
@@ -49,9 +49,9 @@ class _DisplayUrlState extends State<DisplayUrl> {
           ),
         ),
         IconButton(
-          tooltip: _copied ? 'コピーしました' : 'URL をコピー',
+          tooltip: _notice != null ? 'コピーしました' : 'URL をコピー',
           onPressed: _copy,
-          icon: Icon(_copied ? Symbols.check : Symbols.content_copy),
+          icon: Icon(_notice != null ? Symbols.check : Symbols.content_copy),
         ),
       ],
     );

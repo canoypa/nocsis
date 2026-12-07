@@ -191,6 +191,24 @@ void main() {
     expect(find.byTooltip('URL をコピー'), findsOneWidget);
   });
 
+  testWidgets('知らせが出ている間にもう一度コピーしても、知らせを出し直さず、ボタンの知らせも残す', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => null,
+    );
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('URL をコピー'));
+    await tester.pumpAndSettle();
+    final shown = tester.widget<SnackBar>(find.byType(SnackBar));
+
+    await tester.tap(find.byTooltip('コピーしました'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)), same(shown));
+    expect(find.byTooltip('コピーしました'), findsOneWidget);
+  });
+
   testWidgets('確かめてから登録を解除する', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
