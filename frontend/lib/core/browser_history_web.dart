@@ -1,6 +1,6 @@
 import 'package:web/web.dart' as web;
 
-bool backInBrowserHistory([int steps = 1]) {
-  web.window.history.go(-steps);
+bool backInBrowserHistory() {
+  web.window.history.back();
   return true;
 }

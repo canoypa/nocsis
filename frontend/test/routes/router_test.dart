@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -304,24 +302,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(currentLocation(container), '/groups/g1');
-    });
-
-    testWidgets('積んで開いた設定の変更の画面でアプリバーの戻るを押すと、設定を開いた元へ戻る', (tester) async {
-      final container = await open(tester, '/licenses');
-      unawaited(container.read(routerProvider).push('/groups/g1/settings'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('変更する'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byTooltip('戻る'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(currentLocation(container), '/licenses');
     });
 
     testWidgets('スマホの幅の変更の画面では、設定のアプリバーを出さず、戻るは本文の1つだけ', (tester) async {

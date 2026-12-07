@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nocsis/core/stack_navigation.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -41,7 +40,7 @@ class ConsoleLayout extends ConsumerWidget {
       title: const Text('管理コンソール'),
       navigationIndex: _getNavigationIndex(context),
       onDestinationSelected: (value) {
-        final route = switch (value) {
+        final GoRouteData route = switch (value) {
           1 => ConsoleMemberPageRoute(groupId),
           2 => ConsoleCalendarPageRoute(groupId),
           3 => ConsoleDayDutyPageRoute(groupId),
@@ -50,7 +49,7 @@ class ConsoleLayout extends ConsumerWidget {
           6 => ConsoleDisplaysPageRoute(groupId),
           _ => ConsoleTopPageRoute(groupId),
         };
-        goWithinStack(context, route.location);
+        route.go(context);
       },
       navigationItems: const [
         NavigationDrawerDestination(

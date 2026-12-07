@@ -1,9 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:nocsis/components/user_avatar.dart';
-import 'package:nocsis/core/stack_navigation.dart';
 import 'package:nocsis/core/route_access.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/me.dart';
@@ -34,8 +32,7 @@ class AccountMenu extends ConsumerWidget {
       },
       menuChildren: [
         MenuItemButton(
-          onPressed: () =>
-              _open(context, SettingsTopPageRoute(groupId).location),
+          onPressed: () => SettingsTopPageRoute(groupId).go(context),
           child: const Text("設定"),
         ),
         MenuItemButton(
@@ -49,33 +46,22 @@ class AccountMenu extends ConsumerWidget {
           const Divider(),
         if (canOpen(ConsoleTopPageRoute.path, granted))
           MenuItemButton(
-            onPressed: () =>
-                _open(context, ConsoleTopPageRoute(groupId).location),
+            onPressed: () => ConsoleTopPageRoute(groupId).go(context),
             child: const Text("管理コンソール"),
           ),
         if (canOpen(ClassroomPageRoute.path, granted))
           MenuItemButton(
-            onPressed: () =>
-                _open(context, ClassroomPageRoute(groupId).location),
+            onPressed: () => ClassroomPageRoute(groupId).go(context),
             child: const Text("教室ディスプレイを表示"),
           ),
         const Divider(),
         MenuItemButton(
-          onPressed: () => _open(context, const LicensesPageRoute().location),
+          onPressed: () {
+            const LicensesPageRoute().go(context);
+          },
           child: const Text("ライセンス"),
         ),
       ],
     );
-  }
-
-  /// 開いた元の上に積んで開き、戻るで開いた元へ戻れるようにする。開いている画面と同じ
-  /// 所 (コンソールの中から管理コンソールなど) なら、積み重ねずにその中で移る
-  void _open(BuildContext context, String location) {
-    final current = GoRouterState.of(context).uri.path;
-    if (current == location || current.startsWith('$location/')) {
-      goWithinStack(context, location);
-    } else {
-      GoRouter.of(context).push(location);
-    }
   }
 }

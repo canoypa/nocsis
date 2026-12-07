@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,10 +46,6 @@ Future<void> _main(ErrorReporter reporter) async {
   };
 
   usePathUrlStrategy();
-  // 開いた元の上に積んで開いた画面も、アドレスバーにその画面の URL を出す。
-  // go_router が勧めないのは積んだ URL を直接開くと積む前の形にならないからで、
-  // ここで積む画面はどれも URL で直接開ける
-  GoRouter.optionURLReflectsImperativeAPIs = true;
 
   // Firebase の初期化と、初回の認証状態の取得を待つ
   await Firebase.initializeApp(options: firebaseOptions)

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/core/stack_navigation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nocsis/components/account_menu.dart';
 import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/components/select_group_menu.dart';
@@ -57,10 +57,14 @@ class DrawerLayout extends ConsumerWidget {
   }) {
     return IconButton(
       icon: const Icon(Symbols.arrow_back),
-      tooltip: '戻る',
       onPressed: () {
+        final router = GoRouter.of(context);
         beforeNavigate?.call();
-        leaveScreen(context, PersonalHomePageRoute(groupId).location);
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go(PersonalHomePageRoute(groupId).location);
+        }
       },
     );
   }

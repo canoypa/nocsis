@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:nocsis/core/stack_navigation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nocsis/features/classroom/deployed_version.dart';
 import 'package:nocsis/features/classroom/reload_page.dart';
 import 'package:nocsis/features/classroom/display_binding_provider.dart';
@@ -148,10 +148,14 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
                                   children: [
                                     ListTile(
                                       title: const Text('教室ディスプレイを終了'),
-                                      onTap: () => leaveScreen(
-                                        context,
-                                        PersonalHomePageRoute(groupId).location,
-                                      ),
+                                      onTap: () {
+                                        if (GoRouter.of(context).canPop()) {
+                                          GoRouter.of(context).pop();
+                                        } else {
+                                          ConsoleTopPageRoute(groupId)
+                                              .go(context);
+                                        }
+                                      },
                                     ),
                                   ],
                                 ),

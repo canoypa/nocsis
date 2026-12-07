@@ -1,7 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/core/browser_history.dart';
-import 'package:nocsis/core/stack_navigation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/empty_state.dart';
@@ -29,49 +28,22 @@ class _LicensesPageState extends State<LicensesPage> {
   // 全文から一覧に戻っても絞り込みを残す
   final _query = TextEditingController();
 
-  /// 一覧から全文へ入ったときに、ブラウザの履歴を1つ積んだ。
-  /// 並べる幅では選び直すたびに積まないよう、1つずつ出す幅でだけ積む
-  bool _packageInHistory = false;
-
-  @override
-  void didUpdateWidget(LicensesPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // ブラウザの戻る・進むで一覧と全文を行き来したときも、積んだ履歴があるかを合わせる
-    if (widget.package == null) {
-      _packageInHistory = false;
-    } else if (oldWidget.package == null) {
-      _packageInHistory =
-          context.windowSizeClass < .expanded && isStacked(context);
-    }
-  }
-
   @override
   void dispose() {
     _query.dispose();
     super.dispose();
   }
 
-  void _leave() => leaveScreen(
-    context,
-    const TopPageRoute().location,
-    addedToHistory: _packageInHistory ? 1 : 0,
-  );
-
-  void _select(String package) {
-    goWithinStack(
-      context,
-      LicensesPageRoute(package: package).location,
-      addToHistory: context.windowSizeClass < .expanded,
-    );
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      const TopPageRoute().go(context);
+    }
   }
 
-  void _backToList() {
-    if (_packageInHistory && backInBrowserHistory()) {
-      // 戻った知らせが届く前に続けて押されても、2つ戻らない
-      _packageInHistory = false;
-      return;
-    }
-    goWithinStack(context, const LicensesPageRoute().location);
+  void _select(String package) {
+    LicensesPageRoute(package: package).go(context);
   }
 
   @override
@@ -135,10 +107,14 @@ class _LicensesPageState extends State<LicensesPage> {
           key: ValueKey(('package', package)),
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _backToList();
+            if (!didPop) const LicensesPageRoute().go(context);
           },
           child: Scaffold(
-            appBar: AppBar(leading: _BackButton(onPressed: _backToList)),
+            appBar: AppBar(
+              leading: _BackButton(
+                onPressed: () => const LicensesPageRoute().go(context),
+              ),
+            ),
             body: PackageLicensesView(
               package: package,
               padding: EdgeInsets.fromLTRB(horizontal, 8, horizontal, bottom),
