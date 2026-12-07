@@ -45,13 +45,16 @@ class _GroupNameForm extends ConsumerStatefulWidget {
 class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   late final _name = TextEditingController(text: widget.group?.name);
   bool _submitting = false;
+
+  /// 保存した名前。取り直しが届くまでは [_GroupNameForm.group] が前の名前のままなので、これと比べる
+  String? _savedName;
   String? _error;
 
   bool get _canSubmit {
     final group = widget.group;
     return group != null &&
         !_submitting &&
-        _name.text.trim() != group.name &&
+        _name.text.trim() != (_savedName ?? group.name) &&
         isValidGroupName(_name.text);
   }
 
@@ -62,6 +65,9 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     final group = widget.group;
     if (oldWidget.group == null && group != null) {
       _name.text = group.name;
+    }
+    if (group?.name != oldWidget.group?.name) {
+      _savedName = null;
     }
   }
 
@@ -94,6 +100,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
     if (succeeded) {
       _name.text = _name.text.trim();
+      _savedName = _name.text;
       ref.invalidate(groupProvider(group.id));
       // グループの切り替えメニューにも名前が出る
       ref.invalidate(meProvider);
