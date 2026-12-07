@@ -50,7 +50,6 @@ part 'display_page_route.dart';
 part 'group/group_shell_route.dart';
 part 'licenses_page_route.dart';
 part 'login_page_route.dart';
-part 'reauthentication_page_route.dart';
 part 'personal/personal_events_page_route.dart';
 part 'personal/personal_home_page_route.dart';
 part 'personal/personal_shell_route.dart';

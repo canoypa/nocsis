@@ -52,9 +52,8 @@ class _HistoryDialogRoute extends DialogRoute<void> {
   bool closing = false;
 }
 
-/// ダイアログや、履歴に積んで開いた画面を閉じる。
-/// pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで開き直してしまうので、
-/// 積んだ履歴を戻して閉じる
+/// ダイアログを閉じる。pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで
+/// 開き直してしまうので、積んだ履歴を戻して閉じる
 void closeDialog(BuildContext context) {
   final route = ModalRoute.of(context);
   if (route is _HistoryDialogRoute) {
@@ -64,10 +63,5 @@ void closeDialog(BuildContext context) {
     route.navigator!.pop();
     return;
   }
-  // URL で直接開いた画面は、戻る先がこのアプリの外かもしれない
-  final pushed =
-      GoRouter.of(context).routerDelegate.currentConfiguration.matches.last
-          is ImperativeRouteMatch;
-  if (pushed && backInBrowserHistory()) return;
   Navigator.of(context).pop();
 }
