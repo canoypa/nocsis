@@ -41,6 +41,7 @@ class _DisplayUrlState extends State<DisplayUrl> {
     final textTheme = Theme.of(context).textTheme;
 
     return Row(
+      spacing: 8,
       children: [
         Flexible(
           child: SelectableText(
