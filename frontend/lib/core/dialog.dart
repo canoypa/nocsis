@@ -52,17 +52,16 @@ class _HistoryDialogRoute extends DialogRoute<void> {
   bool closing = false;
 }
 
-/// ダイアログを閉じる。
-/// pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで開き直してしまうので、
-/// 積んだ履歴を戻して閉じる
+/// ダイアログを閉じる。pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで
+/// 開き直してしまうので、積んだ履歴を戻して閉じる
 void closeDialog(BuildContext context) {
   final route = ModalRoute.of(context);
-  if (route is! _HistoryDialogRoute) {
-    Navigator.of(context).pop();
+  if (route is _HistoryDialogRoute) {
+    if (route.closing) return;
+    route.closing = true;
+    if (backInBrowserHistory()) return;
+    route.navigator!.pop();
     return;
   }
-  if (route.closing) return;
-  route.closing = true;
-  if (backInBrowserHistory()) return;
-  route.navigator!.pop();
+  Navigator.of(context).pop();
 }

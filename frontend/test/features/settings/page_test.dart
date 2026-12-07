@@ -18,6 +18,7 @@ import 'package:nocsis/features/settings/page.dart';
 import 'package:nocsis/features/settings/password/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/features/reauthentication/page.dart';
 import 'package:nocsis/routes/router.dart';
 
 import '../../helpers/mock_api_client.dart';
@@ -148,6 +149,11 @@ Future<List<Object>> tapCollectingErrors(
 
 /// 設定の画面と項目の画面、本人確認のルートだけを持つルーター
 GoRouter settingsRouter({String initialLocation = '/groups/g1/settings'}) {
+  GoRoute reauthentication() => GoRoute(
+    path: 'reauthenticate',
+    parentNavigatorKey: rootNavigatorKey,
+    builder: (context, state) => const ReauthenticationPage(),
+  );
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
@@ -156,23 +162,20 @@ GoRouter settingsRouter({String initialLocation = '/groups/g1/settings'}) {
         path: '/groups/:groupId/settings',
         builder: (context, state) => const Scaffold(body: SettingsTopPage()),
         routes: [
+          reauthentication(),
           GoRoute(
             path: 'password',
             builder: (context, state) =>
                 const Scaffold(body: SettingsPasswordPage()),
+            routes: [reauthentication()],
           ),
           GoRoute(
             path: 'email',
             builder: (context, state) =>
                 const Scaffold(body: SettingsEmailPage()),
+            routes: [reauthentication()],
           ),
         ],
-      ),
-      GoRoute(
-        path: ReauthenticationPageRoute.path,
-        parentNavigatorKey: rootNavigatorKey,
-        pageBuilder: (context, state) =>
-            const ReauthenticationPageRoute().buildPage(context, state),
       ),
     ],
   );

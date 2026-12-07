@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/features/reauthentication/page.dart';
 import 'package:nocsis/providers/reauthentication.dart';
-import 'package:nocsis/routes/router.dart';
 
 /// backend と Firebase が再認証を求めるまでの時間 (5 分) より少し短くして、入ったあとに弾かれにくくする
 const _recentLogin = Duration(minutes: 4);
@@ -21,13 +21,14 @@ Future<bool> needsReauthentication(User user) async {
       issuedAt.difference(authTime) >= _recentLogin;
 }
 
-/// 本人確認の画面へ移り、戻ってきたら、確かめられたかを返す
+/// 今の画面の上に本人確認の画面を開き、戻ってきたら、確かめられたかを返す
 Future<bool> reauthenticate(BuildContext context) async {
+  final router = GoRouter.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
   final before = container.read(reauthenticationProvider);
   final openCount = ReauthenticationPage.openCount;
 
-  // push の Future は、ブラウザの戻るなど履歴を戻って閉じたときには終わらないので、画面が片付くのを見る。
+  // go には閉じるのを待つ手段が無いので、画面が片付くのを見る。
   // 閉じる動きの途中で次の画面を開くと、片付くときにログインのフォーム (AutofillGroup) が入力の
   // つながりを閉じ、次の画面の入力欄に打っても入らなくなる
   final left = Completer<void>();
@@ -45,7 +46,10 @@ Future<bool> reauthenticate(BuildContext context) async {
 
   openCount.addListener(watch);
   try {
-    unawaited(const ReauthenticationPageRoute().push<void>(context));
+    // 本人確認は今の画面の子のルートにしてあるので、下に今の画面が残る
+    final here = router.routerDelegate.currentConfiguration.uri.path;
+    ReauthenticationPage.openedInApp = true;
+    router.go('$here/reauthenticate');
     await left.future;
   } finally {
     openCount.removeListener(watch);

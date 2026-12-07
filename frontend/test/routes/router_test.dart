@@ -259,10 +259,13 @@ void main() {
       return container;
     }
 
-    testWidgets('/reauthenticate を開くと「本人確認」に留まる', (tester) async {
-      final container = await open(tester, '/reauthenticate');
+    testWidgets('設定の本人確認の URL を開くと「本人確認」に留まる', (tester) async {
+      final container = await open(
+        tester,
+        '/groups/g1/settings/reauthenticate',
+      );
 
-      expect(currentLocation(container), '/reauthenticate');
+      expect(currentLocation(container), '/groups/g1/settings/reauthenticate');
       expect(find.text('本人確認'), findsOneWidget);
     });
 
