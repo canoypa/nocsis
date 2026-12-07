@@ -162,6 +162,7 @@ void main() {
     double width = 1280,
     Future<String?> Function()? pickGoogleAccountToken,
     List<Override> overrides = const [],
+    MockFirebaseAuth? auth,
   }) async {
     tester.view.physicalSize = Size(width, 1600);
     tester.view.devicePixelRatio = 1;
@@ -171,7 +172,7 @@ void main() {
       ProviderScope(
         overrides: [
           firebaseAuthProvider.overrideWithValue(
-            MockFirebaseAuth(signedIn: true, mockUser: user),
+            auth ?? MockFirebaseAuth(signedIn: true, mockUser: user),
           ),
           pickGoogleAccountTokenProvider.overrideWithValue(
             pickGoogleAccountToken ?? () async => null,
@@ -206,6 +207,18 @@ void main() {
         reason: label,
       );
     }
+  });
+
+  testWidgets('ログアウトしても、ログインの画面に移るまで落ちない', (tester) async {
+    final user = googleUser();
+    final auth = MockFirebaseAuth(signedIn: true, mockUser: user);
+    await pumpSettings(tester, user, auth: auth);
+
+    await auth.signOut();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('taro@example.com'), findsNothing);
   });
 
   testWidgets('ログイン方法は Google、パスワードの順に並べる', (tester) async {

@@ -39,7 +39,10 @@ class EventsView extends ConsumerWidget {
         final spacing = paneMargin(context);
 
         return ListView.separated(
-          padding: EdgeInsets.symmetric(vertical: 24),
+          padding: EdgeInsets.only(
+            top: paneContentPadding(context).top,
+            bottom: 24,
+          ),
           itemCount: monthGroups.length,
           separatorBuilder: (_, _) => const SizedBox(height: 24),
           itemBuilder: (c, i) {
@@ -86,9 +89,11 @@ class EventsView extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 800),
             child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: paneMargin(context),
-                vertical: 24,
+              padding: EdgeInsets.fromLTRB(
+                paneMargin(context),
+                paneContentPadding(context).top,
+                paneMargin(context),
+                24,
               ),
               child: const ScheduleListSkeleton(),
             ),
