@@ -181,6 +181,23 @@ void main() {
       });
     }
 
+    testWidgets('6桁でないコードは渡さず、コードを打つ登録の画面を開く', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=12345678',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        me: Me(memberships: [membership('g1', canRegister)]),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register',
+      );
+    });
+
     testWidgets('登録できるグループが無ければ、一度だけ取り直す（後から管理者にされた直後のため）', (tester) async {
       SharedPreferences.setMockInitialValues({});
       var loads = 0;

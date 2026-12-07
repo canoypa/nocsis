@@ -245,7 +245,11 @@ GoRouter router(Ref ref) {
       return null;
     }
 
-    final code = state.uri.queryParameters['code'];
+    // 6桁でないコードを渡すと、QR コードから開いた画面になり、登録できないまま止まる
+    final code = switch (state.uri.queryParameters['code']) {
+      final code? when RegExp(r'^\d{6}$').hasMatch(code) => code,
+      _ => null,
+    };
     final sharedPreferences = await SharedPreferences.getInstance();
     final latestGroupId = sharedPreferences.getString('latest_group_id');
 
