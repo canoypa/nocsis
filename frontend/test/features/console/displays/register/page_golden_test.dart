@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/panes.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
+import 'package:nocsis/features/console/displays/register/touch_device_provider.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -26,6 +29,7 @@ void main() {
   Future<void> pumpPage(
     WidgetTester tester, {
     required Size size,
+    CameraAvailability camera = CameraAvailability.none,
     String? code,
     List<Membership>? memberships,
   }) async {
@@ -37,6 +41,10 @@ void main() {
       ProviderScope(
         overrides: [
           currentGroupIdProvider.overrideWithValue('g1'),
+          touchDeviceProvider.overrideWithValue(
+            camera != CameraAvailability.none,
+          ),
+          cameraAvailabilityProvider.overrideWith((ref) async => camera),
           currentUidProvider.overrideWithValue('u1'),
           meProvider('u1').overrideWith(
             (ref) async =>
@@ -55,8 +63,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('スマートフォンの幅', (tester) async {
-    await pumpPage(tester, size: const Size(412, 915));
+  testWidgets('スマートフォンで、カメラの許可がまだのとき', (tester) async {
+    await pumpPage(
+      tester,
+      size: const Size(412, 915),
+      camera: CameraAvailability.prompt,
+    );
 
     await expectLater(
       find.byType(MaterialApp),
@@ -78,7 +90,20 @@ void main() {
     );
   });
 
-  testWidgets('広い幅', (tester) async {
+  testWidgets('スマートフォンで、カメラが拒まれているとき', (tester) async {
+    await pumpPage(
+      tester,
+      size: const Size(412, 915),
+      camera: CameraAvailability.denied,
+    );
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/compact_denied.png'),
+    );
+  });
+
+  testWidgets('PC の広い幅', (tester) async {
     await pumpPage(tester, size: const Size(1280, 800));
 
     await expectLater(

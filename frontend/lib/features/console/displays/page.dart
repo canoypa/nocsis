@@ -43,8 +43,8 @@ class ConsoleDisplaysPage extends ConsumerWidget {
                   FilledButton.tonalIcon(
                     onPressed: () =>
                         RegisterDisplayPageRoute(groupId).go(context),
-                    icon: const Icon(Symbols.keyboard),
-                    label: const Text('コードで登録'),
+                    icon: const Icon(Symbols.add),
+                    label: const Text('ディスプレイを登録'),
                   ),
                 OutlinedButton.icon(
                   onPressed: () => ClassroomPageRoute(groupId).go(context),

@@ -286,7 +286,7 @@ void main() {
       final provider = container.read(routerProvider).routeInformationProvider;
       final beforeOpening = provider.value;
 
-      // 「コードで登録」と同じく go で開く。このテストでは権限を読む uid が無く、ボタンは出ない
+      // 「ディスプレイを登録」と同じく go で開く。このテストでは権限を読む uid が無く、ボタンは出ない
       container.read(routerProvider).go(location);
       await tester.pumpAndSettle();
       expect(currentLocation(), location);

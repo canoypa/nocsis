@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/code_scanner.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
+import 'package:nocsis/features/console/displays/register/touch_device_provider.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -16,11 +19,11 @@ void main() {
 
   Future<void> pumpPage(
     WidgetTester tester, {
-    required double width,
+    CameraAvailability camera = CameraAvailability.none,
     String? code,
     List<Membership>? memberships,
   }) async {
-    tester.view.physicalSize = Size(width, 900);
+    tester.view.physicalSize = const Size(412, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -28,6 +31,10 @@ void main() {
       ProviderScope(
         overrides: [
           currentGroupIdProvider.overrideWithValue('g1'),
+          touchDeviceProvider.overrideWithValue(
+            camera != CameraAvailability.none,
+          ),
+          cameraAvailabilityProvider.overrideWith((ref) async => camera),
           currentUidProvider.overrideWithValue('u1'),
           meProvider('u1').overrideWith(
             (ref) async =>
@@ -44,22 +51,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('スマートフォンの幅では、QR コードを読み取る枠を出す', (tester) async {
-    await pumpPage(tester, width: 400);
+  testWidgets('カメラの許可がまだなら、読み取る枠に起動のボタンを出す', (tester) async {
+    await pumpPage(tester, camera: CameraAvailability.prompt);
 
     expect(find.byType(CodeScanner), findsOneWidget);
     expect(find.text('QR コードを読み取る'), findsOneWidget);
   });
 
-  testWidgets('広い幅では、読み取る枠を出さない', (tester) async {
-    await pumpPage(tester, width: 1280);
+  testWidgets('カメラが拒まれていれば、読み取る枠に許可の仕方を出す', (tester) async {
+    await pumpPage(tester, camera: CameraAvailability.denied);
+
+    expect(find.textContaining('ブラウザの設定でカメラを許可'), findsOneWidget);
+    expect(find.text('QR コードを読み取る'), findsNothing);
+  });
+
+  testWidgets('コードの欄を読み取る枠より上に出す', (tester) async {
+    await pumpPage(tester, camera: CameraAvailability.prompt);
+
+    expect(
+      tester.getTopLeft(find.widgetWithText(TextField, 'コード')).dy,
+      lessThan(tester.getTopLeft(find.byType(CodeScanner)).dy),
+    );
+  });
+
+  testWidgets('タッチの端末でないかカメラが無ければ、読み取る枠を出さない', (tester) async {
+    await pumpPage(tester);
 
     expect(find.byType(CodeScanner), findsNothing);
     expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
   });
 
   testWidgets('QR コードから開いたときは、コードを入れておき、読み取る枠を出さない', (tester) async {
-    await pumpPage(tester, width: 400, code: '482915');
+    await pumpPage(tester, camera: CameraAvailability.granted, code: '482915');
 
     expect(find.byType(CodeScanner), findsNothing);
     expect(
@@ -78,7 +101,7 @@ void main() {
   });
 
   testWidgets('登録できるグループが1つなら、グループを選ばせない', (tester) async {
-    await pumpPage(tester, width: 400, code: '482915');
+    await pumpPage(tester, code: '482915');
 
     expect(find.widgetWithText(DropdownMenu<String>, 'グループ'), findsNothing);
   });
@@ -86,7 +109,6 @@ void main() {
   testWidgets('登録できるグループが2つ以上なら、グループを選ばせる', (tester) async {
     await pumpPage(
       tester,
-      width: 400,
       code: '482915',
       memberships: [
         membership('g1', '3年1組'),

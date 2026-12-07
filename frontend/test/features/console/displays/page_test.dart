@@ -238,13 +238,13 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('教室ディスプレイを登録できない相手には「コードで登録」を出さない', (tester) async {
+  testWidgets('教室ディスプレイを登録できない相手には「ディスプレイを登録」を出さない', (tester) async {
     await pumpPage(
       tester,
       permissions: [Permission.roleBindingRead, Permission.displayUpdate],
     );
 
-    expect(find.text('コードで登録'), findsNothing);
+    expect(find.text('ディスプレイを登録'), findsNothing);
     expect(find.text('1年1組 黒板横'), findsOneWidget);
   });
 
@@ -257,7 +257,7 @@ void main() {
     ).thenAnswer((_) async => _response(404));
     await pumpPage(tester);
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.tap(find.text('ディスプレイを登録'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), ' 前方 ');
@@ -283,7 +283,7 @@ void main() {
     ).thenAnswer((_) async => _response(201));
     final router = await pumpPage(tester);
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.tap(find.text('ディスプレイを登録'));
     await tester.pumpAndSettle();
     expect(currentLocation(router), '/groups/g1/console/displays/register');
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
@@ -384,7 +384,7 @@ void main() {
     ).thenAnswer((_) => response.future);
     final router = await pumpPage(tester);
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.tap(find.text('ディスプレイを登録'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.pump();
@@ -439,7 +439,7 @@ void main() {
       ).thenAnswer((_) => response.future);
       final router = await pumpPage(tester);
 
-      await tester.tap(find.text('コードで登録'));
+      await tester.tap(find.text('ディスプレイを登録'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
       await tester.pump();

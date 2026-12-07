@@ -2,16 +2,24 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nocsis/features/console/displays/register/barcode_library.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/routes/router.dart';
 
 /// 教室ディスプレイの QR コードをカメラで読み取り、登録のコードを渡す。
 /// 同じ QR を映している間は、続けて同じコードを渡す
 ///
-/// カメラはボタンを押してから起動する。開いただけでブラウザにカメラの許可を求めない
+/// カメラの許可があれば、開いてすぐ起動する。まだなら、ボタンを押してから起動する。
+/// 開いただけでブラウザにカメラの許可を求めない
 class CodeScanner extends StatefulWidget {
+  /// null のうちは、カメラがあるか調べている
+  final CameraAvailability? availability;
   final ValueChanged<String> onCode;
 
-  const CodeScanner({super.key, required this.onCode});
+  const CodeScanner({
+    super.key,
+    required this.availability,
+    required this.onCode,
+  });
 
   /// QR コードが指す登録の URL から、コードを取り出す。登録の URL でなければ null。
   /// ドメインは見ない。Staging はドメインが2つあり、端末とスマホで違うドメインを開いていることがある
@@ -34,6 +42,30 @@ class CodeScanner extends StatefulWidget {
 class _CodeScannerState extends State<CodeScanner> {
   MobileScannerController? _controller;
   bool _failed = false;
+  bool _denied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _onAvailability(widget.availability);
+  }
+
+  @override
+  void didUpdateWidget(CodeScanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.availability == null) _onAvailability(widget.availability);
+  }
+
+  void _onAvailability(CameraAvailability? availability) {
+    switch (availability) {
+      case .granted:
+        _start();
+      case .denied:
+        _denied = true;
+      case .prompt || .none || null:
+        break;
+    }
+  }
 
   @override
   void dispose() {
@@ -71,7 +103,10 @@ class _CodeScannerState extends State<CodeScanner> {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
-          'カメラを使えませんでした。',
+          _denied
+              ? 'カメラが許可されていません。QR コードを読み取るには、ブラウザの設定でカメラを許可してください。'
+              : 'カメラを使えませんでした。',
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge
               ?.copyWith(color: colorScheme.onSurfaceVariant),
         ),
@@ -90,12 +125,17 @@ class _CodeScannerState extends State<CodeScanner> {
         child: ColoredBox(
           color: colorScheme.surfaceContainerHighest,
           child: switch (_controller) {
-            _ when _failed => _failure(context),
+            _ when _failed || _denied => _failure(context),
             final controller? => MobileScanner(
               controller: controller,
               onDetect: _onDetect,
-              errorBuilder: (context, _) => _failure(context),
+              errorBuilder: (context, error) {
+                _denied =
+                    error.errorCode == MobileScannerErrorCode.permissionDenied;
+                return _failure(context);
+              },
             ),
+            null when widget.availability == null => const SizedBox.expand(),
             null => Center(
               child: FilledButton.tonalIcon(
                 onPressed: _start,

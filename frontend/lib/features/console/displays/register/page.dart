@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_body.dart';
-import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability.dart';
+import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/displays/register/code_scanner.dart';
+import 'package:nocsis/features/console/displays/register/touch_device_provider.dart';
 import 'package:nocsis/core/route_access.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -119,9 +121,13 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
 
   @override
   Widget build(BuildContext context) {
-    // スマートフォンでは、教室ディスプレイの前に立ってカメラで読み取れる。
-    // QR コードから開いたときは、もう読み取ってある
-    final canScan = context.windowSizeClass < .medium && widget.code == null;
+    // スマートフォンやタブレットでは、教室ディスプレイの前に立ってカメラで読み取れる。
+    // QR コードから開いたときは、もう読み取ってある。
+    // 枠は、カメラがあるか分かる前から場所をとっておく。指で操作する端末なら、ほぼカメラがある
+    final touch = ref.watch(touchDeviceProvider);
+    final camera = ref.watch(cameraAvailabilityProvider).value;
+    final canScan =
+        widget.code == null && touch && camera != CameraAvailability.none;
     final groupId = ref.watch(currentGroupIdProvider);
     final uid = ref.watch(currentUidProvider);
     final me = uid == null ? null : ref.watch(meProvider(uid)).value;
@@ -147,6 +153,16 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 40,
             children: [
+              CodeField(
+                controller: _code,
+                errorText: _error,
+                // 開いてすぐキーボードが出ると、カメラの枠が隠れる。QR コードから開いたときは打つものが無い
+                autofocus: !touch && widget.code == null,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: () => _canSubmit ? _submit() : null,
+              ),
+              if (canScan)
+                CodeScanner(availability: camera, onCode: _onScanned),
               if (groups.length > 1)
                 DropdownMenu<String>(
                   expandedInsets: EdgeInsets.zero,
@@ -167,15 +183,6 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
                       DropdownMenuEntry(value: group.id, label: group.name),
                   ],
                 ),
-              if (canScan) CodeScanner(onCode: _onScanned),
-              CodeField(
-                controller: _code,
-                errorText: _error,
-                // 開いてすぐキーボードが出ると、カメラの枠が隠れる。QR コードから開いたときは打つものが無い
-                autofocus: !canScan && widget.code == null,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: () => _canSubmit ? _submit() : null,
-              ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 16,

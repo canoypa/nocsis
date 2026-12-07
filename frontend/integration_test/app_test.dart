@@ -465,8 +465,8 @@ void main() {
 
     // 管理者がコンソールでコードを打つ
     container.read(routerProvider).go('/groups/$_groupId/console/displays');
-    await pumpUntilFound(tester, find.text('コードで登録'));
-    await tester.tap(find.text('コードで登録'));
+    await pumpUntilFound(tester, find.text('ディスプレイを登録'));
+    await tester.tap(find.text('ディスプレイを登録'));
     await pumpUntilFound(tester, find.byType(CodeField));
     await tester.enterText(
       find.descendant(
