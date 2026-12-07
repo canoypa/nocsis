@@ -113,7 +113,7 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
                     duration: const Duration(milliseconds: 300),
                     child: DuringClassScreen(data: duringClassData),
                   ),
-                  // 端末の匿名アカウントはコンソールを開けないので、戻り先が無い
+                  // 端末の匿名アカウントは人の画面を持たないので、出る先が無い
                   if (!isDevice)
                     Theme(
                       data: appTheme,
@@ -152,7 +152,7 @@ class _ClassroomPageState extends ConsumerState<ClassroomPage> {
                                         if (GoRouter.of(context).canPop()) {
                                           GoRouter.of(context).pop();
                                         } else {
-                                          ConsoleTopPageRoute(groupId)
+                                          PersonalHomePageRoute(groupId)
                                               .go(context);
                                         }
                                       },
