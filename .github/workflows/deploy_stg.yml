@@ -1,7 +1,7 @@
 name: Deploy to Staging
 
-# develop への push で develop を出す。PR のブランチは手動で流して、本番と同じデプロイ経路を
-# マージの前に通す。デプロイ先は Staging 環境の変数で決まる。
+# develop への push で develop をデプロイする。PR のブランチは、マージの前に手動実行で
+# 本番と同じデプロイ経路を通して確かめる。デプロイ先は Staging 環境の変数で決まる。
 #
 # build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
 # 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先は入力で渡す。
@@ -19,9 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Staging で PR のブランチを確かめている間に、develop へのマージで上書きしない。確かめ中かは、
-  # 最後に出したブランチに開いている PR があるかで見る。PR がマージされれば次の push で develop が出る。
-  # 手で流したときはいつも出すので、develop を手で流せば確かめ中の PR を外せる。
+  # PR のブランチを Staging で確かめている間は、develop へのマージでデプロイしない。
+  # 確かめている最中かは、最後にデプロイしたブランチの PR が開いているかで判断する。
+  # 手動実行ではいつもデプロイする。
   gate:
     permissions:
       deployments: read
@@ -42,7 +42,7 @@ jobs:
             if [ -n "$ref" ] && [ "$ref" != develop ]; then
               pr=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$ref" --jq '.[0].number // ""')
               if [ -n "$pr" ]; then
-                echo "::notice::Staging で PR #$pr のブランチ $ref を確かめているので、develop を出さない。出すときは develop を手で流す。"
+                echo "::notice::Staging で PR #$pr のブランチ $ref を確認中のため、develop のデプロイを見送った。develop をデプロイしたいときは、Deploy to Staging を develop で手動実行すればよい。"
                 deploy=false
               fi
             fi
