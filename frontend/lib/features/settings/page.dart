@@ -23,7 +23,9 @@ class SettingsTopPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authenticatedUserProvider);
+    // authenticatedUserProvider にしない。ログアウトしてからログインの画面に移るまでの間も描くので、落ちる
+    final user = ref.watch(currentUserProvider);
+    if (user == null) return const SizedBox.shrink();
 
     final googleEmail = user.providerData
         .firstWhereOrNull((e) => e.providerId == GoogleAuthProvider.PROVIDER_ID)
