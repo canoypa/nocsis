@@ -16,6 +16,11 @@ Future<void> showHistoryDialog(
 
   late final _HistoryDialogRoute route;
   void closeOnBrowserBack() {
+    // 閉じずに Navigator ごと片付いたときは push が終わらず、finally で外せない
+    if (!route.isActive) {
+      historyTraversals.removeListener(closeOnBrowserBack);
+      return;
+    }
     // ダイアログの上には画面を積まないので、ダイアログが一番上のときに履歴を移ったなら、
     // ダイアログの履歴から下の画面の履歴へ戻ったもの
     if (route.isCurrent) route.navigator!.pop();
