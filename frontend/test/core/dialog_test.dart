@@ -70,7 +70,7 @@ void main() {
     );
   }
 
-  testWidgets('開くと、今と同じ URL の履歴をブラウザに1つ積む', (tester) async {
+  testWidgets('開くと、今と同じ URL と state の履歴をブラウザに1つ積む', (tester) async {
     await pumpApp(tester);
     final before = router.routeInformationProvider.value;
     reported.clear();
@@ -83,7 +83,7 @@ void main() {
     );
     expect(pushed.arguments, {
       'uri': before.uri.toString(),
-      'state': null,
+      'state': before.state,
       'replace': false,
     });
     expect(router.routeInformationProvider.value.uri.path, '/page');

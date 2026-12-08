@@ -4,20 +4,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/browser_history.dart';
 import 'package:nocsis/core/history_traversals.dart';
 
-/// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL を1つ積み、
+/// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL と状態を1つ積み、
 /// ブラウザの戻るでその履歴を戻ったら、下の画面は残したままダイアログだけを閉じる。
 /// ダイアログをルートにしないのは、ルートは URL を持ち、その URL でダイアログを直接開けてしまうから
 Future<void> showHistoryDialog(
   BuildContext context, {
   required WidgetBuilder builder,
 }) async {
-  final uri = GoRouter.of(context).routeInformationProvider.value.uri;
-  // go_router の state は go_router の中の形なので運ばない。この履歴へ進んだり読み込み直したりしたときは、URL から開く
-  SystemNavigator.routeInformationUpdated(uri: uri);
-  markDialogEntry(uri);
+  final opened = GoRouter.of(context).routeInformationProvider.value;
+  // state も同じものを積む。この履歴へ進んだときに、go で渡した extra や積んだ画面が消えないように
+  SystemNavigator.routeInformationUpdated(uri: opened.uri, state: opened.state);
+  markDialogEntry(opened.uri);
 
   late final _HistoryDialogRoute route;
   void closeOnBrowserBack() {
+    // ダイアログを開いている間に履歴を移ったなら、ダイアログの履歴から離れている
+    clearDialogEntry();
     // ダイアログの上には画面を積まないので、ダイアログが一番上のときに履歴を移ったなら、
     // ダイアログの履歴から下の画面の履歴へ戻ったもの
     if (route.isCurrent) route.navigator!.pop();
@@ -57,6 +59,8 @@ void closeDialog(BuildContext context) {
   if (route is _HistoryDialogRoute) {
     if (route.closing) return;
     route.closing = true;
+    // 戻った知らせが届く前に読み込み直されても、下の画面の履歴から更に戻らない
+    clearDialogEntry();
     if (backInBrowserHistory()) return;
     route.navigator!.pop();
     return;

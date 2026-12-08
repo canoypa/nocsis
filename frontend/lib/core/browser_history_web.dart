@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 
+import 'package:flutter/foundation.dart';
 import 'package:nocsis/core/history_traversals.dart';
 import 'package:web/web.dart' as web;
 
@@ -34,6 +35,10 @@ void leaveStaleDialogEntry() {
   if (navigations.isEmpty) return;
   final type = (navigations.first as web.PerformanceNavigationTiming).type;
   if (type != 'reload' && type != 'back_forward') return;
-  final here = web.window.location.pathname + web.window.location.search;
-  if (marked == here) web.window.history.back();
+  final markedUri = Uri.parse(marked);
+  final here = Uri.parse(web.window.location.href);
+  if (markedUri.path == here.path &&
+      mapEquals(markedUri.queryParameters, here.queryParameters)) {
+    web.window.history.back();
+  }
 }
