@@ -12,7 +12,9 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mock_exceptions/mock_exceptions.dart';
 import 'package:mocktail/mocktail.dart' show any, when;
+import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
+import 'package:nocsis/features/settings/item_navigation.dart';
 import 'package:nocsis/features/settings/email/page.dart';
 import 'package:nocsis/features/settings/page.dart';
 import 'package:nocsis/features/settings/password/page.dart';
@@ -165,14 +167,20 @@ GoRouter settingsRouter({String initialLocation = '/groups/g1/settings'}) {
           reauthentication(),
           GoRoute(
             path: 'password',
-            builder: (context, state) =>
-                const Scaffold(body: SettingsPasswordPage()),
+            builder: (context, state) => SubpageScaffold(
+              title: const Text('設定'),
+              onBack: () => leaveSettingsItem(context),
+              child: const SettingsPasswordPage(),
+            ),
             routes: [reauthentication()],
           ),
           GoRoute(
             path: 'email',
-            builder: (context, state) =>
-                const Scaffold(body: SettingsEmailPage()),
+            builder: (context, state) => SubpageScaffold(
+              title: const Text('設定'),
+              onBack: () => leaveSettingsItem(context),
+              child: const SettingsEmailPage(),
+            ),
             routes: [reauthentication()],
           ),
         ],

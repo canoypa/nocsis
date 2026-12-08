@@ -27,36 +27,28 @@ class SettingsLayout extends ConsumerWidget {
         ? colorScheme.surface
         : colorScheme.surfaceContainer;
 
-    // 項目の下の画面は、本文に自分の戻る (一覧へ) を持つ。スマホでは設定のアプリバーを出さず、
-    // 画面の上に戻るが2つ並ばないようにする
-    final path = GoRouterState.of(context).uri.path;
-    final inItem = !path.endsWith('/settings');
-
     return Scaffold(
       backgroundColor: background,
-      appBar: compact && inItem
-          ? null
-          : AppBar(
-              leading: IconButton(
-                icon: const Icon(Symbols.arrow_back),
-                tooltip: '戻る',
-                onPressed: () {
-                  // 項目の下の画面からは、設定の画面を飛ばして設定を出る
-                  if (!inItem && GoRouter.of(context).canPop()) {
-                    GoRouter.of(context).pop();
-                  } else {
-                    PersonalHomePageRoute(groupId).go(context);
-                  }
-                },
-              ),
-              title: const Text('設定'),
-              actions: const [SelectGroupMenu(), AccountMenu()],
-              centerTitle: false,
-              backgroundColor: background,
-              surfaceTintColor: background,
-            ),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Symbols.arrow_back),
+          tooltip: '戻る',
+          onPressed: () {
+            if (GoRouter.of(context).canPop()) {
+              GoRouter.of(context).pop();
+            } else {
+              PersonalHomePageRoute(groupId).go(context);
+            }
+          },
+        ),
+        title: const Text('設定'),
+        actions: const [SelectGroupMenu(), AccountMenu()],
+        centerTitle: false,
+        backgroundColor: background,
+        surfaceTintColor: background,
+      ),
       body: compact
-          ? SafeArea(child: PaneScrollView(child: child))
+          ? PaneScrollView(child: child)
           : Panes(
               children: [
                 Expanded(

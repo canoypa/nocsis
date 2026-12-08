@@ -25,24 +25,51 @@ const settingsTopPageRoute = TypedGoRoute<SettingsTopPageRoute>(
 
 class SettingsPasswordPageRoute extends GoRouteData
     with $SettingsPasswordPageRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
   final String groupId;
 
   const SettingsPasswordPageRoute(this.groupId);
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsPasswordPage();
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _settingsItemPage(state, const SettingsPasswordPage());
 }
 
 class SettingsEmailPageRoute extends GoRouteData with $SettingsEmailPageRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
   final String groupId;
 
   const SettingsEmailPageRoute(this.groupId);
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsEmailPage();
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _settingsItemPage(state, const SettingsEmailPage());
 }
+
+// 設定のアプリバーより上に重ねるので、グループの Navigator に出す
+Page<void> _settingsItemPage(GoRouterState state, Widget page) =>
+    CustomTransitionPage(
+      key: state.pageKey,
+      child: Builder(
+        builder: (context) => SubpageScaffold(
+          title: const Text('設定'),
+          onBack: () => leaveSettingsItem(context),
+          child: page,
+        ),
+      ),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return SharedAxisTransition(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          transitionType: SharedAxisTransitionType.horizontal,
+          child: child,
+        );
+      },
+    );
 
 class SettingsTopPageRoute extends GoRouteData with $SettingsTopPageRoute {
   static const path = '/groups/:groupId/settings';

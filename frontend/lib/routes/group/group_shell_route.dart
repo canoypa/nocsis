@@ -9,7 +9,11 @@ const groupShellRoute = TypedShellRoute<GroupShellRoute>(
   ],
 );
 
+final groupNavigatorKey = GlobalKey<NavigatorState>();
+
 class GroupShellRoute extends ShellRouteData {
+  static final GlobalKey<NavigatorState> $navigatorKey = groupNavigatorKey;
+
   const GroupShellRoute();
 
   @override
