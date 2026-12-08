@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nocsis/core/history_traversals.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -228,8 +227,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(text), findsOneWidget);
 
-        // ブラウザの戻るは、popstate と、開く前の履歴の URL と state を新しく作ったものの両方で届く
-        historyTraversals.traversed();
+        // ブラウザの戻るは、開く前の履歴の URL と state を、新しく作って渡してくる
         provider.didPushRouteInformation(
           RouteInformation(uri: beforeOpening.uri, state: beforeOpening.state),
         );
