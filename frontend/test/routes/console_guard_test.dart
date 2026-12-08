@@ -289,17 +289,40 @@ void main() {
       expect(find.text('教室ディスプレイを登録'), findsNothing);
     });
 
-    testWidgets('狭い幅では、コンソールのアプリバーを出さずに ← と題を出す', (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
+    for (final size in [const Size(400, 800), const Size(1280, 800)]) {
+      testWidgets('幅 ${size.width} でも、コンソールのアプリバーやナビを出さずに ← を出す', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        givenPermissions(Permission.values.toList());
+
+        await pumpApp(tester, location);
+
+        expect(find.text('管理コンソール'), findsNothing);
+        expect(find.byTooltip('メニュー'), findsNothing);
+        expect(find.text('教室ディスプレイ'), findsNothing);
+        expect(find.byTooltip('戻る'), findsOneWidget);
+      });
+    }
+
+    testWidgets('登録の画面が滑って入る間も、下のナビは教室ディスプレイを選んだままにする', (tester) async {
+      tester.view.physicalSize = const Size(700, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       givenPermissions(Permission.values.toList());
+      await pumpApp(tester, '/groups/g1/console/displays');
 
-      await pumpApp(tester, location);
+      container.read(routerProvider).go(location);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('管理コンソール'), findsNothing);
-      expect(find.byTooltip('メニュー'), findsNothing);
-      expect(find.byTooltip('戻る'), findsOneWidget);
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(
+        (rail.destinations[rail.selectedIndex!].label as Text).data,
+        '教室ディスプレイ',
+      );
     });
 
     testWidgets('教室ディスプレイを登録できない相手には 404 を出す', (tester) async {

@@ -25,11 +25,18 @@ class ConsoleLayout extends ConsumerWidget {
     ConsoleSlackPageRoute.path,
   ];
 
+  /// 下の画面 (教室ディスプレイの登録など) を開いている間も、その親の行き先を選んでおく。
+  /// どの行き先もトップの下にあるので、いちばん長く一致するものを選ぶ
   int _getNavigationIndex(BuildContext context) {
-    final index = _destinationPaths.indexOf(
-      GoRouterState.of(context).fullPath!,
-    );
-    return index == -1 ? 0 : index;
+    final path = GoRouterState.of(context).fullPath!;
+    var index = 0;
+    for (final (i, destination) in _destinationPaths.indexed) {
+      final matches = path == destination || path.startsWith('$destination/');
+      if (matches && destination.length > _destinationPaths[index].length) {
+        index = i;
+      }
+    }
+    return index;
   }
 
   @override
