@@ -247,7 +247,8 @@ class _CodeFieldState extends State<CodeField> {
 
       return Container(
         width: CodeField._boxWidth * _scale,
-        height: 64 * _scale,
+        // 文字を大きくしたときは、数字が収まるまでマスを縦に伸ばす
+        constraints: BoxConstraints(minHeight: 64 * _scale),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(4),
