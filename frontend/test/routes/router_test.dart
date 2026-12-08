@@ -286,6 +286,18 @@ void main() {
       expect(find.byTooltip('戻る'), findsOneWidget);
     });
 
+    testWidgets('変更の画面の題は、アプリバーに出す', (tester) async {
+      await open(tester, '/groups/g1/settings/email');
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('メールアドレスの変更'),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('直接開いた変更の画面の戻るで、設定の画面へ移る', (tester) async {
       final container = await open(tester, '/groups/g1/settings/email');
 

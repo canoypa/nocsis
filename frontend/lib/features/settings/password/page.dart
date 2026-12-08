@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/features/settings/item_navigation.dart';
 import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -84,49 +85,52 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
       (e) => e.providerId == 'password',
     );
 
-    return PageBody(
-      title: hasPassword ? 'パスワードの変更' : 'パスワードの設定',
-      // 設定すると Google のログインに替わるのでなく、ログインの手段が増える。
-      // 変更すると、Firebase がほかの端末のリフレッシュトークンを失効させる
-      description: hasPassword
-          ? '変更すると、ほかの端末ではログインし直す必要があります。'
-          : '設定すると、メールアドレスとパスワードでもログインできます。',
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 24,
-          children: [
-            TextField(
-              controller: _password,
-              autofocus: true,
-              obscureText: _invisible,
-              autofillHints: const [AutofillHints.newPassword],
-              onChanged: (_) => setState(() => _error = null),
-              onSubmitted: (_) {
-                if (_canSubmit) _submit(user, hasPassword: hasPassword);
-              },
-              decoration: InputDecoration(
-                labelText: '新しいパスワード',
-                helperText: '6 文字以上で入力してください',
-                errorText: _error,
-                suffixIcon: IconButton(
-                  tooltip: _invisible ? 'パスワードを表示' : 'パスワードを隠す',
-                  onPressed: () => setState(() => _invisible = !_invisible),
-                  icon: Icon(
-                    _invisible ? Symbols.visibility_off : Symbols.visibility,
+    return SubpageScaffold(
+      title: Text(hasPassword ? 'パスワードの変更' : 'パスワードの設定'),
+      onBack: () => leaveSettingsItem(context),
+      child: PageBody(
+        // 設定すると Google のログインに替わるのでなく、ログインの手段が増える。
+        // 変更すると、Firebase がほかの端末のリフレッシュトークンを失効させる
+        description: hasPassword
+            ? '変更すると、ほかの端末ではログインし直す必要があります。'
+            : '設定すると、メールアドレスとパスワードでもログインできます。',
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 24,
+            children: [
+              TextField(
+                controller: _password,
+                autofocus: true,
+                obscureText: _invisible,
+                autofillHints: const [AutofillHints.newPassword],
+                onChanged: (_) => setState(() => _error = null),
+                onSubmitted: (_) {
+                  if (_canSubmit) _submit(user, hasPassword: hasPassword);
+                },
+                decoration: InputDecoration(
+                  labelText: '新しいパスワード',
+                  helperText: '6 文字以上で入力してください',
+                  errorText: _error,
+                  suffixIcon: IconButton(
+                    tooltip: _invisible ? 'パスワードを表示' : 'パスワードを隠す',
+                    onPressed: () => setState(() => _invisible = !_invisible),
+                    icon: Icon(
+                      _invisible ? Symbols.visibility_off : Symbols.visibility,
+                    ),
                   ),
                 ),
               ),
-            ),
-            FilledButton(
-              onPressed: _canSubmit
-                  ? () => _submit(user, hasPassword: hasPassword)
-                  : null,
-              child: Text(hasPassword ? '変更' : '設定'),
-            ),
-          ],
-        ),
-      ],
+              FilledButton(
+                onPressed: _canSubmit
+                    ? () => _submit(user, hasPassword: hasPassword)
+                    : null,
+                child: Text(hasPassword ? '変更' : '設定'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

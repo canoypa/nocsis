@@ -54,13 +54,7 @@ class SettingsEmailPageRoute extends GoRouteData with $SettingsEmailPageRoute {
 Page<void> _settingsItemPage(GoRouterState state, Widget page) =>
     CustomTransitionPage(
       key: state.pageKey,
-      child: Builder(
-        builder: (context) => SubpageScaffold(
-          title: const Text('設定'),
-          onBack: () => leaveSettingsItem(context),
-          child: page,
-        ),
-      ),
+      child: page,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return SharedAxisTransition(
           animation: animation,

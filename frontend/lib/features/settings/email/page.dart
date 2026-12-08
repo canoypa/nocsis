@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/features/settings/item_navigation.dart';
 import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -89,35 +90,38 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(authenticatedUserProvider);
 
-    return PageBody(
-      title: 'メールアドレスの変更',
-      description: '新しいメールアドレスに確認メールを送信します。メールに記載されたリンクから、変更を完了してください。',
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 24,
-          children: [
-            TextField(
-              controller: _email,
-              autofocus: true,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              onChanged: (_) => setState(() => _error = null),
-              onSubmitted: (_) {
-                if (_canSend) _send(user);
-              },
-              decoration: InputDecoration(
-                labelText: '新しいメールアドレス',
-                errorText: _error,
+    return SubpageScaffold(
+      title: Text('メールアドレスの変更'),
+      onBack: () => leaveSettingsItem(context),
+      child: PageBody(
+        description: '新しいメールアドレスに確認メールを送信します。メールに記載されたリンクから、変更を完了してください。',
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 24,
+            children: [
+              TextField(
+                controller: _email,
+                autofocus: true,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                onChanged: (_) => setState(() => _error = null),
+                onSubmitted: (_) {
+                  if (_canSend) _send(user);
+                },
+                decoration: InputDecoration(
+                  labelText: '新しいメールアドレス',
+                  errorText: _error,
+                ),
               ),
-            ),
-            FilledButton(
-              onPressed: _canSend ? () => _send(user) : null,
-              child: const Text('送信'),
-            ),
-          ],
-        ),
-      ],
+              FilledButton(
+                onPressed: _canSend ? () => _send(user) : null,
+                child: const Text('送信'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
