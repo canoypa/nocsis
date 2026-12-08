@@ -12,14 +12,10 @@ Future<void> showHistoryDialog(
   required WidgetBuilder builder,
 }) async {
   final opened = GoRouter.of(context).routeInformationProvider.value;
-  // state も同じものを積む。この履歴へ進んだときに、go で渡した extra や積んだ画面が消えないように
   SystemNavigator.routeInformationUpdated(uri: opened.uri, state: opened.state);
-  markDialogEntry(opened.uri);
 
   late final _HistoryDialogRoute route;
   void closeOnBrowserBack() {
-    // ダイアログを開いている間に履歴を移ったなら、ダイアログの履歴から離れている
-    clearDialogEntry();
     // ダイアログの上には画面を積まないので、ダイアログが一番上のときに履歴を移ったなら、
     // ダイアログの履歴から下の画面の履歴へ戻ったもの
     if (route.isCurrent) route.navigator!.pop();
@@ -42,7 +38,6 @@ Future<void> showHistoryDialog(
     await Navigator.of(context, rootNavigator: true).push(route);
   } finally {
     historyTraversals.removeListener(closeOnBrowserBack);
-    clearDialogEntry();
   }
 }
 
@@ -60,8 +55,6 @@ void closeDialog(BuildContext context) {
   if (route is _HistoryDialogRoute) {
     if (route.closing) return;
     route.closing = true;
-    // 戻った知らせが届く前に読み込み直されても、下の画面の履歴から更に戻らない
-    clearDialogEntry();
     if (backInBrowserHistory()) return;
     route.navigator!.pop();
     return;
