@@ -1,9 +1,17 @@
+import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
-import { routePath } from "hono/route";
+import { matchedRoutes, routePath } from "hono/route";
+import { METHOD_NAME_ALL } from "hono/router";
 
 export const CLIENT_COMMIT_HEADER = "X-Client-Commit";
 
 const SHA = /^[0-9a-f]{40}$/;
+
+// routePath(c) を使わないのは、Hono v5 では next() の後に routeIndex がこのミドルウェアの位置に戻るから。
+// routePath(c, -1) を使わないのは、/members/order と /members/:memberId のように両方にマッチすると、応えていない後者を指すから
+const requestedRoute = (c: Context): string =>
+  matchedRoutes(c).find(({ method }) => method !== METHOD_NAME_ALL)?.path ??
+  routePath(c, -1);
 
 /**
  * どの版の画面から来たリクエストかをログに残す
@@ -20,7 +28,7 @@ export const logRequest = createMiddleware(async (c, next) => {
       severity: "INFO",
       message: "リクエストを受けた",
       method: c.req.method,
-      route: routePath(c, -1),
+      route: requestedRoute(c),
       status: c.res.status,
       clientCommit:
         commit === undefined ? null : SHA.test(commit) ? commit : "invalid",

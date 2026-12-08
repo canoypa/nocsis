@@ -10,6 +10,7 @@ const app = new Hono()
   .use("*", logRequest)
   .use("/private/*", async (c) => c.text("Unauthorized", 401))
   .get("/private/:id", (c) => c.text(c.req.param("id")))
+  .get("/groups/order", (c) => c.json([]))
   .get("/groups/:id", (c) => c.json({ id: c.req.param("id") }))
   .get("/forbidden", () => {
     throw new HTTPException(403);
@@ -36,6 +37,22 @@ describe("logRequest", () => {
         clientCommit: COMMIT,
       },
     ]);
+  });
+
+  it("固定のパスと引数のパスの両方にマッチしたら、応えた固定のパスを残すこと", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await app.request("/groups/order");
+
+    expect(loggedEntries(log)[0].route).toBe("/groups/order");
+  });
+
+  it("ルートの無いリクエストも残すこと", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await app.request("/nowhere");
+
+    expect(loggedEntries(log)[0]).toMatchObject({ route: "/*", status: 404 });
   });
 
   it("ヘッダーが無いときは null にすること", async () => {
