@@ -104,7 +104,9 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
       _ => '登録できませんでした。',
     };
     // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!mounted ||
+        !(ModalRoute.of(context)?.isCurrent ?? false) ||
+        isLeavingToParent(context)) {
       if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
       return;
     }
