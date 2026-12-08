@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/core/history_traversals.dart';
 
 void main() {
   late GoRouter router;
@@ -61,11 +62,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// ブラウザの戻るは、戻った先の履歴の URL と state を、新しく作って渡してくる
-  void browserBackTo(RouteInformation entry) =>
-      router.routeInformationProvider.didPushRouteInformation(
-        RouteInformation(uri: entry.uri, state: entry.state),
-      );
+  /// ブラウザの戻るは、popstate と、戻った先の履歴の URL と state を新しく作ったものの両方で届く
+  void browserBackTo(RouteInformation entry) {
+    historyTraversals.traversed();
+    router.routeInformationProvider.didPushRouteInformation(
+      RouteInformation(uri: entry.uri, state: entry.state),
+    );
+  }
 
   testWidgets('開くと、今と同じ URL と state の履歴をブラウザに1つ積む', (tester) async {
     await pumpApp(tester);
