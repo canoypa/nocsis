@@ -1,4 +1,6 @@
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/empty_list.dart';
@@ -41,8 +43,10 @@ class ConsoleDisplaysPage extends ConsumerWidget {
               children: [
                 if (canRegister)
                   FilledButton.tonalIcon(
-                    onPressed: () =>
-                        RegisterDisplayPageRoute(groupId).go(context),
+                    onPressed: () => context.go(
+                      RegisterDisplayPageRoute(groupId).location,
+                      extra: openedInApp,
+                    ),
                     icon: const Icon(Symbols.add),
                     label: const Text('ディスプレイを登録'),
                   ),

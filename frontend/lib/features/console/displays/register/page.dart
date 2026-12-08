@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/subpage_scaffold.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
@@ -68,14 +69,10 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
   }
 
   /// URL や QR コードから直接開いたときも、一覧へ戻る
-  void _back(String groupId) {
-    final router = GoRouter.of(context);
-    if (router.canPop()) {
-      router.pop();
-    } else {
-      ConsoleDisplaysPageRoute(groupId).go(context);
-    }
-  }
+  void _back(String groupId) => leaveToParent(
+    context,
+    goParent: () => ConsoleDisplaysPageRoute(groupId).go(context),
+  );
 
   Future<void> _submit() async {
     final groupId = ref.read(currentGroupIdProvider);
@@ -141,74 +138,76 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
           if (canRegisterDisplay(me, membership.group.id)) membership.group,
     ];
 
-    return PageBody(
-      title: '教室ディスプレイを登録',
-      description: switch ((widget.code, canScan)) {
-        (_?, _) => 'ディスプレイに表示されているコードと同じか確かめてください。',
-        (null, true) => 'ディスプレイに表示されている QR コードを読み取るか、コードを入力してください。',
-        (null, false) => 'ディスプレイに表示されているコードを入力してください。',
-      },
+    return SubpageScaffold(
       onBack: () => _back(groupId),
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: CodeField.width),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 40,
-            children: [
-              if (canScan)
-                CodeScanner(availability: camera, onCode: _onScanned),
-              CodeField(
-                controller: _code,
-                errorText: _error,
-                // 開いてすぐキーボードが出ると、カメラの映像が隠れる。QR コードから開いたときは打つものが無い
-                autofocus: !touch && widget.code == null,
-                onChanged: (_) => setState(() {}),
-                onSubmitted: () => _canSubmit ? _submit() : null,
-              ),
-              if (groups.length > 1)
-                DropdownMenu<String>(
-                  expandedInsets: EdgeInsets.zero,
-                  label: const Text('グループ'),
-                  trailingIcon: const Icon(Symbols.arrow_drop_down),
-                  selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-                  initialSelection: groupId,
-                  // 登録の返事を待つ間に切り替えると、別のグループの一覧へ戻ってしまう
-                  enabled: !_submitting,
-                  onSelected: (value) {
-                    if (value == null || value == groupId) return;
-                    // 手で打ったコードを渡すと、QR コードから開いた画面になってしまう
-                    RegisterDisplayPageRoute(
-                      value,
-                      code: widget.code,
-                    ).go(context);
-                  },
-                  dropdownMenuEntries: [
-                    for (final group in groups)
-                      DropdownMenuEntry(value: group.id, label: group.name),
+      child: PageBody(
+        title: '教室ディスプレイを登録',
+        description: switch ((widget.code, canScan)) {
+          (_?, _) => 'ディスプレイに表示されているコードと同じか確かめてください。',
+          (null, true) => 'ディスプレイに表示されている QR コードを読み取るか、コードを入力してください。',
+          (null, false) => 'ディスプレイに表示されているコードを入力してください。',
+        },
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: CodeField.width),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 40,
+              children: [
+                if (canScan)
+                  CodeScanner(availability: camera, onCode: _onScanned),
+                CodeField(
+                  controller: _code,
+                  errorText: _error,
+                  // 開いてすぐキーボードが出ると、カメラの映像が隠れる。QR コードから開いたときは打つものが無い
+                  autofocus: !touch && widget.code == null,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: () => _canSubmit ? _submit() : null,
+                ),
+                if (groups.length > 1)
+                  DropdownMenu<String>(
+                    expandedInsets: EdgeInsets.zero,
+                    label: const Text('グループ'),
+                    trailingIcon: const Icon(Symbols.arrow_drop_down),
+                    selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+                    initialSelection: groupId,
+                    // 登録の返事を待つ間に切り替えると、別のグループの一覧へ戻ってしまう
+                    enabled: !_submitting,
+                    onSelected: (value) {
+                      if (value == null || value == groupId) return;
+                      // 手で打ったコードを渡すと、QR コードから開いた画面になってしまう
+                      RegisterDisplayPageRoute(
+                        value,
+                        code: widget.code,
+                      ).go(context);
+                    },
+                    dropdownMenuEntries: [
+                      for (final group in groups)
+                        DropdownMenuEntry(value: group.id, label: group.name),
+                    ],
+                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 16,
+                  children: [
+                    TextField(
+                      controller: _name,
+                      maxLength: 50,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _canSubmit ? _submit() : null,
+                      decoration: const InputDecoration(labelText: '名前（任意）'),
+                    ),
+                    FilledButton(
+                      onPressed: _canSubmit ? _submit : null,
+                      child: const Text('登録'),
+                    ),
                   ],
                 ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 16,
-                children: [
-                  TextField(
-                    controller: _name,
-                    maxLength: 50,
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => _canSubmit ? _submit() : null,
-                    decoration: const InputDecoration(labelText: '名前（任意）'),
-                  ),
-                  FilledButton(
-                    onPressed: _canSubmit ? _submit : null,
-                    child: const Text('登録'),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

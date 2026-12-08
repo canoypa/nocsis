@@ -51,11 +51,7 @@ void main() {
                 Me(memberships: memberships ?? [membership('g1', '3年1組')]),
           ),
         ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: RegisterDisplayPage(code: code)),
-          ),
-        ),
+        child: MaterialApp(home: RegisterDisplayPage(code: code)),
       ),
     );
     await tester.pumpAndSettle();

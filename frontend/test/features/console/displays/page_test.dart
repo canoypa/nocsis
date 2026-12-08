@@ -41,9 +41,7 @@ GoRouter displaysRouter(String initialLocation) {
             path: RegisterDisplayPageRoute.path,
             builder: (context, state) => ProviderScope(
               overrides: [currentGroupIdProvider.overrideWithValue('g1')],
-              child: const Scaffold(
-                body: SingleChildScrollView(child: RegisterDisplayPage()),
-              ),
+              child: const RegisterDisplayPage(),
             ),
           ),
         ],

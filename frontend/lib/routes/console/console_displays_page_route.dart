@@ -38,6 +38,10 @@ class RegisterDisplayPageRoute extends GoRouteData
     with $RegisterDisplayPageRoute {
   static const path = 'register';
 
+  // コンソールのナビやグループの切り替えより上に重ねるので、グループの Navigator に出す
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
   final String groupId;
 
   /// 教室ディスプレイの QR コードから開いたときのコード
@@ -54,9 +58,10 @@ class RegisterDisplayPageRoute extends GoRouteData
         child: RegisterDisplayPage(code: code),
       ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
+        return SharedAxisTransition(
           animation: animation,
           secondaryAnimation: secondaryAnimation,
+          transitionType: SharedAxisTransitionType.horizontal,
           child: child,
         );
       },

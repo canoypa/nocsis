@@ -5,7 +5,6 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
@@ -54,9 +53,7 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: lightTheme,
-          home: Scaffold(
-            body: PaneScrollView(child: RegisterDisplayPage(code: code)),
-          ),
+          home: RegisterDisplayPage(code: code),
         ),
       ),
     );
