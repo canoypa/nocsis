@@ -19,7 +19,7 @@ class PageBody extends StatelessWidget {
     this.description,
     this.lead = const [],
     required this.children,
-  });
+  }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
   @override
   Widget build(BuildContext context) {
@@ -34,12 +34,12 @@ class PageBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 48,
           children: [
-            if (title != null || description != null || lead.isNotEmpty)
+            if (title != null)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 24,
                 children: [
-                  if (title != null) PageTitle(title),
+                  PageTitle(title),
                   if (description != null) Text(description),
                   ...lead,
                 ],

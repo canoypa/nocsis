@@ -91,9 +91,9 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
     final user = ref.watch(authenticatedUserProvider);
 
     return SubpageScaffold(
-      title: Text('メールアドレスの変更'),
       onBack: () => leaveSettingsItem(context),
       child: PageBody(
+        title: 'メールアドレスの変更',
         description: '新しいメールアドレスに確認メールを送信します。メールに記載されたリンクから、変更を完了してください。',
         children: [
           Column(

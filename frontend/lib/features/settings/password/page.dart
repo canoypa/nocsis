@@ -86,9 +86,9 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
     );
 
     return SubpageScaffold(
-      title: Text(hasPassword ? 'パスワードの変更' : 'パスワードの設定'),
       onBack: () => leaveSettingsItem(context),
       child: PageBody(
+        title: hasPassword ? 'パスワードの変更' : 'パスワードの設定',
         // 設定すると Google のログインに替わるのでなく、ログインの手段が増える。
         // 変更すると、Firebase がほかの端末のリフレッシュトークンを失効させる
         description: hasPassword

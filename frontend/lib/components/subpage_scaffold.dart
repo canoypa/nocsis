@@ -4,19 +4,12 @@ import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/core/window_size_class.dart';
 
 /// 一覧から開く下の画面。親の画面と同じ部品のアプリバーと面で出し、← で一覧へ戻る。
-/// ナビやグループの切り替えは出さない
+/// 画面の題は本文の見出しに出し、ナビやグループの切り替えは出さない
 class SubpageScaffold extends StatefulWidget {
-  /// この画面の題
-  final Widget title;
   final VoidCallback onBack;
   final Widget child;
 
-  const SubpageScaffold({
-    super.key,
-    required this.title,
-    required this.onBack,
-    required this.child,
-  });
+  const SubpageScaffold({super.key, required this.onBack, required this.child});
 
   @override
   State<SubpageScaffold> createState() => _SubpageScaffoldState();
@@ -42,8 +35,6 @@ class _SubpageScaffoldState extends State<SubpageScaffold> {
           tooltip: '戻る',
           onPressed: widget.onBack,
         ),
-        title: widget.title,
-        centerTitle: false,
         backgroundColor: background,
         surfaceTintColor: background,
       ),

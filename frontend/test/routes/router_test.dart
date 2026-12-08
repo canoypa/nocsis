@@ -3,6 +3,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/classroom/cron_provider.dart';
@@ -286,15 +287,22 @@ void main() {
       expect(find.byTooltip('戻る'), findsOneWidget);
     });
 
-    testWidgets('変更の画面の題は、アプリバーに出す', (tester) async {
+    testWidgets('変更の画面の題は、アプリバーでなく本文の見出しに出す', (tester) async {
       await open(tester, '/groups/g1/settings/email');
 
+      expect(
+        find.descendant(
+          of: find.byType(PageTitle),
+          matching: find.text('メールアドレスの変更'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(AppBar),
           matching: find.text('メールアドレスの変更'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
 
