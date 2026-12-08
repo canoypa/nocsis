@@ -1,16 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/features/settings/replace_google_account.dart';
-import 'package:nocsis/features/settings/continue_after_reauthentication.dart';
 import 'package:nocsis/components/basic_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
 
-/// もう一度ログインしてもらってから、連携する Google アカウントを選んでもらう。
-/// ポップアップは押した直後にしか開けないので、もう一度ログインしたあとは、押してもらうまで待つ
+/// 連携する Google アカウントを選んでもらう。開く前に本人確認を済ませておく。
+/// ポップアップは押した直後にしか開けないので、押してもらうまで待つ
 class ReplaceGoogleAccountDialog extends ConsumerStatefulWidget {
   const ReplaceGoogleAccountDialog({super.key});
 
@@ -20,30 +19,9 @@ class ReplaceGoogleAccountDialog extends ConsumerStatefulWidget {
 }
 
 class ReplaceGoogleAccountDialogState
-    extends ConsumerState<ReplaceGoogleAccountDialog>
-    with ContinueAfterReauthentication {
-  /// 開くのは、設定の画面で連携を変えるのにログインし直しが要ったときなので、いつも先に求める。
-  /// ログインからの時間で省くと、端末の時計がずれているときに、backend が拒むのに省き続ける
-  bool _reauthenticating = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _reauthenticate();
-    });
-  }
-
-  void _reauthenticate() {
-    reauthenticateThen(() => setState(() => _reauthenticating = false));
-  }
-
+    extends ConsumerState<ReplaceGoogleAccountDialog> {
   /// 閉じてから、選んだアカウントに差し替える
   Future<void> _pick() async {
-    if (_reauthenticating) {
-      _reauthenticate();
-      return;
-    }
     final accessToken = await ref.read(pickGoogleAccountTokenProvider)();
     if (accessToken == null || !mounted) return;
 
@@ -54,7 +32,6 @@ class ReplaceGoogleAccountDialogState
 
   @override
   Widget build(BuildContext context) {
-    continueAfterReauthentication();
     final googleEmail = ref
         .watch(authenticatedUserProvider)
         .providerData

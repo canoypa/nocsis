@@ -32,15 +32,14 @@ paths:
 - 画面のフォルダの中は層で分けずに並べ、役割はファイル名の末尾で示す (`page.dart`、`*_dialog.dart`、`*_provider.dart`)
 - `test/` も `lib/` と同じ形にする
 
-## ダイアログはルートにする
+## 画面は go で開き、ダイアログは URL を持たせない
 
-ブラウザの戻るで閉じられるように、ダイアログは go_router の子ルートにする。例は `lib/routes/settings/settings_top_page_route.dart`。
+go_router の公式の説明どおり、画面は `go` で開く。下に積まれる画面は、ルートの親子 (URL の親子) で決まる。`push` はブラウザの履歴と食い違うので使わない。
 
-- ルートの `buildPage` で `DialogPage` を返す
-- `$parentNavigatorKey` を `rootNavigatorKey` にする。付けないとシェルルートの中に開き、ドロワーやナビゲーションの上に重ならない
-- 開くときは `push` を使う。`go` は後ろの画面ごと作り直すので、開くときのフェードが飛ぶ
-- 閉じるときは `closeDialog` を使う。`Navigator.pop` で閉じると、閉じた状態が履歴に積まれ、戻るでまた開く
-- `closeDialog` は履歴を戻して閉じるので、`push` の戻り値で結果を受け取れない。確定の処理 (保存や削除) はダイアログの中で行う。呼び出し元で結果が要るときは、作る前に相談する
+- 戻るボタン (←) は URL の親へ戻る。開いた元へは、ブラウザの戻るで戻る
+- アプリの中から開いた画面を ← で閉じるときは、`go` に `extra: openedInApp` を渡して開き、`leaveToParent` で閉じる (`lib/core/in_app_navigation.dart`)。pop で閉じると閉じた形が新しい履歴に積まれ、ブラウザの戻るで閉じた画面が開き直す
+- ダイアログはルートにせず、`showHistoryDialog` で開き、`closeDialog` で閉じる (`lib/core/dialog.dart`)。URL を持たず、ブラウザの戻るではダイアログだけ閉じる
+- ダイアログの上に画面を積まない。ダイアログの履歴と下の画面の履歴は URL も中身も同じで、どちらへ戻ったかを見分けられない
 
 ## 間は spacing でとる
 

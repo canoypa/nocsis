@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/window_size_class.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 /// M3 の基本のダイアログ。どの幅でも同じ形にする。
 /// スマホでも全画面にしないのは、全画面では確定のボタンが右上に来て、親指が届かないから

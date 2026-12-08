@@ -135,6 +135,21 @@ void main() {
       .uri
       .toString();
 
+  /// メンバーの画面を開き、このボタンでダイアログを開く
+  Future<void> openDialog(WidgetTester tester, Finder button) async {
+    await pumpApp(tester, _path);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  Finder editMember(String id) => find.descendant(
+    of: find.byKey(ValueKey(id)),
+    matching: find.byTooltip('編集'),
+  );
+
+  /// 先生の編集のボタンは、生徒の編集のボタンの後に並ぶ
+  Finder editFirstTeacher() => find.byTooltip('編集').at(members.length);
+
   testWidgets('メンバーの画面の URL に留まり、出席番号の順に並べる', (tester) async {
     await pumpApp(tester, _path);
 
@@ -174,7 +189,7 @@ void main() {
     expect(find.text('名前'), findsNWidgets(2));
   });
 
-  testWidgets('追加のダイアログの URL に留まり、名前を送って閉じる', (tester) async {
+  testWidgets('追加のダイアログで、名前を送って閉じる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -188,8 +203,7 @@ void main() {
         ),
       ),
     );
-    await pumpApp(tester, '$_path/add');
-    expect(currentLocation(), '$_path/add');
+    await openDialog(tester, find.text('追加').first);
 
     await tester.enterText(find.byType(TextField), ' 生徒 四郎 ');
     await tester.pump();
@@ -225,8 +239,7 @@ void main() {
         ),
       ),
     );
-    await pumpApp(tester, '$_path/import');
-    expect(currentLocation(), '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
     expect(find.text('CSV ファイルを選択'), findsOneWidget);
 
     await loadSheet(tester, '番号,名前\n1,生徒 四郎\n2,生徒 五郎');
@@ -258,7 +271,7 @@ void main() {
         body: any(named: 'body'),
       ),
     ).thenAnswer((_) async => _response<Members>(500));
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
     await loadSheet(tester, '名前\n生徒 四郎');
 
     await tester.tap(find.widgetWithText(TextButton, '追加'));
@@ -278,7 +291,7 @@ void main() {
         body: any(named: 'body'),
       ),
     ).thenAnswer((_) async => _response<Members>(201));
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
     await loadSheet(tester, '名前\n生徒 四郎');
 
     await tester.tap(find.widgetWithText(TextButton, '追加'));
@@ -288,7 +301,7 @@ void main() {
   });
 
   testWidgets('CSV を渡す前は、選ぶボタンと、ドロップできることを出す', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
 
     expect(find.text('CSV ファイルを選択'), findsOneWidget);
     // 読む前は押せない
@@ -301,7 +314,7 @@ void main() {
   });
 
   testWidgets('テンプレートは、名前の見出しだけの CSV', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
 
     await tester.tap(find.text('テンプレートをダウンロード'));
     await tester.pumpAndSettle();
@@ -327,7 +340,7 @@ void main() {
 
   testWidgets('Ctrl+V で、表計算ソフトからコピーした表を読む', (tester) async {
     setClipboard(tester, '名前\n生徒 四郎\n');
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
@@ -338,7 +351,7 @@ void main() {
   });
 
   testWidgets('「変更」で選んだファイルに入れ替える', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
     await loadSheet(tester, '名前\n生徒 四郎');
 
     pickedFile = (name: '直したメンバー.csv', text: '名前\n生徒 五郎');
@@ -351,7 +364,7 @@ void main() {
   });
 
   testWidgets('「変更」でファイルを選ばずに閉じたら、今のファイルのまま', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
     await loadSheet(tester, '名前\n生徒 四郎');
 
     pickedFile = null;
@@ -363,7 +376,7 @@ void main() {
   });
 
   testWidgets('51文字の名前があれば、追加できない', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
 
     await loadSheet(tester, '名前\n生徒 四郎\n${'あ' * 51}');
 
@@ -378,7 +391,7 @@ void main() {
   });
 
   testWidgets('「名前」の列が無ければ、そう出して追加できない', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
 
     await loadSheet(tester, '番号,生徒\n1,生徒 四郎');
 
@@ -393,7 +406,7 @@ void main() {
   });
 
   testWidgets('見出しだけのファイルなら、名前が入った行が無いと出す', (tester) async {
-    await pumpApp(tester, '$_path/import');
+    await openDialog(tester, find.text('CSV で一括追加'));
 
     await loadSheet(tester, '名前,Slack アカウント\r\n');
 
@@ -667,14 +680,6 @@ void main() {
     );
   });
 
-  testWidgets('一覧にいない人の編集の URL は、ダイアログを閉じてメンバーの画面に戻る', (tester) async {
-    await pumpApp(tester, _path);
-    await pumpApp(tester, '$_path/m9/edit');
-
-    expect(find.text('生徒を編集'), findsNothing);
-    expect(currentLocation(), _path);
-  });
-
   Finder nameField() => find.widgetWithText(TextField, '名前');
   Finder slackField() => find.widgetWithText(TextField, 'Slack アカウント');
   Finder saveButton() => find.widgetWithText(TextButton, '保存');
@@ -714,15 +719,20 @@ void main() {
     expect(find.text('生徒を編集'), findsNothing);
   });
 
-  testWidgets('編集のダイアログの URL に留まる', (tester) async {
-    await pumpApp(tester, '$_path/m2/edit');
-
-    expect(currentLocation(), '$_path/m2/edit');
+  testWidgets('編集している人がほかの所で消されたら、ダイアログを閉じる', (tester) async {
+    await openDialog(tester, editMember('m2'));
     expect(find.text('生徒を編集'), findsOneWidget);
+
+    givenMembers(['生徒 一郎']);
+    container.invalidate(membersProvider('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('生徒を編集'), findsNothing);
+    expect(currentLocation(), _path);
   });
 
   testWidgets('Slack と連携していなければ、表にも編集にも Slack アカウントを出さない', (tester) async {
-    await pumpApp(tester, '$_path/m2/edit');
+    await openDialog(tester, editMember('m2'));
 
     expect(find.text('Slack アカウント'), findsNothing);
   });
@@ -825,13 +835,6 @@ void main() {
               as TeacherPatchJson;
       expect(body.name, '先生 花');
       expect(find.text('先生を編集'), findsNothing);
-    });
-
-    testWidgets('一覧にいない先生の編集の URL は、ダイアログを閉じる', (tester) async {
-      await pumpApp(tester, '$_path/teachers/gone/edit');
-
-      expect(find.text('先生を編集'), findsNothing);
-      expect(currentLocation(), _path);
     });
 
     testWidgets('削除のモードで選んだ先生を、確かめてから削除する。生徒の選択とは別', (tester) async {
@@ -969,7 +972,7 @@ void main() {
 
     testWidgets('編集で名前から探して選ぶと、そのアカウントを設定する', (tester) async {
       givenPut('m2');
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), 'じろ');
       await tester.pumpAndSettle();
@@ -990,7 +993,7 @@ void main() {
 
     testWidgets('一覧にないメンバー ID も、入れればそのまま設定する', (tester) async {
       givenPut('m2');
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), 'U9');
       await tester.pumpAndSettle();
@@ -1001,7 +1004,7 @@ void main() {
     });
 
     testWidgets('名前でも ID でもない入力では、保存できない', (tester) async {
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), 'だれか');
       await tester.pumpAndSettle();
@@ -1016,7 +1019,7 @@ void main() {
           memberId: 'm1',
         ),
       ).thenAnswer((_) async => _response<dynamic>(204));
-      await pumpApp(tester, '$_path/m1/edit');
+      await openDialog(tester, editMember('m1'));
 
       await tester.tap(find.byTooltip('消す'));
       await tester.pumpAndSettle();
@@ -1032,7 +1035,7 @@ void main() {
     });
 
     testWidgets('ほかの生徒に設定したアカウントは、選べない', (tester) async {
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), 'いち');
       await tester.pumpAndSettle();
@@ -1050,7 +1053,7 @@ void main() {
     });
 
     testWidgets('生徒に設定したアカウントは、先生にも選べない', (tester) async {
-      await pumpApp(tester, '$_path/teachers/t1/edit');
+      await openDialog(tester, editFirstTeacher());
 
       await tester.enterText(slackField(), 'U1');
       await tester.pumpAndSettle();
@@ -1069,7 +1072,7 @@ void main() {
               ),
             ),
           );
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), 'U3');
       await tester.pumpAndSettle();
@@ -1088,7 +1091,7 @@ void main() {
               ),
             ),
           );
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), 'U3');
       await tester.pumpAndSettle();
@@ -1099,7 +1102,7 @@ void main() {
 
     testWidgets('候補の表示と同じ文字を打てば、その人を設定する', (tester) async {
       givenPut('m2');
-      await pumpApp(tester, '$_path/m2/edit');
+      await openDialog(tester, editMember('m2'));
 
       await tester.enterText(slackField(), '@じろ');
       await tester.pumpAndSettle();
@@ -1124,7 +1127,7 @@ void main() {
         ),
       );
       givenPut('m4');
-      await pumpApp(tester, '$_path/add');
+      await openDialog(tester, find.text('追加').first);
 
       await tester.enterText(nameField(), '生徒 四郎');
       // ID でも探せる
@@ -1191,7 +1194,7 @@ void main() {
         ),
       );
       givenPut('m4');
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, 'Slack アカウント,名前\nU3,生徒 四郎\n,生徒 五郎');
       // 取り込む前に、Slack での見え方で見せる
@@ -1225,7 +1228,7 @@ void main() {
         ),
       );
       givenPut('m4');
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,@じろ');
       await tester.tap(find.widgetWithText(TextButton, '追加'));
@@ -1255,7 +1258,7 @@ void main() {
           body: any(named: 'body'),
         ),
       ).thenThrow(Exception('network'));
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3');
       await tester.tap(find.widgetWithText(TextButton, '追加'));
@@ -1312,7 +1315,7 @@ void main() {
           body: any(named: 'body'),
         ),
       ).thenAnswer((_) => saving.future);
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3\n生徒 五郎,U9');
       Finder inDialog(Finder finder) =>
@@ -1335,7 +1338,7 @@ void main() {
     });
 
     testWidgets('テンプレートに、連携の見出しも入れる', (tester) async {
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await tester.tap(find.text('テンプレートをダウンロード'));
       await tester.pumpAndSettle();
@@ -1348,7 +1351,7 @@ void main() {
       ('U1', 'は生徒 一郎さんに設定済みです。'),
     ]) {
       testWidgets('CSV の「Slack アカウント」が「$problem」なら、追加できない', (tester) async {
-        await pumpApp(tester, '$_path/import');
+        await openDialog(tester, find.text('CSV で一括追加'));
 
         await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,$value');
 
@@ -1368,7 +1371,7 @@ void main() {
       final links = Completer<chopper.Response<SlackLinks>>();
       when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
           .thenAnswer((_) => links.future);
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U1');
       links.complete(
@@ -1385,7 +1388,7 @@ void main() {
     });
 
     testWidgets('CSV を読んだら、ファイル名と、追加する人数と、直すところを出す', (tester) async {
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3\n\n生徒 五郎,いち');
 
@@ -1397,7 +1400,7 @@ void main() {
     });
 
     testWidgets('CSV で同じ Slack アカウントが2行にあれば、追加できない', (tester) async {
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3\n生徒 五郎,U3');
 
@@ -1408,7 +1411,7 @@ void main() {
     testWidgets('設定済みの Slack アカウントを読めなければ、列を捨てずに追加を止める', (tester) async {
       when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
           .thenAnswer((_) async => _response<SlackLinks>(502));
-      await pumpApp(tester, '$_path/import');
+      await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3');
 

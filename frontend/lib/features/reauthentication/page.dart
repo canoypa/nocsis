@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,10 +9,15 @@ import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/providers/reauthentication.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 
-/// 操作が再認証を求めたときに、その画面の上に開く。ログインし直せたら、開いた画面に戻る
+/// 操作が本人確認を求めたときに、その画面の上に開く。確かめられたら、開いた画面へ戻る
 class ReauthenticationPage extends ConsumerStatefulWidget {
+  /// 開いている本人確認の画面の数。閉じる動きが終わり、画面が片付いたときに減る
+  static final ValueListenable<int> openCount = _openCount;
+  static final _openCount = ValueNotifier<int>(0);
+
   const ReauthenticationPage({super.key});
 
   @override
@@ -22,6 +28,27 @@ class ReauthenticationPage extends ConsumerStatefulWidget {
 class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   String? _googleError;
   String? _passwordError;
+
+  @override
+  void initState() {
+    super.initState();
+    ReauthenticationPage._openCount.value++;
+  }
+
+  /// 本人確認を求めた画面へ戻る
+  void _close() => leaveToParent(
+    context,
+    goParent: () => GoRouter.of(context).go(
+      GoRouterState.of(context).uri.path
+          .replaceFirst(RegExp(r'/reauthenticate$'), ''),
+    ),
+  );
+
+  @override
+  void dispose() {
+    ReauthenticationPage._openCount.value--;
+    super.dispose();
+  }
 
   void _showError({String? google, String? password}) {
     if (!mounted) return;
@@ -34,7 +61,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   /// ログインし直している間に戻られても、開いた画面には知らせる
   void _onReauthenticated(ReauthenticationNotifier reauthentication) {
     reauthentication.complete();
-    if (mounted) closeDialog(context);
+    if (mounted) _close();
   }
 
   Future<void> _googleLogin(User user) async {
@@ -95,7 +122,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       appBar: AppBar(
         leading: IconButton(
           tooltip: '戻る',
-          onPressed: () => closeDialog(context),
+          onPressed: _close,
           icon: const Icon(Symbols.arrow_back),
         ),
       ),

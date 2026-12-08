@@ -1,10 +1,11 @@
+import 'package:nocsis/features/console/displays/rename_dialog.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/remove_dialog.dart';
-import 'package:nocsis/routes/router.dart';
 
 /// 読み込み中の [DisplayList]。端末の数は分からないので 2 行出す
 class DisplayListSkeleton extends StatelessWidget {
@@ -65,14 +66,28 @@ class _ActiveTile extends StatelessWidget {
         children: [
           IconButton(
             tooltip: '名前を変更',
-            onPressed: () =>
-                RenameDisplayDialogRoute(groupId, display.id).push(context),
+            onPressed: () => showHistoryDialog(
+              context,
+              builder: (_) => ActiveDisplayBuilder(
+                groupId: groupId,
+                displayId: display.id,
+                builder: (display) =>
+                    RenameDisplayDialog(groupId: groupId, display: display),
+              ),
+            ),
             icon: const Icon(Symbols.edit),
           ),
           IconButton(
             tooltip: '登録を解除',
-            onPressed: () =>
-                RemoveDisplayDialogRoute(groupId, display.id).push(context),
+            onPressed: () => showHistoryDialog(
+              context,
+              builder: (_) => ActiveDisplayBuilder(
+                groupId: groupId,
+                displayId: display.id,
+                builder: (display) =>
+                    RemoveDisplayDialog(groupId: groupId, display: display),
+              ),
+            ),
             icon: const Icon(Symbols.logout),
           ),
         ],
