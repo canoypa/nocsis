@@ -5,7 +5,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/displays.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
 class RenameDisplayDialog extends ConsumerStatefulWidget {
   final String groupId;

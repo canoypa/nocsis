@@ -190,9 +190,7 @@ void main() {
     expect(currentLocation(), '/groups/g1/console');
   });
 
-  group('教室ディスプレイのダイアログの URL', () {
-    const location = '/groups/g1/console/displays/d1/remove';
-
+  group('教室ディスプレイのダイアログ', () {
     setUp(() {
       when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
           .thenAnswer(
@@ -212,15 +210,6 @@ void main() {
           );
     });
 
-    testWidgets('group.update を持つ相手は、そのダイアログに留まる', (tester) async {
-      givenPermissions(Permission.values.toList());
-
-      await pumpApp(tester, location);
-
-      expect(currentLocation(), location);
-      expect(find.text('「黒板横」の登録を解除しますか？'), findsOneWidget);
-    });
-
     for (final (button, finder, text) in [
       ('コードで登録', find.text('コードで登録'), 'ディスプレイに表示されているコードを入力してください。'),
       ('名前を変更', find.byTooltip('名前を変更'), '名前を変更'),
@@ -238,8 +227,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(text), findsOneWidget);
 
-        // ブラウザの戻るは、開く前の履歴の URL と state を渡してくる
-        provider.didPushRouteInformation(beforeOpening);
+        // ブラウザの戻るは、開く前の履歴の URL と state を、新しく作って渡してくる
+        provider.didPushRouteInformation(
+          RouteInformation(uri: beforeOpening.uri, state: beforeOpening.state),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text(text), findsNothing);
@@ -247,10 +238,10 @@ void main() {
       });
     }
 
-    testWidgets('group.update を持たない相手には 404 を出す', (tester) async {
-      givenPermissions([Permission.groupRead]);
+    testWidgets('ダイアログは URL を持たないので、URL で開こうとしても開かない', (tester) async {
+      givenPermissions(Permission.values.toList());
 
-      await pumpApp(tester, location);
+      await pumpApp(tester, '/groups/g1/console/displays/d1/remove');
 
       expect(find.text('404: Page not found'), findsOneWidget);
       expect(find.text('「黒板横」の登録を解除しますか？'), findsNothing);

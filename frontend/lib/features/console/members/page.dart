@@ -1,3 +1,13 @@
+import 'package:nocsis/features/console/members/teacher_builder.dart';
+import 'package:nocsis/features/console/members/edit_teacher_dialog.dart';
+import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
+import 'package:nocsis/features/console/members/add_teacher_dialog.dart';
+import 'package:nocsis/features/console/members/member_builder.dart';
+import 'package:nocsis/features/console/members/edit_dialog.dart';
+import 'package:nocsis/features/console/members/import_dialog.dart';
+import 'package:nocsis/features/console/members/delete_dialog.dart';
+import 'package:nocsis/features/console/members/add_dialog.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +28,6 @@ import 'package:nocsis/features/console/members/member_delete_selection_provider
 import 'package:nocsis/features/console/members/selected_teachers.dart';
 import 'package:nocsis/features/console/members/teacher_delete_selection_provider.dart';
 import 'package:nocsis/features/console/members/teachers_provider.dart';
-import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])
@@ -60,8 +69,10 @@ class ConsoleMemberPage extends ConsumerWidget {
                               memberDeleteSelectionProvider(groupId).notifier,
                             )
                             .cancel,
-                        onDelete: () =>
-                            DeleteMembersDialogRoute(groupId).push(context),
+                        onDelete: () => showHistoryDialog(
+                          context,
+                          builder: (_) => DeleteMembersDialog(groupId: groupId),
+                        ),
                       ),
               ),
             ),
@@ -115,13 +126,18 @@ class _Actions extends ConsumerWidget {
             runSpacing: 8,
             children: [
               FilledButton.tonalIcon(
-                onPressed: () => AddMemberDialogRoute(groupId).push(context),
+                onPressed: () => showHistoryDialog(
+                  context,
+                  builder: (_) => AddMemberDialog(groupId: groupId),
+                ),
                 icon: icon(Symbols.person_add),
                 label: const Text('追加'),
               ),
               OutlinedButton.icon(
-                onPressed: () =>
-                    ImportMembersDialogRoute(groupId).push(context),
+                onPressed: () => showHistoryDialog(
+                  context,
+                  builder: (_) => ImportMembersDialog(groupId: groupId),
+                ),
                 icon: icon(Symbols.upload_file),
                 label: const Text('CSV で一括追加'),
               ),
@@ -572,10 +588,17 @@ class _MemberListState extends ConsumerState<_MemberList> {
                                 children: [
                                   IconButton(
                                     tooltip: '編集',
-                                    onPressed: () => EditMemberDialogRoute(
-                                      widget.groupId,
-                                      member.id,
-                                    ).push(context),
+                                    onPressed: () => showHistoryDialog(
+                                      context,
+                                      builder: (_) => MemberBuilder(
+                                        groupId: widget.groupId,
+                                        memberId: member.id,
+                                        builder: (member) => EditMemberDialog(
+                                          groupId: widget.groupId,
+                                          member: member,
+                                        ),
+                                      ),
+                                    ),
                                     icon: const Icon(Symbols.edit),
                                   ),
                                   ReorderableDragStartListener(
@@ -670,8 +693,10 @@ class _TeacherSection extends ConsumerWidget {
                       selection,
                     ).length,
                     onCancel: notifier.cancel,
-                    onDelete: () =>
-                        DeleteTeachersDialogRoute(groupId).push(context),
+                    onDelete: () => showHistoryDialog(
+                      context,
+                      builder: (_) => DeleteTeachersDialog(groupId: groupId),
+                    ),
                   ),
           ),
         ),
@@ -718,7 +743,10 @@ class _TeacherActions extends ConsumerWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: FilledButton.tonalIcon(
-              onPressed: () => AddTeacherDialogRoute(groupId).push(context),
+              onPressed: () => showHistoryDialog(
+                context,
+                builder: (_) => AddTeacherDialog(groupId: groupId),
+              ),
               icon: icon(Symbols.person_add),
               label: const Text('追加'),
             ),
@@ -828,10 +856,17 @@ class _TeacherList extends ConsumerWidget {
                         ? null
                         : IconButton(
                             tooltip: '編集',
-                            onPressed: () => EditTeacherDialogRoute(
-                              groupId,
-                              teacher.id,
-                            ).push(context),
+                            onPressed: () => showHistoryDialog(
+                              context,
+                              builder: (_) => TeacherBuilder(
+                                groupId: groupId,
+                                teacherId: teacher.id,
+                                builder: (teacher) => EditTeacherDialog(
+                                  groupId: groupId,
+                                  teacher: teacher,
+                                ),
+                              ),
+                            ),
                             icon: const Icon(Symbols.edit),
                           ),
                   ),

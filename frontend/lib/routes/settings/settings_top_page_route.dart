@@ -3,15 +3,67 @@ part of 'package:nocsis/routes/router.dart';
 const settingsTopPageRoute = TypedGoRoute<SettingsTopPageRoute>(
   path: SettingsTopPageRoute.path,
   routes: [
-    TypedGoRoute<ChangeEmailDialogRoute>(path: ChangeEmailDialogRoute.path),
-    TypedGoRoute<ChangePasswordDialogRoute>(
-      path: ChangePasswordDialogRoute.path,
+    TypedGoRoute<SettingsReauthenticationPageRoute>(path: 'reauthenticate'),
+    TypedGoRoute<SettingsPasswordPageRoute>(
+      path: 'password',
+      routes: [
+        TypedGoRoute<SettingsPasswordReauthenticationPageRoute>(
+          path: 'reauthenticate',
+        ),
+      ],
     ),
-    TypedGoRoute<ReplaceGoogleAccountDialogRoute>(
-      path: ReplaceGoogleAccountDialogRoute.path,
+    TypedGoRoute<SettingsEmailPageRoute>(
+      path: 'email',
+      routes: [
+        TypedGoRoute<SettingsEmailReauthenticationPageRoute>(
+          path: 'reauthenticate',
+        ),
+      ],
     ),
   ],
 );
+
+class SettingsPasswordPageRoute extends GoRouteData
+    with $SettingsPasswordPageRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+
+  const SettingsPasswordPageRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _settingsItemPage(state, const SettingsPasswordPage());
+}
+
+class SettingsEmailPageRoute extends GoRouteData with $SettingsEmailPageRoute {
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+
+  const SettingsEmailPageRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _settingsItemPage(state, const SettingsEmailPage());
+}
+
+// 設定のアプリバーより上に重ねるので、グループの Navigator に出す
+Page<void> _settingsItemPage(GoRouterState state, Widget page) =>
+    CustomTransitionPage(
+      key: state.pageKey,
+      child: page,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return SharedAxisTransition(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          transitionType: SharedAxisTransitionType.horizontal,
+          child: child,
+        );
+      },
+    );
 
 class SettingsTopPageRoute extends GoRouteData with $SettingsTopPageRoute {
   static const path = '/groups/:groupId/settings';
@@ -36,55 +88,56 @@ class SettingsTopPageRoute extends GoRouteData with $SettingsTopPageRoute {
   }
 }
 
-class ChangeEmailDialogRoute extends GoRouteData with $ChangeEmailDialogRoute {
-  static const path = 'email';
+// 本人確認は、それを求めた画面の子にする。下にその画面が残るので、戻ると入力したままの画面がある。
+// 設定のアプリバーやナビより上に重ねるので、アプリ全体の Navigator に出す
+
+class SettingsReauthenticationPageRoute extends GoRouteData
+    with $SettingsReauthenticationPageRoute {
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   final String groupId;
 
-  const ChangeEmailDialogRoute(this.groupId);
+  const SettingsReauthenticationPageRoute(this.groupId);
 
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => const ChangeEmailDialog(),
-    );
-  }
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _reauthenticationPage(state);
 }
 
-class ChangePasswordDialogRoute extends GoRouteData
-    with $ChangePasswordDialogRoute {
-  static const path = 'password';
+class SettingsPasswordReauthenticationPageRoute extends GoRouteData
+    with $SettingsPasswordReauthenticationPageRoute {
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   final String groupId;
 
-  const ChangePasswordDialogRoute(this.groupId);
+  const SettingsPasswordReauthenticationPageRoute(this.groupId);
 
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => const ChangePasswordDialog(),
-    );
-  }
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _reauthenticationPage(state);
 }
 
-class ReplaceGoogleAccountDialogRoute extends GoRouteData
-    with $ReplaceGoogleAccountDialogRoute {
-  static const path = 'google-account';
+class SettingsEmailReauthenticationPageRoute extends GoRouteData
+    with $SettingsEmailReauthenticationPageRoute {
   static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
 
   final String groupId;
 
-  const ReplaceGoogleAccountDialogRoute(this.groupId);
+  const SettingsEmailReauthenticationPageRoute(this.groupId);
 
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => const ReplaceGoogleAccountDialog(),
-    );
-  }
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _reauthenticationPage(state);
 }
+
+Page<void> _reauthenticationPage(GoRouterState state) => CustomTransitionPage(
+  key: state.pageKey,
+  child: const ReauthenticationPage(),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+    return FadeThroughTransition(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      child: child,
+    );
+  },
+);
