@@ -95,7 +95,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // 下の画面は、本文の題の上に一覧へ戻る ← を出し、狭い幅では設定のアプリバーを出さない
   const pages = {
     'top': '/groups/g1/settings',
     'password': '/groups/g1/settings/password',

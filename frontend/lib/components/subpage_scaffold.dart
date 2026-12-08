@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/panes.dart';
 import 'package:nocsis/core/window_size_class.dart';
 
-/// 一覧から開く下の画面。親の画面と同じアプリバーと面で出し、← で一覧へ戻る。
+/// 一覧から開く下の画面。親の画面と同じ部品のアプリバーと面で出し、← で一覧へ戻る。
 /// ナビやグループの切り替えは出さない
 class SubpageScaffold extends StatefulWidget {
-  /// アプリバーの題。親の画面と同じものを渡す
+  /// この画面の題
   final Widget title;
   final VoidCallback onBack;
   final Widget child;
