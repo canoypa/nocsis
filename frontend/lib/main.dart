@@ -48,7 +48,6 @@ Future<void> _main(ErrorReporter reporter) async {
 
   usePathUrlStrategy();
   leaveStaleDialogEntry();
-  listenBrowserHistoryTraversals();
 
   // Firebase の初期化と、初回の認証状態の取得を待つ
   await Firebase.initializeApp(options: firebaseOptions)

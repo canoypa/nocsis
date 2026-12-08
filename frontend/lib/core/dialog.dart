@@ -36,6 +36,7 @@ Future<void> showHistoryDialog(
       child: builder(context),
     ),
   );
+  listenBrowserHistoryTraversals();
   historyTraversals.addListener(closeOnBrowserBack);
   try {
     await Navigator.of(context, rootNavigator: true).push(route);
