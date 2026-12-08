@@ -11,6 +11,7 @@ import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/displays/register/code_scanner.dart';
 import 'package:nocsis/features/console/displays/register/touch_device_provider.dart';
 import 'package:nocsis/core/route_access.dart';
+import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -128,6 +129,7 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
     final camera = ref.watch(cameraAvailabilityProvider).value;
     final canScan =
         widget.code == null && touch && camera != CameraAvailability.none;
+    final compact = context.windowSizeClass < .medium;
     final groupId = ref.watch(currentGroupIdProvider);
     final uid = ref.watch(currentUidProvider);
     final me = uid == null ? null : ref.watch(meProvider(uid)).value;
@@ -149,7 +151,10 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
         },
         children: [
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: CodeField.width),
+            // スマホでは余白の内側いっぱいに広げ、広い幅ではコードのマスの大きさで止める
+            constraints: BoxConstraints(
+              maxWidth: compact ? double.infinity : CodeField.width,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 40,

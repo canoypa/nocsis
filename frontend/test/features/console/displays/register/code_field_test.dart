@@ -18,7 +18,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: SizedBox(
-              width: width,
+              width: width ?? CodeField.width,
               child: CodeField(
                 controller: controller,
                 errorText: null,
@@ -340,6 +340,23 @@ void main() {
     await tester.pump();
 
     expect(submitted, 1);
+  });
+
+  testWidgets('広い幅では、マスを広げて幅いっぱいに並べる', (tester) async {
+    await pump(tester, width: 400);
+
+    final boxes = find.descendant(
+      of: find.byType(CodeField),
+      matching: find.byType(Container),
+    );
+    expect(
+      tester.getTopLeft(boxes.first).dx,
+      tester.getTopLeft(find.byType(CodeField)).dx,
+    );
+    expect(
+      tester.getTopRight(boxes.last).dx,
+      closeTo(tester.getTopRight(find.byType(CodeField)).dx, 0.01),
+    );
   });
 
   testWidgets('狭い幅でも、マスがはみ出さない', (tester) async {

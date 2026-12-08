@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 /// マスには普通の入力欄のような文字の間のカーソルが無く、いつもどれか1マスを選んでいる。
 /// 打つと選んだマスの桁を書き換えて次へ進み、Backspace は選んだマスの桁を消して前へ戻る。
 /// 後ろの桁は詰めない。空いた桁は空白で持つ
+///
+/// 与えられた幅いっぱいに描く。[width] が、マスの大きさを決めたときの幅
 class CodeField extends StatefulWidget {
   static const length = 6;
   static const _boxWidth = 56.0;
@@ -48,7 +50,7 @@ class _CodeFieldState extends State<CodeField> {
   /// 選んでいるマス
   var _index = 0;
 
-  /// 狭い幅では、マスと間隔を同じ割合で縮める
+  /// 与えられた幅いっぱいになるよう、マスと間隔を同じ割合で伸び縮みさせる
   var _scale = 1.0;
 
   @override
@@ -266,7 +268,7 @@ class _CodeFieldState extends State<CodeField> {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            _scale = (constraints.maxWidth / CodeField.width).clamp(0.0, 1.0);
+            _scale = constraints.maxWidth / CodeField.width;
             return Stack(
               children: [
                 Row(
