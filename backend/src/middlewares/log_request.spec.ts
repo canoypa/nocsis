@@ -8,6 +8,8 @@ const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
 const app = new Hono()
   .use("*", logRequest)
+  .use("/private/*", async (c) => c.text("Unauthorized", 401))
+  .get("/private/:id", (c) => c.text(c.req.param("id")))
   .get("/groups/:id", (c) => c.json({ id: c.req.param("id") }))
   .get("/forbidden", () => {
     throw new HTTPException(403);
@@ -64,6 +66,17 @@ describe("logRequest", () => {
     expect(loggedEntries(log)[0]).toMatchObject({
       route: "/forbidden",
       status: 403,
+    });
+  });
+
+  it("途中のミドルウェアが返したリクエストも、要求されたルートで残すこと", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await app.request("/private/abc");
+
+    expect(loggedEntries(log)[0]).toMatchObject({
+      route: "/private/:id",
+      status: 401,
     });
   });
 });

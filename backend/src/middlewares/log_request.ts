@@ -20,7 +20,7 @@ export const logRequest = createMiddleware(async (c, next) => {
       severity: "INFO",
       message: "リクエストを受けた",
       method: c.req.method,
-      route: routePath(c),
+      route: routePath(c, -1),
       status: c.res.status,
       clientCommit:
         commit === undefined ? null : SHA.test(commit) ? commit : "invalid",
