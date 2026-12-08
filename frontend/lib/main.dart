@@ -10,6 +10,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nocsis/components/snack_bar_width_limit.dart';
+import 'package:nocsis/core/browser_history.dart';
 import 'package:nocsis/core/client_commit.dart';
 import 'package:nocsis/core/error_reporter.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -46,6 +47,8 @@ Future<void> _main(ErrorReporter reporter) async {
   };
 
   usePathUrlStrategy();
+  leaveStaleDialogEntry();
+  listenBrowserHistoryTraversals();
 
   // Firebase の初期化と、初回の認証状態の取得を待つ
   await Firebase.initializeApp(options: firebaseOptions)

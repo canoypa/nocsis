@@ -2,26 +2,23 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/browser_history.dart';
+import 'package:nocsis/core/history_traversals.dart';
 
-/// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL と状態を1つ積み、
+/// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL を1つ積み、
 /// ブラウザの戻るでその履歴を戻ったら、下の画面は残したままダイアログだけを閉じる。
 /// ダイアログをルートにしないのは、ルートは URL を持ち、その URL でダイアログを直接開けてしまうから
 Future<void> showHistoryDialog(
   BuildContext context, {
   required WidgetBuilder builder,
 }) async {
-  final provider = GoRouter.of(context).routeInformationProvider;
-  final opened = provider.value;
-  SystemNavigator.routeInformationUpdated(uri: opened.uri, state: opened.state);
+  final uri = GoRouter.of(context).routeInformationProvider.value.uri;
+  // go_router の state は go_router の中の形なので運ばない。この履歴へ進んだり読み込み直したりしたときは、URL から開く
+  SystemNavigator.routeInformationUpdated(uri: uri);
+  markDialogEntry(uri);
 
   late final _HistoryDialogRoute route;
   void closeOnBrowserBack() {
-    final value = provider.value;
-    // go_router が自分で移るときの state は RouteInformationState で、ブラウザから届く履歴と分けられる
-    if (identical(value, opened) || value.state is RouteInformationState) {
-      return;
-    }
-    // ダイアログの上には画面を積まないので、ダイアログが一番上のときに届いた戻るは、
+    // ダイアログの上には画面を積まないので、ダイアログが一番上のときに履歴を移ったなら、
     // ダイアログの履歴から下の画面の履歴へ戻ったもの
     if (route.isCurrent) route.navigator!.pop();
   }
@@ -37,11 +34,12 @@ Future<void> showHistoryDialog(
       child: builder(context),
     ),
   );
-  provider.addListener(closeOnBrowserBack);
+  historyTraversals.addListener(closeOnBrowserBack);
   try {
     await Navigator.of(context, rootNavigator: true).push(route);
   } finally {
-    provider.removeListener(closeOnBrowserBack);
+    historyTraversals.removeListener(closeOnBrowserBack);
+    clearDialogEntry();
   }
 }
 
