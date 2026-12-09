@@ -37,9 +37,11 @@ jobs:
       - name: Delete function and its schedule
         run: |
           schedule=firebase-schedule-scheduled-main-asia-northeast1
-          if [ -n "$(gcloud scheduler jobs list --project "$PROJECT_ID" --location "$REGION" --filter="name~/jobs/$schedule\$" --format='value(name)')" ]; then
+          jobs=$(gcloud scheduler jobs list --project "$PROJECT_ID" --location "$REGION" --filter="name~/jobs/$schedule\$" --format='value(name)')
+          if [ -n "$jobs" ]; then
             gcloud scheduler jobs delete "$schedule" --project "$PROJECT_ID" --location "$REGION" --quiet
           fi
-          if [ -n "$(gcloud functions list --gen2 --project "$PROJECT_ID" --regions "$REGION" --filter='name~/functions/scheduled-main$' --format='value(name)')" ]; then
-            gcloud functions delete scheduled-main --gen2 --project "$PROJECT_ID" --region "$REGION" --quiet
+          functions=$(gcloud functions list --v2 --project "$PROJECT_ID" --regions "$REGION" --filter='name~/functions/scheduled-main$' --format='value(name)')
+          if [ -n "$functions" ]; then
+            gcloud functions delete scheduled-main --project "$PROJECT_ID" --region "$REGION" --quiet
           fi
