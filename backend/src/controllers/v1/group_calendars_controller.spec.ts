@@ -52,8 +52,8 @@ describe("グループのカレンダー", () => {
       },
     });
 
-  const put = (body: unknown, idToken = adminLogin.idToken) =>
-    app.request(path, {
+  const put = (kind: string, body: unknown, idToken = adminLogin.idToken) =>
+    app.request(`${path}/${kind}`, {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${idToken}`,
@@ -106,49 +106,69 @@ describe("グループのカレンダー", () => {
   });
 
   describe("PUT", () => {
-    it("どちらも読めれば保存し、読めることを返す", async () => {
-      readableCalendars("classes-new", "events-new");
+    it("読めれば、その種類のカレンダーだけを保存し、読めることを返す", async () => {
+      readableCalendars("events-new");
 
-      const response = await put({
-        classesCalendarId: " classes-new ",
-        eventsCalendarId: "events-new",
-      });
+      const response = await put("events", { calendarId: " events-new " });
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
-        readerEmail: READER_EMAIL,
-        classes: { calendarId: "classes-new", readable: true },
-        events: { calendarId: "events-new", readable: true },
+        calendarId: "events-new",
+        readable: true,
       });
-      expect(await savedIds()).toEqual(["classes-new", "events-new"]);
+      expect(await savedIds()).toEqual(["classes-old", "events-new"]);
     });
 
-    it("どちらかが読めなければ、どちらも保存せず、それぞれ読めるかを 400 で返す", async () => {
+    it("もう一方のカレンダーが読めなくても、保存できる", async () => {
       readableCalendars("classes-new");
 
-      const response = await put({
-        classesCalendarId: "classes-new",
-        eventsCalendarId: "events-new",
-      });
+      const response = await put("classes", { calendarId: "classes-new" });
+
+      expect(response.status).toBe(200);
+      expect(await savedIds()).toEqual(["classes-new", "events-old"]);
+    });
+
+    it("読めなければ保存せず、読めないことを 400 で返す", async () => {
+      readableCalendars();
+
+      const response = await put("events", { calendarId: "events-new" });
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
-        readerEmail: READER_EMAIL,
-        classes: { calendarId: "classes-new", readable: true },
-        events: { calendarId: "events-new", readable: false },
+        calendarId: "events-new",
+        readable: false,
       });
       expect(await savedIds()).toEqual(["classes-old", "events-old"]);
     });
 
     it("空の ID は、カレンダーを確かめずに 400 を返す", async () => {
-      const response = await put({
-        classesCalendarId: " ",
-        eventsCalendarId: "events-new",
-      });
+      const response = await put("events", { calendarId: " " });
 
       expect(response.status).toBe(400);
       expect(vi.mocked(canReadCalendar)).not.toHaveBeenCalled();
       expect(await savedIds()).toEqual(["classes-old", "events-old"]);
+    });
+
+    it("授業とイベントのほかの種類は、カレンダーを確かめずに 400 を返す", async () => {
+      const response = await put("holidays", { calendarId: "events-new" });
+
+      expect(response.status).toBe(400);
+      expect(vi.mocked(canReadCalendar)).not.toHaveBeenCalled();
+      expect(await savedIds()).toEqual(["classes-old", "events-old"]);
+    });
+
+    it("グループを見るだけの人には、種類が違っても 403 を返す", async () => {
+      const viewer = await auth.createUser({ uid: "test_calendars_viewer" });
+      await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
+
+      const response = await put(
+        "holidays",
+        { calendarId: "events-new" },
+        (await login(viewer)).idToken,
+      );
+
+      expect(response.status).toBe(403);
+      await auth.deleteUser(viewer.uid);
     });
 
     it("グループを見るだけの人には、カレンダーを確かめずに 403 を返す", async () => {
@@ -156,7 +176,8 @@ describe("グループのカレンダー", () => {
       await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
 
       const response = await put(
-        { classesCalendarId: "classes-new", eventsCalendarId: "events-new" },
+        "events",
+        { calendarId: "events-new" },
         (await login(viewer)).idToken,
       );
 
@@ -169,10 +190,7 @@ describe("グループのカレンダー", () => {
     it("グループが消えていれば、カレンダーを確かめずに 404 を返す", async () => {
       await firestore.doc(`groups/${GROUP_ID}`).delete();
 
-      const response = await put({
-        classesCalendarId: "classes-new",
-        eventsCalendarId: "events-new",
-      });
+      const response = await put("events", { calendarId: "events-new" });
 
       expect(response.status).toBe(404);
       expect(vi.mocked(canReadCalendar)).not.toHaveBeenCalled();

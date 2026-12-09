@@ -28,16 +28,11 @@ export const groupCalendarsSchema = z
     description: "グループが読む授業とイベントの Google カレンダー",
   });
 
-export const groupCalendarsPutJsonSchema = z
+export const groupCalendarPutJsonSchema = z
   .object({
-    classesCalendarId: calendarId.meta({
-      description: "授業のカレンダーの ID",
-    }),
-    eventsCalendarId: calendarId.meta({
-      description: "イベントのカレンダーの ID",
-    }),
+    calendarId: calendarId.meta({ description: "Google カレンダーの ID" }),
   })
   .meta({
-    $id: "GroupCalendarsPutJson",
+    $id: "GroupCalendarPutJson",
     description: "グループが読むカレンダーを設定するのに使う JSON データ",
   });
