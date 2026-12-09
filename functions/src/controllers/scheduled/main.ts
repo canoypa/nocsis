@@ -1,21 +1,5 @@
 import type { ScheduledEvent } from "firebase-functions/scheduler";
-import { DateTime } from "luxon";
 
-import { crontab } from "../../core/crontab.js";
-
-/** 定期実行 */
-const main = async (event: ScheduledEvent) => {
-  const timestamp = DateTime.fromISO(event.scheduleTime);
-
-  const results = await Promise.allSettled([
-    crontab(
-      "0 7 * * *",
-      () => import("../../services/notify_events/index.js"),
-    )(timestamp),
-  ]);
-
-  for (const result of results) {
-    if (result.status === "rejected") console.error(result.reason);
-  }
-};
+/** 定期実行。処理はすべて backend の定期ジョブに移した。関数を消すまでの間、何もしない */
+const main = async (_event: ScheduledEvent) => {};
 export default main;

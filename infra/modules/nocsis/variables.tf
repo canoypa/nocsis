@@ -65,7 +65,7 @@ variable "claude_readonly_email" {
 }
 
 variable "secrets" {
-  description = "Secret の名前 => 読める SA (backend-runtime / functions-runtime)"
+  description = "Secret の名前 => 読める SA (backend-runtime / functions-runtime / jobs-runtime)"
   type        = map(list(string))
   default     = {}
 
@@ -78,9 +78,14 @@ variable "secrets" {
   # 既定の SA (compute / appspot) で動くものは無いので、読ませない。
   validation {
     condition = alltrue(flatten([
-      for accessors in values(var.secrets) : [for a in accessors : contains(["backend-runtime", "functions-runtime"], a)]
+      for accessors in values(var.secrets) : [for a in accessors : contains(["backend-runtime", "functions-runtime", "jobs-runtime"], a)]
     ]))
-    error_message = "読める SA は backend-runtime か functions-runtime。既定の SA (compute / appspot) には読ませない。"
+    error_message = "読める SA は backend-runtime か functions-runtime か jobs-runtime。既定の SA (compute / appspot) には読ませない。"
+  }
+
+  validation {
+    condition     = var.scheduled_jobs_enabled || !contains(flatten(values(var.secrets)), "jobs-runtime")
+    error_message = "jobs-runtime は定期ジョブを置く環境 (scheduled_jobs_enabled) にしか無い。"
   }
 }
 

@@ -11,9 +11,9 @@ import type {
 } from "@slack/web-api";
 import type { DateTime } from "luxon";
 
-import type { CalendarEvent } from "../../types/calendar.js";
-import { getDisplayTimeRange } from "./get_display_time_range.js";
-import { getDisplayTitle } from "./get_display_title.js";
+import type { CalendarEvent } from "./calendar_event.js";
+import { getDisplayTimeRange } from "./event_display_time_range.js";
+import { getDisplayTitle } from "./event_display_title.js";
 
 export const eventsToSlackBlock = (
   events: CalendarEvent[],
@@ -31,7 +31,7 @@ export const eventsToSlackBlock = (
     };
     result.push(header);
 
-    events.forEach((e, i, a) => {
+    for (const [i, e] of events.entries()) {
       const title: SectionBlock = {
         type: "section",
         text: {
@@ -80,11 +80,11 @@ export const eventsToSlackBlock = (
       }
 
       // Divider
-      if (i !== a.length - 1) {
+      if (i !== events.length - 1) {
         const divider: DividerBlock = { type: "divider" };
         result.push(divider);
       }
-    });
+    }
   }
 
   if (result.length > 0 && countdownEvents.length > 0) {
@@ -100,7 +100,7 @@ export const eventsToSlackBlock = (
     };
     result.push(header);
 
-    countdownEvents.forEach((e, i, a) => {
+    for (const [i, e] of countdownEvents.entries()) {
       const diff = e.startAt
         .startOf("day")
         .diff(date.startOf("day"), "days")
@@ -153,11 +153,11 @@ export const eventsToSlackBlock = (
       }
 
       // Divider
-      if (i !== a.length - 1) {
+      if (i !== countdownEvents.length - 1) {
         const divider: DividerBlock = { type: "divider" };
         result.push(divider);
       }
-    });
+    }
   }
 
   return result;

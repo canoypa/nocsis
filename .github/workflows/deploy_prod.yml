@@ -95,8 +95,9 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
+  # functions から定期ジョブに移した処理を、Job が新しい版になる前に functions から外さない。
   deploy_functions:
-    needs: [lint, test, infra, build_functions]
+    needs: [lint, test, infra, build_functions, deploy_backend]
     permissions:
       contents: read
       id-token: write
