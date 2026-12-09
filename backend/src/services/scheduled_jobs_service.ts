@@ -2,6 +2,7 @@ import type { DateTime } from "luxon";
 
 import { finalizeAllDayduty } from "./dayduty_finalize_service.js";
 import { notifyAllDayduty } from "./dayduty_notify_service.js";
+import { notifyAllEvents } from "./event_notify_service.js";
 
 /**
  * 定期ジョブ。再試行や手での再実行で何度動いても同じ結果になるように作る。
@@ -16,6 +17,7 @@ const jobs: Record<string, ScheduledJob> = {
   // まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
   "dayduty-finalize": finalizeAllDayduty,
   "dayduty-notify": notifyAllDayduty,
+  "events-notify": notifyAllEvents,
 };
 
 export class UnknownScheduledJobError extends Error {

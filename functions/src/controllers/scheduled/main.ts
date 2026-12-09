@@ -9,10 +9,6 @@ const main = async (event: ScheduledEvent) => {
 
   const results = await Promise.allSettled([
     crontab(
-      "0 7 * * *",
-      () => import("../../services/notify_events/index.js"),
-    )(timestamp),
-    crontab(
       "0 3 * * *",
       () => import("../../services/cleanup_anonymous_users/index.js"),
     )(timestamp),

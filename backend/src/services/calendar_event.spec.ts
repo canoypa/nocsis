@@ -1,9 +1,11 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import type { CalendarEvent } from "~/types/calendar.js";
-
-import { isAllDay, isMultipleDays } from "./utils.js";
+import {
+  type CalendarEvent,
+  isAllDay,
+  isMultipleDays,
+} from "./calendar_event.js";
 
 const EXAMPLE_ONE_DAY_EVENT: CalendarEvent = {
   isAllDay: false,
