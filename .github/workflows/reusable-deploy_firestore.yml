@@ -57,14 +57,15 @@ jobs:
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
-          # 作るのに失敗したインデックスは、firebase deploy では作り直されない。止めると、そのインデックスと
-          # 関係のないリリースまで出せなくなるので、知らせるだけにする。
           for _ in $(seq 1 120); do
-            states=$(gcloud firestore indexes composite list --project "$PROJECT_ID" --format='value(state)')
-            grep -q CREATING <<<"$states" || {
-              ! grep -q NEEDS_REPAIR <<<"$states" || echo "::warning::作るのに失敗したインデックスがある。コンソールで作り直す"
-              exit 0
-            }
+            indexes=$(gcloud firestore indexes composite list --project "$PROJECT_ID" --format='value(name,state)')
+            # 作るのに失敗したインデックスは使えず、それに頼るクエリが落ちる。firebase deploy は作り直さない。
+            broken=$(awk '$2 == "NEEDS_REPAIR" { print $1 }' <<<"$indexes")
+            if [ -n "$broken" ]; then
+              echo "::error::作るのに失敗したインデックスがある。gcloud firestore indexes composite delete で消してから、このジョブを再実行すると作り直す: $(echo $broken)"
+              exit 1
+            fi
+            awk '$2 == "CREATING"' <<<"$indexes" | grep -q . || exit 0
             sleep 15
           done
           echo "::error::インデックスが30分で作り終わらなかった。作り終わってからこのジョブを再実行する"
