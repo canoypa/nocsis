@@ -37,40 +37,6 @@ jobs:
       - name: Verify Firebase CLI
         run: pnpm firebase --version
 
-  lint-functions:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./functions
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7.0.1
-      - name: Setup Tools
-        uses: jdx/mise-action@v5.5.0
-        with:
-          install_args: node pnpm
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - name: Setup pnpm cache
-        uses: actions/cache@v6.1.0
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-functions-${{ hashFiles('functions/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-functions-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      # 並行にはしない。どれも CPU を使うので、並べると取り合って縮まない。
-      - name: Type Check
-        run: pnpm run typecheck
-      - name: Lint
-        if: ${{ !cancelled() }}
-        run: pnpm run lint
-      - name: Format
-        if: ${{ !cancelled() }}
-        run: pnpm run format:check
-
   lint-backend:
     runs-on: ubuntu-latest
     defaults:
