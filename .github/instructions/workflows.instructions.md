@@ -14,8 +14,8 @@ paths:
 
 その結果、ビルドの向き先は environment の変数から解決できない。呼び出し元が入力で渡し、渡された向き先とデプロイ先が一致しているかはデプロイ側の `Verify image target` / `Verify build target` が突き合わせる。
 
-## デプロイ経路自身が lint / test を待つ
+## デプロイ経路自身が CI を通ったかを確かめる
 
-`deploy_prod.yml` の `needs` から lint / test を外さない。ruleset の required status check は admin が bypass できる。「lint / test を通ったものだけが本番に出る」をリポジトリ内で保証できるのは、この `needs` だけ。
+`deploy_prod.yml` / `deploy_stg.yml` の `needs` から `verify_ci` を外さない。ruleset の required status check は admin が bypass でき、`workflow_dispatch` は PR を経由しない。「CI を通ったものだけが出る」をリポジトリ内で保証できるのは、この `needs` だけ。`reusable-verify_ci.yml` は、`ci-ok` の残す tree (`tested-tree` の注記) と出すコミットを突き合わせ、同じ中身を CI が通していればそれを使い、なければその場で lint と test を流す。
 
-`deploy_stg.yml` は速さを優先して、backend と frontend のデプロイは lint / test を待たない。ただし Firestore のルールのデプロイは待つ。テストを通っていないルールで本物のアカウントがある Staging のデータを開けないようにする。`workflow_dispatch` は PR を経由しないので、それを止められるのはこの `needs` だけ。
+本番は tree 全体を比べる。`deploy_stg.yml` は速さを優先して、backend と frontend のデプロイは `verify_ci` を待たず、Firestore のルールだけが待つ。比べるのもルール (`firestore.rules` と、それを指す `firebase.json`) だけにする。develop へのマージは CI の後に develop が動いていることが多く、tree 全体を比べると毎回テストを流すことになる。

@@ -1,0 +1,102 @@
+name: Verify CI
+
+# デプロイするものがテストを通ったかを確かめる。同じ中身を CI (ci-ok) が通していればそれを使い、
+# なければここで lint と test を流す。必須チェックは admin が bypass でき、workflow_dispatch は PR を
+# 経由しないので、デプロイの側でも確かめる。
+# PR の CI は head ではなく base とのテスト用マージを流すので、ci-ok が残す tree と突き合わせる。
+on:
+  workflow_call:
+    inputs:
+      match_files:
+        description: "CI が通した中身とこのファイルが一致していれば、テストを流さない (空白区切り)。空なら tree 全体で比べる"
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  find:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    runs-on: ubuntu-latest
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MATCH_FILES: ${{ inputs.match_files }}
+    steps:
+      - name: Find ci-ok of the same content
+        id: find
+        run: |
+          set -o pipefail
+
+          api() {
+            for _ in 1 2 3; do
+              gh api "$@" && return 0
+              sleep 5
+            done
+            return 1
+          }
+
+          # tree の中の path の sha。見つからなければ none。
+          sha_at() {
+            local sha=$1 part
+            local IFS=/
+            for part in $2; do
+              sha=$(api "repos/$GITHUB_REPOSITORY/git/trees/$sha" | jq -r --arg p "$part" '[.tree[] | select(.path == $p) | .sha][0] // "none"')
+              [ "$sha" != none ] || break
+            done
+            echo "$sha"
+          }
+
+          # 比べる中身。MATCH_FILES が空なら tree そのもの。
+          content_of() {
+            local path
+            [ -n "$MATCH_FILES" ] || { echo "$1"; return; }
+            for path in $MATCH_FILES; do
+              echo "$path=$(sha_at "$1" "$path")"
+            done
+          }
+
+          commit=$(api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")
+          want=$(content_of "$(jq -r .commit.tree.sha <<<"$commit")")
+          # 手動実行のブランチは先頭そのものが PR の head。マージで入ったコミットは、マージされた側 (2つ目の親) が head。
+          heads=$(jq -r '.sha, (.parents[1].sha // empty)' <<<"$commit")
+
+          # check run は API でほかのワークフローからも作れるので、ci.yml の実行のジョブだけを見る。
+          # 同じ中身を通した実行が1つでも成功していればよい。
+          runs=$(for head in $heads; do
+            api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success&per_page=100" \
+              --jq '.workflow_runs[].id'
+          done)
+          for id in $runs; do
+            # 再実行したときは、最後の試行のジョブが返る。
+            job=$(api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "ci-ok" and .conclusion == "success") | .id][0] // empty')
+            [ -n "$job" ] || continue
+            tested=$(api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" \
+              --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""')
+            if [ -n "$tested" ] && [ "$(content_of "$tested")" = "$want" ]; then
+              echo "::notice::同じ中身を CI (https://github.com/$GITHUB_REPOSITORY/actions/runs/$id) が通したので、テストを流さない"
+              echo "tested=true" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::notice::同じ中身 (${MATCH_FILES:-tree 全体}) を通した CI がないので、ここで lint と test を流す"
+          echo "tested=false" >>"$GITHUB_OUTPUT"
+
+  lint:
+    needs: find
+    if: ${{ needs.find.outputs.tested == 'false' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-lint.yml
+
+  test:
+    needs: find
+    if: ${{ needs.find.outputs.tested == 'false' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-test.yml
