@@ -24,15 +24,57 @@ jobs:
             exit 1
           fi
 
-  # ruleset の required check には任せない。admin が bypass できる。テストは CI で流したので、
-  # ここでは同じ PR の CI が通ったかだけを確かめる。
+  # ruleset の required check には任せない。admin が bypass できる。テストは CI で流したので
+  # 流し直さず、出すコミットと同じ tree を CI (ci-ok) が通したかを確かめる。
+  # 同じ PR でも、CI の後に main が動いていれば、CI が通したものとは別の tree になる。
   verify_ci:
     needs: check_branch
     permissions:
       checks: read
       contents: read
-      pull-requests: read
-    uses: ./.github/workflows/reusable-verify_ci.yml
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for ci-ok of the same tree
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")
+          tree=$(jq -r .commit.tree.sha <<<"$commit")
+          # main にはリリース PR のマージで入る。CI の結果は、マージされた側 (2つ目の親) に付く。
+          head=$(jq -r '.parents[1].sha // empty' <<<"$commit")
+          if [ -z "$head" ]; then
+            echo "::error::$GITHUB_SHA は PR のマージではない"
+            exit 1
+          fi
+
+          for _ in $(seq 1 60); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=ci-ok&filter=all&per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")]') || { sleep 30; continue; }
+            pending=false
+            for id in $(jq -r '.[].id' <<<"$runs"); do
+              run=$(jq --argjson id "$id" '.[] | select(.id == $id)' <<<"$runs")
+              if [ "$(jq -r .status <<<"$run")" != completed ]; then
+                pending=true
+                continue
+              fi
+              tested=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" \
+                --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""') || { pending=true; continue; }
+              [ "$tested" = "$tree" ] || continue
+              conclusion=$(jq -r .conclusion <<<"$run")
+              if [ "$conclusion" = success ]; then
+                exit 0
+              fi
+              echo "::error::この tree の ci-ok が $conclusion"
+              exit 1
+            done
+            if [ "$pending" = false ]; then
+              echo "::error::tree $tree を通した ci-ok がない。CI の後に main が動いたなどで、CI が通したものと違う。"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::ci-ok が30分で終わらなかった"
+          exit 1
 
   build_backend:
     needs: check_branch
