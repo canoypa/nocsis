@@ -14,8 +14,8 @@ paths:
 
 その結果、ビルドの向き先は environment の変数から解決できない。呼び出し元が入力で渡し、渡された向き先とデプロイ先が一致しているかはデプロイ側の `Verify image target` / `Verify build target` が突き合わせる。
 
-## デプロイ経路自身が lint / test を待つ
+## デプロイ経路自身が CI の結果を確かめる
 
-`deploy_prod.yml` の `needs` から lint / test を外さない。ruleset の required status check は admin が bypass できる。「lint / test を通ったものだけが本番に出る」をリポジトリ内で保証できるのは、この `needs` だけ。
+`deploy_prod.yml` の `needs` から `verify_ci` を外さない。ruleset の required status check は admin が bypass できる。「CI を通ったものだけが本番に出る」をリポジトリ内で保証できるのは、この `needs` だけ。テストはデプロイで流し直さず、`reusable-verify_ci.yml` が、デプロイするコミットを入れた PR (手動実行なら、先頭がそのコミットの開いている PR) の `ci-ok` を待って確かめる。
 
-`deploy_stg.yml` は速さを優先して、backend と frontend のデプロイは lint / test を待たない。ただし Firestore のルールのデプロイは待つ。テストを通っていないルールで本物のアカウントがある Staging のデータを開けないようにする。`workflow_dispatch` は PR を経由しないので、それを止められるのはこの `needs` だけ。
+`deploy_stg.yml` は速さを優先して、backend と frontend のデプロイは `verify_ci` を待たない。ただし Firestore のルールのデプロイは待つ。CI を通っていないルールで本物のアカウントがある Staging のデータを開けないようにする。`workflow_dispatch` は PR を経由しないので、それを止められるのはこの `needs` だけ。

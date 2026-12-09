@@ -52,6 +52,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'jdx/mise-action@v5.5.0'
+    '.github/workflows/reusable-verify_ci.yml': []
     '.github/workflows/seed_stg.yml':
         - 'actions/checkout@v7.0.1'
         - 'google-github-actions/auth@v3.0.0'

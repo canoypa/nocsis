@@ -1,0 +1,53 @@
+name: Verify CI
+
+# デプロイするコミットが、CI (ci-ok) を通った PR から来たかを確かめる。
+# 必須チェックは admin が bypass できるので、デプロイの側でも確かめる。
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  verify:
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for ci-ok of the pull request
+        run: |
+          # マージで入ったコミットなら、その PR の CI を見る。手動実行で開いている PR のブランチを
+          # 出すときは、そのブランチの先頭が PR の head と同じことを求める。
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")
+          pr=$(jq -c --arg sha "$GITHUB_SHA" '
+            (map(select(.merge_commit_sha == $sha)) + map(select(.state == "open" and .head.sha == $sha)))[0] // empty
+          ' <<<"$prs")
+          if [ -z "$pr" ]; then
+            echo "::error::$GITHUB_SHA は、マージされた PR のコミットでも、開いている PR の先頭でもない。PR を通して入れる。"
+            exit 1
+          fi
+          number=$(jq -r .number <<<"$pr")
+          head=$(jq -r .head.sha <<<"$pr")
+          echo "PR #$number の head $head の ci-ok を確かめる"
+
+          # CI は PR が開いた直後や push の直後だと、まだ走っていることがある。
+          for _ in $(seq 1 60); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?check_name=ci-ok&filter=latest" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last // empty')
+            status=missing
+            [ -z "$run" ] || status=$(jq -r .status <<<"$run")
+            if [ "$status" = completed ]; then
+              conclusion=$(jq -r .conclusion <<<"$run")
+              if [ "$conclusion" = success ]; then
+                exit 0
+              fi
+              echo "::error::PR #$number の ci-ok が $conclusion。CI を通してからデプロイする。"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::PR #$number の ci-ok が30分で終わらなかった ($status)。"
+          exit 1

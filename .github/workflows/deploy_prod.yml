@@ -24,18 +24,15 @@ jobs:
             exit 1
           fi
 
-  # ruleset の required check には任せない。admin が bypass できる。
-  lint:
+  # ruleset の required check には任せない。admin が bypass できる。テストは CI で流したので、
+  # ここでは同じ PR の CI が通ったかだけを確かめる。
+  verify_ci:
     needs: check_branch
     permissions:
+      checks: read
       contents: read
-    uses: ./.github/workflows/reusable-lint.yml
-
-  test:
-    needs: check_branch
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-test.yml
+      pull-requests: read
+    uses: ./.github/workflows/reusable-verify_ci.yml
 
   build_backend:
     needs: check_branch
@@ -59,7 +56,7 @@ jobs:
 
   # アプリはインフラの上に乗るので、apply が通ってから出す。
   infra:
-    needs: [lint, test]
+    needs: verify_ci
     permissions:
       contents: read
       id-token: write
@@ -68,7 +65,7 @@ jobs:
       environment: Production
 
   migrate:
-    needs: [lint, test, infra, build_backend]
+    needs: [verify_ci, infra, build_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
@@ -78,7 +75,7 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
 
   deploy_backend:
-    needs: [lint, test, build_backend, migrate]
+    needs: [verify_ci, build_backend, migrate]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
@@ -88,7 +85,7 @@ jobs:
       promote: true
 
   deploy_firestore:
-    needs: [lint, test, infra]
+    needs: [verify_ci, infra]
     permissions:
       contents: read
       id-token: write
@@ -97,7 +94,7 @@ jobs:
       environment: Production
 
   deploy_frontend:
-    needs: [lint, test, build_frontend, deploy_backend, deploy_firestore]
+    needs: [verify_ci, build_frontend, deploy_backend, deploy_firestore]
     permissions:
       contents: read
       id-token: write
@@ -109,7 +106,7 @@ jobs:
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [check_branch, lint, test, infra, migrate, deploy_backend, deploy_firestore, deploy_frontend]
+    needs: [check_branch, verify_ci, infra, migrate, deploy_backend, deploy_firestore, deploy_frontend]
     # main 以外から流したときは、Production の environment に触れない。
     if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
     environment:

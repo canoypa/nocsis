@@ -49,22 +49,15 @@ jobs:
           fi
           echo "deploy=$deploy" >>"$GITHUB_OUTPUT"
 
-  # backend と frontend のデプロイは lint と test を待たない。Staging は変更を
-  # 確かめる場所なので、待つより先に載せる。Firestore のルールはテストを通る前に
-  # 出すと Staging の実データを開けてしまうので、ルールのデプロイだけは待つ。
-  lint:
+  # テストは CI で流したので、同じ PR の CI が通ったかだけを確かめる。
+  verify_ci:
     needs: gate
     if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
+      checks: read
       contents: read
-    uses: ./.github/workflows/reusable-lint.yml
-
-  test:
-    needs: gate
-    if: ${{ needs.gate.outputs.deploy == 'true' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-test.yml
+      pull-requests: read
+    uses: ./.github/workflows/reusable-verify_ci.yml
 
   build_backend:
     needs: gate
@@ -127,9 +120,10 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
+  # 通っていないルールで、本物のアカウントがある Staging のデータを開けないようにする。
   deploy_firestore:
-    needs: [lint, test, infra]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
+    needs: [verify_ci, infra]
+    if: ${{ !cancelled() && needs.verify_ci.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
     permissions:
       contents: read
       id-token: write
@@ -152,7 +146,7 @@ jobs:
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [gate, lint, test, infra, migrate, deploy_backend, deploy_firestore, deploy_frontend]
+    needs: [gate, verify_ci, infra, migrate, deploy_backend, deploy_firestore, deploy_frontend]
     if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' }}
     environment:
       name: Staging
