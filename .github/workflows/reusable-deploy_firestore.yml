@@ -7,6 +7,11 @@ on:
         description: "Deployment environment"
         required: true
         type: string
+      only:
+        description: "firebase deploy --only に渡す対象"
+        required: false
+        type: string
+        default: "firestore:rules,firestore:indexes"
 
 permissions: {}
 
@@ -34,5 +39,28 @@ jobs:
         with:
           workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
-      - name: Deploy Security Rules and Indexes
-        run: pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only firestore:rules,firestore:indexes --force
+      - name: Deploy
+        env:
+          ONLY: ${{ inputs.only }}
+        run: pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only "$ONLY" --force
+      - name: Set up Cloud SDK
+        if: ${{ contains(inputs.only, 'firestore:indexes') }}
+        uses: google-github-actions/setup-gcloud@v3.0.1
+      # firebase deploy はインデックスを作り始めるだけで、でき上がりを待たない。作りかけのインデックスに
+      # 頼るクエリは落ちるので、マイグレーションと backend を出す前にここで待つ。
+      - name: Wait for indexes
+        if: ${{ contains(inputs.only, 'firestore:indexes') }}
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          for _ in $(seq 1 40); do
+            states=$(gcloud firestore indexes composite list --project "$PROJECT_ID" --format='value(state)')
+            if grep -q NEEDS_REPAIR <<<"$states"; then
+              echo "::error::作るのに失敗したインデックスがある"
+              exit 1
+            fi
+            grep -q CREATING <<<"$states" || exit 0
+            sleep 15
+          done
+          echo "::error::インデックスが10分で作り終わらなかった"
+          exit 1
