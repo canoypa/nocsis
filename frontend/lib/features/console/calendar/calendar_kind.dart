@@ -2,8 +2,8 @@ import 'package:nocsis/generated/api_client/api.swagger.dart';
 
 /// グループが読むカレンダーの種類
 enum CalendarKind {
-  classes(label: '授業', use: 'その日の時間割を、教室の画面とホームに表示します。'),
-  events(label: 'イベント', use: '行事などの予定を、教室の画面とホームに表示します。');
+  classes(label: '授業', use: 'その日の時間割を、教室ディスプレイとホームに表示します。'),
+  events(label: 'イベント', use: '行事などの予定を、教室ディスプレイとホームに表示します。');
 
   final String label;
 

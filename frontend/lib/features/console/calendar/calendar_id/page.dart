@@ -85,7 +85,7 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
         : null;
     setState(() {
       _submitting = false;
-      _error = readable == false ? '上のサービスアカウントに共有されていません。' : '保存できませんでした。';
+      _error = readable == false ? 'サービスアカウントに共有されていません。' : '保存できませんでした。';
     });
   }
 
@@ -114,7 +114,7 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
             spacing: 8,
             children: [
               const Text(
-                'Google カレンダーの設定の「特定のユーザーまたはグループと共有する」に、次のサービスアカウントを追加します。',
+                'Google カレンダーの設定の「特定のユーザーまたはグループと共有する」に、次のサービスアカウントを追加してください。',
               ),
               ReaderAccount(email: saved?.readerEmail),
             ],
@@ -123,6 +123,9 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,
             children: [
+              const Text(
+                '共有したカレンダーの ID を入力してください。カレンダー ID は、Google カレンダーの設定の「カレンダーの統合」にあります。',
+              ),
               TextField(
                 controller: _id,
                 enabled: saved != null && !_submitting,
@@ -131,8 +134,6 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
                 onSubmitted: (_) => canSubmit ? _submit(groupId, saved) : null,
                 decoration: InputDecoration(
                   labelText: 'カレンダー ID',
-                  helperText: 'Google カレンダーの設定の「カレンダーの統合」にあります。',
-                  helperMaxLines: 2,
                   errorText: _error,
                 ),
               ),

@@ -51,33 +51,27 @@ class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
 
     return PageBody(
       title: 'カレンダー',
-      description: '授業とイベントを管理します。',
+      description: 'Google カレンダーから授業とイベントを読み、教室ディスプレイとホームに表示します。',
       children: [
-        PageSection(
-          title: 'Google カレンダー',
-          children: [
-            const Text('授業とイベントの Google カレンダーを設定すると、教室の画面とホームに表示できます。'),
-            if (calendars case AsyncValue(hasError: true, hasValue: false))
-              const NoticeText('カレンダーの設定を読み込めませんでした。')
-            else
-              SegmentedList(
-                children: [
-                  for (final kind in CalendarKind.values)
-                    _CalendarItem(
-                      kind: kind,
-                      calendar: calendars.value == null
-                          ? null
-                          : kind.of(calendars.value!),
-                      checking: checked == null,
-                      onTap: () => context.go(
-                        ConsoleCalendarIdPageRoute(groupId, kind).location,
-                        extra: openedInApp,
-                      ),
-                    ),
-                ],
-              ),
-          ],
-        ),
+        if (calendars case AsyncValue(hasError: true, hasValue: false))
+          const NoticeText('カレンダーの設定を読み込めませんでした。')
+        else
+          SegmentedList(
+            children: [
+              for (final kind in CalendarKind.values)
+                _CalendarItem(
+                  kind: kind,
+                  calendar: calendars.value == null
+                      ? null
+                      : kind.of(calendars.value!),
+                  checking: checked == null,
+                  onTap: () => context.go(
+                    ConsoleCalendarIdPageRoute(groupId, kind).location,
+                    extra: openedInApp,
+                  ),
+                ),
+            ],
+          ),
       ],
     );
   }
