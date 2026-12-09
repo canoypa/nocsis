@@ -27,13 +27,6 @@
       }
     ]
   },
-  // Cloud Run functions のランタイムにはサポート期限がある。
-  // 上げる前に対応状況を確認する:
-  // https://cloud.google.com/functions/docs/runtime-support#node.js
-  "functions": {
-    "source": "functions",
-    "runtime": "nodejs24"
-  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -45,9 +38,6 @@
     },
     "auth": {
       "port": 9099
-    },
-    "functions": {
-      "port": 5001
     },
     "firestore": {
       "port": 8888

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CALENDAR_EVENTS_URL,
   externalApiServer,
-  TEST_ACCESS_TOKEN,
+  IMPERSONATED_ACCESS_TOKEN,
   useExternalApiServer,
 } from "../../tests/helpers/external_apis.js";
 import {
@@ -64,7 +64,7 @@ describe("fetchGoogleCalendarEvents", () => {
 
     expect(calendarId).toBe("class@group.calendar");
     expect(request?.headers.get("authorization")).toBe(
-      `Bearer ${TEST_ACCESS_TOKEN}`,
+      `Bearer ${IMPERSONATED_ACCESS_TOKEN}`,
     );
     const query = Object.fromEntries(new URL(request?.url ?? "").searchParams);
     expect(query).toEqual({

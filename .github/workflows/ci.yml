@@ -25,11 +25,6 @@ jobs:
   #
   # backend のイメージはここでビルドしない。test の smoke-backend が同じ Dockerfile で
   # ビルドし、起動まで確かめる。
-  build-functions:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build_functions.yml
-
   build-frontend:
     permissions:
       contents: read
@@ -222,10 +217,27 @@ jobs:
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
   ci-ok:
     if: ${{ always() }}
-    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
+    needs: [lint, test, build-frontend, api-compat, actions-lock]
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      # デプロイは、出すものと同じ中身を CI が通したかで、テストを流し直さずに済ませる。
+      # PR の CI は head ではなく base とのテスト用マージを流すので、その tree を残す。
+      # 残せなくてもデプロイ (Staging はルールだけ) が止まるだけなので、PR のマージは止めない。
+      - name: Record tested tree
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in 1 2 3; do
+            if tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha); then
+              echo "::notice title=tested-tree::$tree"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
       - name: Check results
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}

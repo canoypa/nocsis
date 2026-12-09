@@ -1,6 +1,6 @@
-import 'package:nocsis/features/console/displays/register_dialog.dart';
-import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/empty_list.dart';
@@ -10,6 +10,8 @@ import 'package:nocsis/features/console/displays/display_list.dart';
 import 'package:nocsis/features/console/displays/display_url.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/displays.dart';
+import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
@@ -21,6 +23,10 @@ class ConsoleDisplaysPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
     final displays = ref.watch(displaysProvider(groupId));
+    final canRegister = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.roleBindingCreate);
 
     return PageBody(
       title: '教室ディスプレイ',
@@ -35,14 +41,15 @@ class ConsoleDisplaysPage extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => showHistoryDialog(
-                    context,
-                    builder: (_) => RegisterDisplayDialog(groupId: groupId),
+                if (canRegister)
+                  FilledButton.tonalIcon(
+                    onPressed: () => context.go(
+                      RegisterDisplayPageRoute(groupId).location,
+                      extra: openedInApp,
+                    ),
+                    icon: const Icon(Symbols.add),
+                    label: const Text('ディスプレイを登録'),
                   ),
-                  icon: const Icon(Symbols.keyboard),
-                  label: const Text('コードで登録'),
-                ),
                 OutlinedButton.icon(
                   onPressed: () => ClassroomPageRoute(groupId).go(context),
                   icon: const Icon(Symbols.open_in_new),

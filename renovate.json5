@@ -28,15 +28,6 @@
     },
     {
       "customType": "regex",
-      "description": "どのマネージャも見ない firebase.json の functions ランタイムを追跡する",
-      "managerFilePatterns": ["firebase.json"],
-      "matchStrings": ["\"runtime\"\\s*:\\s*\"nodejs(?<currentValue>\\d+)\""],
-      "depNameTemplate": "node",
-      "datasourceTemplate": "node-version",
-      "versioningTemplate": "node"
-    },
-    {
-      "customType": "regex",
       "description": "pub マネージャが見ない pubspec.yaml の Flutter SDK 要求バージョンを追跡する",
       "managerFilePatterns": ["frontend/pubspec.yaml"],
       "matchStrings": ["(^|\\n)environment:\\n(?:.*\\n)*?  flutter:[ \\t]*\"(?<currentValue>[\\d.]+)\""],
@@ -126,7 +117,7 @@
       "enabled": false
     },
     {
-      "description": "root・backend・functions の oxlint と oxfmt をまとめる。設定は root の1つを共有している",
+      "description": "root・backend の oxlint と oxfmt をまとめる。設定は root の1つを共有している",
       "matchManagers": ["npm"],
       "matchDepNames": ["oxlint", "oxfmt", "oxlint-tsgolint"],
       "groupName": "oxc"

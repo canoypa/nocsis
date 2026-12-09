@@ -16,6 +16,8 @@ export type FieldMeta = {
    * nocsis が振った ID (Firebase Auth の uid、名簿の ID) は含めない
    */
   pii?: true;
+  /** 秘匿情報。漏れると外のサービスを利用者に成りすまして操作できる値 (トークンなど)。暗号化して置く */
+  secret?: true;
 };
 
 export const fieldMeta = z.registry<FieldMeta>();

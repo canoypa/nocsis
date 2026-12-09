@@ -1,10 +1,8 @@
 ---
-applyTo: "backend/src/**/*.spec.ts,backend/tests/**,functions/src/**/*.test.ts,functions/tests/**,frontend/test/**,frontend/integration_test/**"
+applyTo: "backend/src/**/*.spec.ts,backend/tests/**,frontend/test/**,frontend/integration_test/**"
 paths:
   - "backend/src/**/*.spec.ts"
   - "backend/tests/**"
-  - "functions/src/**/*.test.ts"
-  - "functions/tests/**"
   - "frontend/test/**"
   - "frontend/integration_test/**"
 ---
@@ -25,7 +23,6 @@ paths:
 次はエミュレータで動かし、モックにしない。
 
 - backend: Firestore と Auth
-- functions: `src/{controllers,services}` のテストの Firestore
 
 モックにするのは次だけ。
 

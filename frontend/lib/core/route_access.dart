@@ -1,4 +1,6 @@
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 
 /// ルートが誰に開けるか。宣言はパスの階層で受け継ぐ。子は親の宣言に条件を足す
@@ -38,6 +40,7 @@ const routeAccess = <String, RouteAccess>{
   LicensesPageRoute.path: PublicAccess(),
   // 端末はこの画面で匿名サインインする
   DisplayPageRoute.path: PublicAccess(),
+  // 開いたらグループの登録の画面へ移る
   DisplayRegisterPageRoute.path: SignedInAccess(),
   PersonalHomePageRoute.path: GroupAccess({Permission.groupRead}),
   ConsoleTopPageRoute.path: GroupAccess({..._updateGroup, ..._manageMembers}),
@@ -52,6 +55,8 @@ const routeAccess = <String, RouteAccess>{
     Permission.roleBindingDelete,
     Permission.displayUpdate,
   }),
+  '${ConsoleDisplaysPageRoute.path}/${RegisterDisplayPageRoute.path}':
+      GroupAccess({Permission.roleBindingCreate}),
   // 日直（メンバーの一覧）を出すのは教室の画面だけ
   ClassroomPageRoute.path: GroupAccess({Permission.memberRead}),
 };
@@ -95,3 +100,9 @@ bool canOpen(String path, Set<Permission> granted) {
         },
       );
 }
+
+/// そのグループで教室ディスプレイの登録の画面を開けるか
+bool canRegisterDisplay(Me me, String groupId) => canOpen(
+  '${ConsoleDisplaysPageRoute.path}/${RegisterDisplayPageRoute.path}',
+  permissionsIn(me, groupId),
+);

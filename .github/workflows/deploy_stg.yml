@@ -49,22 +49,20 @@ jobs:
           fi
           echo "deploy=$deploy" >>"$GITHUB_OUTPUT"
 
-  # backend と frontend のデプロイは lint と test を待たない。Staging は変更を
-  # 確かめる場所なので、待つより先に載せる。Firestore のルールはテストを通る前に
-  # 出すと Staging の実データを開けてしまうので、functions のデプロイだけは待つ。
-  lint:
+  # backend と frontend のデプロイは CI を待たない。Staging は変更を確かめる場所なので、待つより
+  # 先に載せる。Firestore のルールは、テストを通っていないものを出すと Staging の実データを開けてしまうので、
+  # 同じルールを CI が通したか、なければここでテストを流して確かめてから出す。
+  verify_ci:
     needs: gate
     if: ${{ needs.gate.outputs.deploy == 'true' }}
     permissions:
+      actions: read
+      checks: read
       contents: read
-    uses: ./.github/workflows/reusable-lint.yml
-
-  test:
-    needs: gate
-    if: ${{ needs.gate.outputs.deploy == 'true' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-test.yml
+    uses: ./.github/workflows/reusable-verify_ci.yml
+    with:
+      # ルールの中身と、どのファイルをルールとして出すか。
+      match_files: firestore.rules firebase.json
 
   build_backend:
     needs: gate
@@ -77,15 +75,6 @@ jobs:
       persist: true
       project_id: nocsis-development
       project_number: "862064818225"
-
-  build_functions:
-    needs: gate
-    if: ${{ needs.gate.outputs.deploy == 'true' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build_functions.yml
-    with:
-      persist: true
 
   build_frontend:
     needs: gate
@@ -110,11 +99,23 @@ jobs:
     with:
       environment: Staging
 
+  # インデックスではデータを開けないので、verify_ci を待たない。
+  deploy_indexes:
+    needs: [gate, infra]
+    if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-deploy_firestore.yml
+    with:
+      environment: Staging
+      target: indexes
+
   # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
   # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
   migrate:
     if: ${{ github.ref == 'refs/heads/develop' }}
-    needs: [infra, build_backend]
+    needs: [deploy_indexes, build_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
@@ -124,10 +125,9 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
 
   deploy_backend:
-    needs: [infra, build_backend, migrate]
-    # develop 以外では infra と migrate を飛ばすので、飛ばしたときも出す。develop で infra が落ちたときは、
-    # migrate も飛ぶので infra の結果も見る。
-    if: ${{ !cancelled() && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
+    needs: [deploy_indexes, build_backend, migrate]
+    # develop 以外では migrate を飛ばすので、飛ばしたときも出す。infra の結果は deploy_indexes が見る。
+    if: ${{ !cancelled() && needs.deploy_indexes.result == 'success' && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-deploy_backend.yml
@@ -136,15 +136,16 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  deploy_functions:
-    needs: [lint, test, infra, build_functions]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.build_functions.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
+  deploy_rules:
+    needs: [verify_ci, infra]
+    if: ${{ !cancelled() && needs.verify_ci.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-deploy_functions.yml
+    uses: ./.github/workflows/reusable-deploy_firestore.yml
     with:
       environment: Staging
+      target: rules
 
   deploy_frontend:
     needs: [build_frontend, deploy_backend]
@@ -158,10 +159,20 @@ jobs:
       environment: Staging
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
 
+  # ほかのブランチから流しても、消すものは変わらない。
+  delete_scheduled_function:
+    needs: deploy_backend
+    if: ${{ !cancelled() && needs.deploy_backend.result == 'success' }}
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-delete_scheduled_function.yml
+    with:
+      environment: Staging
+
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [gate, lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
+    needs: [gate, verify_ci, infra, deploy_indexes, deploy_rules, migrate, deploy_backend, deploy_frontend, delete_scheduled_function]
     if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' }}
     environment:
       name: Staging

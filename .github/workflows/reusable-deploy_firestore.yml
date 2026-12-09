@@ -1,0 +1,72 @@
+name: Deploy Firestore
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Deployment environment"
+        required: true
+        type: string
+      target:
+        description: "出すもの (rules / indexes)"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  deploy:
+    environment:
+      name: ${{ inputs.environment }}
+      # Deployments の記録は、デプロイのワークフローの最後の record ジョブがリリースごとに1つ作る。
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Setup Tools
+        uses: jdx/mise-action@v5.5.0
+        with:
+          install_args: node pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
+          service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+      - name: Deploy
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          case "$TARGET" in
+            rules | indexes) ;;
+            *) echo "::error::target は rules か indexes ($TARGET)"; exit 1 ;;
+          esac
+          pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only "firestore:$TARGET" --force
+      - name: Set up Cloud SDK
+        if: ${{ inputs.target == 'indexes' }}
+        uses: google-github-actions/setup-gcloud@v3.0.1
+      # firebase deploy はインデックスを作り始めるだけで、でき上がりを待たない。作りかけのインデックスに
+      # 頼るクエリは落ちるので、マイグレーションと backend を出す前にここで待つ。
+      - name: Wait for indexes
+        if: ${{ inputs.target == 'indexes' }}
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          for _ in $(seq 1 120); do
+            indexes=$(gcloud firestore indexes composite list --project "$PROJECT_ID" --format='value(name,state)')
+            # 作るのに失敗したインデックスは使えず、それに頼るクエリが落ちる。firebase deploy は作り直さない。
+            broken=$(awk '$2 == "NEEDS_REPAIR" { print $1 }' <<<"$indexes")
+            if [ -n "$broken" ]; then
+              echo "::error::作るのに失敗したインデックスがある。gcloud firestore indexes composite delete で消してから、このジョブを再実行すると作り直す: $(echo $broken)"
+              exit 1
+            fi
+            awk '$2 == "CREATING"' <<<"$indexes" | grep -q . || exit 0
+            sleep 15
+          done
+          echo "::error::インデックスが30分で作り終わらなかった。作り終わってからこのジョブを再実行する"
+          exit 1

@@ -45,29 +45,31 @@ class _GroupNameForm extends ConsumerStatefulWidget {
 class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   late final _name = TextEditingController(text: widget.group?.name);
   bool _submitting = false;
-
-  /// 保存した名前。取り直しが届くまでは [_GroupNameForm.group] が前の名前のままなので、これと比べる
-  String? _savedName;
   String? _error;
 
+  /// いま保存されているとわかっている名前。保存したら、取り直すのを待たずにその名前にする
+  late String? _savedName = widget.group?.name;
+
   bool get _canSubmit {
-    final group = widget.group;
-    return group != null &&
+    final savedName = _savedName;
+    return widget.group != null &&
+        savedName != null &&
         !_submitting &&
-        _name.text.trim() != (_savedName ?? group.name) &&
+        _name.text.trim() != savedName &&
         isValidGroupName(_name.text);
   }
 
   @override
   void didUpdateWidget(_GroupNameForm oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 保存のあとに取り直したときは、入力中の文字を上書きしない
+    // 取り直した名前が保存の前と同じでも、取り直したもののほうを正とする
     final group = widget.group;
+    if (group != null && !identical(group, oldWidget.group)) {
+      _savedName = group.name;
+    }
+    // 保存のあとに取り直したときは、入力中の文字を上書きしない
     if (oldWidget.group == null && group != null) {
       _name.text = group.name;
-    }
-    if (group?.name != oldWidget.group?.name) {
-      _savedName = null;
     }
   }
 
@@ -79,6 +81,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
   Future<void> _submit() async {
     final group = widget.group!;
+    final name = _name.text.trim();
     setState(() {
       _submitting = true;
       _error = null;
@@ -90,7 +93,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
       final client = await ref.read(apiClientProvider.future);
       final response = await client.apiV1GroupsIdPatch(
         id: group.id,
-        body: GroupPatchJson(name: _name.text.trim()),
+        body: GroupPatchJson(name: name),
       );
       succeeded = response.isSuccessful;
     } catch (_) {
@@ -100,7 +103,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
     if (succeeded) {
       _name.text = _name.text.trim();
-      _savedName = _name.text;
+      _savedName = name;
       ref.invalidate(groupProvider(group.id));
       // グループの切り替えメニューにも名前が出る
       ref.invalidate(meProvider);
