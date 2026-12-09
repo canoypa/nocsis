@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
+import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/displays/register/code_scanner.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/features/console/displays/register/touch_device_provider.dart';
@@ -56,6 +57,28 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  bool codeFocused(WidgetTester tester) => tester
+      .widget<EditableText>(
+        find.descendant(
+          of: find.byType(CodeField),
+          matching: find.byType(EditableText),
+        ),
+      )
+      .focusNode
+      .hasFocus;
+
+  testWidgets('読み取りの欄が無ければ、開いてすぐコードの欄に合わせる', (tester) async {
+    await pumpPage(tester);
+
+    expect(codeFocused(tester), isTrue);
+  });
+
+  testWidgets('読み取りの欄があれば、映像を隠さないよう、コードの欄に合わせない', (tester) async {
+    await pumpPage(tester, camera: CameraAvailability.prompt);
+
+    expect(codeFocused(tester), isFalse);
+  });
 
   testWidgets('カメラの許可がまだなら、QR コードの読み取りに、カメラを起動するボタンを出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.prompt);

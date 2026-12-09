@@ -165,8 +165,8 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
                 CodeField(
                   controller: _code,
                   errorText: _error,
-                  // 開いてすぐキーボードが出ると、カメラの映像が隠れる。QR コードから開いたときは打つものが無い
-                  autofocus: !touch && widget.code == null,
+                  // 開いてすぐキーボードが出ると、カメラの映像が隠れる
+                  autofocus: !canScan,
                   onChanged: (_) => setState(() {}),
                   onSubmitted: () => _canSubmit ? _submit() : null,
                 ),
