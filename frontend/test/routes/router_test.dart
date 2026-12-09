@@ -104,6 +104,7 @@ void main() {
     String location,
     MockFirebaseAuth auth, {
     Me? me,
+    Future<Me> Function()? loadMe,
   }) async {
     tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
     final container = ProviderContainer(
@@ -111,6 +112,8 @@ void main() {
         firebaseAuthProvider.overrideWithValue(auth),
         if (me != null)
           meProvider(auth.currentUser!.uid).overrideWith((ref) async => me),
+        if (loadMe != null)
+          meProvider(auth.currentUser!.uid).overrideWith((ref) => loadMe()),
         // 教室の画面の時計のタイマーは、テストが終わるときにまだ残っている
         for (final format in ['* * * * *', '*/15 * * * *', '0 0 * * *'])
           cronProvider(format).overrideWithValue(DateTime(2026)),
@@ -164,17 +167,97 @@ void main() {
     expect(currentLocation(container), '/display');
   });
 
-  testWidgets('QR コードから開いた登録画面に、そのまま留まる', (tester) async {
-    SharedPreferences.setMockInitialValues({'latest_group_id': 'g1'});
+  group('教室ディスプレイの QR コードから開く', () {
+    Membership membership(String id, List<Permission> permissions) =>
+        Membership(
+          group: MembershipGroup(id: id, name: id),
+          permissions: permissions,
+        );
+    final canRegister = Permission.values.toList();
+    const viewer = [Permission.groupRead];
 
-    final container = await pumpRouter(
-      tester,
-      '/display/register?code=123456',
-      MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
+    for (final (name, latest, memberships, expected) in [
+      (
+        '最後に開いたグループで登録できれば、そのグループ',
+        'g2',
+        [membership('g1', canRegister), membership('g2', canRegister)],
+        '/groups/g2/console/displays/register?code=123456',
+      ),
+      (
+        '最後に開いたグループで登録できなければ、登録できる最初のグループ',
+        'g1',
+        [membership('g1', viewer), membership('g2', canRegister)],
+        '/groups/g2/console/displays/register?code=123456',
+      ),
+    ]) {
+      testWidgets('$nameの登録の画面へ、コードを持って移る', (tester) async {
+        SharedPreferences.setMockInitialValues({'latest_group_id': latest});
 
-    expect(currentLocation(container), '/display/register?code=123456');
+        final container = await pumpRouter(
+          tester,
+          '/display/register?code=123456',
+          MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+          me: Me(memberships: memberships),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(currentLocation(container), expected);
+      });
+    }
+
+    testWidgets('6桁でないコードは渡さず、コードを打つ登録の画面を開く', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=12345678',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        me: Me(memberships: [membership('g1', canRegister)]),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register',
+      );
+    });
+
+    testWidgets('登録できるグループが無ければ、一度だけ取り直す（後から管理者にされた直後のため）', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var loads = 0;
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=123456',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        loadMe: () async => Me(
+          memberships: [membership('g1', loads++ == 0 ? viewer : canRegister)],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register?code=123456',
+      );
+    });
+
+    testWidgets('権限が取れなければ、最後に開いたグループへコードを持って移る', (tester) async {
+      SharedPreferences.setMockInitialValues({'latest_group_id': 'g1'});
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=123456',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        loadMe: () async => throw Exception('offline'),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register?code=123456',
+      );
+    });
   });
 
   group('端末の匿名アカウント', () {

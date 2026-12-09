@@ -211,7 +211,6 @@ void main() {
     });
 
     for (final (button, finder, text) in [
-      ('コードで登録', find.text('コードで登録'), 'ディスプレイに表示されているコードを入力してください。'),
       ('名前を変更', find.byTooltip('名前を変更'), '名前を変更'),
       ('登録を解除', find.byTooltip('登録を解除'), '「黒板横」の登録を解除しますか？'),
     ]) {
@@ -245,6 +244,97 @@ void main() {
 
       expect(find.text('404: Page not found'), findsOneWidget);
       expect(find.text('「黒板横」の登録を解除しますか？'), findsNothing);
+    });
+  });
+
+  group('教室ディスプレイの登録の画面', () {
+    const location = '/groups/g1/console/displays/register';
+
+    setUp(() {
+      when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async =>
+                chopper.Response(http.Response('', 200), Displays(items: [])),
+          );
+    });
+
+    testWidgets('URL で開くとその画面に留まり、← で一覧へ戻る', (tester) async {
+      givenPermissions(Permission.values.toList());
+
+      await pumpApp(tester, location);
+      expect(currentLocation(), location);
+      expect(find.text('教室ディスプレイを登録'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('戻る'));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '/groups/g1/console/displays');
+    });
+
+    testWidgets('一覧から開き、ブラウザの戻るで一覧へ戻る', (tester) async {
+      givenPermissions(Permission.values.toList());
+      await pumpApp(tester, '/groups/g1/console/displays');
+      final provider = container.read(routerProvider).routeInformationProvider;
+      final beforeOpening = provider.value;
+
+      // 「ディスプレイを登録」と同じく go で開く。このテストでは権限を読む uid が無く、ボタンは出ない
+      container.read(routerProvider).go(location);
+      await tester.pumpAndSettle();
+      expect(currentLocation(), location);
+
+      provider.didPushRouteInformation(beforeOpening);
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '/groups/g1/console/displays');
+      expect(find.text('教室ディスプレイを登録'), findsNothing);
+    });
+
+    for (final size in [const Size(400, 800), const Size(1280, 800)]) {
+      testWidgets('幅 ${size.width} でも、コンソールのアプリバーやナビを出さずに ← を出す', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        givenPermissions(Permission.values.toList());
+
+        await pumpApp(tester, location);
+
+        expect(find.text('管理コンソール'), findsNothing);
+        expect(find.byTooltip('メニュー'), findsNothing);
+        expect(find.text('教室ディスプレイ'), findsNothing);
+        expect(find.byTooltip('戻る'), findsOneWidget);
+      });
+    }
+
+    testWidgets('登録の画面が滑って入る間も、下のナビは教室ディスプレイを選んだままにする', (tester) async {
+      tester.view.physicalSize = const Size(700, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      givenPermissions(Permission.values.toList());
+      await pumpApp(tester, '/groups/g1/console/displays');
+
+      container.read(routerProvider).go(location);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(
+        (rail.destinations[rail.selectedIndex!].label as Text).data,
+        '教室ディスプレイ',
+      );
+    });
+
+    testWidgets('教室ディスプレイを登録できない相手には 404 を出す', (tester) async {
+      givenPermissions(
+        Permission.values
+            .where((p) => p != Permission.roleBindingCreate)
+            .toList(),
+      );
+
+      await pumpApp(tester, location);
+
+      expect(find.text('404: Page not found'), findsOneWidget);
     });
   });
 }

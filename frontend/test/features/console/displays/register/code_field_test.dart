@@ -1,7 +1,8 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/features/console/displays/code_field.dart';
+import 'package:nocsis/features/console/displays/register/code_field.dart';
 
 void main() {
   late TextEditingController controller;
@@ -18,7 +19,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: SizedBox(
-              width: width,
+              width: width ?? CodeField.width,
               child: CodeField(
                 controller: controller,
                 errorText: null,
@@ -342,6 +343,23 @@ void main() {
     expect(submitted, 1);
   });
 
+  testWidgets('広い幅では、マスを広げて幅いっぱいに並べる', (tester) async {
+    await pump(tester, width: 400);
+
+    final boxes = find.descendant(
+      of: find.byType(CodeField),
+      matching: find.byType(Container),
+    );
+    expect(
+      tester.getTopLeft(boxes.first).dx,
+      tester.getTopLeft(find.byType(CodeField)).dx,
+    );
+    expect(
+      tester.getTopRight(boxes.last).dx,
+      closeTo(tester.getTopRight(find.byType(CodeField)).dx, 0.01),
+    );
+  });
+
   testWidgets('狭い幅でも、マスがはみ出さない', (tester) async {
     await pump(tester, width: 280);
 
@@ -366,5 +384,26 @@ void main() {
     await tester.tapAt(origin + Offset((64 + 28) * scale, 20));
     await tester.pump();
     expect(selectedBox(tester), 1);
+  });
+
+  testWidgets('文字を大きくすると、数字が収まるまでマスを縦に伸ばす', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester);
+    await type(tester, '8');
+
+    final box = find
+        .descendant(
+          of: find.byType(CodeField),
+          matching: find.byType(Container),
+        )
+        .first;
+    final digit = tester.renderObject<RenderParagraph>(
+      find.descendant(of: box, matching: find.text('8')),
+    );
+    expect(
+      tester.getSize(box).height,
+      greaterThanOrEqualTo(digit.getMaxIntrinsicHeight(double.infinity)),
+    );
   });
 }

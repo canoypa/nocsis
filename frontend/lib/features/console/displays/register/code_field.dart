@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 /// マスには普通の入力欄のような文字の間のカーソルが無く、いつもどれか1マスを選んでいる。
 /// 打つと選んだマスの桁を書き換えて次へ進み、Backspace は選んだマスの桁を消して前へ戻る。
 /// 後ろの桁は詰めない。空いた桁は空白で持つ
+///
+/// 与えられた幅いっぱいに描く。[width] が、マスの大きさを決めたときの幅
 class CodeField extends StatefulWidget {
   static const length = 6;
   static const _boxWidth = 56.0;
@@ -17,6 +19,7 @@ class CodeField extends StatefulWidget {
   final String? errorText;
   final ValueChanged<String> onChanged;
   final VoidCallback? onSubmitted;
+  final bool autofocus;
 
   const CodeField({
     super.key,
@@ -24,6 +27,7 @@ class CodeField extends StatefulWidget {
     required this.errorText,
     required this.onChanged,
     this.onSubmitted,
+    this.autofocus = true,
   });
 
   @override
@@ -46,7 +50,7 @@ class _CodeFieldState extends State<CodeField> {
   /// 選んでいるマス
   var _index = 0;
 
-  /// 狭い幅では、マスと間隔を同じ割合で縮める
+  /// 与えられた幅いっぱいになるよう、マスと間隔を同じ割合で伸び縮みさせる
   var _scale = 1.0;
 
   @override
@@ -243,7 +247,8 @@ class _CodeFieldState extends State<CodeField> {
 
       return Container(
         width: CodeField._boxWidth * _scale,
-        height: 64 * _scale,
+        // 文字を大きくしたときは、数字が収まるまでマスを縦に伸ばす
+        constraints: BoxConstraints(minHeight: 64 * _scale),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(4),
@@ -264,7 +269,7 @@ class _CodeFieldState extends State<CodeField> {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            _scale = (constraints.maxWidth / CodeField.width).clamp(0.0, 1.0);
+            _scale = constraints.maxWidth / CodeField.width;
             return Stack(
               children: [
                 Row(
@@ -282,7 +287,7 @@ class _CodeFieldState extends State<CodeField> {
                       child: TextField(
                         controller: widget.controller,
                         focusNode: _focusNode,
-                        autofocus: true,
+                        autofocus: widget.autofocus,
                         showCursor: false,
                         keyboardType: TextInputType.number,
                         inputFormatters: [_formatter],
