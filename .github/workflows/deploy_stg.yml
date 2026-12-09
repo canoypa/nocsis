@@ -99,8 +99,7 @@ jobs:
     with:
       environment: Staging
 
-  # backend とマイグレーションは、インデックスが作り終わってから動かす。インデックスはデータを開けないので、
-  # ルールと分けてテストを待たずに出す。
+  # インデックスではデータを開けないので、verify_ci を待たない。
   deploy_indexes:
     needs: [gate, infra]
     if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}

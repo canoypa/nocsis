@@ -54,8 +54,7 @@ jobs:
       persist: true
       firebase_env: production
 
-  # 頼られる側から順に出す: インフラ → インデックス → マイグレーション → backend → ルール → frontend。
-  # ルールに頼るのは frontend だけなので、古い画面が新しいルールで動く時間が短くなるよう、その直前に出す。
+  # アプリはインフラの上に乗るので、apply が通ってから出す。
   infra:
     needs: verify_ci
     permissions:
@@ -95,6 +94,7 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
+  # ルールに頼るのは frontend だけ。古い画面が新しいルールで動く時間が短くなるよう、その直前に出す。
   deploy_rules:
     needs: [verify_ci, deploy_backend]
     permissions:
