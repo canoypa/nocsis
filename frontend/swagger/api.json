@@ -1033,6 +1033,47 @@
         ],
         "description": "連携する Google アカウントの差し替えに使う JSON データ"
       },
+      "Municipality": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "全国地方公共団体コード (6桁)"
+          },
+          "prefecture": {
+            "type": "string",
+            "description": "都道府県名"
+          },
+          "name": {
+            "type": "string",
+            "description": "市区町村名。同じ都道府県に同じ名前があれば郡名を前に付ける (古宇郡泊村など)"
+          }
+        },
+        "required": [
+          "code",
+          "prefecture",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "天気の地点に選べる市区町村"
+      },
+      "Municipalities": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Municipality"
+            },
+            "description": "全国地方公共団体コードの順"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "天気の地点に選べる市区町村の一覧"
+      },
       "ClientError": {
         "type": "object",
         "properties": {
@@ -3206,6 +3247,35 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/municipalities": {
+      "get": {
+        "operationId": "getApiV1Municipalities",
+        "description": "天気の地点に選べる市区町村の一覧を取得する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Municipalities"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/client-errors": {
