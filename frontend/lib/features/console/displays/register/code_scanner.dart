@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -6,7 +7,7 @@ import 'package:nocsis/features/console/displays/register/camera_availability.da
 import 'package:nocsis/routes/router.dart';
 
 /// 教室ディスプレイの QR コードをカメラで読み取り、登録のコードを渡す。
-/// 同じ QR を映している間は、続けて同じコードを渡す
+/// 読み取ったら、その時点の映像を残して止める。映し続けていても、手で直したコードを上書きしない
 ///
 /// カメラの許可があれば、開いてすぐ起動する。まだなら、ボタンを押してから起動する。
 /// 開いただけでブラウザにカメラの許可を求めない
@@ -44,6 +45,7 @@ class _CodeScannerState extends State<CodeScanner> {
   bool _starting = false;
   bool _failed = false;
   bool _denied = false;
+  bool _read = false;
 
   @override
   void initState() {
@@ -101,13 +103,28 @@ class _CodeScannerState extends State<CodeScanner> {
   }
 
   void _onDetect(BarcodeCapture capture) {
+    if (_read) return;
     for (final barcode in capture.barcodes) {
       final code = CodeScanner.codeOf(barcode.rawValue);
       if (code == null) continue;
+      _controller?.pause();
+      HapticFeedback.vibrate();
+      setState(() => _read = true);
       widget.onCode(code);
       return;
     }
   }
+
+  void _readAgain() {
+    setState(() => _read = false);
+    _controller?.start();
+  }
+
+  /// 映像の下の端に出す、読み取りの状態
+  Widget _status(Widget chip) => Align(
+    alignment: Alignment.bottomCenter,
+    child: Padding(padding: const EdgeInsets.all(16), child: chip),
+  );
 
   Widget _failure(BuildContext context, {required bool denied}) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -138,14 +155,38 @@ class _CodeScannerState extends State<CodeScanner> {
           color: colorScheme.surfaceContainerHighest,
           child: switch (_controller) {
             _ when _failed || _denied => _failure(context, denied: _denied),
-            final controller? => MobileScanner(
-              controller: controller,
-              onDetect: _onDetect,
-              errorBuilder: (context, error) => _failure(
-                context,
-                denied:
-                    error.errorCode == MobileScannerErrorCode.permissionDenied,
-              ),
+            final controller? => Stack(
+              fit: StackFit.expand,
+              children: [
+                MobileScanner(
+                  controller: controller,
+                  onDetect: _onDetect,
+                  errorBuilder: (context, error) => _failure(
+                    context,
+                    denied:
+                        error.errorCode ==
+                        MobileScannerErrorCode.permissionDenied,
+                  ),
+                ),
+                if (_read)
+                  GestureDetector(
+                    onTap: _readAgain,
+                    child: ColoredBox(
+                      color: Colors.black54,
+                      child: _status(
+                        Chip(
+                          avatar: Icon(
+                            Symbols.check_circle,
+                            color: colorScheme.primary,
+                          ),
+                          label: const Text('読み取りました。タップすると読み直します'),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  _status(const Chip(label: Text('QR コードにカメラを向けてください'))),
+              ],
             ),
             // 許可があれば、起動を待つ間もボタンを出さない
             null when widget.availability != .prompt || _starting =>

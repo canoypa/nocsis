@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
@@ -16,6 +17,7 @@ import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/themes/app.dart';
 
 import '../../../../helpers/app_fonts.dart';
+import 'fake_camera.dart';
 
 void main() {
   setUpAll(loadAppFonts);
@@ -120,6 +122,37 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/wide.png'),
+    );
+  });
+
+  testWidgets('スマートフォンで、QR コードを読み取っているとき', (tester) async {
+    MobileScannerPlatform.instance = FakeCamera();
+    await pumpPage(
+      tester,
+      size: const Size(412, 915),
+      camera: CameraAvailability.granted,
+    );
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/compact_scanning.png'),
+    );
+  });
+
+  testWidgets('スマートフォンで、QR コードを読み取ったとき', (tester) async {
+    final camera = FakeCamera();
+    MobileScannerPlatform.instance = camera;
+    await pumpPage(
+      tester,
+      size: const Size(412, 915),
+      camera: CameraAvailability.granted,
+    );
+    camera.read('https://nocsis.app/display/register?code=482915');
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/compact_read.png'),
     );
   });
 }

@@ -51,7 +51,6 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
   }
 
   void _onScanned(String code) {
-    if (code == _code.text) return;
     setState(() {
       _code.text = code;
       _error = null;
