@@ -1,8 +1,8 @@
 import { DateTime } from "luxon";
 import { describe, expect, test } from "vitest";
 
-import type { CalendarEvent } from "../../types/calendar.js";
-import { eventsToSlackBlock } from "./slack_block.js";
+import type { CalendarEvent } from "./calendar_event.js";
+import { eventsToSlackBlock } from "./event_slack_blocks.js";
 
 const today = DateTime.fromObject({ year: 2024, month: 4, day: 1 });
 
