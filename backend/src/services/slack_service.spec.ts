@@ -2,7 +2,6 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import {
-  defaultSecrets,
   externalApiServer,
   secretManagerHandler,
   useExternalApiServer,
@@ -17,7 +16,6 @@ const GROUP_ID = "g1";
 const withToken = () =>
   externalApiServer.use(
     secretManagerHandler({
-      ...defaultSecrets,
       [`group_${GROUP_ID}-slack_token`]: "xoxb-test",
     }),
   );

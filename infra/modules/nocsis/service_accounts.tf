@@ -16,6 +16,10 @@ locals {
       display_name = "functions runtime"
       description  = "Cloud Functions が実行時に使う。Firestore とログ、CALENDAR_ACCOUNT_KEY とグループごとの Slack トークンのみ。"
     }
+    "events-reader" = {
+      display_name = "Events Reader"
+      description  = "Google カレンダーから Class Clock のイベントを取得する"
+    }
   }, var.extra_service_accounts)
 
   compute_default_sa   = "${data.google_project.this.number}-compute@developer.gserviceaccount.com"

@@ -1,43 +1,19 @@
-import {
-  auth,
-  type calendar_v3 as CalendarV3,
-  calendar,
-} from "@googleapis/calendar";
+import assert from "node:assert";
 
-import { fetchSecret } from "../services/secret_manager_service.js";
+import { type calendar_v3 as CalendarV3, calendar } from "@googleapis/calendar";
+import { GoogleAuth, Impersonated } from "google-auth-library";
 
 let instance: CalendarV3.Calendar | null = null;
 
 /**
- * サービスアカウントの認証処理
+ * カレンダーを読むサービスアカウント。グループの管理者は、このアカウントにカレンダーを共有する
  */
-const authorize = async () => {
-  const keyJson = await fetchSecret("CALENDAR_ACCOUNT_KEY");
-
-  let key: { client_email?: string; private_key?: string };
-  try {
-    key = JSON.parse(keyJson);
-  } catch (error) {
-    throw new Error("Failed to parse CALENDAR_ACCOUNT_KEY as JSON", {
-      cause: error,
-    });
-  }
-
-  if (!key.client_email || !key.private_key) {
-    throw new Error(
-      "Invalid service account key: missing client_email or private_key",
-    );
-  }
-
-  const jwtClient = new auth.JWT({
-    email: key.client_email,
-    key: key.private_key,
-    scopes: ["https://www.googleapis.com/auth/calendar.events"],
-  });
-
-  await jwtClient.authorize();
-
-  return jwtClient;
+export const calendarReaderEmail = (): string => {
+  // 動いているプロジェクトの SA を使う。Staging から本番の SA になりすまさない。
+  const projectId =
+    process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
+  assert(projectId, "GOOGLE_CLOUD_PROJECT が設定されていません");
+  return `events-reader@${projectId}.iam.gserviceaccount.com`;
 };
 
 /**
@@ -48,7 +24,14 @@ export const getCalendarClient = async (): Promise<CalendarV3.Calendar> => {
     return instance;
   }
 
-  const authClient = await authorize();
+  const sourceClient = await new GoogleAuth({
+    scopes: ["https://www.googleapis.com/auth/cloud-platform"],
+  }).getClient();
+  const authClient = new Impersonated({
+    sourceClient,
+    targetPrincipal: calendarReaderEmail(),
+    targetScopes: ["https://www.googleapis.com/auth/calendar.events.readonly"],
+  });
   instance = calendar({ version: "v3", auth: authClient });
 
   return instance;

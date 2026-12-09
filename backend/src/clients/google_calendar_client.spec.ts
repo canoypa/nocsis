@@ -1,131 +1,121 @@
-import { createVerify } from "node:crypto";
-
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  CALENDAR_EVENTS_URL,
   externalApiServer,
-  GOOGLE_OAUTH_TOKEN_URL,
-  secretManagerHandler,
-  serviceAccountKey,
-  serviceAccountPublicKey,
+  IAM_GENERATE_ACCESS_TOKEN_URL,
+  IMPERSONATED_ACCESS_TOKEN,
   TEST_ACCESS_TOKEN,
   useExternalApiServer,
 } from "../../tests/helpers/external_apis.js";
 
 useExternalApiServer();
 
-const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
-
-const decodeJwtPart = (part: string) =>
-  JSON.parse(Buffer.from(part, "base64url").toString());
-
-// インスタンスとシークレットのキャッシュをテストごとに捨てる
+// インスタンスをテストごとに捨てる
 const importClient = async () => {
   vi.resetModules();
   return await import("./google_calendar_client.js");
 };
 
+describe("calendarReaderEmail", () => {
+  it("動いているプロジェクトの events-reader を返すこと", async () => {
+    const { calendarReaderEmail } = await importClient();
+
+    expect(calendarReaderEmail()).toBe(
+      "events-reader@demo-nocsis.iam.gserviceaccount.com",
+    );
+  });
+});
+
 describe("getCalendarClient", () => {
-  let tokenRequests: URLSearchParams[];
+  let tokenRequests: {
+    account: string;
+    authorization: string | null;
+    body: unknown;
+  }[];
+  let calendarAuthorizations: (string | null)[];
 
   beforeEach(() => {
     tokenRequests = [];
+    calendarAuthorizations = [];
     externalApiServer.use(
-      http.post(GOOGLE_OAUTH_TOKEN_URL, async ({ request }) => {
-        const body = new URLSearchParams(await request.text());
-        const [, payload] = (body.get("assertion") ?? "").split(".");
-        if (decodeJwtPart(payload).scope === CALENDAR_SCOPE) {
-          tokenRequests.push(body);
-        }
-        return HttpResponse.json({
-          access_token: TEST_ACCESS_TOKEN,
-          expires_in: 3600,
-          token_type: "Bearer",
+      http.post(IAM_GENERATE_ACCESS_TOKEN_URL, async ({ params, request }) => {
+        tokenRequests.push({
+          account: String(params.account),
+          authorization: request.headers.get("authorization"),
+          body: await request.json(),
         });
+        return HttpResponse.json({
+          accessToken: IMPERSONATED_ACCESS_TOKEN,
+          expireTime: new Date(Date.now() + 3600 * 1000).toISOString(),
+        });
+      }),
+      http.get(CALENDAR_EVENTS_URL, ({ request }) => {
+        calendarAuthorizations.push(request.headers.get("authorization"));
+        return HttpResponse.json({ items: [] });
       }),
     );
   });
 
-  it("サービスアカウントの鍵で署名した JWT でアクセストークンを取得すること", async () => {
+  it("実行環境の認証で events-reader になりすまし、予定を読むだけのトークンで呼ぶこと", async () => {
     const { getCalendarClient } = await importClient();
 
-    await getCalendarClient();
+    const client = await getCalendarClient();
+    await client.events.list({ calendarId: "calendar-id" });
 
-    expect(tokenRequests).toHaveLength(1);
-    const body = tokenRequests[0];
-    expect(body.get("grant_type")).toBe(
-      "urn:ietf:params:oauth:grant-type:jwt-bearer",
-    );
-
-    const assertion = body.get("assertion") ?? "";
-    const [header, payload, signature] = assertion.split(".");
-    expect(decodeJwtPart(header)).toMatchObject({ alg: "RS256" });
-    expect(decodeJwtPart(payload)).toMatchObject({
-      iss: serviceAccountKey.client_email,
-      scope: CALENDAR_SCOPE,
-      aud: GOOGLE_OAUTH_TOKEN_URL,
-    });
-    expect(
-      createVerify("RSA-SHA256")
-        .update(`${header}.${payload}`)
-        .verify(serviceAccountPublicKey, signature, "base64url"),
-    ).toBe(true);
+    expect(tokenRequests).toEqual([
+      {
+        account:
+          "events-reader@demo-nocsis.iam.gserviceaccount.com:generateAccessToken",
+        authorization: `Bearer ${TEST_ACCESS_TOKEN}`,
+        body: expect.objectContaining({
+          scope: ["https://www.googleapis.com/auth/calendar.events.readonly"],
+        }),
+      },
+    ]);
+    expect(calendarAuthorizations).toEqual([
+      `Bearer ${IMPERSONATED_ACCESS_TOKEN}`,
+    ]);
   });
 
-  it("2回目以降は同じインスタンスを返し、再認証しないこと", async () => {
+  it("2回目以降は同じインスタンスを返し、トークンを取り直さないこと", async () => {
     const { getCalendarClient } = await importClient();
 
     const first = await getCalendarClient();
+    await first.events.list({ calendarId: "calendar-id" });
     const second = await getCalendarClient();
+    await second.events.list({ calendarId: "calendar-id" });
 
     expect(second).toBe(first);
     expect(tokenRequests).toHaveLength(1);
   });
 
-  describe("鍵が JSON でない場合", () => {
-    it("エラーになること", async () => {
+  describe("なりすましを許されていない場合", () => {
+    it("カレンダーを呼ばずにエラーになること", async () => {
       externalApiServer.use(
-        secretManagerHandler({ CALENDAR_ACCOUNT_KEY: "not-json" }),
-      );
-      const { getCalendarClient } = await importClient();
-
-      await expect(getCalendarClient()).rejects.toThrow(
-        "Failed to parse CALENDAR_ACCOUNT_KEY as JSON",
-      );
-    });
-  });
-
-  describe("鍵に client_email か private_key が無い場合", () => {
-    it("エラーになること", async () => {
-      externalApiServer.use(
-        secretManagerHandler({
-          CALENDAR_ACCOUNT_KEY: JSON.stringify({
-            client_email: serviceAccountKey.client_email,
-          }),
-        }),
-      );
-      const { getCalendarClient } = await importClient();
-
-      await expect(getCalendarClient()).rejects.toThrow(
-        "Invalid service account key: missing client_email or private_key",
-      );
-    });
-  });
-
-  describe("トークンの取得に失敗した場合", () => {
-    it("エラーになること", async () => {
-      externalApiServer.use(
-        http.post(GOOGLE_OAUTH_TOKEN_URL, () =>
+        http.post(IAM_GENERATE_ACCESS_TOKEN_URL, () =>
           HttpResponse.json(
-            { error: "invalid_grant", error_description: "Invalid JWT" },
-            { status: 400 },
+            {
+              error: {
+                code: 403,
+                message:
+                  "Permission 'iam.serviceAccounts.getAccessToken' denied",
+                status: "PERMISSION_DENIED",
+              },
+            },
+            { status: 403 },
           ),
         ),
       );
       const { getCalendarClient } = await importClient();
 
-      await expect(getCalendarClient()).rejects.toThrow("invalid_grant");
+      const client = await getCalendarClient();
+
+      await expect(
+        client.events.list({ calendarId: "calendar-id" }),
+      ).rejects.toThrow("unable to impersonate");
+      expect(calendarAuthorizations).toHaveLength(0);
     });
   });
 });
