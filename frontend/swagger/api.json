@@ -666,6 +666,10 @@
             "description": "トークンの Slack app を入れたワークスペース",
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "description": "ワークスペースの ID"
+              },
               "name": {
                 "type": "string",
                 "description": "ワークスペースの名前"
@@ -681,6 +685,7 @@
               }
             },
             "required": [
+              "id",
               "name",
               "url"
             ],
@@ -2618,7 +2623,7 @@
       },
       "put": {
         "operationId": "putApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークンと、通知を送る権限 (chat:write) が無いトークンは登録しない",
+        "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
         "responses": {
           "200": {
             "description": "登録した。Slack に問い合わせた結果を返す",
@@ -2648,6 +2653,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
           },
           "500": {
             "description": "Internal Server Error"
@@ -2755,7 +2770,7 @@
     "/api/v1/groups/{groupId}/slack/integration/check": {
       "post": {
         "operationId": "postApiV1GroupsByGroupIdSlackIntegrationCheck",
-        "description": "登録する前に、Slack のボットトークンを Slack に問い合わせる。トークンは保存しない",
+        "description": "登録する前に、Slack のボットトークンを Slack に問い合わせる。登録しているものと別のワークスペースのトークンなら 409 を返す。トークンは保存しない",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -2778,6 +2793,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
           },
           "500": {
             "description": "Internal Server Error"

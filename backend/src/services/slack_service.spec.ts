@@ -147,6 +147,7 @@ describe("checkSlackToken", () => {
         {
           ok: true,
           team: "さくら小学校",
+          team_id: "T0SAKURA",
           url: "https://sakura-shogakko.slack.com/",
           user: "nocsis",
         },
@@ -160,6 +161,7 @@ describe("checkSlackToken", () => {
     await expect(checkSlackToken("xoxb-test")).resolves.toEqual({
       authenticated: true,
       workspace: {
+        id: "T0SAKURA",
         name: "さくら小学校",
         url: "https://sakura-shogakko.slack.com/",
       },
@@ -206,6 +208,7 @@ describe("checkSlackToken", () => {
     expect(check).toEqual({
       authenticated: true,
       workspace: {
+        id: "T0SAKURA",
         name: "さくら小学校",
         url: "https://sakura-shogakko.slack.com/",
       },

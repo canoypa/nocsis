@@ -28,7 +28,7 @@ const keyOf = async (version: string) => {
 export const storeIntegrationToken = async (
   groupId: string,
   provider: TokenProvider,
-  token: string,
+  { token, account }: { token: string; account: string },
 ) => {
   const ref = tokenRef(groupId, provider);
   const { version, key } = await keyOf("latest");
@@ -43,6 +43,7 @@ export const storeIntegrationToken = async (
     iv,
     ciphertext,
     auth_tag: cipher.getAuthTag(),
+    account,
   });
 };
 
@@ -72,6 +73,12 @@ export const readIntegrationToken = async (
     decipher.final(),
   ]).toString();
 };
+
+/** 置いたトークンが属するアカウント。復号せずに読める。置いていなければ undefined */
+export const integrationAccount = async (
+  groupId: string,
+  provider: TokenProvider,
+) => (await tokenRef(groupId, provider).get()).data()?.account;
 
 export const removeIntegrationToken = async (
   groupId: string,

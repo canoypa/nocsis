@@ -108,7 +108,7 @@ export type SlackTokenCheck =
   | { authenticated: false }
   | {
       authenticated: true;
-      workspace: { name: string; url: string; icon?: string };
+      workspace: { id: string; name: string; url: string; icon?: string };
       botName: string;
       /** Nocsis が使う権限のそれぞれを持つか */
       scopes: {
@@ -167,6 +167,7 @@ export const checkSlackToken = async (
   return {
     authenticated: true,
     workspace: {
+      id: identity.team_id ?? "",
       name: identity.team ?? "",
       url: identity.url ?? "",
       icon: scopes.teamRead ? await teamIconOf(slack) : undefined,
