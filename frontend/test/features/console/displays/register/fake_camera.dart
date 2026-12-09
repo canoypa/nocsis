@@ -21,6 +21,9 @@ class FakeCamera extends MobileScannerPlatform {
   final _barcodes = StreamController<BarcodeCapture?>.broadcast();
   var paused = false;
 
+  /// 起動した回数。許可を求め直したかを見る
+  var starts = 0;
+
   /// Web と同じく、pause の後は stop するまで読み取らない
   void read(String rawValue) {
     if (paused) return;
@@ -41,6 +44,7 @@ class FakeCamera extends MobileScannerPlatform {
 
   @override
   Future<MobileScannerViewAttributes> start(StartOptions startOptions) async {
+    starts++;
     if (startError case final error?) throw error;
     return const MobileScannerViewAttributes(
       cameraDirection: CameraFacing.back,

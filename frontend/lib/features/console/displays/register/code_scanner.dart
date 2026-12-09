@@ -10,16 +10,21 @@ import 'package:nocsis/routes/router.dart';
 /// 読み取ったら、その時点の映像を残して止める。映し続けていても、手で直したコードを上書きしない
 ///
 /// カメラの許可があれば、開いてすぐ起動する。まだなら、ボタンを押してから起動する。
-/// 開いただけでブラウザにカメラの許可を求めない
+/// 開いただけでブラウザにカメラの許可を求めない。
+/// 許可されなかったら、またボタンを出す。許可を求めるダイアログを閉じただけなら、押し直すと求め直せる
 class CodeScanner extends StatefulWidget {
   /// null のうちは、カメラがあるか調べている
   final CameraAvailability? availability;
   final ValueChanged<String> onCode;
 
+  /// カメラが許可されなかった。拒まれたのか、ダイアログを閉じただけなのかは、許可を問い合わせ直して分かる
+  final VoidCallback onRefused;
+
   const CodeScanner({
     super.key,
     required this.availability,
     required this.onCode,
+    required this.onRefused,
   });
 
   /// QR コードが指す登録の URL から、コードを取り出す。登録の URL でなければ null。
@@ -44,7 +49,6 @@ class _CodeScannerState extends State<CodeScanner> {
   MobileScannerController? _controller;
   bool _starting = false;
   bool _failed = false;
-  bool _denied = false;
   bool _read = false;
 
   @override
@@ -60,17 +64,11 @@ class _CodeScannerState extends State<CodeScanner> {
   }
 
   void _onAvailability(CameraAvailability? availability) {
-    switch (availability) {
-      case .granted:
-        // build の最中なので、起動は次のフレームで始める
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _start();
-        });
-      case .denied:
-        _denied = true;
-      case .prompt || .none || null:
-        break;
-    }
+    if (availability != .granted) return;
+    // build の最中なので、起動は次のフレームで始める
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _start();
+    });
   }
 
   @override
@@ -98,8 +96,23 @@ class _CodeScannerState extends State<CodeScanner> {
       _starting = false;
       _controller = MobileScannerController(
         formats: const [BarcodeFormat.qrCode],
-      );
+      )..addListener(_onCameraState);
     });
+  }
+
+  void _onCameraState() {
+    final error = _controller?.value.error;
+    if (error?.errorCode != MobileScannerErrorCode.permissionDenied) return;
+    _dropController();
+    widget.onRefused();
+  }
+
+  Future<void> _dropController() async {
+    final controller = _controller;
+    setState(() => _controller = null);
+    // 映像の部品が外れてから捨てる
+    await WidgetsBinding.instance.endOfFrame;
+    await controller?.dispose();
   }
 
   void _onDetect(BarcodeCapture capture) {
@@ -118,14 +131,8 @@ class _CodeScannerState extends State<CodeScanner> {
   Future<void> _readAgain() async {
     // controller の stop と start で読み直さないのは、Web の mobile_scanner が
     // pause の後の stop を何もせず、start で読み取りを再開しないため
-    final controller = _controller;
-    setState(() {
-      _read = false;
-      _controller = null;
-    });
-    // 映像の部品が外れてから捨てる
-    await WidgetsBinding.instance.endOfFrame;
-    await controller?.dispose();
+    _read = false;
+    await _dropController();
     if (mounted) await _start();
   }
 
@@ -135,22 +142,19 @@ class _CodeScannerState extends State<CodeScanner> {
     child: Padding(padding: const EdgeInsets.all(16), child: chip),
   );
 
-  Widget _failure(BuildContext context, {required bool denied}) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          denied
-              ? 'カメラが許可されていません。QR コードを読み取るには、ブラウザの設定でカメラを許可してください。'
-              : 'カメラを使えませんでした。',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: colorScheme.onSurfaceVariant),
-        ),
-      ),
-    );
-  }
+  Widget _message(BuildContext context, String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+
+  Widget _failure(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: _message(context, 'カメラを使えませんでした。'),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -163,17 +167,13 @@ class _CodeScannerState extends State<CodeScanner> {
         child: ColoredBox(
           color: colorScheme.surfaceContainerHighest,
           child: switch (_controller) {
-            _ when _failed || _denied => _failure(context, denied: _denied),
+            _ when _failed => _failure(context),
             final controller? => MobileScanner(
               controller: controller,
               onDetect: _onDetect,
               // 止めた映像を、アプリに戻ったときに動かし直さない
               useAppLifecycleState: !_read,
-              errorBuilder: (context, error) => _failure(
-                context,
-                denied:
-                    error.errorCode == MobileScannerErrorCode.permissionDenied,
-              ),
+              errorBuilder: (context, _) => _failure(context),
               overlayBuilder: (context, _) => _read
                   ? Material(
                       color: Colors.black54,
@@ -193,13 +193,29 @@ class _CodeScannerState extends State<CodeScanner> {
                   : _status(const Chip(label: Text('QR コードにカメラを向けてください'))),
             ),
             // 許可があれば、起動を待つ間もボタンを出さない
-            null when widget.availability != .prompt || _starting =>
+            null
+                when widget.availability == null ||
+                    widget.availability == .granted ||
+                    _starting =>
               const SizedBox.expand(),
-            null => Center(
-              child: FilledButton.tonalIcon(
-                onPressed: _start,
-                icon: const Icon(Symbols.qr_code_scanner),
-                label: const Text('QR コードを読み取る'),
+            // 拒まれていても押せる。サイトの設定で許可した後に、読み込み直さずに使える
+            null => Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 24,
+                children: [
+                  if (widget.availability == .denied)
+                    _message(
+                      context,
+                      'カメラが許可されていません。QR コードを読み取るには、アドレスバーから開くサイトの設定で、カメラを許可してください。',
+                    ),
+                  FilledButton.tonalIcon(
+                    onPressed: _start,
+                    icon: const Icon(Symbols.qr_code_scanner),
+                    label: const Text('QR コードを読み取る'),
+                  ),
+                ],
               ),
             ),
           },

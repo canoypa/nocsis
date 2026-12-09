@@ -161,7 +161,11 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
               spacing: 40,
               children: [
                 if (canScan)
-                  CodeScanner(availability: camera, onCode: _onScanned),
+                  CodeScanner(
+                    availability: camera,
+                    onCode: _onScanned,
+                    onRefused: () => ref.invalidate(cameraAvailabilityProvider),
+                  ),
                 CodeField(
                   controller: _code,
                   errorText: _error,

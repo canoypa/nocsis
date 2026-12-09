@@ -93,11 +93,11 @@ void main() {
     expect(find.text('QR コードを読み取る'), findsOneWidget);
   });
 
-  testWidgets('カメラが拒まれていれば、QR コードの読み取りに、カメラの許可の仕方を出す', (tester) async {
+  testWidgets('カメラが拒まれていれば、QR コードの読み取りに、カメラの許可の仕方と試し直すボタンを出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.denied);
 
-    expect(find.textContaining('ブラウザの設定でカメラを許可'), findsOneWidget);
-    expect(find.text('QR コードを読み取る'), findsNothing);
+    expect(find.textContaining('サイトの設定で、カメラを許可'), findsOneWidget);
+    expect(find.text('QR コードを読み取る'), findsOneWidget);
   });
 
   testWidgets('QR コードの読み取りを一番上に、コードの欄をその下に出す', (tester) async {

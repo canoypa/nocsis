@@ -34,20 +34,26 @@ void main() {
   group('カメラで読み取る', () {
     late FakeCamera camera;
     late List<String> codes;
+    late int refusals;
     const url = 'https://nocsis.app/display/register?code=482915';
 
     setUp(() {
       camera = useFakeCamera();
       codes = [];
+      refusals = 0;
     });
 
-    Future<void> pumpScanner(WidgetTester tester) async {
+    Future<void> pumpScanner(
+      WidgetTester tester, {
+      CameraAvailability availability = CameraAvailability.granted,
+    }) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: CodeScanner(
-              availability: CameraAvailability.granted,
+              availability: availability,
               onCode: codes.add,
+              onRefused: () => refusals++,
             ),
           ),
         ),
@@ -92,16 +98,45 @@ void main() {
       expect(find.text('QR コードにカメラを向けてください'), findsOneWidget);
     });
 
-    testWidgets('カメラを拒まれたら、読み取りの状態を出さず、許可の仕方だけを出す', (tester) async {
-      useFakeCamera(
-        startError: const MobileScannerException(
-          errorCode: MobileScannerErrorCode.permissionDenied,
-        ),
-      );
-      await pumpScanner(tester);
+    const refused = MobileScannerException(
+      errorCode: MobileScannerErrorCode.permissionDenied,
+    );
 
-      expect(find.textContaining('カメラが許可されていません'), findsOneWidget);
+    testWidgets('許可されなかったら、許可を問い合わせ直させ、ボタンに戻す', (tester) async {
+      useFakeCamera(startError: refused);
+      await pumpScanner(tester, availability: CameraAvailability.prompt);
+
+      await tester.tap(find.text('QR コードを読み取る'));
+      await tester.pumpAndSettle();
+
+      expect(refusals, 1);
+      expect(find.text('QR コードを読み取る'), findsOneWidget);
       expect(find.text('QR コードにカメラを向けてください'), findsNothing);
+    });
+
+    testWidgets('許可を求めるダイアログを閉じただけなら、押し直すと許可を求め直す', (tester) async {
+      final camera = useFakeCamera(startError: refused);
+      await pumpScanner(tester, availability: CameraAvailability.prompt);
+
+      await tester.tap(find.text('QR コードを読み取る'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('QR コードを読み取る'));
+      await tester.pumpAndSettle();
+
+      expect(camera.starts, 2);
+    });
+
+    testWidgets('拒まれていれば、許可の仕方と、試し直すボタンを出す', (tester) async {
+      final camera = useFakeCamera(startError: refused);
+      await pumpScanner(tester, availability: CameraAvailability.denied);
+
+      expect(find.textContaining('サイトの設定で、カメラを許可'), findsOneWidget);
+      expect(camera.starts, 0);
+
+      await tester.tap(find.text('QR コードを読み取る'));
+      await tester.pumpAndSettle();
+
+      expect(camera.starts, 1);
     });
   });
 }
