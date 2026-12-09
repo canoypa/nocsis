@@ -5,7 +5,6 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
@@ -126,7 +125,7 @@ void main() {
   });
 
   testWidgets('スマートフォンで、QR コードを読み取っているとき', (tester) async {
-    MobileScannerPlatform.instance = FakeCamera();
+    useFakeCamera();
     await pumpPage(
       tester,
       size: const Size(412, 915),
@@ -140,8 +139,7 @@ void main() {
   });
 
   testWidgets('スマートフォンで、QR コードを読み取ったとき', (tester) async {
-    final camera = FakeCamera();
-    MobileScannerPlatform.instance = camera;
+    final camera = useFakeCamera();
     await pumpPage(
       tester,
       size: const Size(412, 915),

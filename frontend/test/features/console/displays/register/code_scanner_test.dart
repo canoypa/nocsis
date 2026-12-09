@@ -37,8 +37,7 @@ void main() {
     const url = 'https://nocsis.app/display/register?code=482915';
 
     setUp(() {
-      camera = FakeCamera();
-      MobileScannerPlatform.instance = camera;
+      camera = useFakeCamera();
       codes = [];
     });
 
@@ -91,6 +90,18 @@ void main() {
       expect(codes, isEmpty);
       expect(camera.paused, isFalse);
       expect(find.text('QR コードにカメラを向けてください'), findsOneWidget);
+    });
+
+    testWidgets('カメラを拒まれたら、読み取りの状態を出さず、許可の仕方だけを出す', (tester) async {
+      useFakeCamera(
+        startError: const MobileScannerException(
+          errorCode: MobileScannerErrorCode.permissionDenied,
+        ),
+      );
+      await pumpScanner(tester);
+
+      expect(find.textContaining('カメラが許可されていません'), findsOneWidget);
+      expect(find.text('QR コードにカメラを向けてください'), findsNothing);
     });
   });
 }

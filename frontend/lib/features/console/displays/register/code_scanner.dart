@@ -115,9 +115,18 @@ class _CodeScannerState extends State<CodeScanner> {
     }
   }
 
-  void _readAgain() {
-    setState(() => _read = false);
-    _controller?.start();
+  Future<void> _readAgain() async {
+    // controller の stop と start で読み直さないのは、Web の mobile_scanner が
+    // pause の後の stop を何もせず、start で読み取りを再開しないため
+    final controller = _controller;
+    setState(() {
+      _read = false;
+      _controller = null;
+    });
+    // 映像の部品が外れてから捨てる
+    await WidgetsBinding.instance.endOfFrame;
+    await controller?.dispose();
+    if (mounted) await _start();
   }
 
   /// 映像の下の端に出す、読み取りの状態
@@ -155,38 +164,33 @@ class _CodeScannerState extends State<CodeScanner> {
           color: colorScheme.surfaceContainerHighest,
           child: switch (_controller) {
             _ when _failed || _denied => _failure(context, denied: _denied),
-            final controller? => Stack(
-              fit: StackFit.expand,
-              children: [
-                MobileScanner(
-                  controller: controller,
-                  onDetect: _onDetect,
-                  errorBuilder: (context, error) => _failure(
-                    context,
-                    denied:
-                        error.errorCode ==
-                        MobileScannerErrorCode.permissionDenied,
-                  ),
-                ),
-                if (_read)
-                  GestureDetector(
-                    onTap: _readAgain,
-                    child: ColoredBox(
+            final controller? => MobileScanner(
+              controller: controller,
+              onDetect: _onDetect,
+              // 止めた映像を、アプリに戻ったときに動かし直さない
+              useAppLifecycleState: !_read,
+              errorBuilder: (context, error) => _failure(
+                context,
+                denied:
+                    error.errorCode == MobileScannerErrorCode.permissionDenied,
+              ),
+              overlayBuilder: (context, _) => _read
+                  ? Material(
                       color: Colors.black54,
-                      child: _status(
-                        Chip(
-                          avatar: Icon(
-                            Symbols.check_circle,
-                            color: colorScheme.primary,
+                      child: InkWell(
+                        onTap: _readAgain,
+                        child: _status(
+                          Chip(
+                            avatar: Icon(
+                              Symbols.check_circle,
+                              color: colorScheme.primary,
+                            ),
+                            label: const Text('読み取りました。タップすると読み直します'),
                           ),
-                          label: const Text('読み取りました。タップすると読み直します'),
                         ),
                       ),
-                    ),
-                  )
-                else
-                  _status(const Chip(label: Text('QR コードにカメラを向けてください'))),
-              ],
+                    )
+                  : _status(const Chip(label: Text('QR コードにカメラを向けてください'))),
             ),
             // 許可があれば、起動を待つ間もボタンを出さない
             null when widget.availability != .prompt || _starting =>
