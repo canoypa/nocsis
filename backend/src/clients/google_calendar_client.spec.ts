@@ -91,6 +91,17 @@ describe("getCalendarClient", () => {
     expect(tokenRequests).toHaveLength(1);
   });
 
+  it("起動直後に同時に呼ばれても、同じインスタンスを返すこと", async () => {
+    const { getCalendarClient } = await importClient();
+
+    const [first, second] = await Promise.all([
+      getCalendarClient(),
+      getCalendarClient(),
+    ]);
+
+    expect(second).toBe(first);
+  });
+
   describe("なりすましを許されていない場合", () => {
     it("カレンダーを呼ばずにエラーになること", async () => {
       externalApiServer.use(

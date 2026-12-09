@@ -1,6 +1,6 @@
 // 使い方: tsx --import ./e2e/fake_external_apis.ts src/main.ts
 import { generateKeyPairSync } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,10 @@ const { privateKey } = generateKeyPairSync("rsa", {
   publicKeyEncoding: { type: "spki", format: "pem" },
 });
 // カレンダーは実行環境の認証 (ADC) で events-reader になりすまして読む。開発者の gcloud の認証を拾わせない
-const credentialsPath = join(tmpdir(), "nocsis-e2e-credentials.json");
+const credentialsPath = join(
+  tmpdir(),
+  `nocsis-e2e-credentials-${process.pid}.json`,
+);
 writeFileSync(
   credentialsPath,
   JSON.stringify({
@@ -28,6 +31,7 @@ writeFileSync(
   }),
 );
 process.env.GOOGLE_APPLICATION_CREDENTIALS = credentialsPath;
+process.on("exit", () => rmSync(credentialsPath, { force: true }));
 
 const secrets: Record<string, string> = {
   // scripts/seed.ts のグループを Slack と連携させ、メンバーの画面に Slack アカウントの欄を出す
