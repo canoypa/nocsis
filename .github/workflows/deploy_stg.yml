@@ -62,7 +62,7 @@ jobs:
     uses: ./.github/workflows/reusable-verify_ci.yml
     with:
       # ルールの中身と、どのファイルをルールとして出すか。
-      paths: firestore.rules firebase.json
+      match_files: firestore.rules firebase.json
 
   build_backend:
     needs: gate

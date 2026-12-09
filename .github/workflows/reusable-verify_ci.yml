@@ -7,8 +7,8 @@ name: Verify CI
 on:
   workflow_call:
     inputs:
-      paths:
-        description: "比べる範囲 (空白区切り)。空なら tree 全体、ファイルを並べればその中身だけを比べる"
+      match_files:
+        description: "CI が通した中身とこのファイルが一致していれば、テストを流さない (空白区切り)。空なら tree 全体で比べる"
         required: false
         type: string
         default: ""
@@ -26,7 +26,7 @@ jobs:
       tested: ${{ steps.find.outputs.tested }}
     env:
       GH_TOKEN: ${{ github.token }}
-      TARGET_PATHS: ${{ inputs.paths }}
+      MATCH_FILES: ${{ inputs.match_files }}
     steps:
       - name: Find ci-ok of the same content
         id: find
@@ -52,11 +52,11 @@ jobs:
             echo "$sha"
           }
 
-          # 比べる中身。TARGET_PATHS が空なら tree そのもの。
+          # 比べる中身。MATCH_FILES が空なら tree そのもの。
           content_of() {
             local path
-            [ -n "$TARGET_PATHS" ] || { echo "$1"; return; }
-            for path in $TARGET_PATHS; do
+            [ -n "$MATCH_FILES" ] || { echo "$1"; return; }
+            for path in $MATCH_FILES; do
               echo "$path=$(sha_at "$1" "$path")"
             done
           }
@@ -84,7 +84,7 @@ jobs:
               exit 0
             fi
           done
-          echo "::notice::同じ中身 (${TARGET_PATHS:-tree 全体}) を通した CI がないので、ここで lint と test を流す"
+          echo "::notice::同じ中身 (${MATCH_FILES:-tree 全体}) を通した CI がないので、ここで lint と test を流す"
           echo "tested=false" >>"$GITHUB_OUTPUT"
 
   lint:
