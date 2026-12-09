@@ -224,12 +224,20 @@ jobs:
     steps:
       # 本番のデプロイは、出すコミットの tree と同じものを CI が通したかで、テストを流し直さずに済ませる。
       # PR の CI は head ではなく base とのテスト用マージを流すので、その tree を残す。
+      # 残せなくても本番のデプロイが止まるだけなので、PR のマージは止めない。
       - name: Record tested tree
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
-          echo "::notice title=tested-tree::$tree"
+          for _ in 1 2 3; do
+            if tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha); then
+              echo "::notice title=tested-tree::$tree"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
       - name: Check results
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
