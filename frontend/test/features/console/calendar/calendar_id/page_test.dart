@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:chopper/chopper.dart' as chopper;
+import 'package:http/http.dart' as http;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,17 +32,15 @@ void main() {
           kind: any(named: 'kind'),
           body: any(named: 'body'),
         ),
-      ).thenAnswer(
-        (invocation) async => response(
-          status,
-          GroupCalendar(
-            calendarId:
-                (invocation.namedArguments[#body] as GroupCalendarPutJson)
-                    .calendarId,
-            readable: status == 200,
-          ),
-        ),
-      );
+      ).thenAnswer((invocation) async {
+        final calendarId =
+            (invocation.namedArguments[#body] as GroupCalendarPutJson)
+                .calendarId;
+        return switch (status) {
+          400 => unshared(calendarId),
+          _ => response(status),
+        };
+      });
 
   FilledButton save(WidgetTester tester) =>
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
@@ -189,6 +191,103 @@ void main() {
   testWidgets('授業とイベントのほかの種類は、開かない', (tester) async {
     await app.pump(tester, '/groups/g1/console/calendar/holidays');
 
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('ID の形の検証ではじかれたときは、共有のせいにしない', (tester) async {
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
+        groupId: 'g1',
+        kind: any(named: 'kind'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer(
+      (_) async => chopper.Response(
+        http.Response('{"success":false,"error":[]}', 400),
+        null,
+      ),
+    );
+    await app.pump(tester, '/groups/g1/console/calendar/events');
+
+    await tester.enterText(find.byType(TextField), 'other@example.com');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text('サービスアカウントに共有されていません。'), findsNothing);
+  });
+
+  testWidgets('保存の返事を待つ間に戻っても、失敗は知らせる', (tester) async {
+    final saved = Completer<chopper.Response<GroupCalendar>>();
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
+        groupId: 'g1',
+        kind: any(named: 'kind'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => saved.future);
+    await app.pump(tester, '/groups/g1/console/calendar');
+    await tester.tap(find.widgetWithText(TextButton, '変更する').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'other@example.com');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    saved.complete(unshared('other@example.com'));
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/groups/g1/console/calendar');
+    expect(find.text('サービスアカウントに共有されていません。'), findsOneWidget);
+  });
+
+  testWidgets('保存の返事を待つ間に戻っても、保存できれば一覧に新しい ID を出す', (tester) async {
+    final saved = Completer<chopper.Response<GroupCalendar>>();
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
+        groupId: 'g1',
+        kind: any(named: 'kind'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => saved.future);
+    await app.pump(tester, '/groups/g1/console/calendar');
+    await tester.tap(find.widgetWithText(TextButton, '変更する').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'new@example.com');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    app.answerCalendars(
+      groupCalendars().copyWith(
+        events: const GroupCalendar(
+          calendarId: 'new@example.com',
+          readable: true,
+        ),
+      ),
+    );
+    saved.complete(
+      response(
+        200,
+        const GroupCalendar(calendarId: 'new@example.com', readable: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('new@example.com'), findsOneWidget);
+  });
+
+  testWidgets('カレンダーの設定を読み込めなければ、そう出す', (tester) async {
+    when(() => app.mockApi.apiV1GroupsGroupIdCalendarsGet(groupId: 'g1'))
+        .thenAnswer((_) async => response(500));
+    await app.pump(tester, '/groups/g1/console/calendar/events');
+
+    expect(find.text('カレンダーの設定を読み込めませんでした。'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 }

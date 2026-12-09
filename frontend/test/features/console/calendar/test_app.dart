@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +22,15 @@ const readerEmail = 'events-reader@nocsis.iam.gserviceaccount.com';
 
 chopper.Response<T> response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
+
+/// 共有されていないカレンダーを保存しようとしたときの backend の返事。エラーの本文は生のまま届く
+chopper.Response<GroupCalendar> unshared(String calendarId) => chopper.Response(
+  http.Response(
+    jsonEncode(GroupCalendar(calendarId: calendarId, readable: false).toJson()),
+    400,
+  ),
+  null,
+);
 
 GroupCalendars groupCalendars({
   bool classesReadable = true,

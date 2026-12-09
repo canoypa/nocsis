@@ -75,7 +75,7 @@ void main() {
           kind: any(named: 'kind'),
           body: any(named: 'body'),
         ),
-      ).thenAnswer((_) async => response(400));
+      ).thenAnswer((_) async => unshared('other@example.com'));
       await app.pump(tester, '/groups/g1/console/calendar/events', size: size);
       await tester.enterText(find.byType(TextField), 'other@example.com');
       await tester.pump();

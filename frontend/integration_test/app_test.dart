@@ -234,13 +234,18 @@ void main() {
   // seed のイベントのカレンダーはトップと教室画面のテストが読むので、変えたら元に戻す
   e2eTest('コンソールでイベントのカレンダーを保存できる', (tester) async {
     final calendarId = 'e2e-${DateTime.now().millisecondsSinceEpoch}';
+    final client = await container.read(apiClientProvider.future);
+    final original = (await client.apiV1GroupsGroupIdCalendarsGet(
+      groupId: _groupId,
+    )).body!.events.calendarId;
     addTearDown(() async {
-      final client = await container.read(apiClientProvider.future);
-      await client.apiV1GroupsGroupIdCalendarsKindPut(
+      final restored = await client.apiV1GroupsGroupIdCalendarsKindPut(
         groupId: _groupId,
         kind: ApiV1GroupsGroupIdCalendarsKindPutKind.events,
-        body: const GroupCalendarPutJson(calendarId: 'events'),
+        body: GroupCalendarPutJson(calendarId: original),
       );
+      // 戻せないと、イベントを読むほかのテストが理由の分からないまま落ちる
+      expect(restored.isSuccessful, isTrue);
     });
     await pumpApp(tester);
     container.read(routerProvider).go('/groups/$_groupId/console/calendar');
