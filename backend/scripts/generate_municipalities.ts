@@ -18,7 +18,7 @@ import type { Municipality } from "../src/services/municipality_service.js";
 // 更新されると URL が変わるので、ページから新しい URL を拾って書き換える。
 const MUNICIPALITY_CODES_URL =
   "https://www.soumu.go.jp/main_content/000925835.xlsx";
-// 統計局の令和2年国勢調査の市区町村別の人口重心 (10進法) の Excel ファイル。
+// 統計局 https://www.stat.go.jp/data/kokusei/topics/topi135.html の市区町村別の人口重心 (10進法) の Excel ファイル。
 const POPULATION_CENTERS_URL =
   "https://www.stat.go.jp/data/kokusei/topics/zuhyou/topics135_10.xlsx";
 // 国土数値情報 行政区域データ https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html の都道府県ごとのファイル。
