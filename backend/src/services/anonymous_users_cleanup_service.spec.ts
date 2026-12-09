@@ -1,18 +1,16 @@
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { Timestamp } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { firebaseApp } from "~/client/firebaseApp.js";
+import { auth, firestore } from "../clients/firebase.js";
+import { cleanupAnonymousUsers } from "./anonymous_users_cleanup_service.js";
 
-import { cleanupAnonymousUsers } from "./index.js";
-
-process.env.FIREBASE_AUTH_EMULATOR_HOST ??= "localhost:9099";
-
-const auth = () => getAuth(firebaseApp);
-const firestore = () => getFirestore(firebaseApp);
-
-const NOW = DateTime.fromISO("2026-11-21T03:00:00+09:00");
+const at = (iso: string) => {
+  const date = DateTime.fromISO(iso);
+  if (!date.isValid) throw new Error(`無効な日付です: ${iso}`);
+  return date;
+};
+const NOW = at("2026-11-21T03:00:00+09:00");
 
 const EMULATOR = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1`;
 const PROJECT_ID = process.env.GCLOUD_PROJECT ?? "demo-nocsis";
@@ -44,7 +42,7 @@ const signInLongAgoButRefreshedNow = async (): Promise<string> => {
 };
 
 const exists = async (uid: string) =>
-  auth()
+  auth
     .getUser(uid)
     .then(() => true)
     .catch(() => false);
@@ -54,7 +52,7 @@ describe("cleanupAnonymousUsers", () => {
     const usedAt = (days: number) =>
       NOW.minus({ days }).toJSDate().toUTCString();
 
-    await auth().importUsers([
+    await auth.importUsers([
       {
         uid: "stale_display",
         metadata: { creationTime: usedAt(60), lastSignInTime: usedAt(31) },
@@ -70,26 +68,33 @@ describe("cleanupAnonymousUsers", () => {
       },
     ]);
 
-    await firestore().doc("groups/g1/displays/stale_display").set({
-      name: "1年1組 黒板横",
-      created_at: Timestamp.now(),
-    });
-    await firestore().doc("role_bindings/b1").set({
+    await firestore
+      .doc("groups/test_group_cleanup/displays/stale_display")
+      .set({
+        name: "1年1組 黒板横",
+        created_at: Timestamp.now(),
+      });
+    await firestore.doc("role_bindings/cleanup_b1").set({
       subject: "user:stale_display",
       role: "roles/group.display",
-      resource: "group:g1",
+      resource: "group:test_group_cleanup",
     });
-    await firestore().doc("role_bindings/b2").set({
+    await firestore.doc("role_bindings/cleanup_b2").set({
       subject: "user:active_display",
       role: "roles/group.display",
-      resource: "group:g1",
+      resource: "group:test_group_cleanup",
     });
   });
 
   afterEach(async () => {
-    await auth()
+    await auth
       .deleteUsers(["stale_display", "active_display", "stale_person"])
       .catch(() => {});
+    await firestore
+      .doc("groups/test_group_cleanup/displays/stale_display")
+      .delete();
+    await firestore.doc("role_bindings/cleanup_b1").delete();
+    await firestore.doc("role_bindings/cleanup_b2").delete();
   });
 
   it("30日以上使われていない匿名アカウントだけを消すこと", async () => {
@@ -106,22 +111,36 @@ describe("cleanupAnonymousUsers", () => {
     await cleanupAnonymousUsers(DateTime.now());
 
     expect(await exists(uid)).toBe(true);
-    await auth().deleteUser(uid);
+    await auth.deleteUser(uid);
   });
 
   it("消したアカウントの付与を外し、教室ディスプレイを解除済みにすること", async () => {
     await cleanupAnonymousUsers(NOW);
 
-    expect((await firestore().doc("role_bindings/b1").get()).exists).toBe(
+    expect((await firestore.doc("role_bindings/cleanup_b1").get()).exists).toBe(
       false,
     );
-    expect((await firestore().doc("role_bindings/b2").get()).exists).toBe(true);
+    expect((await firestore.doc("role_bindings/cleanup_b2").get()).exists).toBe(
+      true,
+    );
 
-    const display = await firestore()
-      .doc("groups/g1/displays/stale_display")
+    const display = await firestore
+      .doc("groups/test_group_cleanup/displays/stale_display")
       .get();
     expect((display.get("removed_at") as Timestamp).toMillis()).toBe(
       NOW.toMillis(),
     );
+  });
+
+  it("付与を外せなかったアカウントは消さずに残し、失敗として返すこと", async () => {
+    // エミュレータではトランザクションを失敗させられない
+    vi.spyOn(firestore, "runTransaction").mockRejectedValueOnce(
+      new Error("Firestore が落ちている"),
+    );
+
+    await expect(cleanupAnonymousUsers(NOW)).rejects.toThrow(
+      "消せなかった匿名アカウントが 1 件あります",
+    );
+    expect(await exists("stale_display")).toBe(true);
   });
 });

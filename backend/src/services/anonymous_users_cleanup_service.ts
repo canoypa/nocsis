@@ -1,26 +1,32 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { getAuth, type UserRecord } from "firebase-admin/auth";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import type { UserRecord } from "firebase-admin/auth";
+import { Timestamp } from "firebase-admin/firestore";
 import type { DateTime } from "luxon";
 
-import { firebaseApp } from "~/client/firebaseApp.js";
+import { auth, firestore } from "../clients/firebase.js";
 
 const UNUSED_DAYS = 30;
 /** getUsers が一度に受け取れる数 */
 const CHUNK = 100;
-/** 毎分の定期実行が既定の60秒で打ち切られる前に止める。残りは翌日に回す */
-const BUDGET_MS = 40_000;
+/**
+ * 1回の実行で止める目安。残りは翌日に回す。
+ * 100件の束1つで、付与を外す読み書き (1件 0.1〜0.2 秒) と、消して1秒待つので、およそ 20 秒かかる見込み。
+ * 本番の匿名アカウントは数件なので、3束 (300件) 分あれば1日に使われなくなる分を十分に消せる
+ */
+const BUDGET_MS = 60_000;
 
 /**
  * 30日以上使われていない匿名アカウントを、付与ごと消す。
  * 教室ディスプレイとして登録されていた端末は、一覧に「解除された」と残す。
  */
-export const cleanupAnonymousUsers = async (now: DateTime): Promise<void> => {
-  const auth = getAuth(firebaseApp);
+export const cleanupAnonymousUsers = async (
+  now: DateTime<true>,
+): Promise<string[]> => {
   const startedAt = Date.now();
   const isStale = staleAt(now);
 
+  let failed = 0;
   const candidates: string[] = [];
   let pageToken: string | undefined;
   do {
@@ -45,6 +51,7 @@ export const cleanupAnonymousUsers = async (now: DateTime): Promise<void> => {
         revoked.push(user.uid);
       } catch (err) {
         console.error(`付与を外せませんでした: ${user.uid}`, err);
+        failed++;
       }
     }
 
@@ -53,10 +60,17 @@ export const cleanupAnonymousUsers = async (now: DateTime): Promise<void> => {
     for (const { index, error } of result.errors) {
       console.error(`アカウントを消せませんでした: ${revoked[index]}`, error);
     }
+    failed += result.failureCount;
 
     // deleteUsers は秒に1回まで
     await sleep(1000);
   }
+
+  // 消せなかったアカウントは、Job の再試行で消し直す。時間切れで残した分は失敗にせず、翌日に回す
+  if (failed > 0)
+    throw new Error(`消せなかった匿名アカウントが ${failed} 件あります`);
+  // グループごとのジョブではないので、動かせなかったグループはない
+  return [];
 };
 
 const staleAt = (now: DateTime) => {
@@ -81,7 +95,6 @@ const lastUsedAt = (user: UserRecord) =>
   );
 
 const revokeAll = async (uid: string, removedAt: Timestamp) => {
-  const firestore = getFirestore(firebaseApp);
   const bindings = await firestore
     .collection("role_bindings")
     .where("subject", "==", `user:${uid}`)
@@ -113,5 +126,3 @@ const revokeAll = async (uid: string, removedAt: Timestamp) => {
     }
   });
 };
-
-export default cleanupAnonymousUsers;
