@@ -25,7 +25,7 @@ const keyOf = async (version: string) => {
 /**
  * トークンを暗号化して置く。置き場のパスを AAD に入れ、別のグループの置き場に写した暗号文は復号できない
  */
-export const storeToken = async (
+export const storeIntegrationToken = async (
   groupId: string,
   provider: TokenProvider,
   token: string,
@@ -47,7 +47,7 @@ export const storeToken = async (
 };
 
 /** 置いたトークンを復号する。置いていなければ undefined */
-export const readToken = async (
+export const readIntegrationToken = async (
   groupId: string,
   provider: TokenProvider,
 ): Promise<string | undefined> => {
@@ -73,6 +73,9 @@ export const readToken = async (
   ]).toString();
 };
 
-export const removeToken = async (groupId: string, provider: TokenProvider) => {
+export const removeIntegrationToken = async (
+  groupId: string,
+  provider: TokenProvider,
+) => {
   await tokenRef(groupId, provider).delete();
 };

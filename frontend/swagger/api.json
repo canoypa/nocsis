@@ -732,7 +732,7 @@
         "additionalProperties": false,
         "description": "Slack のボットトークンを Slack に問い合わせた結果"
       },
-      "SlackToken": {
+      "SlackIntegration": {
         "type": "object",
         "properties": {
           "registered": {
@@ -747,9 +747,9 @@
           "registered"
         ],
         "additionalProperties": false,
-        "description": "グループが通知に使う Slack のボットトークン"
+        "description": "グループの Slack 連携。通知に使うボットトークンを登録しているか"
       },
-      "SlackTokenJson": {
+      "SlackIntegrationPutJson": {
         "type": "object",
         "properties": {
           "token": {
@@ -762,7 +762,7 @@
         "required": [
           "token"
         ],
-        "description": "Slack のボットトークンを確かめる・登録するのに使う JSON データ"
+        "description": "Slack のボットトークンを登録するのに使う JSON データ"
       },
       "Teacher": {
         "type": "object",
@@ -2490,9 +2490,9 @@
         ]
       }
     },
-    "/api/v1/groups/{groupId}/slack/token": {
+    "/api/v1/groups/{groupId}/slack/integration": {
       "get": {
-        "operationId": "getApiV1GroupsByGroupIdSlackToken",
+        "operationId": "getApiV1GroupsByGroupIdSlackIntegration",
         "description": "グループが Slack のボットトークンを登録しているかと、登録していれば、そのトークンを今 Slack に問い合わせた結果を取得する",
         "responses": {
           "200": {
@@ -2500,7 +2500,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SlackToken"
+                  "$ref": "#/components/schemas/SlackIntegration"
                 }
               }
             }
@@ -2567,7 +2567,7 @@
         ]
       },
       "put": {
-        "operationId": "putApiV1GroupsByGroupIdSlackToken",
+        "operationId": "putApiV1GroupsByGroupIdSlackIntegration",
         "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークンと、通知を送る権限 (chat:write) が無いトークンは登録しない",
         "responses": {
           "200": {
@@ -2627,14 +2627,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SlackTokenJson"
+                "$ref": "#/components/schemas/SlackIntegrationPutJson"
               }
             }
           }
         }
       },
       "delete": {
-        "operationId": "deleteApiV1GroupsByGroupIdSlackToken",
+        "operationId": "deleteApiV1GroupsByGroupIdSlackIntegration",
         "description": "Slack のボットトークンの登録を解除する",
         "responses": {
           "204": {
@@ -2700,68 +2700,6 @@
             "description": "グループのID"
           }
         ]
-      }
-    },
-    "/api/v1/groups/{groupId}/slack/token/check": {
-      "post": {
-        "operationId": "postApiV1GroupsByGroupIdSlackTokenCheck",
-        "description": "登録する前に、Slack のボットトークンを Slack に問い合わせる。トークンは保存しない",
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SlackTokenCheck"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ボットトークンの形をしていない"
-          },
-          "401": {
-            "description": "Unauthorized"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "500": {
-            "description": "Internal Server Error"
-          },
-          "502": {
-            "description": "Slack に問い合わせられなかった"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "groupId",
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "description": "グループのID"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SlackTokenJson"
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/groups/{groupId}/teachers": {

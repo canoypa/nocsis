@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { firestore } from "../clients/firebase.js";
 import { notifyAllDayduty, notifyDayduty } from "./dayduty_notify_service.js";
 import { fetchSecret, fetchSecretVersion } from "./secret_manager_service.js";
-import { storeToken } from "./token_vault_service.js";
+import { storeIntegrationToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
@@ -115,7 +115,7 @@ describe("日直の通知", () => {
         version: "1",
         value: Buffer.from(randomBytes(32).toString("base64")),
       });
-      await storeToken(GROUP_ID, "slack", "xoxb-registered");
+      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-registered");
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 

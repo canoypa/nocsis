@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { fetchSecretVersion } from "./secret_manager_service.js";
-import { readToken, removeToken, storeToken } from "./token_vault_service.js";
+import {
+  readIntegrationToken,
+  removeIntegrationToken,
+  storeIntegrationToken,
+} from "./token_vault_service.js";
 
 // Secret Manager を msw で返すと Firestore エミュレータ (gRPC) が止まるので、結果だけを差し替える
 vi.mock("./secret_manager_service.js", () => ({
@@ -44,13 +48,13 @@ describe("利用者が登録したトークンの置き場", () => {
   });
 
   it("置いたトークンを読み出せる", async () => {
-    await storeToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
 
-    await expect(readToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
+    await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
   });
 
   it("Firestore にトークンをそのまま書かない", async () => {
-    await storeToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
 
     const stored = (await tokenDoc(GROUP_ID).get()).data();
     expect(JSON.stringify(stored)).not.toContain(TOKEN);
@@ -58,54 +62,62 @@ describe("利用者が登録したトークンの置き場", () => {
   });
 
   it("置いていなければ undefined を返す", async () => {
-    await expect(readToken(GROUP_ID, "slack")).resolves.toBeUndefined();
+    await expect(
+      readIntegrationToken(GROUP_ID, "slack"),
+    ).resolves.toBeUndefined();
   });
 
   it("別のグループの置き場に写した暗号文は読めない", async () => {
-    await storeToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
     const stored = (await tokenDoc(GROUP_ID).get()).data();
     await tokenDoc(OTHER_GROUP_ID).set(stored ?? {});
 
-    await expect(readToken(OTHER_GROUP_ID, "slack")).rejects.toThrow();
+    await expect(
+      readIntegrationToken(OTHER_GROUP_ID, "slack"),
+    ).rejects.toThrow();
   });
 
   it("認証タグを短く書き換えた暗号文は読めない", async () => {
-    await storeToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
     const stored = (await tokenDoc(GROUP_ID).get()).data();
     await tokenDoc(GROUP_ID).update({
       auth_tag: Buffer.from(stored?.auth_tag).subarray(0, 4),
     });
 
-    await expect(readToken(GROUP_ID, "slack")).rejects.toThrow(
+    await expect(readIntegrationToken(GROUP_ID, "slack")).rejects.toThrow(
       "auth_tag の長さが違います",
     );
   });
 
   it("鍵を替えると新しいバージョンで置き、前のバージョンで置いたトークンも読める", async () => {
-    await storeToken(OTHER_GROUP_ID, "slack", "xoxb-old");
+    await storeIntegrationToken(OTHER_GROUP_ID, "slack", "xoxb-old");
     useKeys({ "1": firstKey, "2": randomBytes(32) });
 
-    await storeToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
 
     expect((await tokenDoc(GROUP_ID).get()).get("key_version")).toBe("2");
-    await expect(readToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
-    await expect(readToken(OTHER_GROUP_ID, "slack")).resolves.toBe("xoxb-old");
+    await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
+    await expect(readIntegrationToken(OTHER_GROUP_ID, "slack")).resolves.toBe(
+      "xoxb-old",
+    );
   });
 
   it("鍵が 32 バイトでなければ置かない", async () => {
     useKeys({ "1": randomBytes(16) });
 
-    await expect(storeToken(GROUP_ID, "slack", TOKEN)).rejects.toThrow(
-      "32 バイトではありません",
-    );
+    await expect(
+      storeIntegrationToken(GROUP_ID, "slack", TOKEN),
+    ).rejects.toThrow("32 バイトではありません");
     expect((await tokenDoc(GROUP_ID).get()).exists).toBe(false);
   });
 
   it("消したトークンは読めない", async () => {
-    await storeToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
 
-    await removeToken(GROUP_ID, "slack");
+    await removeIntegrationToken(GROUP_ID, "slack");
 
-    await expect(readToken(GROUP_ID, "slack")).resolves.toBeUndefined();
+    await expect(
+      readIntegrationToken(GROUP_ID, "slack"),
+    ).resolves.toBeUndefined();
   });
 });

@@ -23,7 +23,10 @@ import {
   checkSlackToken,
   type SlackTokenCheck,
 } from "../../services/slack_service.js";
-import { readToken, storeToken } from "../../services/token_vault_service.js";
+import {
+  readIntegrationToken,
+  storeIntegrationToken,
+} from "../../services/token_vault_service.js";
 
 // 外部 API の msw はエミュレータと同時に使えないので、Slack と Secret Manager を読むところを差し替える
 vi.mock("../../services/slack_service.js", async (importOriginal) => ({
@@ -35,8 +38,8 @@ vi.mock("../../services/secret_manager_service.js", () => ({
   fetchSecretVersion: vi.fn(),
 }));
 
-const GROUP_ID = "test_group_slack_token";
-const path = `/api/v1/groups/${GROUP_ID}/slack/token`;
+const GROUP_ID = "test_group_slack_integration";
+const path = `/api/v1/groups/${GROUP_ID}/slack/integration`;
 const TOKEN = "xoxb-1234-5678-abcdef";
 
 const usable: SlackTokenCheck = {
@@ -94,11 +97,10 @@ describe("グループの Slack のボットトークン", () => {
     method: string,
     {
       body,
-      suffix = "",
       idToken = adminLogin.idToken,
-    }: { body?: unknown; suffix?: string; idToken?: string } = {},
+    }: { body?: unknown; idToken?: string } = {},
   ) =>
-    app.request(`${path}${suffix}`, {
+    app.request(path, {
       method,
       headers: {
         Authorization: `Bearer ${idToken}`,
@@ -118,7 +120,7 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("登録していれば、そのトークンを今 Slack に問い合わせた結果を返す", async () => {
-      await storeToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
 
       const response = await request("GET");
@@ -144,7 +146,7 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("Slack に問い合わせられなければ 502 を返す", async () => {
-      await storeToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
       vi.mocked(checkSlackToken).mockRejectedValue(
         Object.assign(new Error("An API error occurred: internal_error"), {
           data: { ok: false, error: "internal_error" },
@@ -157,7 +159,7 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("トークンを返さない", async () => {
-      await storeToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
 
       const response = await request("GET");
@@ -187,57 +189,6 @@ describe("グループの Slack のボットトークン", () => {
     });
   });
 
-  describe("POST check", () => {
-    it("トークンを Slack に問い合わせた結果を返し、保存しない", async () => {
-      vi.mocked(checkSlackToken).mockResolvedValue(withoutChatWrite);
-
-      const response = await request("POST", {
-        suffix: "/check",
-        body: { token: ` ${TOKEN} ` },
-      });
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual(withoutChatWrite);
-      expect(vi.mocked(checkSlackToken)).toHaveBeenCalledWith(TOKEN);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBeUndefined();
-    });
-
-    it.each(["xoxp-1234-5678", "", "xoxb-"])(
-      "ボットトークンの形をしていない %j は Slack に問い合わせず 400 を返す",
-      async (token) => {
-        const response = await request("POST", {
-          suffix: "/check",
-          body: { token },
-        });
-
-        expect(response.status).toBe(400);
-        expect(vi.mocked(checkSlackToken)).not.toHaveBeenCalled();
-      },
-    );
-
-    it("ボットトークンの形をしていないとき、送られたトークンを返さない", async () => {
-      const response = await request("POST", {
-        suffix: "/check",
-        body: { token: "xoxp-1234-5678" },
-      });
-
-      expect(await response.text()).not.toContain("xoxp-1234-5678");
-    });
-
-    it("グループを見るだけの人には、本文を確かめる前に 403 を返す", async () => {
-      const viewer = await temporaryUser("test_slack_token_viewer");
-      await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
-
-      const response = await request("POST", {
-        suffix: "/check",
-        body: {},
-        idToken: (await login(viewer)).idToken,
-      });
-
-      expect(response.status).toBe(403);
-    });
-  });
-
   describe("PUT", () => {
     it("Slack が受け付け、chat:write があれば登録し、問い合わせた結果を返す", async () => {
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
@@ -246,27 +197,56 @@ describe("グループの Slack のボットトークン", () => {
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(usable);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        TOKEN,
+      );
     });
 
     it("登録していれば置き換える", async () => {
-      await storeToken(GROUP_ID, "slack", "xoxb-old");
+      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-old");
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
 
       await request("PUT", { body: { token: TOKEN } });
 
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        TOKEN,
+      );
     });
 
     it("chat:write が無ければ登録せず、問い合わせた結果を 400 で返す", async () => {
-      await storeToken(GROUP_ID, "slack", "xoxb-old");
+      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-old");
       vi.mocked(checkSlackToken).mockResolvedValue(withoutChatWrite);
 
       const response = await request("PUT", { body: { token: TOKEN } });
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual(withoutChatWrite);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBe("xoxb-old");
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        "xoxb-old",
+      );
+    });
+
+    it.each(["xoxp-1234-5678", "", "xoxb-"])(
+      "ボットトークンの形をしていない %j は Slack に問い合わせず 400 を返し、送られた値を返さない",
+      async (token) => {
+        const response = await request("PUT", { body: { token } });
+
+        expect(response.status).toBe(400);
+        expect(vi.mocked(checkSlackToken)).not.toHaveBeenCalled();
+        expect(await response.text()).not.toContain("xoxp-1234-5678");
+      },
+    );
+
+    it("グループを見るだけの人には、本文を確かめる前に 403 を返す", async () => {
+      const viewer = await temporaryUser("test_slack_token_viewer");
+      await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
+
+      const response = await request("PUT", {
+        body: {},
+        idToken: (await login(viewer)).idToken,
+      });
+
+      expect(response.status).toBe(403);
     });
 
     it("Slack が受け付けなければ登録せず、400 を返す", async () => {
@@ -276,7 +256,9 @@ describe("グループの Slack のボットトークン", () => {
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ authenticated: false });
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBeUndefined();
+      await expect(
+        readIntegrationToken(GROUP_ID, "slack"),
+      ).resolves.toBeUndefined();
     });
 
     it("グループを見るだけの人には 403 を返し、登録しない", async () => {
@@ -290,28 +272,34 @@ describe("グループの Slack のボットトークン", () => {
       });
 
       expect(response.status).toBe(403);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBeUndefined();
+      await expect(
+        readIntegrationToken(GROUP_ID, "slack"),
+      ).resolves.toBeUndefined();
     });
   });
 
   describe("DELETE", () => {
     it("登録を解除する", async () => {
-      await storeToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
 
       const response = await request("DELETE");
 
       expect(response.status).toBe(204);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBeUndefined();
+      await expect(
+        readIntegrationToken(GROUP_ID, "slack"),
+      ).resolves.toBeUndefined();
     });
 
     it("Secret Manager に手で入れたトークンがあれば、解除せず 409 を返す", async () => {
-      await storeToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
       vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
 
       const response = await request("DELETE");
 
       expect(response.status).toBe(409);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        TOKEN,
+      );
     });
 
     it("登録していなくても 204 を返す", async () => {
@@ -321,7 +309,7 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("グループを見るだけの人には 403 を返し、解除しない", async () => {
-      await storeToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
       const viewer = await temporaryUser("test_slack_token_viewer");
       await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
 
@@ -330,7 +318,9 @@ describe("グループの Slack のボットトークン", () => {
       });
 
       expect(response.status).toBe(403);
-      await expect(readToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        TOKEN,
+      );
     });
   });
 });

@@ -44,7 +44,7 @@ export const slackTokenCheckSchema = z
     description: "Slack のボットトークンを Slack に問い合わせた結果",
   });
 
-export const slackTokenSchema = z
+export const slackIntegrationSchema = z
   .object({
     registered: z.boolean().meta({ description: "トークンを登録しているか" }),
     check: slackTokenCheckSchema.optional().meta({
@@ -52,11 +52,12 @@ export const slackTokenSchema = z
     }),
   })
   .meta({
-    $id: "SlackToken",
-    description: "グループが通知に使う Slack のボットトークン",
+    $id: "SlackIntegration",
+    description:
+      "グループの Slack 連携。通知に使うボットトークンを登録しているか",
   });
 
-export const slackTokenJsonSchema = z
+export const slackIntegrationPutJsonSchema = z
   .object({
     token: z
       .string()
@@ -67,7 +68,6 @@ export const slackTokenJsonSchema = z
       .meta({ description: "Slack のボットトークン (xoxb-)" }),
   })
   .meta({
-    $id: "SlackTokenJson",
-    description:
-      "Slack のボットトークンを確かめる・登録するのに使う JSON データ",
+    $id: "SlackIntegrationPutJson",
+    description: "Slack のボットトークンを登録するのに使う JSON データ",
   });

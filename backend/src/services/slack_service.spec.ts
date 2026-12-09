@@ -14,7 +14,7 @@ import {
 
 // msw と Firestore エミュレータは一緒に使えないので、画面で登録したトークンは無いことにする
 vi.mock("./token_vault_service.js", () => ({
-  readToken: vi.fn(async () => undefined),
+  readIntegrationToken: vi.fn(async () => undefined),
 }));
 
 useExternalApiServer();

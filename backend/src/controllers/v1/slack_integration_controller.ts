@@ -12,19 +12,22 @@ import {
 import { groupExists } from "../../middlewares/group_exists.js";
 import {
   slackTokenCheckSchema,
-  slackTokenJsonSchema,
-  slackTokenSchema,
-} from "../../resources/v1/slack_token.js";
+  slackIntegrationPutJsonSchema,
+  slackIntegrationSchema,
+} from "../../resources/v1/slack_integration.js";
 import {
   checkSlackToken,
   legacySlackToken,
   SlackNotConfiguredError,
   slackToken,
 } from "../../services/slack_service.js";
-import { removeToken, storeToken } from "../../services/token_vault_service.js";
+import {
+  removeIntegrationToken,
+  storeIntegrationToken,
+} from "../../services/token_vault_service.js";
 
-/** グループが通知に使う Slack のボットトークン。トークンそのものは返さない */
-export const slackTokenRoutes = new Hono<AuthorizedEnv>();
+/** グループの Slack 連携。通知に使うボットトークンを登録する。トークンそのものは返さない */
+export const slackIntegrationRoutes = new Hono<AuthorizedEnv>();
 
 const paramSchema = z.object({
   groupId: z.string().meta({ description: "グループのID" }),
@@ -45,14 +48,18 @@ const checkResponse = (description: string) => ({
 });
 
 // 失敗の詳細 (data) には、送られたトークンがそのまま入る
-const tokenJson = validator("json", slackTokenJsonSchema, (result, c) => {
-  if (!result.success) {
-    return c.json(
-      { message: "Slack のボットトークン (xoxb-) ではありません。" },
-      400,
-    );
-  }
-});
+const tokenJson = validator(
+  "json",
+  slackIntegrationPutJsonSchema,
+  (result, c) => {
+    if (!result.success) {
+      return c.json(
+        { message: "Slack のボットトークン (xoxb-) ではありません。" },
+        400,
+      );
+    }
+  },
+);
 
 const askSlack = async (token: string) => {
   try {
@@ -82,9 +89,9 @@ const registeredToken = async (groupId: string) => {
   }
 };
 
-slackTokenRoutes
+slackIntegrationRoutes
   .get(
-    "/:groupId/slack/token",
+    "/:groupId/slack/integration",
     describeRoute({
       description:
         "グループが Slack のボットトークンを登録しているかと、登録していれば、そのトークンを今 Slack に問い合わせた結果を取得する",
@@ -92,7 +99,7 @@ slackTokenRoutes
         200: {
           description: "Successful response",
           content: {
-            "application/json": { schema: resolver(slackTokenSchema) },
+            "application/json": { schema: resolver(slackIntegrationSchema) },
           },
         },
         ...errors,
@@ -107,44 +114,19 @@ slackTokenRoutes
     async (c) => {
       const token = await registeredToken(c.req.param("groupId"));
       if (!token) {
-        return c.json<z.infer<typeof slackTokenSchema>>({ registered: false });
+        return c.json<z.infer<typeof slackIntegrationSchema>>({
+          registered: false,
+        });
       }
 
-      return c.json<z.infer<typeof slackTokenSchema>>({
+      return c.json<z.infer<typeof slackIntegrationSchema>>({
         registered: true,
         check: await askSlack(token),
       });
     },
   )
-  .post(
-    "/:groupId/slack/token/check",
-    describeRoute({
-      description:
-        "登録する前に、Slack のボットトークンを Slack に問い合わせる。トークンは保存しない",
-      responses: {
-        200: checkResponse("Successful response"),
-        400: { description: "ボットトークンの形をしていない" },
-        ...errors,
-        ...slackUnavailable,
-      },
-      security: [{ bearer: [] }],
-    }),
-    validator("param", paramSchema),
-    authentication,
-    authorize("group.update", groupOf("groupId")),
-    groupExists("groupId"),
-    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
-    tokenJson,
-    async (c) => {
-      const { token } = c.req.valid("json");
-
-      return c.json<z.infer<typeof slackTokenCheckSchema>>(
-        await askSlack(token),
-      );
-    },
-  )
   .put(
-    "/:groupId/slack/token",
+    "/:groupId/slack/integration",
     describeRoute({
       description:
         "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークンと、通知を送る権限 (chat:write) が無いトークンは登録しない",
@@ -162,6 +144,7 @@ slackTokenRoutes
     authentication,
     authorize("group.update", groupOf("groupId")),
     groupExists("groupId"),
+    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
     tokenJson,
     async (c) => {
       const { token } = c.req.valid("json");
@@ -171,13 +154,13 @@ slackTokenRoutes
         return c.json<z.infer<typeof slackTokenCheckSchema>>(check, 400);
       }
 
-      await storeToken(c.req.param("groupId"), "slack", token);
+      await storeIntegrationToken(c.req.param("groupId"), "slack", token);
 
       return c.json<z.infer<typeof slackTokenCheckSchema>>(check);
     },
   )
   .delete(
-    "/:groupId/slack/token",
+    "/:groupId/slack/integration",
     describeRoute({
       description: "Slack のボットトークンの登録を解除する",
       responses: {
@@ -205,7 +188,7 @@ slackTokenRoutes
         });
       }
 
-      await removeToken(groupId, "slack");
+      await removeIntegrationToken(groupId, "slack");
 
       return c.body(null, 204);
     },

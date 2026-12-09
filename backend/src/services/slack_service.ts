@@ -1,7 +1,7 @@
 import { WebClient } from "@slack/web-api";
 
 import { fetchSecret } from "./secret_manager_service.js";
-import { readToken } from "./token_vault_service.js";
+import { readIntegrationToken } from "./token_vault_service.js";
 
 /** gRPC の NOT_FOUND。Secret がない */
 const NOT_FOUND = 5;
@@ -14,7 +14,8 @@ export class SlackNotConfiguredError extends Error {}
  */
 export const slackToken = async (groupId: string) => {
   const token =
-    (await readToken(groupId, "slack")) ?? (await legacySlackToken(groupId));
+    (await readIntegrationToken(groupId, "slack")) ??
+    (await legacySlackToken(groupId));
   if (!token) throw new SlackNotConfiguredError("Slack のトークンがありません");
   return token;
 };
