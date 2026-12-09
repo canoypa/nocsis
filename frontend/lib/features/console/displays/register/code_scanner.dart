@@ -130,14 +130,6 @@ class _CodeScannerState extends State<CodeScanner> {
     }
   }
 
-  Future<void> _readAgain() async {
-    // controller の stop と start で読み直さないのは、Web の mobile_scanner が
-    // pause の後の stop を何もせず、start で読み取りを再開しないため
-    _read = false;
-    await _dropController();
-    if (mounted) await _start();
-  }
-
   /// 映像の下の端に出す、読み取りの状態
   Widget _status(Widget chip) => Align(
     alignment: Alignment.bottomCenter,
@@ -177,18 +169,15 @@ class _CodeScannerState extends State<CodeScanner> {
               useAppLifecycleState: !_read,
               errorBuilder: (context, _) => _failure(context),
               overlayBuilder: (context, _) => _read
-                  ? Material(
+                  ? ColoredBox(
                       color: Colors.black54,
-                      child: InkWell(
-                        onTap: _readAgain,
-                        child: _status(
-                          Chip(
-                            avatar: Icon(
-                              Symbols.check_circle,
-                              color: colorScheme.primary,
-                            ),
-                            label: const Text('読み取りました。タップすると読み直します'),
+                      child: _status(
+                        Chip(
+                          avatar: Icon(
+                            Symbols.check_circle,
+                            color: colorScheme.primary,
                           ),
+                          label: const Text('読み取りました'),
                         ),
                       ),
                     )
