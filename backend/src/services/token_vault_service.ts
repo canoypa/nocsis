@@ -13,6 +13,7 @@ const KEY_SECRET = "TOKEN_ENCRYPTION_KEY";
 const ALGORITHM = "aes-256-gcm";
 const KEY_LENGTH = 32;
 const IV_LENGTH = 12;
+const AUTH_TAG_LENGTH = 16;
 
 type Provider = z.infer<(typeof tokens)["id"]>;
 
@@ -37,9 +38,9 @@ export const storeToken = async (
   const ref = tokenRef(groupId, provider);
   const { version, key } = await keyOf("latest");
   const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv(ALGORITHM, key, iv).setAAD(
-    Buffer.from(ref.path),
-  );
+  const cipher = createCipheriv(ALGORITHM, key, iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  }).setAAD(Buffer.from(ref.path));
   const ciphertext = Buffer.concat([cipher.update(token), cipher.final()]);
 
   await ref.set({
@@ -59,8 +60,16 @@ export const readToken = async (
   const doc = (await ref.get()).data();
   if (!doc) return undefined;
 
+  // 短いタグを受け入れると、改ざんを見逃しやすくなる
+  assert(doc.iv.length === IV_LENGTH, `${ref.path} の iv の長さが違います`);
+  assert(
+    doc.auth_tag.length === AUTH_TAG_LENGTH,
+    `${ref.path} の auth_tag の長さが違います`,
+  );
   const { key } = await keyOf(doc.key_version);
-  const decipher = createDecipheriv(ALGORITHM, key, doc.iv)
+  const decipher = createDecipheriv(ALGORITHM, key, doc.iv, {
+    authTagLength: AUTH_TAG_LENGTH,
+  })
     .setAAD(Buffer.from(ref.path))
     .setAuthTag(doc.auth_tag);
   return Buffer.concat([

@@ -1,9 +1,15 @@
 import assert from "node:assert";
 
 import { secretManagerClient } from "../clients/secret_manager.js";
+import { createPromiseCache } from "./promise_cache.js";
 
 const secretCache = new Map<string, string>();
-const versionCache = new Map<string, SecretVersion>();
+// 版を無効にしたら、動いているインスタンスも少し待てば使わなくなるよう、ずっとは持たない
+const versionCache = createPromiseCache<SecretVersion>({
+  ttlMs: 10 * 60 * 1000,
+  failureTtlMs: 0,
+  maxEntries: 20,
+});
 
 // 動いているプロジェクトの Secret を読む。Staging から本番の Secret を読ませない。
 // 認証ライブラリの推測 (gcloud の設定やメタデータサーバー) には頼らない。別のプロジェクトを読みうる。
@@ -54,19 +60,26 @@ export type SecretVersion = {
 };
 
 /**
- * Secret の版を、番号と一緒に読む。番号を指した版は中身が変わらないのでキャッシュする
+ * Secret の版を、番号と一緒に読む。番号を指した版は中身が変わらないのでキャッシュする。
+ * latest は鍵を替えたらすぐ新しい版で暗号化したいので、キャッシュしない
  *
  * @param secretName シークレット名
  * @param version 版の番号か "latest"
  */
-export const fetchSecretVersion = async (
+export const fetchSecretVersion = (
+  secretName: string,
+  version: string,
+): Promise<SecretVersion> =>
+  version === "latest"
+    ? accessSecretVersion(secretName, version)
+    : versionCache.get(`${secretName}@${version}`, () =>
+        accessSecretVersion(secretName, version),
+      );
+
+const accessSecretVersion = async (
   secretName: string,
   version: string,
 ): Promise<SecretVersion> => {
-  const cacheKey = `${secretName}@${version}`;
-  const cached = versionCache.get(cacheKey);
-  if (cached) return cached;
-
   const [response] = await secretManagerClient.accessSecretVersion({
     name: secretManagerClient.secretVersionPath(
       currentProjectId(),
@@ -77,17 +90,14 @@ export const fetchSecretVersion = async (
 
   const value = response.payload?.data;
   assert(value?.length, "シークレット値を取得できませんでした");
-  assert(response.name, "シークレットの版を取得できませんでした");
-  const fetched = {
-    version: secretManagerClient.matchSecretVersionFromSecretVersionName(
-      response.name,
-    ) as string,
-    value: Buffer.from(value),
-  };
+  const resolved = String(
+    secretManagerClient.matchSecretVersionFromSecretVersionName(
+      response.name ?? "",
+    ) ?? "",
+  );
+  assert(resolved, "シークレットの版を取得できませんでした");
 
-  if (version !== "latest") versionCache.set(cacheKey, fetched);
-
-  return fetched;
+  return { version: resolved, value: Buffer.from(value) };
 };
 
 /**

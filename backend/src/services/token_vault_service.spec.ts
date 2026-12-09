@@ -69,6 +69,18 @@ describe("利用者が登録したトークンの置き場", () => {
     await expect(readToken(OTHER_GROUP_ID, "slack")).rejects.toThrow();
   });
 
+  it("認証タグを短く書き換えた暗号文は読めない", async () => {
+    await storeToken(GROUP_ID, "slack", TOKEN);
+    const stored = (await tokenDoc(GROUP_ID).get()).data();
+    await tokenDoc(GROUP_ID).update({
+      auth_tag: Buffer.from(stored?.auth_tag).subarray(0, 4),
+    });
+
+    await expect(readToken(GROUP_ID, "slack")).rejects.toThrow(
+      "auth_tag の長さが違います",
+    );
+  });
+
   it("鍵を替えると新しい版で置き、前の版で置いたトークンも読める", async () => {
     await storeToken(OTHER_GROUP_ID, "slack", "xoxb-old");
     useKeys({ "1": firstKey, "2": randomBytes(32) });
