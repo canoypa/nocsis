@@ -12,7 +12,8 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import {
-  groupCalendarsPutJsonSchema,
+  groupCalendarPutJsonSchema,
+  groupCalendarSchema,
   groupCalendarsSchema,
 } from "../../resources/v1/group_calendars.js";
 import { canReadCalendar } from "../../services/calendar_access_service.js";
@@ -23,6 +24,18 @@ const paramSchema = z.object({
   groupId: z.string().meta({ description: "グループのID" }),
 });
 
+const kindParamSchema = paramSchema.extend({
+  kind: z
+    .enum(["classes", "events"])
+    .meta({ description: "授業 (classes) かイベント (events) か" }),
+});
+
+/** カレンダーの種類ごとの、グループのドキュメントの項目 */
+const calendarIdField = {
+  classes: "classes_calendar_id",
+  events: "events_calendar_id",
+} as const;
+
 const errors = {
   401: { description: "Unauthorized" },
   403: { description: "Forbidden" },
@@ -30,6 +43,7 @@ const errors = {
   500: { description: "Internal Server Error" },
 };
 
+type GroupCalendar = z.infer<typeof groupCalendarSchema>;
 type GroupCalendars = z.infer<typeof groupCalendarsSchema>;
 
 const checkCalendars = async (
@@ -88,21 +102,21 @@ groupCalendarsRoutes
     },
   )
   .put(
-    "/:groupId/calendars",
+    "/:groupId/calendars/:kind",
     describeRoute({
       description:
-        "グループが読む授業とイベントのカレンダーを設定する。どちらかが読めなければ、どちらも保存しない",
+        "グループが読む授業かイベントのカレンダーを設定する。読めなければ保存しない",
       responses: {
         200: {
           description: "Successful response",
           content: {
-            "application/json": { schema: resolver(groupCalendarsSchema) },
+            "application/json": { schema: resolver(groupCalendarSchema) },
           },
         },
         400: {
-          description: "読めないカレンダーがある。それぞれを読めるかを返す",
+          description: "カレンダーを読めない",
           content: {
-            "application/json": { schema: resolver(groupCalendarsSchema) },
+            "application/json": { schema: resolver(groupCalendarSchema) },
           },
         },
         ...errors,
@@ -112,25 +126,24 @@ groupCalendarsRoutes
     validator("param", paramSchema),
     authentication,
     authorize("group.update", groupOf("groupId")),
-    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
-    validator("json", groupCalendarsPutJsonSchema),
+    // 権限の無い相手に、種類や本文の検証結果 (400) を先に返さない
+    validator("param", kindParamSchema),
+    validator("json", groupCalendarPutJsonSchema),
     async (c) => {
       const group = await readGroup(c.req.param("groupId"));
-      const { classesCalendarId, eventsCalendarId } = c.req.valid("json");
+      const { kind } = c.req.valid("param");
+      const { calendarId } = c.req.valid("json");
 
-      const calendars = await checkCalendars(
-        classesCalendarId,
-        eventsCalendarId,
-      );
-      if (!calendars.classes.readable || !calendars.events.readable) {
-        return c.json<GroupCalendars>(calendars, 400);
+      const calendar: GroupCalendar = {
+        calendarId,
+        readable: await canReadCalendar(calendarId),
+      };
+      if (!calendar.readable) {
+        return c.json<GroupCalendar>(calendar, 400);
       }
 
-      await group.ref.update({
-        classes_calendar_id: classesCalendarId,
-        events_calendar_id: eventsCalendarId,
-      });
+      await group.ref.update({ [calendarIdField[kind]]: calendarId });
 
-      return c.json<GroupCalendars>(calendars);
+      return c.json<GroupCalendar>(calendar);
     },
   );

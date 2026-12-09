@@ -120,7 +120,8 @@
           "calendarId",
           "readable"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "グループが読む Google カレンダー"
       },
       "GroupCalendars": {
         "type": "object",
@@ -146,25 +147,18 @@
         "additionalProperties": false,
         "description": "グループが読む授業とイベントの Google カレンダー"
       },
-      "GroupCalendarsPutJson": {
+      "GroupCalendarPutJson": {
         "type": "object",
         "properties": {
-          "classesCalendarId": {
+          "calendarId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 1024,
-            "description": "授業のカレンダーの ID"
-          },
-          "eventsCalendarId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1024,
-            "description": "イベントのカレンダーの ID"
+            "description": "Google カレンダーの ID"
           }
         },
         "required": [
-          "classesCalendarId",
-          "eventsCalendarId"
+          "calendarId"
         ],
         "description": "グループが読むカレンダーを設定するのに使う JSON データ"
       },
@@ -1290,27 +1284,29 @@
             "description": "グループのID"
           }
         ]
-      },
+      }
+    },
+    "/api/v1/groups/{groupId}/calendars/{kind}": {
       "put": {
-        "operationId": "putApiV1GroupsByGroupIdCalendars",
-        "description": "グループが読む授業とイベントのカレンダーを設定する。どちらかが読めなければ、どちらも保存しない",
+        "operationId": "putApiV1GroupsByGroupIdCalendarsByKind",
+        "description": "グループが読む授業かイベントのカレンダーを設定する。読めなければ保存しない",
         "responses": {
           "200": {
             "description": "Successful response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroupCalendars"
+                  "$ref": "#/components/schemas/GroupCalendar"
                 }
               }
             }
           },
           "400": {
-            "description": "読めないカレンダーがある。それぞれを読めるかを返す",
+            "description": "カレンダーを読めない",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroupCalendars"
+                  "$ref": "#/components/schemas/GroupCalendar"
                 }
               }
             }
@@ -1342,6 +1338,19 @@
             },
             "required": true,
             "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "classes",
+                "events"
+              ]
+            },
+            "required": true,
+            "description": "授業 (classes) かイベント (events) か"
           }
         ],
         "requestBody": {
@@ -1349,7 +1358,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GroupCalendarsPutJson"
+                "$ref": "#/components/schemas/GroupCalendarPutJson"
               }
             }
           }
