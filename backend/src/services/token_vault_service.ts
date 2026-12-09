@@ -1,10 +1,8 @@
 import assert from "node:assert";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
-import type { z } from "zod";
-
 import { collection } from "../firestore/collection.js";
-import { tokens } from "../firestore/schema.js";
+import { type TokenProvider, tokens } from "../firestore/schema.js";
 import { fetchSecretVersion } from "./secret_manager_service.js";
 
 const KEY_SECRET = "TOKEN_ENCRYPTION_KEY";
@@ -14,9 +12,7 @@ const KEY_LENGTH = 32;
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 
-type Provider = z.infer<(typeof tokens)["id"]>;
-
-const tokenRef = (groupId: string, provider: Provider) =>
+const tokenRef = (groupId: string, provider: TokenProvider) =>
   collection(tokens, { groupId }).doc(provider);
 
 const keyOf = async (version: string) => {
@@ -31,7 +27,7 @@ const keyOf = async (version: string) => {
  */
 export const storeToken = async (
   groupId: string,
-  provider: Provider,
+  provider: TokenProvider,
   token: string,
 ) => {
   const ref = tokenRef(groupId, provider);
@@ -53,7 +49,7 @@ export const storeToken = async (
 /** 置いたトークンを復号する。置いていなければ undefined */
 export const readToken = async (
   groupId: string,
-  provider: Provider,
+  provider: TokenProvider,
 ): Promise<string | undefined> => {
   const ref = tokenRef(groupId, provider);
   const doc = (await ref.get()).data();
@@ -77,6 +73,6 @@ export const readToken = async (
   ]).toString();
 };
 
-export const removeToken = async (groupId: string, provider: Provider) => {
+export const removeToken = async (groupId: string, provider: TokenProvider) => {
   await tokenRef(groupId, provider).delete();
 };

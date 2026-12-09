@@ -178,13 +178,18 @@ export const notifications = define({
   }),
 });
 
+const tokenProvider = z.literal("slack");
+
+/** トークンを使うサービス */
+export type TokenProvider = z.infer<typeof tokenProvider>;
+
 export const tokens = define({
   path: "groups/{groupId}/tokens",
   description:
     "利用者が登録した外のサービスのトークン。暗号化して置き、復号は token_vault_service だけがする",
-  id: z
-    .literal("slack")
-    .register(fieldMeta, { description: "トークンを使うサービス (slack)" }),
+  id: tokenProvider.register(fieldMeta, {
+    description: "トークンを使うサービス (slack)",
+  }),
   fields: z.object({
     key_version: id().register(fieldMeta, {
       description: "暗号化に使った鍵の、Secret Manager のバージョン",
