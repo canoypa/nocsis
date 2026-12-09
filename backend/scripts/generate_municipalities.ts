@@ -2,12 +2,14 @@
 //
 //   pnpm run generate-municipalities
 //
-// 市区町村は総務省の全国地方公共団体コードの一覧から、座標は国土地理院の地名検索から取る。
-// 座標は国土地理院の逆ジオコーダでその市区町村の中にあると確かめた点だけを使う。
-// 政令指定都市の中の点は区のコードが返るので、総務省の一覧の区から市に読み替える。
+// 市区町村は総務省の全国地方公共団体コードの一覧から取る。
+// 座標は令和2年国勢調査の人口重心を使う。人口重心の無い市区町村は、
+// 国土数値情報の行政区域のいちばん広い面の中で、境界から最も遠い点を使う。
+// 同じ都道府県に同じ名前の市区町村があれば、行政区域の郡名を前に付けて見分ける。
 import { writeFile } from "node:fs/promises";
-import { setTimeout } from "node:timers/promises";
 
+import { strFromU8, unzipSync } from "fflate";
+import polylabel from "polylabel";
 import readExcelFile from "read-excel-file/node";
 
 import type { Municipality } from "../src/services/municipality_service.js";
@@ -16,41 +18,44 @@ import type { Municipality } from "../src/services/municipality_service.js";
 // 更新されると URL が変わるので、ページから新しい URL を拾って書き換える。
 const MUNICIPALITY_CODES_URL =
   "https://www.soumu.go.jp/main_content/000925835.xlsx";
-const ADDRESS_SEARCH_URL =
-  "https://msearch.gsi.go.jp/address-search/AddressSearch";
-const REVERSE_GEOCODER_URL =
-  "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
+// 統計局の令和2年国勢調査の市区町村別の人口重心 (10進法) の Excel ファイル。
+const POPULATION_CENTERS_URL =
+  "https://www.stat.go.jp/data/kokusei/topics/zuhyou/topics135_10.xlsx";
+// 国土数値情報 行政区域データ https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N03-2025.html の都道府県ごとのファイル。
+const ADMINISTRATIVE_AREAS_FILE = (prefectureCode: string) =>
+  `N03-20250101_${prefectureCode}`;
+const ADMINISTRATIVE_AREAS_URL = (prefectureCode: string) =>
+  `https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/${ADMINISTRATIVE_AREAS_FILE(prefectureCode)}_GML.zip`;
 const OUTPUT_PATH = new URL("../src/data/municipalities.json", import.meta.url);
 
-// 北方領土の6村。日本が治めておらず学校もないので選べるようにしない。古宇郡の泊村と同じ名前の泊村がある
-const NORTHERN_TERRITORIES_VILLAGES = new Set([
-  "016951",
-  "016969",
-  "016977",
-  "016985",
-  "016993",
-  "017001",
-]);
+// 境界から最も遠い点を探す細かさ (度)。およそ 10m
+const INTERIOR_POINT_PRECISION = 0.0001;
 
-const REQUEST_INTERVAL_MS = 100;
-const REQUEST_TIMEOUT_MS = 20_000;
+type Coordinates = { latitude: number; longitude: number };
+type Ring = [number, number][];
+type AdministrativeArea = { county: string | null; polygons: Ring[][] };
 
-type Place = { title: string; latitude: number; longitude: number };
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+const DOWNLOAD_ATTEMPTS = 3;
 
-async function fetchJson(url: URL): Promise<unknown> {
+// 途中で切れたファイルは開くときに分かるので、開けるまで取り直す
+async function download<T>(
+  url: string,
+  open: (body: Buffer) => T | Promise<T>,
+) {
   for (let attempt = 1; ; attempt++) {
-    await setTimeout(REQUEST_INTERVAL_MS);
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    }).catch((error: unknown) => error);
-    if (response instanceof Response && response.ok) {
-      const body = await response.json().catch(() => undefined);
-      if (body !== undefined) {
-        return body;
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`status ${response.status}`);
       }
-    }
-    if (attempt === 3) {
-      throw new Error(`${url} を取れませんでした: ${String(response)}`);
+      return await open(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      if (attempt === DOWNLOAD_ATTEMPTS) {
+        throw new Error(`${url} を取れませんでした`, { cause: error });
+      }
     }
   }
 }
@@ -58,136 +63,151 @@ async function fetchJson(url: URL): Promise<unknown> {
 // 全国地方公共団体コードの先頭5桁。6桁目は検査数字
 const areaCode = (code: unknown) => String(code).padStart(6, "0").slice(0, 5);
 
-async function readMunicipalityCodes() {
-  const response = await fetch(MUNICIPALITY_CODES_URL);
-  if (!response.ok) {
-    throw new Error(`総務省の一覧を取れませんでした: ${response.status}`);
-  }
-  // 1枚目は今の団体、2枚目は政令指定都市とその区で、市の行の後に区の行が続く。
-  // どちらも1行目は見出し。1枚目の市区町村名が空の行は都道府県
-  const [current, designatedCities] = await readExcelFile(
-    Buffer.from(await response.arrayBuffer()),
+async function readMunicipalities() {
+  // 1枚目が今の団体で、1行目は見出し。市区町村名が空の行は都道府県
+  const [current] = await download(MUNICIPALITY_CODES_URL, readExcelFile);
+  return current.data.slice(1).flatMap(([code, prefecture, name]) =>
+    typeof name === "string"
+      ? [
+          {
+            code: String(code).padStart(6, "0"),
+            prefecture: String(prefecture),
+            name,
+          },
+        ]
+      : [],
   );
-  const municipalities = current.data
-    .slice(1)
-    .flatMap(([code, prefecture, name]) =>
-      typeof name === "string" &&
-      !NORTHERN_TERRITORIES_VILLAGES.has(String(code).padStart(6, "0"))
-        ? [
-            {
-              code: String(code).padStart(6, "0"),
-              prefecture: String(prefecture),
-              name,
-            },
-          ]
-        : [],
-    );
+}
 
-  const municipalityCodes = new Set(
-    municipalities.map(({ code }) => areaCode(code)),
-  );
-  const cityOfWard = new Map<string, string>();
-  let city = "";
-  for (const [code] of designatedCities.data.slice(1)) {
-    if (municipalityCodes.has(areaCode(code))) {
-      city = areaCode(code);
-    } else {
-      cityOfWard.set(areaCode(code), city);
+async function readPopulationCenters() {
+  // 全国と都道府県ごとのシートがあり、どれも2行目までが見出し。
+  // 列は5桁のコード、名称、経度、緯度。人口の無い市区町村は経度と緯度が空
+  const sheets = await download(POPULATION_CENTERS_URL, readExcelFile);
+  const centers = new Map<string, Coordinates>();
+  for (const { data } of sheets) {
+    for (const [code, , longitude, latitude] of data.slice(2)) {
+      if (typeof longitude === "number" && typeof latitude === "number") {
+        centers.set(String(code), { latitude, longitude });
+      }
     }
   }
-
-  return { municipalities, cityOfWard };
+  return centers;
 }
 
-async function searchPlaces(name: string): Promise<Place[]> {
-  const url = new URL(ADDRESS_SEARCH_URL);
-  url.searchParams.set("q", name);
-  const results = (await fetchJson(url)) as {
-    geometry: { coordinates: [number, number] };
-    properties: { title: string };
-  }[];
-  return results.map(({ geometry, properties }) => ({
-    title: properties.title,
-    latitude: geometry.coordinates[1],
-    longitude: geometry.coordinates[0],
-  }));
-}
-
-async function areaCodeAt(place: Place): Promise<string> {
-  const url = new URL(REVERSE_GEOCODER_URL);
-  url.searchParams.set("lat", String(place.latitude));
-  url.searchParams.set("lon", String(place.longitude));
-  const { results } = (await fetchJson(url)) as {
-    results?: { muniCd: string };
+async function readAdministrativeAreas(prefectureCode: string) {
+  // 北海道には振興局ごとの GeoJSON もあるので、市区町村の方を名前で選ぶ
+  const fileName = `${ADMINISTRATIVE_AREAS_FILE(prefectureCode)}.geojson`;
+  const geoJson = await download(
+    ADMINISTRATIVE_AREAS_URL(prefectureCode),
+    (body) => {
+      const file = unzipSync(body, { filter: ({ name }) => name === fileName })[
+        fileName
+      ];
+      if (file === undefined) {
+        throw new Error(`${fileName} がありません`);
+      }
+      return strFromU8(file);
+    },
+  );
+  const { features } = JSON.parse(geoJson) as {
+    features: {
+      properties: { N03_003: string | null; N03_007: string | null };
+      geometry: { type: string; coordinates: Ring[] };
+    }[];
   };
-  return results?.muniCd.padStart(5, "0") ?? "";
-}
-
-// 地名検索は施設や町名も返す。市区町村そのものか、その役所・役場の点だけを候補にする。
-// 市区町村そのものの題は「東京都府中市」「宮城県亘理郡亘理町」「東京都三宅島三宅村」のように前が付く
-function isMunicipalityOrOffice(title: string, name: string) {
-  return (
-    title.endsWith(name) || title === `${name}役所` || title === `${name}役場`
-  );
-}
-
-function candidateRank(
-  title: string,
-  municipality: { prefecture: string; name: string },
-) {
-  if (title === `${municipality.prefecture}${municipality.name}`) return 0;
-  if (title.endsWith("役所") || title.endsWith("役場")) return 1;
-  return 2;
-}
-
-async function locate(
-  municipality: { code: string; prefecture: string; name: string },
-  cityOfWard: Map<string, string>,
-): Promise<Place | undefined> {
-  const candidates = (await searchPlaces(municipality.name))
-    .filter((place) => isMunicipalityOrOffice(place.title, municipality.name))
-    .toSorted(
-      (a, b) =>
-        candidateRank(a.title, municipality) -
-        candidateRank(b.title, municipality),
-    );
-  for (const place of candidates) {
-    const code = await areaCodeAt(place);
-    if ((cityOfWard.get(code) ?? code) === areaCode(municipality.code)) {
-      return place;
+  const areas = new Map<string, AdministrativeArea>();
+  for (const { properties, geometry } of features) {
+    // 所属の決まっていない地域はコードが空
+    if (properties.N03_007 === null) continue;
+    if (geometry.type !== "Polygon") {
+      throw new Error(
+        `${properties.N03_007} の形が Polygon でなく ${geometry.type} です`,
+      );
     }
+    const area = areas.get(properties.N03_007) ?? {
+      county: properties.N03_003,
+      polygons: [],
+    };
+    area.polygons.push(geometry.coordinates);
+    areas.set(properties.N03_007, area);
   }
-  return undefined;
+  return areas;
 }
 
-const municipalities: Municipality[] = [];
-const unlocated: string[] = [];
-const { municipalities: codes, cityOfWard } = await readMunicipalityCodes();
-for (const [index, municipality] of codes.entries()) {
-  if (index % 100 === 0) {
-    console.log(`${index} / ${codes.length}`);
+// 外周の面積 (経緯度のまま)。どの面がいちばん広いかを比べるだけに使う
+function ringArea(ring: Ring) {
+  let area = 0;
+  for (const [index, [x1, y1]] of ring.entries()) {
+    const [x2, y2] = ring[(index + 1) % ring.length];
+    area += x1 * y2 - x2 * y1;
   }
-  const place = await locate(municipality, cityOfWard);
-  if (place === undefined) {
+  return Math.abs(area) / 2;
+}
+
+function interiorPoint({ polygons }: AdministrativeArea): Coordinates {
+  const largest = polygons.reduce((a, b) =>
+    ringArea(a[0]) >= ringArea(b[0]) ? a : b,
+  );
+  const [longitude, latitude] = polylabel(largest, INTERIOR_POINT_PRECISION);
+  // 人口重心の表と同じ小数6桁 (およそ 10cm) にそろえる
+  const round = (degree: number) => Math.round(degree * 1e6) / 1e6;
+  return { latitude: round(latitude), longitude: round(longitude) };
+}
+
+const municipalities = await readMunicipalities();
+const populationCenters = await readPopulationCenters();
+
+const nameCounts = new Map<string, number>();
+for (const { prefecture, name } of municipalities) {
+  const key = `${prefecture}${name}`;
+  nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+}
+const hasSameName = ({
+  prefecture,
+  name,
+}: {
+  prefecture: string;
+  name: string;
+}) => (nameCounts.get(`${prefecture}${name}`) ?? 0) > 1;
+
+// 行政区域のデータは大きいので、要る都道府県のぶんだけ取る
+const neededPrefectures = new Set(
+  municipalities
+    .filter(
+      (municipality) =>
+        !populationCenters.has(areaCode(municipality.code)) ||
+        hasSameName(municipality),
+    )
+    .map(({ code }) => code.slice(0, 2)),
+);
+const administrativeAreas = new Map<string, AdministrativeArea>();
+for (const prefectureCode of neededPrefectures) {
+  for (const [code, area] of await readAdministrativeAreas(prefectureCode)) {
+    administrativeAreas.set(code, area);
+  }
+}
+
+const results: Municipality[] = [];
+const unlocated: string[] = [];
+for (const municipality of municipalities) {
+  const code = areaCode(municipality.code);
+  const area = administrativeAreas.get(code);
+  const coordinates =
+    populationCenters.get(code) ??
+    (area === undefined ? undefined : interiorPoint(area));
+  if (coordinates === undefined) {
     unlocated.push(
       `${municipality.code} ${municipality.prefecture}${municipality.name}`,
     );
     continue;
   }
-  municipalities.push({
+  const county = hasSameName(municipality) ? (area?.county ?? "") : "";
+  results.push({
     ...municipality,
-    latitude: place.latitude,
-    longitude: place.longitude,
+    name: `${county}${municipality.name}`,
+    latitude: coordinates.latitude,
+    longitude: coordinates.longitude,
   });
-}
-
-const names = municipalities.map(
-  ({ prefecture, name }) => `${prefecture}${name}`,
-);
-const duplicated = names.filter((name, index) => names.indexOf(name) !== index);
-if (duplicated.length > 0) {
-  console.error(`同じ都道府県に同じ名前の市区町村があります: ${duplicated}`);
-  process.exit(1);
 }
 
 if (unlocated.length > 0) {
@@ -197,5 +217,12 @@ if (unlocated.length > 0) {
   process.exit(1);
 }
 
-await writeFile(OUTPUT_PATH, `${JSON.stringify(municipalities, null, 2)}\n`);
-console.log(`${municipalities.length} 件を書きました`);
+const names = results.map(({ prefecture, name }) => `${prefecture}${name}`);
+const duplicated = names.filter((name, index) => names.indexOf(name) !== index);
+if (duplicated.length > 0) {
+  console.error(`同じ都道府県に同じ名前の市区町村があります: ${duplicated}`);
+  process.exit(1);
+}
+
+await writeFile(OUTPUT_PATH, `${JSON.stringify(results, null, 2)}\n`);
+console.log(`${results.length} 件を書きました`);

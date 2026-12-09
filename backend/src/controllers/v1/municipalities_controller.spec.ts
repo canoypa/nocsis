@@ -42,6 +42,20 @@ describe("GET /api/v1/municipalities", () => {
     });
   });
 
+  it("同じ都道府県に同じ名前の市区町村があれば、郡名で見分けられる", async () => {
+    const res = await app.request("/api/v1/municipalities", {
+      headers: { Authorization: `Bearer ${loginResult.idToken}` },
+    });
+
+    const { items } = (await res.json()) as Municipalities;
+    const names = items
+      .filter((item) => item.prefecture === "北海道")
+      .map((item) => item.name);
+    expect(names).toContain("古宇郡泊村");
+    expect(names).toContain("国後郡泊村");
+    expect(names).not.toContain("泊村");
+  });
+
   it("座標は返さない", async () => {
     const res = await app.request("/api/v1/municipalities", {
       headers: { Authorization: `Bearer ${loginResult.idToken}` },

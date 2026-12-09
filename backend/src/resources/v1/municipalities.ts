@@ -4,7 +4,10 @@ export const municipalitySchema = z
   .object({
     code: z.string().meta({ description: "全国地方公共団体コード (6桁)" }),
     prefecture: z.string().meta({ description: "都道府県名" }),
-    name: z.string().meta({ description: "市区町村名" }),
+    name: z.string().meta({
+      description:
+        "市区町村名。同じ都道府県に同じ名前があれば郡名を前に付ける (古宇郡泊村など)",
+    }),
   })
   .meta({
     $id: "Municipality",

@@ -885,7 +885,7 @@
           },
           "name": {
             "type": "string",
-            "description": "市区町村名"
+            "description": "市区町村名。同じ都道府県に同じ名前があれば郡名を前に付ける (古宇郡泊村など)"
           }
         },
         "required": [
