@@ -34,7 +34,7 @@ module "nocsis" {
   wlif_deploy_environments = ["Production"]
 
   secrets = {
-    "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime"]
+    "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime", "jobs-runtime"]
   }
 
   # events-reader が Google カレンダーを読む。
