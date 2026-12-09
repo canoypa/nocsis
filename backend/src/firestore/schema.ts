@@ -185,8 +185,7 @@ export type TokenProvider = z.infer<typeof tokenProvider>;
 
 export const tokens = define({
   path: "groups/{groupId}/tokens",
-  description:
-    "利用者が登録した外のサービスのトークン。暗号化して置き、復号は token_vault_service だけがする",
+  description: "利用者が登録した外のサービスのトークン。暗号化して置く",
   id: tokenProvider.register(fieldMeta, {
     description: "トークンを使うサービス (slack)",
   }),
