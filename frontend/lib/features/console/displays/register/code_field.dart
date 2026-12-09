@@ -61,11 +61,12 @@ class _CodeFieldState extends State<CodeField> {
     widget.controller.addListener(_onControllerChange);
   }
 
-  /// マスを押して入ってきたときは、押したマスを選ぶ
-  var _pointerDown = false;
+  /// 押したマスを選ぶために覚えておく、押した位置
+  var _pressedX = 0.0;
 
   void _onFocusChange() {
-    if (_focusNode.hasFocus && !_pointerDown) _index = _lastSelectable;
+    // 長押しなどで入力欄が自分で選ばれたときも、空いたマスより先を選ばせない
+    if (_focusNode.hasFocus) _index = _index.clamp(0, _lastSelectable);
     _redraw();
   }
 
@@ -225,9 +226,7 @@ class _CodeFieldState extends State<CodeField> {
       left += CodeField._boxWidth;
     }
 
-    _focusNode.requestFocus();
     setState(() => _index = index.clamp(0, _lastSelectable));
-    _pointerDown = false;
   }
 
   @override
@@ -280,13 +279,15 @@ class _CodeFieldState extends State<CodeField> {
                 Positioned.fill(
                   child: Listener(
                     behavior: HitTestBehavior.translucent,
-                    onPointerDown: (_) => _pointerDown = true,
-                    onPointerUp: (event) => _select(event.localPosition.dx),
+                    onPointerDown: (event) =>
+                        _pressedX = event.localPosition.dx,
                     child: Opacity(
                       opacity: 0,
                       child: TextField(
                         controller: widget.controller,
                         focusNode: _focusNode,
+                        onTap: () => _select(_pressedX),
+                        onTapAlwaysCalled: true,
                         autofocus: widget.autofocus,
                         showCursor: false,
                         keyboardType: TextInputType.number,

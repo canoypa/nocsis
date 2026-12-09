@@ -154,6 +154,56 @@ void main() {
     expect(selectedBox(tester), 3);
   });
 
+  bool focused(WidgetTester tester) =>
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+  testWidgets('押したまま外へずらして離したときは、欄を選ばない', (tester) async {
+    await pump(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tester.dragFrom(boxCenter(tester, 0), const Offset(0, 200));
+    await tester.pump();
+
+    expect(focused(tester), isFalse);
+  });
+
+  testWidgets('押したまま動かして元の所へ戻して離したときも、欄を選ばない', (tester) async {
+    await pump(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    final gesture = await tester.startGesture(boxCenter(tester, 0));
+    await gesture.moveBy(const Offset(0, 100));
+    await gesture.moveBy(const Offset(0, -100));
+    await gesture.up();
+    await tester.pump();
+
+    expect(focused(tester), isFalse);
+  });
+
+  testWidgets('長押しして入ったときも、空いたマスより先は選ばない', (tester) async {
+    await pump(tester);
+    await type(tester, '12');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tester.longPressAt(boxCenter(tester, 5));
+    await tester.pump();
+
+    expect(selectedBox(tester), 2);
+  });
+
+  testWidgets('マスを押して離すと、欄を選ぶ', (tester) async {
+    await pump(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tapBox(tester, 0);
+
+    expect(focused(tester), isTrue);
+  });
+
   testWidgets('空いたマスより先は選べない', (tester) async {
     await pump(tester);
     await type(tester, '12');
