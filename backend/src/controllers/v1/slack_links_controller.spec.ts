@@ -149,6 +149,24 @@ describe("Slack との結びつけ", () => {
     expect((await link(one.id, "U01")).status).toBe(200);
   });
 
+  it("先生にも結びつけられ、生徒と同じ人には結びつけられない", async () => {
+    const student = await seedStudent(GROUP_ID, 1, { slackUserId: "U01" });
+    const teacher = await firestore.collection("classmates").add({
+      group_id: GROUP_ID,
+      role: "teacher",
+      name: "先生",
+    });
+
+    expect((await link(teacher.id, "U01")).status).toBe(409);
+    expect((await link(teacher.id, "UT")).status).toBe(200);
+    expect(await list()).toEqual(
+      expect.arrayContaining([
+        { memberId: student.id, slackUserId: "U01" },
+        { memberId: teacher.id, slackUserId: "UT" },
+      ]),
+    );
+  });
+
   it("形の違う Slack のメンバー ID は 400 を返す", async () => {
     const one = await seedStudent(GROUP_ID, 1);
 

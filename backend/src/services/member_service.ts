@@ -2,6 +2,8 @@ import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
+import { collection, type Doc } from "../firestore/collection.js";
+import { classmates } from "../firestore/schema.js";
 import { isoDate } from "./dayduty_calc.js";
 
 /**
@@ -15,8 +17,6 @@ import { isoDate } from "./dayduty_calc.js";
  * 外のサービスの人との結びつけは member_links に置き、メンバーはどのサービスかを知らない。
  * 削除した生徒の結びつけは、外のサービスの ID が人を名指すので、メンバーを消すときに消す。
  */
-const CLASSMATES = "classmates";
-
 /** メンバーと外のサービスの人との結びつけ。サービスごとの連携 (slack_link_service など) が読み書きする */
 export const MEMBER_LINKS = "member_links";
 
@@ -27,25 +27,28 @@ export type Member = {
 };
 
 export const studentsOf = (groupId: string) =>
-  firestore
-    .collection(CLASSMATES)
+  collection(classmates)
     .where("group_id", "==", groupId)
     .where("role", "==", "student");
 
 /** 今いる生徒か。抜けた生徒は、一覧にも日直にも出さない */
-export const isEnrolled = (doc: FirebaseFirestore.DocumentSnapshot) =>
-  doc.get("left_date") === undefined;
+export const isEnrolled = <T extends FirebaseFirestore.DocumentData>(
+  doc: FirebaseFirestore.DocumentSnapshot<T>,
+) => doc.get("left_date") === undefined;
 
 const today = () => isoDate(DateTime.now().setZone(AppConfig.TIMEZONE));
 
-const toMembers = (docs: FirebaseFirestore.QueryDocumentSnapshot[]): Member[] =>
+const toMembers = (
+  docs: FirebaseFirestore.QueryDocumentSnapshot<Doc<typeof classmates>>[],
+): Member[] =>
   docs
     .filter(isEnrolled)
-    .map((doc) => ({
-      id: doc.id,
-      number: doc.get("stuNo") as number,
-      name: doc.get("name") as string,
-    }))
+    .flatMap((doc) => {
+      const data = doc.data();
+      return "stuNo" in data
+        ? [{ id: doc.id, number: data.stuNo, name: data.name }]
+        : [];
+    })
     .toSorted((a, b) => a.number - b.number);
 
 /** ids の順に 1 から振り直す。番号が変わる行だけ書く */
@@ -56,7 +59,7 @@ const renumber = (
   members.map((member, index) => {
     const number = index + 1;
     if (member.number !== number) {
-      tx.update(firestore.collection(CLASSMATES).doc(member.id), {
+      tx.update(collection(classmates).doc(member.id), {
         stuNo: number,
       });
     }
@@ -77,7 +80,7 @@ export const addMembers = (
     const joinedDate = today();
 
     return names.map((name, index) => {
-      const ref = firestore.collection(CLASSMATES).doc();
+      const ref = collection(classmates).doc();
       const number = last + index + 1;
       tx.create(ref, {
         group_id: groupId,
@@ -96,27 +99,28 @@ export const renameMember = (
   name: string,
 ): Promise<Member | null> =>
   firestore.runTransaction(async (tx) => {
-    const ref = firestore.collection(CLASSMATES).doc(memberId);
+    const ref = collection(classmates).doc(memberId);
     const doc = await tx.get(ref);
-    if (
-      !doc.exists ||
-      doc.get("group_id") !== groupId ||
-      doc.get("role") !== "student" ||
-      !isEnrolled(doc)
-    ) {
+    const data = doc.data();
+    if (data?.group_id !== groupId || !("stuNo" in data) || !isEnrolled(doc)) {
       return null;
     }
 
     tx.update(ref, { name });
-    return { id: doc.id, number: doc.get("stuNo") as number, name };
+    return { id: memberId, number: data.stuNo, name };
   });
 
-export type MemberMove = { id: string; after: string | null };
+/** after と before は、どちらか1つだけが入っている (API の検証で確かめてある) */
+export type MemberMove = {
+  id: string;
+  after?: string | null;
+  before?: string;
+};
 
 /**
- * 1人ずつ、ほかの生徒の後ろ (after が null なら先頭) へ動かし、出席番号を振り直す。
- * 番号ではなく前の人で指すので、ほかの人が足したり動かしたりしていても、送った人が見ていた並びのとおりに置ける。
- * 動かす生徒か前の生徒がいなければ、何も変えない
+ * 1人ずつ、ほかの生徒の前か後ろ (after が null なら先頭) へ動かし、出席番号を振り直す。
+ * 番号ではなく前後の人で指すので、ほかの人が足したり動かしたりしていても、送った人が見ていた並びのとおりに置ける。
+ * 動かす生徒か、指した前後の生徒がいなければ、何も変えない
  */
 export const moveMembers = (
   groupId: string,
@@ -125,20 +129,32 @@ export const moveMembers = (
   firestore.runTransaction(async (tx) => {
     const order = toMembers((await tx.get(studentsOf(groupId))).docs);
 
-    for (const { id, after } of moves) {
-      const from = order.findIndex((member) => member.id === id);
+    for (const move of moves) {
+      const from = order.findIndex((member) => member.id === move.id);
       if (from === -1) return "not_found";
       const [moved] = order.splice(from, 1);
-      const to =
-        after === null
-          ? 0
-          : order.findIndex((member) => member.id === after) + 1;
-      if (to === 0 && after !== null) return "not_found";
+      const to = destinationOf(order, move);
+      if (to === undefined) return "not_found";
       order.splice(to, 0, moved);
     }
 
     return renumber(tx, order);
   });
+
+/** 指した生徒がいなければ undefined */
+const destinationOf = (
+  order: Member[],
+  move: MemberMove,
+): number | undefined => {
+  const { after, before } = move;
+  if (before !== undefined) {
+    const index = order.findIndex((member) => member.id === before);
+    return index === -1 ? undefined : index;
+  }
+  if (after === null) return 0;
+  const index = order.findIndex((member) => member.id === after);
+  return index === -1 ? undefined : index + 1;
+};
 
 /**
  * 抜けた日を書き、残りを詰めて振り直す。

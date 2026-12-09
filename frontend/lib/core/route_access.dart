@@ -35,7 +35,6 @@ const _manageMembers = {
 const routeAccess = <String, RouteAccess>{
   LoginPageRoute.path: PublicAccess(),
   TopPageRoute.path: SignedInAccess(),
-  ReauthenticationPageRoute.path: SignedInAccess(),
   LicensesPageRoute.path: PublicAccess(),
   // 端末はこの画面で匿名サインインする
   DisplayPageRoute.path: PublicAccess(),

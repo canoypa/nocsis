@@ -428,18 +428,21 @@
             "description": "動かす生徒の ID"
           },
           "after": {
-            "description": "この生徒の後ろに置く。null なら先頭に置く",
+            "description": "この生徒の後ろに置く。before とどちらか1つを送る。null なら先頭に置くが、外す予定なので先頭へは before で今の先頭の生徒を指す",
             "type": [
               "string",
               "null"
             ]
+          },
+          "before": {
+            "description": "この生徒の前に置く。after とどちらか1つを送る",
+            "type": "string"
           }
         },
         "required": [
-          "id",
-          "after"
+          "id"
         ],
-        "description": "生徒を1人、ほかの生徒の後ろか先頭へ動かす操作"
+        "description": "生徒を1人、ほかの生徒の前か後ろへ動かす操作"
       },
       "MembersOrderJson": {
         "type": "object",
@@ -570,7 +573,7 @@
             "items": {
               "$ref": "#/components/schemas/SlackLink"
             },
-            "description": "今いる生徒のうち、結びついている人だけ"
+            "description": "今いるメンバー (生徒と先生) のうち、結びついている人だけ"
           }
         },
         "required": [
@@ -592,7 +595,91 @@
         "required": [
           "slackUserId"
         ],
-        "description": "生徒に Slack の人を結びつけるのに使う JSON データ"
+        "description": "メンバーに Slack の人を結びつけるのに使う JSON データ"
+      },
+      "Teacher": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "名前"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "グループの先生。日直の通知を受け取る。生徒と違い、出席番号を持たない"
+      },
+      "Teachers": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Teacher"
+            },
+            "description": "名前の順"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "グループの先生の一覧"
+      },
+      "TeacherCreateJson": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "名前。50文字まで"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "先生の追加に使う JSON データ"
+      },
+      "TeachersDeleteJson": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "削除する先生の ID"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "description": "先生の削除に使う JSON データ"
+      },
+      "TeacherPatchJson": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "名前。50文字まで"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "先生の更新に使う JSON データ"
       },
       "WeatherData": {
         "type": "object",
@@ -1613,7 +1700,7 @@
     "/api/v1/groups/{groupId}/members/order": {
       "patch": {
         "operationId": "patchApiV1GroupsByGroupIdMembersOrder",
-        "description": "生徒を1人ずつ、ほかの生徒の後ろか先頭へ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
+        "description": "生徒を1人ずつ、ほかの生徒の前か後ろへ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
         "responses": {
           "200": {
             "description": "並べ替えた後の全員",
@@ -1638,7 +1725,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "動かす生徒か前に来る生徒がいない。ほかの人が消した。何も変えない"
+            "description": "動かす生徒か、指した前後の生徒がいない。ほかの人が消した。何も変えない"
           },
           "500": {
             "description": "Internal Server Error"
@@ -1956,7 +2043,7 @@
     "/api/v1/groups/{groupId}/slack/links/{memberId}": {
       "put": {
         "operationId": "putApiV1GroupsByGroupIdSlackLinksByMemberId",
-        "description": "生徒に Slack の人を結びつける。結びついていれば置き換える",
+        "description": "メンバー (生徒か先生) に Slack の人を結びつける。結びついていれば置き換える",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -1981,7 +2068,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "ほかの生徒が結びついている Slack の人"
+            "description": "ほかのメンバーが結びついている Slack の人"
           },
           "500": {
             "description": "Internal Server Error"
@@ -2009,7 +2096,7 @@
               "type": "string"
             },
             "required": true,
-            "description": "生徒のID"
+            "description": "メンバー (生徒か先生) のID"
           }
         ],
         "requestBody": {
@@ -2025,7 +2112,7 @@
       },
       "delete": {
         "operationId": "deleteApiV1GroupsByGroupIdSlackLinksByMemberId",
-        "description": "生徒と Slack の人との結びつけを外す",
+        "description": "メンバーと Slack の人との結びつけを外す",
         "responses": {
           "204": {
             "description": "外した。結びついていなくても 204"
@@ -2093,9 +2180,267 @@
               "type": "string"
             },
             "required": true,
-            "description": "生徒のID"
+            "description": "メンバー (生徒か先生) のID"
           }
         ]
+      }
+    },
+    "/api/v1/groups/{groupId}/teachers": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdTeachers",
+        "description": "グループの先生を名前の順に一覧する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Teachers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdTeachers",
+        "description": "先生を加える",
+        "responses": {
+          "201": {
+            "description": "加えた先生",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Teacher"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeacherCreateJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/teachers/delete": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdTeachersDelete",
+        "description": "先生をメンバーから外す。行ごと消し、外のサービスとの結びつけも消す",
+        "responses": {
+          "200": {
+            "description": "削除した後の先生",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Teachers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "グループが無いか、グループにいない ID がある"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeachersDeleteJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/teachers/{teacherId}": {
+      "patch": {
+        "operationId": "patchApiV1GroupsByGroupIdTeachersByTeacherId",
+        "description": "先生の名前を変える",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Teacher"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "teacherId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "先生のID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeacherPatchJson"
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/groups/{groupId}/weather/now": {

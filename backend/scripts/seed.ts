@@ -164,7 +164,7 @@ await firestore
     events_calendar_id: config.eventsCalendarId,
     dayduty_start_date: "2000-01-01",
     slack_event_channel_id: config.slackEventChannelId,
-    // Slack のトークンが無いので、毎朝の日直通知が落ちる。
+    // Staging には Slack のトークンが無く、e2e のトークンは偽物なので、毎朝の日直通知が落ちる。
     dayduty_notification_enabled: false,
     weather_point: { lat: 35.6812, lon: 139.7671 },
   });
@@ -183,17 +183,13 @@ await Promise.all(
 );
 await Promise.all(
   classmates.map(({ stuNo, name }) =>
-    firestore
-      .collection("classmates")
-      .doc(`${GROUP_ID}_${stuNo}`)
-      .set({
-        group_id: GROUP_ID,
-        role: "student",
-        stuNo,
-        name,
-        email: `student${stuNo}@example.com`,
-        slackUserId: "",
-      }),
+    firestore.collection("classmates").doc(`${GROUP_ID}_${stuNo}`).set({
+      group_id: GROUP_ID,
+      role: "student",
+      stuNo,
+      name,
+      slackUserId: "",
+    }),
   ),
 );
 

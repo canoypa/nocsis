@@ -20,13 +20,11 @@ class ToggleDay extends StatelessWidget {
       children: [
         IconButton(
           icon: const Icon(Symbols.navigate_before),
-          padding: const EdgeInsets.all(16),
           onPressed: onClickLeft,
         ),
         Text(label),
         IconButton(
           icon: const Icon(Symbols.navigate_next),
-          padding: const EdgeInsets.all(16),
           onPressed: onClickRight,
         ),
       ],

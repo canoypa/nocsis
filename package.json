@@ -3,7 +3,7 @@
     "emulators:start": "firebase emulators:start --project demo-nocsis --import ./emulator_data --export-on-exit ./emulator_data"
   },
   "devDependencies": {
-    "firebase-tools": "^15.37.0",
+    "firebase-tools": "^15.38.1",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009"

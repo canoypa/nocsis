@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/window_size_class.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/core/dialog.dart';
 
-/// 設定の変更のダイアログ。M3 の基本のダイアログで、どの幅でも同じ形にする。
+/// M3 の基本のダイアログ。どの幅でも同じ形にする。
 /// スマホでも全画面にしないのは、全画面では確定のボタンが右上に来て、親指が届かないから
-class SettingsDialog extends StatelessWidget {
+class BasicDialog extends StatelessWidget {
   /// M3 の基本のダイアログの幅の上限
   static const width = 560.0;
 
@@ -12,7 +12,7 @@ class SettingsDialog extends StatelessWidget {
   final Widget content;
   final List<Widget> actions;
 
-  const SettingsDialog({
+  const BasicDialog({
     super.key,
     required this.title,
     required this.content,
@@ -36,8 +36,8 @@ class SettingsDialog extends StatelessWidget {
 }
 
 /// 取り消しのボタン。送っている間も押せる
-class SettingsDialogCancelButton extends StatelessWidget {
-  const SettingsDialogCancelButton({super.key});
+class BasicDialogCancelButton extends StatelessWidget {
+  const BasicDialogCancelButton({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +49,10 @@ class SettingsDialogCancelButton extends StatelessWidget {
 }
 
 /// 補足の文
-class SettingsDialogSupportingText extends StatelessWidget {
+class BasicDialogSupportingText extends StatelessWidget {
   final String text;
 
-  const SettingsDialogSupportingText(this.text, {super.key});
+  const BasicDialogSupportingText(this.text, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -67,20 +67,24 @@ class SettingsDialogSupportingText extends StatelessWidget {
 }
 
 /// 入力欄と関係ない失敗。欄から離して、ダイアログの中に出す
-class SettingsDialogError extends StatelessWidget {
+class BasicDialogError extends StatelessWidget {
   final String text;
 
-  const SettingsDialogError(this.text, {super.key});
+  const BasicDialogError(this.text, {super.key});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.error,
+    // 中身を中央に寄せる Column に置かれても、欄と同じ左端から書く
+    return SizedBox(
+      width: double.infinity,
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          text,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.error,
+          ),
         ),
       ),
     );

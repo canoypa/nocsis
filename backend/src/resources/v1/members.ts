@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { countGraphemes } from "../../utils/graphemes.js";
 
-const memberName = z
+export const memberName = z
   .string()
   .trim()
   .min(1)
@@ -60,7 +60,7 @@ export const memberPatchJsonSchema = z
     description: "生徒の更新に使う JSON データ",
   });
 
-const memberIds = z
+export const memberIds = z
   .array(z.string())
   .min(1)
   .max(MEMBER_IDS_LIMIT)
@@ -69,14 +69,25 @@ const memberIds = z
 const memberMove = z
   .object({
     id: z.string().meta({ description: "動かす生徒の ID" }),
-    after: z.string().nullable().meta({
-      description: "この生徒の後ろに置く。null なら先頭に置く",
+    after: z.string().nullable().optional().meta({
+      description:
+        "この生徒の後ろに置く。before とどちらか1つを送る。null なら先頭に置くが、外す予定なので先頭へは before で今の先頭の生徒を指す",
+    }),
+    before: z.string().optional().meta({
+      description: "この生徒の前に置く。after とどちらか1つを送る",
     }),
   })
-  .refine(({ id, after }) => id !== after, "自分の後ろには置けない")
+  .refine(
+    (move) => (move.after !== undefined) !== (move.before !== undefined),
+    "after と before のどちらか1つを送る",
+  )
+  .refine(
+    ({ id, after, before }) => id !== after && id !== before,
+    "自分の前後には置けない",
+  )
   .meta({
     $id: "MemberMove",
-    description: "生徒を1人、ほかの生徒の後ろか先頭へ動かす操作",
+    description: "生徒を1人、ほかの生徒の前か後ろへ動かす操作",
   });
 
 export const membersOrderJsonSchema = z

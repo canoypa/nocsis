@@ -11,7 +11,7 @@ class AvoidShowDialog extends AnalysisRule {
   static const LintCode code = LintCode(
     'avoid_show_dialog',
     '{0} で開いたダイアログは、ブラウザの戻るで閉じない。',
-    correctionMessage: 'ダイアログを DialogPage の子ルートにして push で開き、closeDialog で閉じる。',
+    correctionMessage: 'showHistoryDialog で開き、closeDialog で閉じる。',
   );
 
   static const _functions = {
@@ -22,7 +22,10 @@ class AvoidShowDialog extends AnalysisRule {
   };
 
   AvoidShowDialog()
-    : super(name: 'avoid_show_dialog', description: 'ダイアログはルートにして push で開く。');
+    : super(
+        name: 'avoid_show_dialog',
+        description: 'ダイアログは showHistoryDialog で開く。',
+      );
 
   @override
   LintCode get diagnosticCode => code;

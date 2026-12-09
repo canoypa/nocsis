@@ -32,15 +32,14 @@ paths:
 - 画面のフォルダの中は層で分けずに並べ、役割はファイル名の末尾で示す (`page.dart`、`*_dialog.dart`、`*_provider.dart`)
 - `test/` も `lib/` と同じ形にする
 
-## ダイアログはルートにする
+## 画面は go で開き、ダイアログは URL を持たせない
 
-ブラウザの戻るで閉じられるように、ダイアログは go_router の子ルートにする。例は `lib/routes/settings/settings_top_page_route.dart`。
+go_router の公式の説明どおり、画面は `go` で開く。下に積まれる画面は、ルートの親子 (URL の親子) で決まる。`push` はブラウザの履歴と食い違うので使わない。
 
-- ルートの `buildPage` で `DialogPage` を返す
-- `$parentNavigatorKey` を `rootNavigatorKey` にする。付けないとシェルルートの中に開き、ドロワーやナビゲーションの上に重ならない
-- 開くときは `push` を使う。`go` は後ろの画面ごと作り直すので、開くときのフェードが飛ぶ
-- 閉じるときは `closeDialog` を使う。`Navigator.pop` で閉じると、閉じた状態が履歴に積まれ、戻るでまた開く
-- `closeDialog` は履歴を戻して閉じるので、`push` の戻り値で結果を受け取れない。確定の処理 (保存や削除) はダイアログの中で行う。呼び出し元で結果が要るときは、作る前に相談する
+- 戻るボタン (←) は URL の親へ戻る。開いた元へは、ブラウザの戻るで戻る
+- アプリの中から開いた画面を ← で閉じるときは、`go` に `extra: openedInApp` を渡して開き、`leaveToParent` で閉じる (`lib/core/in_app_navigation.dart`)。pop で閉じると閉じた形が新しい履歴に積まれ、ブラウザの戻るで閉じた画面が開き直す
+- ダイアログはルートにせず、`showHistoryDialog` で開き、`closeDialog` で閉じる (`lib/core/dialog.dart`)。URL を持たず、ブラウザの戻るではダイアログだけ閉じる
+- ダイアログの上に画面を積まない。ダイアログの履歴と下の画面の履歴は URL も中身も同じで、どちらへ戻ったかを見分けられない
 
 ## 間は spacing でとる
 
@@ -57,6 +56,12 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 - 二択は `context.windowSizeClass >= .expanded` や `< .medium` で書く
 - 3 つ以上に分けるときは、`switch` で大きい方から `>= .large => …, >= .medium => …, _ => …` と並べる
 
+## 読み込み中も、データが無くても描けるものは描く
+
+見出し・欄の名前・ボタンのように、データを待たずに描けるものは読み込み中も描き、読み込みの前後で画面の形を変えない。
+
+データから来る中身 (一覧の各行のタイトルや本文、天気など) は、`lib/components/skeleton.dart` の skeleton で場所を示す。欄に入る値は skeleton にせず、欄を描いて値の所を空けておく。例は `lib/features/console/group/page.dart`。
+
 ## 画面を足したら、本物のルーターで URL を開くテストも書く
 
 画面のウィジェットを `pumpWidget` するテストとは別に、`routerProvider` でその画面の URL を開き、その URL に留まることを確かめるテストを 1 つ書く (`test/routes/router_test.dart` の `pumpRouter`)。
@@ -66,3 +71,19 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 ## 文字数は見たとおりに数える
 
 入力の上限などで文字数を数えるときは、`characters.length` を使う。`String.length` は UTF-16 の単位なので、絵文字などを多く数える。
+
+## 書き込みの操作を足したら、e2e でも通す
+
+利用者が書き込む操作 (保存・追加・削除・並べ替えなど) を足す・変える PR では、その操作を `integration_test` で1回通す。e2e は、Auth と Firestore のエミュレータに繋いだ本物の backend に繋がる (外部 API はモック)。起動の手順は `reusable-test.yml` の e2e ジョブ。
+
+ウィジェットのテストは API クライアントをモックし、backend のテストは手で書いた本文を送る。生成した API クライアントが送る形と、backend が受ける形を突き合わせるのは e2e だけ。両方が緑でも、形がずれていれば本番で 400 になる。
+
+ほかのテストが読む seed のデータ (授業・行事・生徒など) は変えたり消したりしない。手元ではデータが前の実行から残るので、消す・並べ替えるテストは自分で作ったデータに対して行い、もう一度流しても通るようにする。
+
+## 見た目はゴールデンテストで比べる
+
+画面の状態 (中身あり・空・失敗・読み込み中) ごとに、狭い幅と広い幅で画像を撮り、`matchesGoldenFile` で比べる。例は `test/features/licenses/page_golden_test.dart`。
+
+- 字形の描き方が OS で違うので、撮るのも比べるのも Linux だけ。ファイルの先頭に `@TestOn('linux')` を付ける。macOS では回らない
+- `setUpAll(loadAppFonts)` (`test/helpers/app_fonts.dart`) で、アプリと同じフォントを読み込む。Noto Sans JP は初回に fonts.gstatic.com から取り、`.dart_tool/app_fonts/` に置く
+- 見た目を意図して変える PR では、Linux で `flutter test --update-goldens <ファイル>` を回し、同じ PR で画像を撮り直す。PR の差分に前後の画像が出る

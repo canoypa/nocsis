@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:chopper/chopper.dart' show Response;
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/routes/router.dart';
+import 'package:nocsis/features/settings/reauthentication_redirect.dart';
+import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/features/settings/auth_time_provider.dart';
 import 'package:nocsis/features/settings/google_account_token_provider.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -15,14 +18,12 @@ import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 class GoogleAccountReplacement {
   final ProviderContainer _container;
   final ScaffoldMessengerState _messenger;
-  final GoRouter _router;
-  final String _groupId;
+  final NavigatorState _navigator;
 
   GoogleAccountReplacement.of(BuildContext context)
     : _container = ProviderScope.containerOf(context, listen: false),
       _messenger = ScaffoldMessenger.of(context),
-      _router = GoRouter.of(context),
-      _groupId = GoRouterState.of(context).pathParameters['groupId']!;
+      _navigator = Navigator.of(context, rootNavigator: true);
 
   GoogleAccountSwapStateNotifier get _swapState =>
       _container.read(googleAccountSwapStateProvider.notifier);
@@ -32,7 +33,7 @@ class GoogleAccountReplacement {
     _swapState.set(GoogleAccountSwapState.choosing);
     try {
       if (!loggedInRecently(_container.read(authTimeProvider).value)) {
-        _openDialog();
+        unawaited(_openDialog());
         return;
       }
 
@@ -74,7 +75,7 @@ class GoogleAccountReplacement {
       // 選んでいる間にログインから時間がたったときは、ログインし直すところからやり直す
       if (response.statusCode == 403 &&
           response.bodyString.contains('requires-recent-login')) {
-        _openDialog();
+        unawaited(_openDialog());
         return;
       }
       if (response.statusCode == 409 &&
@@ -97,8 +98,16 @@ class GoogleAccountReplacement {
     }
   }
 
-  void _openDialog() {
-    _router.push(ReplaceGoogleAccountDialogRoute(_groupId).location);
+  Future<void> _openDialog() async {
+    // 開いた画面やダイアログはもう閉じているかもしれないので、アプリ全体の Navigator の上に開く
+    final context = _navigator.overlay!.context;
+    // 連携を変えるのにログインし直しが要ったときに開くので、いつも先に求める。
+    // ログインからの時間で省くと、端末の時計がずれているときに、backend が拒むのに省き続ける
+    if (!await reauthenticate(context) || !context.mounted) return;
+    await showHistoryDialog(
+      context,
+      builder: (_) => const ReplaceGoogleAccountDialog(),
+    );
   }
 
   /// Web では自動で消えると読み終える前に消えることがあるので、操作を付けて、押すか閉じるまで出しておく。
@@ -107,7 +116,6 @@ class GoogleAccountReplacement {
     _show(
       SnackBar(
         content: Text(message),
-        behavior: SnackBarBehavior.floating,
         action: SnackBarAction(label: 'もう一度', onPressed: start),
         showCloseIcon: true,
         persist: true,

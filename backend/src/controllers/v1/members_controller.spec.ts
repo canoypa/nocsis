@@ -99,6 +99,7 @@ describe("生徒", () => {
       await firestore.collection("classmates").add({
         group_id: GROUP_ID,
         role: "teacher",
+        name: "先生",
         slackUserId: "UT",
       });
 
@@ -249,7 +250,13 @@ describe("生徒", () => {
   });
 
   describe("PATCH order", () => {
-    const move = (moves: { id: string; after: string | null }[]) =>
+    const move = (
+      moves: ({ id: string } & (
+        | { after: string | null }
+        | { before: string }
+        | Record<string, unknown>
+      ))[],
+    ) =>
       request(`${path}/order`, adminLogin.idToken, {
         method: "PATCH",
         body: { moves },
@@ -292,6 +299,23 @@ describe("生徒", () => {
       expect(await names()).toEqual(["1 C", "2 A", "3 B", "4 D"]);
     });
 
+    it("後ろの人の前へ動かし、出席番号を振り直す", async () => {
+      const { b, d } = await seedABCD();
+
+      const response = await move([{ id: d.id, before: b.id }]);
+
+      expect(response.status).toBe(200);
+      expect(await names()).toEqual(["1 A", "2 D", "3 B", "4 C"]);
+    });
+
+    it("先頭の人の前を指せば、先頭に置く", async () => {
+      const { a, c } = await seedABCD();
+
+      await move([{ id: c.id, before: a.id }]);
+
+      expect(await names()).toEqual(["1 C", "2 A", "3 B", "4 D"]);
+    });
+
     it("まとめて送った動きは順に当てる (入れ替え)", async () => {
       const { a, b, c } = await seedABCD();
 
@@ -330,11 +354,22 @@ describe("生徒", () => {
       expect(await names()).toEqual(["1 A", "2 B", "3 C", "4 D"]);
     });
 
-    it("自分の後ろに置こうとしたら 400 を返す", async () => {
+    it("自分の前後に置こうとしたら 400 を返す", async () => {
       const { a } = await seedABCD();
 
       expect((await move([{ id: a.id, after: a.id }])).status).toBe(400);
+      expect((await move([{ id: a.id, before: a.id }])).status).toBe(400);
       expect((await move([])).status).toBe(400);
+    });
+
+    it("after と before のどちらか1つでなければ 400 を返す", async () => {
+      const { a, b, c } = await seedABCD();
+
+      expect((await move([{ id: a.id }])).status).toBe(400);
+      expect(
+        (await move([{ id: a.id, after: b.id, before: c.id }])).status,
+      ).toBe(400);
+      expect(await names()).toEqual(["1 A", "2 B", "3 C", "4 D"]);
     });
 
     it("抜けた生徒は動かせず、前の生徒にもできない", async () => {
@@ -343,6 +378,7 @@ describe("生徒", () => {
 
       expect((await move([{ id: left.id, after: null }])).status).toBe(409);
       expect((await move([{ id: a.id, after: left.id }])).status).toBe(409);
+      expect((await move([{ id: a.id, before: left.id }])).status).toBe(409);
     });
   });
 

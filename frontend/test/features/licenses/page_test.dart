@@ -122,6 +122,52 @@ void main() {
     );
   });
 
+  testWidgets('読み込む間も、URL のパッケージ名を出す', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    registerLicenses();
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: LicensesPage(package: 'package_b')),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('package_b'), findsOneWidget);
+    expect(find.text('package_b の条文'), findsNothing);
+
+    // 読み終えるまで流してから閉じる
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
+  testWidgets('広い幅で選び直すと、前の全文が消えてから次の全文に入れ替わる', (tester) async {
+    final router = await pumpPage(tester, const Size(1280, 800));
+    router.go('/licenses?package=package_a');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('package_b'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('package_a の条文'), findsOneWidget);
+    final fades = tester.widgetList<FadeTransition>(
+      find.ancestor(
+        of: find.text('package_b の条文'),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(fades.fold(1.0, (opacity, f) => opacity * f.opacity.value), 0);
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('package_a の条文'), findsNothing);
+    expect(find.text('package_b の条文'), findsOneWidget);
+  });
+
   testWidgets('URL のパッケージが無ければそう出す', (tester) async {
     final router = await pumpPage(tester, const Size(1280, 800));
 
@@ -148,5 +194,114 @@ void main() {
     expect(find.text('ライセンスを読み込めませんでした。'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
+  });
+
+  group('広い幅で読み込めなければ、全文の側にだけ出す', () {
+    for (final (name, package) in [
+      ('パッケージを選んでいないとき', null),
+      ('パッケージを選んだとき', 'package_a'),
+    ]) {
+      testWidgets(name, (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        LicenseRegistry.addLicense(() async* {
+          throw Exception('読めない');
+        });
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(home: LicensesPage(package: package)),
+          ),
+        );
+        // 読み直しを待たずに出す
+        await tester.pump(const Duration(milliseconds: 100));
+        // 広い幅では、未選択から失敗に入れ替わる動きを終わらせる
+        await tester.pumpAndSettle();
+
+        expect(find.text('ライセンスを読み込めませんでした。'), findsOneWidget);
+        expect(find.text('パッケージが選択されていません。'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  });
+
+  group('スクロールしたときのアプリバー', () {
+    Future<Material> appBarAfterScroll(
+      WidgetTester tester, {
+      required Size size,
+      required String location,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      LicenseRegistry.addLicense(() async* {
+        for (var i = 0; i < 40; i++) {
+          yield LicenseEntryWithLineBreaks([
+            'package_$i',
+          ], List.filled(40, 'package_$i の条文').join('\n\n'));
+        }
+      });
+      final router = GoRouter(
+        initialLocation: location,
+        routes: [
+          GoRoute(
+            path: '/licenses',
+            builder: (_, state) =>
+                LicensesPage(package: state.uri.queryParameters['package']),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(child: MaterialApp.router(routerConfig: router)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+      await tester.pumpAndSettle();
+
+      return tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+    }
+
+    testWidgets('狭い幅の一覧は、検索ボックスの下で流れるので色を変えない', (tester) async {
+      final appBar = await appBarAfterScroll(
+        tester,
+        size: const Size(400, 800),
+        location: '/licenses',
+      );
+
+      expect(appBar.color, ThemeData().colorScheme.surface);
+      expect(appBar.elevation, 0);
+    });
+
+    testWidgets('狭い幅の全文は、アプリバーの下をくぐるので色を変える', (tester) async {
+      final appBar = await appBarAfterScroll(
+        tester,
+        size: const Size(400, 800),
+        location: '/licenses?package=package_1',
+      );
+
+      expect(appBar.color, isNot(ThemeData().colorScheme.surface));
+      expect(appBar.elevation, greaterThan(0));
+    });
+
+    testWidgets('広い幅は、ペインの中で流れるので色を変えない', (tester) async {
+      final appBar = await appBarAfterScroll(
+        tester,
+        size: const Size(1280, 800),
+        location: '/licenses?package=package_1',
+      );
+
+      expect(appBar.color, ThemeData().colorScheme.surfaceContainer);
+      expect(appBar.elevation, 0);
+    });
   });
 }

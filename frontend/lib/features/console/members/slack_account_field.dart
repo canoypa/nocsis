@@ -8,20 +8,21 @@ import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_account.dart';
 import 'package:nocsis/features/console/members/slack_link.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
+import 'package:nocsis/features/console/members/teachers_provider.dart';
 
 /// 欄に入れた Slack アカウント。[slackUserId] が null なら、設定を外す。
 /// [changed] は、開いたときの設定から変えたか
 typedef SlackAccountChoice = ({bool valid, bool changed, String? slackUserId});
 
-/// 生徒の Slack アカウントの欄。名前でもメンバー ID でも入れられる。
+/// メンバー (生徒か先生) の Slack アカウントの欄。名前でもメンバー ID でも入れられる。
 /// 一覧を読めるときは名前や ID で候補を出し、読めないときは入れた ID をそのまま使う。
 /// 空にすると、設定を外す
 /// 今の設定を入れた状態で始めるため、設定と一覧を読めてから作る
 class SlackAccountField extends ConsumerWidget {
   final String groupId;
 
-  /// 追加のときは null
-  final Member? member;
+  /// 設定するメンバー (生徒か先生) の ID。追加のときは null
+  final String? memberId;
 
   /// 入力が変わるたびに、保存できるかと、選んだアカウントを知らせる
   final ValueChanged<SlackAccountChoice> onChanged;
@@ -29,7 +30,7 @@ class SlackAccountField extends ConsumerWidget {
   const SlackAccountField({
     super.key,
     required this.groupId,
-    required this.member,
+    required this.memberId,
     required this.onChanged,
   });
 
@@ -44,7 +45,7 @@ class SlackAccountField extends ConsumerWidget {
 
     return _SlackAccountInput(
       groupId: groupId,
-      member: member,
+      memberId: memberId,
       onChanged: onChanged,
     );
   }
@@ -52,12 +53,12 @@ class SlackAccountField extends ConsumerWidget {
 
 class _SlackAccountInput extends ConsumerStatefulWidget {
   final String groupId;
-  final Member? member;
+  final String? memberId;
   final ValueChanged<SlackAccountChoice> onChanged;
 
   const _SlackAccountInput({
     required this.groupId,
-    required this.member,
+    required this.memberId,
     required this.onChanged,
   });
 
@@ -89,7 +90,7 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
     _initial = ref
         .read(slackLinksProvider(widget.groupId))
         .value
-        ?.where((link) => link.memberId == widget.member?.id)
+        ?.where((link) => link.memberId == widget.memberId)
         .firstOrNull
         ?.slackUserId;
     _selected = _initial;
@@ -122,11 +123,14 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
     );
   }
 
-  /// ほかの生徒に設定してあるアカウントと、その生徒の名前
+  /// ほかのメンバーに設定してあるアカウントと、その人の名前
   Map<String, String> _takenBy() => slackLinkOwners(
-    ref.read(membersProvider(widget.groupId)).value ?? const [],
+    memberNames(
+      ref.read(membersProvider(widget.groupId)).value ?? const [],
+      ref.read(teachersProvider(widget.groupId)).value ?? const [],
+    ),
     ref.read(slackLinksProvider(widget.groupId)).value ?? const [],
-    except: widget.member?.id,
+    except: widget.memberId,
   );
 
   Iterable<_Candidate> _candidates(String input) {
@@ -225,7 +229,6 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
             onChanged: _onTextChanged,
             onSubmitted: (_) => onSubmitted(),
             decoration: InputDecoration(
-              border: const OutlineInputBorder(),
               labelText: slackAccountLabel,
               hintText: '名前かメンバー ID',
               errorText: error,
@@ -259,7 +262,7 @@ class _SlackAccountFieldState extends ConsumerState<_SlackAccountInput> {
   }
 }
 
-/// 欄の下に出す候補。ほかの生徒に設定してある人は、その生徒の名前を添えて選べなくする
+/// 欄の下に出す候補。ほかのメンバーに設定してある人は、その人の名前を添えて選べなくする
 class _Options extends StatelessWidget {
   final List<_Candidate> options;
   final Map<String, String> takenBy;

@@ -27,11 +27,6 @@ variable "auth_authorized_domains" {
   type        = list(string)
 }
 
-variable "auth_email_password_required" {
-  description = "メールでのログインにパスワードを必須にするか (false ならメールリンクも使える)"
-  type        = bool
-}
-
 variable "auth_google_client_id" {
   description = "Google ログインに使う OAuth クライアント ID"
   type        = string

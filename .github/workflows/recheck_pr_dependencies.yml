@@ -1,0 +1,68 @@
+name: Recheck PR Dependencies
+
+on:
+  issues:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: recheck_pr_dependencies
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      checks: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Rerun pr-dependencies
+        shell: bash
+        run: |
+          latest() {
+            gh api "repos/$REPO/commits/$1/check-runs?check_name=$2&filter=latest" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")][0] // empty | "\(.id) \(.status) \(.conclusion)"'
+          }
+
+          # 閉じた issue を待つ PR に絞らない。絞るには ci.yml と同じ計算がここにも要る
+          prs=$(gh api "repos/$REPO/pulls?state=open&base=$DEFAULT_BRANCH&per_page=100" --jq '.[] | [.number, .head.sha] | @tsv')
+          while IFS=$'\t' read -r number sha; do
+            [ -n "$number" ] || continue
+
+            # 実行中のものを飛ばさない。issue が閉じる前の状態を読んでいるかもしれない
+            for _ in $(seq 40); do
+              read -r job status _ <<<"$(latest "$sha" report-pr-dependencies || true)"
+              [ -n "$job" ] || break
+              if [ "$status" = completed ]; then
+                # 進行中のまま 14 日たつと GitHub が stale で閉じるので、成功のほかはすべて流し直す
+                read -r _ _ conclusion <<<"$(latest "$sha" pr-dependencies || true)"
+                [ "$conclusion" != success ] || break
+                # 待つ間に push されたら、古いコミットを流し直さない。同じ PR の新しい CI が取り消される
+                if ! head=$(gh api "repos/$REPO/pulls/$number" --jq '.head.sha'); then
+                  sleep 30
+                  continue
+                fi
+                if [ "$head" != "$sha" ]; then
+                  echo "#$number は待つ間に push されたので、流し直さない"
+                  break
+                fi
+                if gh api -X POST "repos/$REPO/actions/jobs/$job/rerun" > /dev/null; then
+                  echo "#$number の pr-dependencies を流し直した"
+                  break
+                fi
+                run_id=$(gh api "repos/$REPO/actions/jobs/$job" --jq '.run_id' || true)
+                run_status=$(gh api "repos/$REPO/actions/runs/$run_id" --jq '.status' || true)
+                if [ "$run_status" = completed ]; then
+                  echo "::warning::#$number の pr-dependencies を流し直せなかった。PR に push し直すと流れる"
+                  break
+                fi
+              fi
+              sleep 30
+            done
+          done <<<"$prs"
