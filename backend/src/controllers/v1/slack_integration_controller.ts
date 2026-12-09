@@ -22,6 +22,7 @@ import {
   slackToken,
 } from "../../services/slack_service.js";
 import {
+  integrationAccount,
   removeIntegrationToken,
   storeIntegrationToken,
 } from "../../services/token_vault_service.js";
@@ -76,6 +77,37 @@ const slackUnavailable = {
   502: { description: "Slack に問い合わせられなかった" },
 };
 
+const otherWorkspace = {
+  409: checkResponse(
+    "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+  ),
+};
+
+/** 登録しているトークンのワークスペースの ID。登録していないか、確かめられなければ undefined */
+const registeredWorkspace = async (groupId: string) => {
+  const account = await integrationAccount(groupId, "slack");
+  if (account) return account;
+
+  // TODO(#2116): Secret Manager から読むのをやめたら、この問い合わせも外す
+  const legacy = await legacySlackToken(groupId);
+  if (!legacy) return undefined;
+  const check = await askSlack(legacy);
+  // 手で入れたトークンが失効していると、どのワークスペースか分からない。断ると、解除も断っているので登録し直す道がなくなる
+  return check.authenticated ? check.workspace.id : undefined;
+};
+
+/**
+ * 送り先のチャンネルや、メンバーに結びつけた Slack のアカウントは、ワークスペースの中の ID なので、別のワークスペースのトークンに替えると指す先がなくなる
+ */
+const isOtherWorkspace = async (
+  groupId: string,
+  check: z.infer<typeof slackTokenCheckSchema>,
+) => {
+  if (!check.authenticated || !check.workspace) return false;
+  const registered = await registeredWorkspace(groupId);
+  return registered !== undefined && registered !== check.workspace.id;
+};
+
 const registeredToken = async (groupId: string) => {
   try {
     return await slackToken(groupId);
@@ -125,40 +157,12 @@ slackIntegrationRoutes
     "/:groupId/slack/integration/check",
     describeRoute({
       description:
-        "登録する前に、Slack のボットトークンを Slack に問い合わせる。トークンは保存しない",
+        "登録する前に、Slack のボットトークンを Slack に問い合わせる。登録しているものと別のワークスペースのトークンなら 409 を返す。トークンは保存しない",
       responses: {
         200: checkResponse("Successful response"),
         400: { description: "ボットトークンの形をしていない" },
         ...errors,
-        ...slackUnavailable,
-      },
-      security: [{ bearer: [] }],
-    }),
-    validator("param", paramSchema),
-    authentication,
-    authorize("group.update", groupOf("groupId")),
-    groupExists("groupId"),
-    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
-    tokenJson,
-    async (c) => {
-      const { token } = c.req.valid("json");
-
-      return c.json<z.infer<typeof slackTokenCheckSchema>>(
-        await askSlack(token),
-      );
-    },
-  )
-  .put(
-    "/:groupId/slack/integration",
-    describeRoute({
-      description:
-        "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークンと、通知を送る権限 (chat:write) が無いトークンは登録しない",
-      responses: {
-        200: checkResponse("登録した。Slack に問い合わせた結果を返す"),
-        400: checkResponse(
-          "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは返さない",
-        ),
-        ...errors,
+        ...otherWorkspace,
         ...slackUnavailable,
       },
       security: [{ bearer: [] }],
@@ -173,11 +177,51 @@ slackIntegrationRoutes
       const { token } = c.req.valid("json");
 
       const check = await askSlack(token);
+      const status = (await isOtherWorkspace(c.req.param("groupId"), check))
+        ? 409
+        : 200;
+
+      return c.json<z.infer<typeof slackTokenCheckSchema>>(check, status);
+    },
+  )
+  .put(
+    "/:groupId/slack/integration",
+    describeRoute({
+      description:
+        "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
+      responses: {
+        200: checkResponse("登録した。Slack に問い合わせた結果を返す"),
+        400: checkResponse(
+          "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは返さない",
+        ),
+        ...errors,
+        ...otherWorkspace,
+        ...slackUnavailable,
+      },
+      security: [{ bearer: [] }],
+    }),
+    validator("param", paramSchema),
+    authentication,
+    authorize("group.update", groupOf("groupId")),
+    groupExists("groupId"),
+    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+    tokenJson,
+    async (c) => {
+      const groupId = c.req.param("groupId");
+      const { token } = c.req.valid("json");
+
+      const check = await askSlack(token);
       if (!check.authenticated || !check.scopes.chatWrite) {
         return c.json<z.infer<typeof slackTokenCheckSchema>>(check, 400);
       }
+      if (await isOtherWorkspace(groupId, check)) {
+        return c.json<z.infer<typeof slackTokenCheckSchema>>(check, 409);
+      }
 
-      await storeIntegrationToken(c.req.param("groupId"), "slack", token);
+      await storeIntegrationToken(groupId, "slack", {
+        token,
+        account: check.workspace.id,
+      });
 
       return c.json<z.infer<typeof slackTokenCheckSchema>>(check);
     },

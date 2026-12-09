@@ -8,6 +8,7 @@ export const slackTokenCheckSchema = z
     }),
     workspace: z
       .object({
+        id: z.string().meta({ description: "ワークスペースの ID" }),
         name: z.string().meta({ description: "ワークスペースの名前" }),
         url: z.string().meta({ description: "ワークスペースの URL" }),
         icon: z.url().optional().meta({

@@ -115,7 +115,10 @@ describe("日直の通知", () => {
         version: "1",
         value: Buffer.from(randomBytes(32).toString("base64")),
       });
-      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-registered");
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-registered",
+        account: "T0SAKURA",
+      });
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 

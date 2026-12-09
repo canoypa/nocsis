@@ -203,6 +203,10 @@ export const tokens = define({
     auth_tag: bytes().register(fieldMeta, {
       description: "AES-GCM の認証タグ",
     }),
+    account: z.string().register(fieldMeta, {
+      description:
+        "トークンが属する、外のサービスのアカウントの ID (Slack ならワークスペースの ID)",
+    }),
   }),
 });
 
