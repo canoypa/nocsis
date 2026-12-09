@@ -73,7 +73,7 @@ export const displays = define({
     }),
     removed_at: timestamp().optional().register(fieldMeta, {
       description:
-        "匿名アカウントが消えて、登録が外れた日時。functions の掃除が書く",
+        "匿名アカウントが消えて、登録が外れた日時。匿名アカウントの掃除が書く",
     }),
   }),
 });

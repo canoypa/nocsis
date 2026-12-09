@@ -1,4 +1,4 @@
-name: Deploy Functions
+name: Deploy Firestore
 
 on:
   workflow_call:
@@ -27,19 +27,12 @@ jobs:
         uses: jdx/mise-action@v5.5.0
         with:
           install_args: node pnpm
-      # firebase deploy は関数定義の discovery で functions のコードを実行するため、
-      # デプロイするだけでも functions 配下の node_modules が要る。root 側は CLI 用。
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile; cd functions && pnpm install --frozen-lockfile
-      - name: Download Artifacts
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: functions-build
-          path: ./functions/dist
+        run: pnpm install --frozen-lockfile
       - name: Auth
         uses: google-github-actions/auth@v3.0.0
         with:
           workload_identity_provider: projects/${{ vars.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
-      - name: Deploy Functions and Security Rules
-        run: pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only functions,firestore:rules,firestore:indexes --force
+      - name: Deploy Security Rules and Indexes
+        run: pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only firestore:rules,firestore:indexes --force

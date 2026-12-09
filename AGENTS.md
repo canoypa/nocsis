@@ -13,8 +13,8 @@
 
 **日本語で書く。** コメント・コミットメッセージ・PR・レビューのすべてが対象。
 
-**pnpm workspace ではない。** ルート・`backend`・`functions` がそれぞれ独立した pnpm プロジェクトで、lockfile も tsconfig も別。作業するディレクトリで `pnpm install` する。
+**pnpm workspace ではない。** ルートと `backend` がそれぞれ独立した pnpm プロジェクトで、lockfile も tsconfig も別。作業するディレクトリで `pnpm install` する。
 
-**backend / functions のテストは Firestore エミュレータに繋がる。** 各プロジェクトの `pnpm run test` は `firebase emulators:exec` 経由なので単体で完結する。1ファイルだけ回すときは、ルートで `pnpm run emulators:start` を起動したまま `pnpm vitest run <file>` する。
+**backend のテストは Firestore エミュレータに繋がる。** `pnpm run test` は `firebase emulators:exec` 経由なので単体で完結する。1ファイルだけ回すときは、ルートで `pnpm run emulators:start` を起動したまま `pnpm vitest run <file>` する。
 
 **`develop → main` のリリース PR は push で自動生成される。** 手で作らない。`main` への push が本番デプロイを起こす。

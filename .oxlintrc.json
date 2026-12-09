@@ -33,8 +33,6 @@
     "typescript/consistent-return": "off",
     // Slack の chat.postMessage を window.postMessage と取り違える
     "unicorn/require-post-message-target-origin": "off",
-    // functions の main.ts は、設定を読み込むためだけに import する
-    "import/no-unassigned-import": "off",
     // 書き方の好みで、バグは見つけない
     "eslint/no-shadow": "off",
     "unicorn/consistent-function-scoping": "off",

@@ -25,11 +25,6 @@ jobs:
   #
   # backend のイメージはここでビルドしない。test の smoke-backend が同じ Dockerfile で
   # ビルドし、起動まで確かめる。
-  build-functions:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build_functions.yml
-
   build-frontend:
     permissions:
       contents: read
@@ -222,7 +217,7 @@ jobs:
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
   ci-ok:
     if: ${{ always() }}
-    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
+    needs: [lint, test, build-frontend, api-compat, actions-lock]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

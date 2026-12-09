@@ -51,7 +51,7 @@ jobs:
 
   # backend と frontend のデプロイは lint と test を待たない。Staging は変更を
   # 確かめる場所なので、待つより先に載せる。Firestore のルールはテストを通る前に
-  # 出すと Staging の実データを開けてしまうので、functions のデプロイだけは待つ。
+  # 出すと Staging の実データを開けてしまうので、ルールのデプロイだけは待つ。
   lint:
     needs: gate
     if: ${{ needs.gate.outputs.deploy == 'true' }}
@@ -77,15 +77,6 @@ jobs:
       persist: true
       project_id: nocsis-development
       project_number: "862064818225"
-
-  build_functions:
-    needs: gate
-    if: ${{ needs.gate.outputs.deploy == 'true' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build_functions.yml
-    with:
-      persist: true
 
   build_frontend:
     needs: gate
@@ -136,13 +127,13 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  deploy_functions:
-    needs: [lint, test, infra, build_functions]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.build_functions.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
+  deploy_firestore:
+    needs: [lint, test, infra]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-deploy_functions.yml
+    uses: ./.github/workflows/reusable-deploy_firestore.yml
     with:
       environment: Staging
 
@@ -161,7 +152,7 @@ jobs:
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [gate, lint, test, infra, migrate, deploy_backend, deploy_functions, deploy_frontend]
+    needs: [gate, lint, test, infra, migrate, deploy_backend, deploy_firestore, deploy_frontend]
     if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' }}
     environment:
       name: Staging
