@@ -138,33 +138,6 @@ class _CodeScannerState extends State<CodeScanner> {
     if (mounted) await _start();
   }
 
-  /// 読み取った後に、止めた映像の下の端に出す結果
-  Widget _readResult(BuildContext context) => Align(
-    alignment: Alignment.bottomCenter,
-    child: Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
-          spacing: 12,
-          children: [
-            Icon(
-              Symbols.check_circle,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            Expanded(
-              child: Text(
-                '読み取りました',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            ),
-            TextButton(onPressed: _readAgain, child: const Text('もう一度読み取る')),
-          ],
-        ),
-      ),
-    ),
-  );
-
   /// 映像の下の端に出す、読み取りの状態
   Widget _status(Widget chip) => Align(
     alignment: Alignment.bottomCenter,
@@ -206,7 +179,26 @@ class _CodeScannerState extends State<CodeScanner> {
               overlayBuilder: (context, _) => _read
                   ? ColoredBox(
                       color: Colors.black54,
-                      child: _readResult(context),
+                      child: Stack(
+                        children: [
+                          Center(
+                            child: FilledButton.tonalIcon(
+                              onPressed: _readAgain,
+                              icon: const Icon(Symbols.qr_code_scanner),
+                              label: const Text('もう一度読み取る'),
+                            ),
+                          ),
+                          _status(
+                            Chip(
+                              avatar: Icon(
+                                Symbols.check_circle,
+                                color: colorScheme.primary,
+                              ),
+                              label: const Text('読み取りました'),
+                            ),
+                          ),
+                        ],
+                      ),
                     )
                   : _status(const Chip(label: Text('QR コードにカメラを向けてください'))),
             ),
