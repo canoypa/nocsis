@@ -1,7 +1,8 @@
 name: Verify CI
 
-# デプロイするものを CI (ci-ok) が通したかを、テストを流し直さずに確かめる。
-# 必須チェックは admin が bypass でき、workflow_dispatch は PR を経由しないので、デプロイの側でも確かめる。
+# デプロイするものがテストを通ったかを確かめる。同じ中身を CI (ci-ok) が通していればそれを使い、
+# なければここで lint と test を流す。必須チェックは admin が bypass でき、workflow_dispatch は PR を
+# 経由しないので、デプロイの側でも確かめる。
 # PR の CI は head ではなく base とのテスト用マージを流すので、ci-ok が残す tree と突き合わせる。
 on:
   workflow_call:
@@ -15,17 +16,20 @@ on:
 permissions: {}
 
 jobs:
-  verify:
+  find:
     permissions:
       actions: read
       checks: read
       contents: read
     runs-on: ubuntu-latest
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
     env:
       GH_TOKEN: ${{ github.token }}
       TARGET_PATHS: ${{ inputs.paths }}
     steps:
-      - name: Wait for ci-ok of the same content
+      - name: Find ci-ok of the same content
+        id: find
         run: |
           set -o pipefail
 
@@ -63,37 +67,36 @@ jobs:
           heads=$(jq -r '.sha, (.parents[1].sha // empty)' <<<"$commit")
 
           # check run は API でほかのワークフローからも作れるので、ci.yml の実行のジョブだけを見る。
-          # 同じ中身を通した実行が1つでも成功していればよい。develop へのマージは、リリース PR の CI も
-          # 同じ head で流れ、後のマージで取り消されるので、新しい実行の結果では決めない。
-          for i in $(seq 1 60); do
-            runs=$(for head in $heads; do
-              api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&per_page=100" \
-                --jq '.workflow_runs[] | {id, status}'
-            done | jq -s -c '.[]')
-            # push の直後は、実行がまだ一覧に出ないことがある。
-            pending=false
-            [ -n "$runs" ] || [ "$i" -gt 4 ] || pending=true
-            for run in $runs; do
-              case "$(jq -r .status <<<"$run")" in
-                completed) ;;
-                queued | in_progress | waiting | requested | pending) pending=true; continue ;;
-                *) continue ;;
-              esac
-              # 再実行したときは、最後の試行のジョブが返る。
-              job=$(api "repos/$GITHUB_REPOSITORY/actions/runs/$(jq -r .id <<<"$run")/jobs" --jq '[.jobs[] | select(.name == "ci-ok")][0] // empty')
-              [ -n "$job" ] && [ "$(jq -r .conclusion <<<"$job")" = success ] || continue
-              tested=$(api "repos/$GITHUB_REPOSITORY/check-runs/$(jq -r .id <<<"$job")/annotations" \
-                --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""')
-              [ -n "$tested" ] || continue
-              if [ "$(content_of "$tested")" = "$want" ]; then
-                exit 0
-              fi
-            done
-            if [ "$pending" = false ]; then
-              echo "::error::同じ中身 (${TARGET_PATHS:-tree 全体}) を通して成功した ci-ok がない。CI の後に base が動くと、CI が通したものと中身が違う。CI が通った PR から出し直す。"
-              exit 1
+          # 同じ中身を通した実行が1つでも成功していればよい。
+          runs=$(for head in $heads; do
+            api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success&per_page=100" \
+              --jq '.workflow_runs[].id'
+          done)
+          for id in $runs; do
+            # 再実行したときは、最後の試行のジョブが返る。
+            job=$(api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "ci-ok" and .conclusion == "success") | .id][0] // empty')
+            [ -n "$job" ] || continue
+            tested=$(api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" \
+              --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""')
+            if [ -n "$tested" ] && [ "$(content_of "$tested")" = "$want" ]; then
+              echo "::notice::同じ中身を CI (https://github.com/$GITHUB_REPOSITORY/actions/runs/$id) が通したので、テストを流さない"
+              echo "tested=true" >>"$GITHUB_OUTPUT"
+              exit 0
             fi
-            sleep 30
           done
-          echo "::error::CI が30分で終わらなかった"
-          exit 1
+          echo "::notice::同じ中身 (${TARGET_PATHS:-tree 全体}) を通した CI がないので、ここで lint と test を流す"
+          echo "tested=false" >>"$GITHUB_OUTPUT"
+
+  lint:
+    needs: find
+    if: ${{ needs.find.outputs.tested == 'false' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-lint.yml
+
+  test:
+    needs: find
+    if: ${{ needs.find.outputs.tested == 'false' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-test.yml

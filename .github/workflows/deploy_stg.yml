@@ -50,8 +50,8 @@ jobs:
           echo "deploy=$deploy" >>"$GITHUB_OUTPUT"
 
   # backend と frontend のデプロイは CI を待たない。Staging は変更を確かめる場所なので、待つより
-  # 先に載せる。Firestore のルールは、CI を通っていないものを出すと Staging の実データを開けてしまうので、
-  # 同じルールを CI が通したかを確かめてから出す。
+  # 先に載せる。Firestore のルールは、テストを通っていないものを出すと Staging の実データを開けてしまうので、
+  # 同じルールを CI が通したか、なければここでテストを流して確かめてから出す。
   verify_ci:
     needs: gate
     if: ${{ needs.gate.outputs.deploy == 'true' }}
