@@ -1,8 +1,8 @@
 name: Delete Scheduled Function
 
-# functions は廃止し、定期実行は Cloud Run Job に移した。firebase deploy が作った関数と
-# それを起こす Scheduler のジョブは、functions をデプロイしなくなっても動き続けるので消す。
-# 両方の環境で消えたら、このワークフローごと外す。
+# firebase deploy が作った定期実行の関数と、それを起こす Scheduler のジョブは、functions を
+# デプロイしなくても動き続けるので消す。
+# TODO(#2106): 次の本番リリースで本番からも消えたら、このワークフローと呼び出しを外す。
 on:
   workflow_call:
     inputs:
