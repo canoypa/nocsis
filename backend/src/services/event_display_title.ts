@@ -1,7 +1,6 @@
 import { type DateTime, Interval } from "luxon";
 
-import type { CalendarEvent } from "../../types/calendar.js";
-import { isMultipleDays } from "./utils.js";
+import { type CalendarEvent, isMultipleDays } from "./calendar_event.js";
 
 /**
  * 日付情報付きのタイトルを取得する

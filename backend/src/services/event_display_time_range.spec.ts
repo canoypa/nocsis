@@ -1,8 +1,8 @@
 import { DateTime } from "luxon";
 import { describe, expect, test } from "vitest";
 
-import type { CalendarEvent } from "../../types/calendar.js";
-import { getDisplayTimeRange } from "./get_display_time_range.js";
+import type { CalendarEvent } from "./calendar_event.js";
+import { getDisplayTimeRange } from "./event_display_time_range.js";
 
 const d = (...args: Parameters<typeof DateTime.fromObject>) =>
   DateTime.fromObject(...args);

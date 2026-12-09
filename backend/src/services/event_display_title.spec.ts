@@ -1,8 +1,8 @@
 import { DateTime } from "luxon";
 import { describe, expect, test } from "vitest";
 
-import type { CalendarEvent } from "../../types/calendar.js";
-import { getDisplayTitle } from "./get_display_title.js";
+import type { CalendarEvent } from "./calendar_event.js";
+import { getDisplayTitle } from "./event_display_title.js";
 
 const d = (iso: string) => DateTime.fromISO(iso, { zone: "Asia/Tokyo" });
 const c = (

@@ -164,17 +164,17 @@ export const dayduty_rules = define({
 
 export const notifications = define({
   path: "groups/{groupId}/notifications",
-  description: "通知を今日送った相手。通知の種類ごとに1件",
+  description: "通知を今日送った記録。通知の種類ごとに1件",
   id: z
-    .literal("dayduty")
-    .register(fieldMeta, { description: "通知の種類 (dayduty)" }),
+    .enum(["dayduty", "events"])
+    .register(fieldMeta, { description: "通知の種類 (日直 / 行事)" }),
   fields: z.object({
     date: isoDate().register(fieldMeta, {
       description: "送った日 (YYYY-MM-DD)",
     }),
-    sent: z
-      .array(id())
-      .register(fieldMeta, { description: "送った相手の名簿の ID" }),
+    sent: z.array(id()).optional().register(fieldMeta, {
+      description: "日直の通知で、送った相手の名簿の ID",
+    }),
   }),
 });
 

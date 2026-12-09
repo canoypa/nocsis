@@ -1,14 +1,14 @@
 import type { calendar_v3 } from "@googleapis/calendar";
 import { DateTime } from "luxon";
-import * as v from "valibot";
-import { type InferOutput, safeParse } from "valibot";
+import { z } from "zod";
 
-import { fetchCalendar } from "../calendar.js";
+import { AppConfig } from "../config/app_config.js";
+import { fetchGoogleCalendarEvents } from "./google_calendar_service.js";
 
 export const fetchCountdownEvents = async (
   calendarId: string,
 ): Promise<calendar_v3.Schema$Events> => {
-  const events = await fetchCalendar(calendarId, {
+  const events = await fetchGoogleCalendarEvents(calendarId, {
     q: "countdown",
   });
 
@@ -22,18 +22,12 @@ export const fetchCountdownEvents = async (
 export const COUNTDOWN_PATTERN =
   /^countdown(\.before=(?<before>\d+)(?<unit>day|month))?$/m;
 
-const COUNTDOWN_OPTION_SCHEMA = v.object({
-  before: v.optional(
-    v.pipe(
-      v.string(),
-      v.transform((v) => Number.parseInt(v, 10)),
-      v.integer(),
-    ),
-  ),
-  unit: v.optional(v.union([v.literal("day"), v.literal("month")])),
+const COUNTDOWN_OPTION_SCHEMA = z.object({
+  before: z.coerce.number().int().optional(),
+  unit: z.enum(["day", "month"]).optional(),
 });
 
-type CountDownMatch = InferOutput<typeof COUNTDOWN_OPTION_SCHEMA>;
+type CountDownMatch = z.infer<typeof COUNTDOWN_OPTION_SCHEMA>;
 export const matchCountdownPattern = (
   description: string,
 ): CountDownMatch | null => {
@@ -41,10 +35,10 @@ export const matchCountdownPattern = (
 
   if (!match) return null;
 
-  const result = safeParse(COUNTDOWN_OPTION_SCHEMA, match.groups);
+  const result = COUNTDOWN_OPTION_SCHEMA.safeParse(match.groups);
   if (!result.success) return null;
 
-  return result.output;
+  return result.data;
 };
 
 export const isCountdownTarget = (
@@ -64,7 +58,7 @@ export const isCountdownTarget = (
   }
 
   const eventStartDate = DateTime.fromISO(startDate, {
-    zone: "Asia/Tokyo",
+    zone: AppConfig.TIMEZONE,
   }).startOf("day");
 
   // オプションが指定されている場合
