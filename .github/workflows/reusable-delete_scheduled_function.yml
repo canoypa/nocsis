@@ -33,20 +33,13 @@ jobs:
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v3.0.1
-      # 一度消した後のデプロイでも通るよう、あるときだけ消す。見つからない以外のエラーで止める。
+      # 一度消した後のデプロイでも通るよう、一覧にあるときだけ消す。
       - name: Delete function and its schedule
         run: |
-          exists() {
-            local out
-            out=$("$@" 2>&1) && return 0
-            grep -qiE 'NOT_FOUND|not found|status=\[404\]' <<<"$out" && return 1
-            echo "$out" >&2
-            exit 1
-          }
           schedule=firebase-schedule-scheduled-main-asia-northeast1
-          if exists gcloud scheduler jobs describe "$schedule" --project "$PROJECT_ID" --location "$REGION"; then
+          if [ -n "$(gcloud scheduler jobs list --project "$PROJECT_ID" --location "$REGION" --filter="name~/jobs/$schedule\$" --format='value(name)')" ]; then
             gcloud scheduler jobs delete "$schedule" --project "$PROJECT_ID" --location "$REGION" --quiet
           fi
-          if exists gcloud functions describe scheduled-main --project "$PROJECT_ID" --region "$REGION"; then
-            gcloud functions delete scheduled-main --project "$PROJECT_ID" --region "$REGION" --quiet
+          if [ -n "$(gcloud functions list --gen2 --project "$PROJECT_ID" --regions "$REGION" --filter='name~/functions/scheduled-main$' --format='value(name)')" ]; then
+            gcloud functions delete scheduled-main --gen2 --project "$PROJECT_ID" --region "$REGION" --quiet
           fi
