@@ -18,6 +18,10 @@ final _schemas =
 /// 指定しない項目をどう送るかを確かめたいので、任意の項目は指定しない
 final Map<String, Object Function()> _bodies = {
   'GroupPatchJson': () => const GroupPatchJson(name: '3年1組'),
+  'GroupCalendarsPutJson': () => const GroupCalendarsPutJson(
+    classesCalendarId: 'classes@group.calendar.google.com',
+    eventsCalendarId: 'events@group.calendar.google.com',
+  ),
   'DisplayCreateJson': () => const DisplayCreateJson(code: '123456'),
   'DisplayPatchJson': () => const DisplayPatchJson(name: 'ディスプレイ 1'),
   'MembersCreateJson': () => const MembersCreateJson(names: ['テスト 太郎']),
