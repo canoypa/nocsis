@@ -12,7 +12,13 @@ import { municipalities } from "../../services/municipality_service.js";
 
 export const municipalitiesRoutes = new Hono<AuthenticatedEnv>();
 
-type MunicipalitiesResponse = z.infer<typeof municipalitiesSchema>;
+const response: z.infer<typeof municipalitiesSchema> = {
+  items: municipalities.map(({ code, prefecture, name }) => ({
+    code,
+    prefecture,
+    name,
+  })),
+};
 
 municipalitiesRoutes.get(
   "/",
@@ -32,12 +38,5 @@ municipalitiesRoutes.get(
   }),
   authentication,
   skipAuthorization("だれが読んでも同じ公開の一覧"),
-  (c) =>
-    c.json<MunicipalitiesResponse>({
-      items: municipalities.map(({ code, prefecture, name }) => ({
-        code,
-        prefecture,
-        name,
-      })),
-    }),
+  (c) => c.json(response),
 );

@@ -22,6 +22,16 @@ const REVERSE_GEOCODER_URL =
   "https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress";
 const OUTPUT_PATH = new URL("../src/data/municipalities.json", import.meta.url);
 
+// 北方領土の6村。日本が治めておらず学校もないので選べるようにしない。古宇郡の泊村と同じ名前の泊村がある
+const NORTHERN_TERRITORIES_VILLAGES = new Set([
+  "016951",
+  "016969",
+  "016977",
+  "016985",
+  "016993",
+  "017001",
+]);
+
 const REQUEST_INTERVAL_MS = 100;
 const REQUEST_TIMEOUT_MS = 20_000;
 
@@ -34,7 +44,10 @@ async function fetchJson(url: URL): Promise<unknown> {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     }).catch((error: unknown) => error);
     if (response instanceof Response && response.ok) {
-      return response.json();
+      const body = await response.json().catch(() => undefined);
+      if (body !== undefined) {
+        return body;
+      }
     }
     if (attempt === 3) {
       throw new Error(`${url} を取れませんでした: ${String(response)}`);
@@ -58,7 +71,8 @@ async function readMunicipalityCodes() {
   const municipalities = current.data
     .slice(1)
     .flatMap(([code, prefecture, name]) =>
-      typeof name === "string"
+      typeof name === "string" &&
+      !NORTHERN_TERRITORIES_VILLAGES.has(String(code).padStart(6, "0"))
         ? [
             {
               code: String(code).padStart(6, "0"),
@@ -117,13 +131,26 @@ function isMunicipalityOrOffice(title: string, name: string) {
   );
 }
 
+function candidateRank(
+  title: string,
+  municipality: { prefecture: string; name: string },
+) {
+  if (title === `${municipality.prefecture}${municipality.name}`) return 0;
+  if (title.endsWith("役所") || title.endsWith("役場")) return 1;
+  return 2;
+}
+
 async function locate(
-  municipality: { code: string; name: string },
+  municipality: { code: string; prefecture: string; name: string },
   cityOfWard: Map<string, string>,
 ): Promise<Place | undefined> {
-  const candidates = (await searchPlaces(municipality.name)).filter((place) =>
-    isMunicipalityOrOffice(place.title, municipality.name),
-  );
+  const candidates = (await searchPlaces(municipality.name))
+    .filter((place) => isMunicipalityOrOffice(place.title, municipality.name))
+    .toSorted(
+      (a, b) =>
+        candidateRank(a.title, municipality) -
+        candidateRank(b.title, municipality),
+    );
   for (const place of candidates) {
     const code = await areaCodeAt(place);
     if ((cityOfWard.get(code) ?? code) === areaCode(municipality.code)) {
@@ -152,6 +179,15 @@ for (const [index, municipality] of codes.entries()) {
     latitude: place.latitude,
     longitude: place.longitude,
   });
+}
+
+const names = municipalities.map(
+  ({ prefecture, name }) => `${prefecture}${name}`,
+);
+const duplicated = names.filter((name, index) => names.indexOf(name) !== index);
+if (duplicated.length > 0) {
+  console.error(`同じ都道府県に同じ名前の市区町村があります: ${duplicated}`);
+  process.exit(1);
 }
 
 if (unlocated.length > 0) {

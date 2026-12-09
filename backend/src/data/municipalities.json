@@ -1253,48 +1253,6 @@
     "longitude": 145.189438
   },
   {
-    "code": "016951",
-    "prefecture": "北海道",
-    "name": "色丹村",
-    "latitude": 43.84159025,
-    "longitude": 146.827354777778
-  },
-  {
-    "code": "016969",
-    "prefecture": "北海道",
-    "name": "泊村",
-    "latitude": 43.7901280555556,
-    "longitude": 145.518774194444
-  },
-  {
-    "code": "016977",
-    "prefecture": "北海道",
-    "name": "留夜別村",
-    "latitude": 44.2811131666667,
-    "longitude": 146.120269694444
-  },
-  {
-    "code": "016985",
-    "prefecture": "北海道",
-    "name": "留別村",
-    "latitude": 45.1197829722222,
-    "longitude": 147.736302
-  },
-  {
-    "code": "016993",
-    "prefecture": "北海道",
-    "name": "紗那村",
-    "latitude": 45.2310871666667,
-    "longitude": 147.876196972222
-  },
-  {
-    "code": "017001",
-    "prefecture": "北海道",
-    "name": "蘂取村",
-    "latitude": 45.4902055833333,
-    "longitude": 148.611017083333
-  },
-  {
     "code": "022012",
     "prefecture": "青森県",
     "name": "青森市",
@@ -1928,8 +1886,8 @@
     "code": "043222",
     "prefecture": "宮城県",
     "name": "村田町",
-    "latitude": 38.121204,
-    "longitude": 140.724518
+    "latitude": 38.118534,
+    "longitude": 140.722427
   },
   {
     "code": "043231",
@@ -4833,8 +4791,8 @@
     "code": "133817",
     "prefecture": "東京都",
     "name": "三宅村",
-    "latitude": 34.075832,
-    "longitude": 139.479721
+    "latitude": 34.07583333,
+    "longitude": 139.4797222
   },
   {
     "code": "133825",
@@ -4847,8 +4805,8 @@
     "code": "134015",
     "prefecture": "東京都",
     "name": "八丈町",
-    "latitude": 33.112785,
-    "longitude": 139.789062
+    "latitude": 33.11278435,
+    "longitude": 139.7890596
   },
   {
     "code": "134023",
