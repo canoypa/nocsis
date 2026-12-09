@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/action_row.dart';
 import 'package:nocsis/components/notice_text.dart';
+import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
@@ -93,25 +94,31 @@ class _CalendarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final calendar = this.calendar;
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
 
-    return ListTile(
-      leading: const Icon(Symbols.calendar_month),
-      title: Text('${kind.label}のカレンダー'),
-      subtitle: switch (calendar) {
-        null => const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Skeleton(child: SkeletonBlock(width: 280)),
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: ActionRow(
+        compact: context.windowSizeClass < .medium,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text('${kind.label}のカレンダー', style: theme.textTheme.titleMedium),
+            switch (calendar) {
+              null => const Skeleton(child: SkeletonBlock(width: 280)),
+              GroupCalendar(readable: false) => Text(
+                'サービスアカウントに共有されていません',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+              _ => Text(calendar.calendarId),
+            },
+          ],
         ),
-        GroupCalendar(readable: false) => Text(
-          'サービスアカウントに共有されていません',
-          style: TextStyle(color: colorScheme.error),
+        action: TextButton(
+          onPressed: calendar == null ? null : onChange,
+          child: const Text('変更する'),
         ),
-        _ => Text(calendar.calendarId),
-      },
-      trailing: TextButton(
-        onPressed: calendar == null ? null : onChange,
-        child: const Text('変更する'),
       ),
     );
   }
