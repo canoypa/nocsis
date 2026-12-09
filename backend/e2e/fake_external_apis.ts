@@ -1,6 +1,9 @@
 // 使い方: tsx --import ./e2e/fake_external_apis.ts src/main.ts
 import { generateKeyPairSync } from "node:crypto";
+import { rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { DateTime } from "luxon";
 import { getResponse, HttpResponse, http } from "msw";
@@ -14,11 +17,23 @@ const { privateKey } = generateKeyPairSync("rsa", {
   privateKeyEncoding: { type: "pkcs8", format: "pem" },
   publicKeyEncoding: { type: "spki", format: "pem" },
 });
-const secrets: Record<string, string> = {
-  CALENDAR_ACCOUNT_KEY: JSON.stringify({
+// カレンダーは実行環境の認証 (ADC) で events-reader になりすまして読む。開発者の gcloud の認証を拾わせない
+const credentialsPath = join(
+  tmpdir(),
+  `nocsis-e2e-credentials-${process.pid}.json`,
+);
+writeFileSync(
+  credentialsPath,
+  JSON.stringify({
+    type: "service_account",
     client_email: "e2e@example.iam.gserviceaccount.com",
     private_key: privateKey,
   }),
+);
+process.env.GOOGLE_APPLICATION_CREDENTIALS = credentialsPath;
+process.on("exit", () => rmSync(credentialsPath, { force: true }));
+
+const secrets: Record<string, string> = {
   // scripts/seed.ts のグループを Slack と連携させ、メンバーの画面に Slack アカウントの欄を出す
   "group_test_group-slack_token": "xoxb-e2e",
 };
@@ -86,6 +101,14 @@ const handlers = [
       expires_in: 3600,
     }),
   ),
+  http.post(
+    "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/:account",
+    () =>
+      HttpResponse.json({
+        accessToken: "e2e-impersonated",
+        expireTime: new Date(Date.now() + 3600 * 1000).toISOString(),
+      }),
+  ),
   http.post("https://oauth2.googleapis.com/tokeninfo", ({ request }) =>
     request.headers.get("authorization") === `Bearer ${googleAccessToken}`
       ? HttpResponse.json({
@@ -136,6 +159,7 @@ const handlers = [
 const originalFetch = globalThis.fetch;
 const fakedHosts = new Set([
   "oauth2.googleapis.com",
+  "iamcredentials.googleapis.com",
   "www.googleapis.com",
   "api.open-meteo.com",
   "slack.com",
