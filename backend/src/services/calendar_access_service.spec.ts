@@ -22,12 +22,24 @@ describe("canReadCalendar", () => {
     externalApiServer.use(
       http.get(CALENDAR_EVENTS_URL, ({ params }) => {
         calendarId = String(params.calendarId);
-        return HttpResponse.json({ items: [] });
+        return HttpResponse.json({ accessRole: "reader", items: [] });
       }),
     );
 
     expect(await canReadCalendar("class@group.calendar.google.com")).toBe(true);
     expect(calendarId).toBe("class@group.calendar.google.com");
+  });
+
+  it("予定の時間しか見られない共有なら false を返す", async () => {
+    externalApiServer.use(
+      http.get(CALENDAR_EVENTS_URL, () =>
+        HttpResponse.json({ accessRole: "freeBusyReader", items: [] }),
+      ),
+    );
+
+    expect(await canReadCalendar("class@group.calendar.google.com")).toBe(
+      false,
+    );
   });
 
   it("共有されていない (404) なら false を返す", async () => {
@@ -38,6 +50,14 @@ describe("canReadCalendar", () => {
     expect(await canReadCalendar("other@group.calendar.google.com")).toBe(
       false,
     );
+  });
+
+  it("ID の形が違う (400) なら false を返す", async () => {
+    externalApiServer.use(
+      http.get(CALENDAR_EVENTS_URL, () => googleError(400, "INVALID_ARGUMENT")),
+    );
+
+    expect(await canReadCalendar("https://calendar.google.com/")).toBe(false);
   });
 
   it("Google の障害は、読めないことにせずエラーにする", async () => {
