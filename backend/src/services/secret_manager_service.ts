@@ -70,12 +70,10 @@ export const fetchSecretVersion = async (
 
   const value = response.payload?.data;
   assert(value?.length, "シークレット値を取得できませんでした");
+  assert(response.name, "シークレットのバージョンを取得できませんでした");
   const resolved = String(
-    secretManagerClient.matchSecretVersionFromSecretVersionName(
-      response.name ?? "",
-    ) ?? "",
+    secretManagerClient.matchSecretVersionFromSecretVersionName(response.name),
   );
-  assert(resolved, "シークレットのバージョンを取得できませんでした");
 
   return { version: resolved, value: Buffer.from(value) };
 };
