@@ -22,6 +22,7 @@ export const cleanupAnonymousUsers = async (
   const startedAt = Date.now();
   const isStale = staleAt(now);
 
+  let failed = 0;
   const candidates: string[] = [];
   let pageToken: string | undefined;
   do {
@@ -46,6 +47,7 @@ export const cleanupAnonymousUsers = async (
         revoked.push(user.uid);
       } catch (err) {
         console.error(`付与を外せませんでした: ${user.uid}`, err);
+        failed++;
       }
     }
 
@@ -54,12 +56,16 @@ export const cleanupAnonymousUsers = async (
     for (const { index, error } of result.errors) {
       console.error(`アカウントを消せませんでした: ${revoked[index]}`, error);
     }
+    failed += result.failureCount;
 
     // deleteUsers は秒に1回まで
     await sleep(1000);
   }
 
-  // グループごとのジョブではないので、動かせなかったグループはない。消せなかったアカウントはログに残し、翌日に消し直す
+  // 消せなかったアカウントは、Job の再試行で消し直す。時間切れで残した分は失敗にせず、翌日に回す
+  if (failed > 0)
+    throw new Error(`消せなかった匿名アカウントが ${failed} 件あります`);
+  // グループごとのジョブではないので、動かせなかったグループはない
   return [];
 };
 

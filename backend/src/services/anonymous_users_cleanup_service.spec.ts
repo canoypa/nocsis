@@ -1,6 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth, firestore } from "../clients/firebase.js";
 import { cleanupAnonymousUsers } from "./anonymous_users_cleanup_service.js";
@@ -130,5 +130,17 @@ describe("cleanupAnonymousUsers", () => {
     expect((display.get("removed_at") as Timestamp).toMillis()).toBe(
       NOW.toMillis(),
     );
+  });
+
+  it("付与を外せなかったアカウントは消さずに残し、失敗として返すこと", async () => {
+    // エミュレータではトランザクションを失敗させられない
+    vi.spyOn(firestore, "runTransaction").mockRejectedValueOnce(
+      new Error("Firestore が落ちている"),
+    );
+
+    await expect(cleanupAnonymousUsers(NOW)).rejects.toThrow(
+      "消せなかった匿名アカウントが 1 件あります",
+    );
+    expect(await exists("stale_display")).toBe(true);
   });
 });
