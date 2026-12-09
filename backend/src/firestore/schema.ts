@@ -10,6 +10,7 @@ import { define, fieldMeta } from "./collection.js";
 const timestamp = () => z.instanceof(Timestamp);
 const isoDate = () => z.iso.date();
 const id = () => z.string().min(1);
+const bytes = () => z.instanceof(Uint8Array);
 const count = () => z.number().int().nonnegative();
 
 const name = () =>
@@ -174,6 +175,29 @@ export const notifications = define({
     sent: z
       .array(id())
       .register(fieldMeta, { description: "送った相手の名簿の ID" }),
+  }),
+});
+
+export const tokens = define({
+  path: "groups/{groupId}/tokens",
+  description:
+    "利用者が登録した外のサービスのトークン。暗号化して置き、復号は token_vault_service だけがする",
+  id: z
+    .literal("slack")
+    .register(fieldMeta, { description: "トークンを使うサービス (slack)" }),
+  fields: z.object({
+    key_version: id().register(fieldMeta, {
+      description: "暗号化に使った鍵の、Secret Manager の版の番号",
+    }),
+    iv: bytes().register(fieldMeta, {
+      description: "AES-GCM の初期化ベクトル",
+    }),
+    ciphertext: bytes().register(fieldMeta, {
+      description: "暗号化したトークン",
+    }),
+    auth_tag: bytes().register(fieldMeta, {
+      description: "AES-GCM の認証タグ",
+    }),
   }),
 });
 

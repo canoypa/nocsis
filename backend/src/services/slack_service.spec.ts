@@ -1,5 +1,5 @@
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   defaultSecrets,
@@ -8,6 +8,11 @@ import {
   useExternalApiServer,
 } from "../../tests/helpers/external_apis.js";
 import { listSlackMembers, SlackNotConfiguredError } from "./slack_service.js";
+
+// msw と Firestore エミュレータは一緒に使えないので、画面で登録したトークンは無いことにする
+vi.mock("./token_vault_service.js", () => ({
+  readToken: vi.fn(async () => undefined),
+}));
 
 useExternalApiServer();
 
