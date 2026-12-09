@@ -64,8 +64,18 @@ jobs:
     with:
       environment: Production
 
+  deploy_indexes:
+    needs: [verify_ci, infra]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-deploy_firestore.yml
+    with:
+      environment: Production
+      target: indexes
+
   migrate:
-    needs: [verify_ci, infra, build_backend]
+    needs: [verify_ci, deploy_indexes, build_backend]
     permissions:
       id-token: write
     uses: ./.github/workflows/reusable-run_migration.yml
@@ -84,17 +94,19 @@ jobs:
       image: ${{ needs.build_backend.outputs.image }}
       promote: true
 
-  deploy_firestore:
-    needs: [verify_ci, infra]
+  # ルールに頼るのは frontend だけ。古い画面が新しいルールで動く時間が短くなるよう、その直前に出す。
+  deploy_rules:
+    needs: [verify_ci, deploy_backend]
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/reusable-deploy_firestore.yml
     with:
       environment: Production
+      target: rules
 
   deploy_frontend:
-    needs: [verify_ci, build_frontend, deploy_backend, deploy_firestore]
+    needs: [verify_ci, build_frontend, deploy_rules]
     permissions:
       contents: read
       id-token: write
@@ -106,7 +118,7 @@ jobs:
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [check_branch, verify_ci, infra, migrate, deploy_backend, deploy_firestore, deploy_frontend]
+    needs: [check_branch, verify_ci, infra, deploy_indexes, migrate, deploy_backend, deploy_rules, deploy_frontend]
     # main 以外から流したときは、Production の environment に触れない。
     if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
     environment:
