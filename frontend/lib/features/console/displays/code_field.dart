@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,6 +60,7 @@ class _CodeFieldState extends State<CodeField> {
 
   /// マスを押して入ってきたときは、押したマスを選ぶ
   var _pointerDown = false;
+  var _pointerDownAt = Offset.zero;
 
   void _onFocusChange() {
     if (_focusNode.hasFocus && !_pointerDown) _index = _lastSelectable;
@@ -275,8 +277,20 @@ class _CodeFieldState extends State<CodeField> {
                 Positioned.fill(
                   child: Listener(
                     behavior: HitTestBehavior.translucent,
-                    onPointerDown: (_) => _pointerDown = true,
-                    onPointerUp: (event) => _select(event.localPosition.dx),
+                    onPointerDown: (event) {
+                      _pointerDown = true;
+                      _pointerDownAt = event.localPosition;
+                    },
+                    onPointerUp: (event) {
+                      // 押したまま動かしたのは、押すのをやめたかスクロール
+                      if ((event.localPosition - _pointerDownAt).distance >
+                          kTouchSlop) {
+                        _pointerDown = false;
+                        return;
+                      }
+                      _select(event.localPosition.dx);
+                    },
+                    onPointerCancel: (_) => _pointerDown = false,
                     child: Opacity(
                       opacity: 0,
                       child: TextField(

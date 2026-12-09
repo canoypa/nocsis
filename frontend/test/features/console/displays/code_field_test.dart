@@ -153,6 +153,30 @@ void main() {
     expect(selectedBox(tester), 3);
   });
 
+  bool focused(WidgetTester tester) =>
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+  testWidgets('押したまま外へずらして離したときは、欄を選ばない', (tester) async {
+    await pump(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tester.dragFrom(boxCenter(tester, 0), const Offset(0, 200));
+    await tester.pump();
+
+    expect(focused(tester), isFalse);
+  });
+
+  testWidgets('マスを押して離すと、欄を選ぶ', (tester) async {
+    await pump(tester);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tapBox(tester, 0);
+
+    expect(focused(tester), isTrue);
+  });
+
   testWidgets('空いたマスより先は選べない', (tester) async {
     await pump(tester);
     await type(tester, '12');
