@@ -245,8 +245,12 @@ void main() {
     await pumpApp(tester);
     container.read(routerProvider).go('/groups/$_groupId/console/calendar');
 
-    await pumpUntilFound(tester, find.text('イベントのカレンダー'));
-    await tester.tap(find.text('イベントのカレンダー'));
+    final change = find.widgetWithText(TextButton, '変更する');
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate((w) => w is TextButton && w.onPressed != null),
+    );
+    await tester.tap(change.last);
     await pumpUntilFound(
       tester,
       find.byWidgetPredicate((w) => w is TextField && w.enabled == true),

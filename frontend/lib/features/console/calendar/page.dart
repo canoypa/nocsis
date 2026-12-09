@@ -47,7 +47,6 @@ class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
   Widget build(BuildContext context) {
     final groupId = ref.watch(currentGroupIdProvider);
     final calendars = ref.watch(groupCalendarsProvider(groupId));
-    final checked = calendars.isLoading ? null : calendars.value;
 
     return PageBody(
       title: 'カレンダー',
@@ -64,8 +63,7 @@ class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
                   calendar: calendars.value == null
                       ? null
                       : kind.of(calendars.value!),
-                  checking: checked == null,
-                  onTap: () => context.go(
+                  onChange: () => context.go(
                     ConsoleCalendarIdPageRoute(groupId, kind).location,
                     extra: openedInApp,
                   ),
@@ -77,21 +75,19 @@ class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
   }
 }
 
-/// 読むカレンダー。押すと ID を変える画面へ進む
+/// 読むカレンダー。変更すると ID を変える画面へ進む
 class _CalendarItem extends StatelessWidget {
   final CalendarKind kind;
 
   /// 読み込みが終わるまでは null
   final GroupCalendar? calendar;
 
-  final bool checking;
-  final VoidCallback onTap;
+  final VoidCallback onChange;
 
   const _CalendarItem({
     required this.kind,
     required this.calendar,
-    required this.checking,
-    required this.onTap,
+    required this.onChange,
   });
 
   @override
@@ -107,22 +103,16 @@ class _CalendarItem extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: Skeleton(child: SkeletonBlock(width: 280)),
         ),
-        GroupCalendar(readable: false) when !checking => Text(
+        GroupCalendar(readable: false) => Text(
           'サービスアカウントに共有されていません',
           style: TextStyle(color: colorScheme.error),
         ),
         _ => Text(calendar.calendarId),
       },
-      trailing: checking
-          ? const SizedBox.square(
-              dimension: 20,
-              child: Padding(
-                padding: EdgeInsets.all(2),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          : const Icon(Symbols.chevron_right),
-      onTap: calendar == null ? null : onTap,
+      trailing: TextButton(
+        onPressed: calendar == null ? null : onChange,
+        child: const Text('変更する'),
+      ),
     );
   }
 }

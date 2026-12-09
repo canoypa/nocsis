@@ -33,27 +33,27 @@ void main() {
     expect(find.text('サービスアカウントに共有されていません'), findsOneWidget);
   });
 
-  testWidgets('確かめている間は、どのカレンダーにも回る印を出し、押しても進まない', (tester) async {
-    final checked = Completer<chopper.Response<GroupCalendars>>();
+  testWidgets('読み込むまでは、変更を押せない', (tester) async {
+    final loaded = Completer<chopper.Response<GroupCalendars>>();
     when(() => app.mockApi.apiV1GroupsGroupIdCalendarsGet(groupId: 'g1'))
-        .thenAnswer((_) => checked.future);
+        .thenAnswer((_) => loaded.future);
     await app.pump(tester, '/groups/g1/console/calendar', settle: false);
     await tester.pump();
 
-    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
-    await tester.tap(find.text('イベントのカレンダー'));
-    await tester.pump();
-    expect(app.location, '/groups/g1/console/calendar');
+    final buttons = tester.widgetList<TextButton>(
+      find.widgetWithText(TextButton, '変更する'),
+    );
+    expect(buttons, hasLength(2));
+    expect(buttons.every((b) => b.onPressed == null), isTrue);
 
-    checked.complete(response(200, groupCalendars()));
+    loaded.complete(response(200, groupCalendars()));
     await tester.pumpAndSettle();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('カレンダーを押すと、その ID を変える画面へ進む', (tester) async {
+  testWidgets('変更すると、そのカレンダーの ID を変える画面へ進む', (tester) async {
     await app.pump(tester, '/groups/g1/console/calendar');
 
-    await tester.tap(find.text('イベントのカレンダー'));
+    await tester.tap(find.widgetWithText(TextButton, '変更する').last);
     await tester.pumpAndSettle();
 
     expect(app.location, '/groups/g1/console/calendar/events');

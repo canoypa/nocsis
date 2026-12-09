@@ -130,7 +130,7 @@ void main() {
           ),
     );
     await app.pump(tester, '/groups/g1/console/calendar');
-    await tester.tap(find.text('イベントのカレンダー'));
+    await tester.tap(find.widgetWithText(TextButton, '変更する').last);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), ' new@example.com ');
