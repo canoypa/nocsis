@@ -123,10 +123,11 @@ groupCalendarsRoutes
       },
       security: [{ bearer: [] }],
     }),
-    validator("param", kindParamSchema),
+    validator("param", paramSchema),
     authentication,
     authorize("group.update", groupOf("groupId")),
-    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+    // 権限の無い相手に、種類や本文の検証結果 (400) を先に返さない
+    validator("param", kindParamSchema),
     validator("json", groupCalendarPutJsonSchema),
     async (c) => {
       const group = await readGroup(c.req.param("groupId"));

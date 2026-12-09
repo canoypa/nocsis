@@ -154,6 +154,21 @@ describe("グループのカレンダー", () => {
 
       expect(response.status).toBe(400);
       expect(vi.mocked(canReadCalendar)).not.toHaveBeenCalled();
+      expect(await savedIds()).toEqual(["classes-old", "events-old"]);
+    });
+
+    it("グループを見るだけの人には、種類が違っても 403 を返す", async () => {
+      const viewer = await auth.createUser({ uid: "test_calendars_viewer" });
+      await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
+
+      const response = await put(
+        "holidays",
+        { calendarId: "events-new" },
+        (await login(viewer)).idToken,
+      );
+
+      expect(response.status).toBe(403);
+      await auth.deleteUser(viewer.uid);
     });
 
     it("グループを見るだけの人には、カレンダーを確かめずに 403 を返す", async () => {
