@@ -115,10 +115,19 @@ jobs:
       environment: Production
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
 
+  # 古い関数は定期ジョブと同じ通知を送るので、Job が新しい版になってから消す。
+  delete_scheduled_function:
+    needs: deploy_backend
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-delete_scheduled_function.yml
+    with:
+      environment: Production
+
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [check_branch, verify_ci, infra, deploy_indexes, migrate, deploy_backend, deploy_rules, deploy_frontend]
+    needs: [check_branch, verify_ci, infra, deploy_indexes, migrate, deploy_backend, deploy_rules, deploy_frontend, delete_scheduled_function]
     # main 以外から流したときは、Production の environment に触れない。
     if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
     environment:
