@@ -24,72 +24,14 @@ jobs:
             exit 1
           fi
 
-  # ruleset の required check には任せない。admin が bypass できる。テストは CI で流したので
-  # 流し直さず、出すコミットと同じ tree を CI (ci-ok) が通したかを確かめる。
-  # 同じ PR でも、CI の後に main が動いていれば、CI が通したものとは別の tree になる。
+  # ruleset の required check には任せない。admin が bypass できる。テストは CI で流したので流し直さない。
   verify_ci:
     needs: check_branch
     permissions:
       actions: read
       checks: read
       contents: read
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - name: Wait for ci-ok of the same tree
-        run: |
-          api() {
-            for _ in 1 2 3; do
-              gh api "$@" && return 0
-              sleep 5
-            done
-            return 1
-          }
-
-          commit=$(api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")
-          tree=$(jq -r .commit.tree.sha <<<"$commit")
-          # main にはリリース PR のマージで入る。CI はマージされた側 (2つ目の親) を head として流れる。
-          head=$(jq -r '.parents[1].sha // empty' <<<"$commit")
-          if [ -z "$head" ]; then
-            echo "::error::$GITHUB_SHA は PR のマージではない"
-            exit 1
-          fi
-
-          # check run は API でほかのワークフローからも作れるので、ci.yml の実行のジョブだけを見る。
-          for _ in $(seq 1 60); do
-            runs=$(api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&per_page=100" \
-              --jq '[.workflow_runs[] | {id, status}] | sort_by(.id) | reverse')
-            pending=false
-            for run in $(jq -c '.[]' <<<"$runs"); do
-              id=$(jq -r .id <<<"$run")
-              if [ "$(jq -r .status <<<"$run")" != completed ]; then
-                pending=true
-                continue
-              fi
-              # 再実行したときは、最後の試行のジョブが返る。
-              job=$(api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "ci-ok")][0] // empty')
-              [ -n "$job" ] || continue
-              tested=$(api "repos/$GITHUB_REPOSITORY/check-runs/$(jq -r .id <<<"$job")/annotations" \
-                --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""')
-              [ "$tested" = "$tree" ] || continue
-              # より新しい実行が終わるまでは、古い結果で決めない。
-              [ "$pending" = false ] || break
-              conclusion=$(jq -r .conclusion <<<"$job")
-              if [ "$conclusion" = success ]; then
-                exit 0
-              fi
-              echo "::error::この tree の ci-ok が $conclusion"
-              exit 1
-            done
-            if [ "$pending" = false ]; then
-              echo "::error::tree $tree を通した ci-ok がない。リリース PR の CI の後に main が動くと、CI が通したものと中身が違う。develop に push して出し直されるリリース PR を、CI が通ってからマージする。"
-              exit 1
-            fi
-            sleep 30
-          done
-          echo "::error::CI が30分で終わらなかった"
-          exit 1
+    uses: ./.github/workflows/reusable-verify_ci.yml
 
   build_backend:
     needs: check_branch

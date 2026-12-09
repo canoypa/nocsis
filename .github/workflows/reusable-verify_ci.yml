@@ -1,0 +1,89 @@
+name: Verify CI
+
+# デプロイするものを CI (ci-ok) が通したかを、テストを流し直さずに確かめる。
+# 必須チェックは admin が bypass でき、workflow_dispatch は PR を経由しないので、デプロイの側でも確かめる。
+# PR の CI は head ではなく base とのテスト用マージを流すので、ci-ok が残す tree と突き合わせる。
+on:
+  workflow_call:
+    inputs:
+      path:
+        description: "比べる範囲。空なら tree 全体、ファイルを指せばその中身だけを比べる"
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  verify:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_PATH: ${{ inputs.path }}
+    steps:
+      - name: Wait for ci-ok of the same content
+        run: |
+          api() {
+            for _ in 1 2 3; do
+              gh api "$@" && return 0
+              sleep 5
+            done
+            return 1
+          }
+
+          # tree の中の TARGET_PATH の sha。空なら tree そのもの。
+          content_of() {
+            local sha=$1 part
+            local IFS=/
+            for part in $TARGET_PATH; do
+              sha=$(api "repos/$GITHUB_REPOSITORY/git/trees/$sha" | jq -r --arg p "$part" '[.tree[] | select(.path == $p) | .sha][0] // "none"') || return 1
+              [ "$sha" != none ] || break
+            done
+            echo "$sha"
+          }
+
+          commit=$(api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")
+          want=$(content_of "$(jq -r .commit.tree.sha <<<"$commit")")
+          # 手動実行のブランチは先頭そのものが PR の head。マージで入ったコミットは、マージされた側 (2つ目の親) が head。
+          heads=$(jq -r '.sha, (.parents[1].sha // empty)' <<<"$commit")
+
+          # check run は API でほかのワークフローからも作れるので、ci.yml の実行のジョブだけを見る。
+          for _ in $(seq 1 60); do
+            runs=$(for head in $heads; do
+              api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&per_page=100" \
+                --jq '.workflow_runs[] | {id, status}'
+            done | jq -s -c 'sort_by(.id) | reverse | .[]')
+            pending=false
+            for run in $runs; do
+              id=$(jq -r .id <<<"$run")
+              if [ "$(jq -r .status <<<"$run")" != completed ]; then
+                pending=true
+                continue
+              fi
+              # 再実行したときは、最後の試行のジョブが返る。
+              job=$(api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "ci-ok")][0] // empty')
+              [ -n "$job" ] || continue
+              tested=$(api "repos/$GITHUB_REPOSITORY/check-runs/$(jq -r .id <<<"$job")/annotations" \
+                --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""')
+              [ -n "$tested" ] && [ "$(content_of "$tested")" = "$want" ] || continue
+              # より新しい実行が終わるまでは、古い結果で決めない。
+              [ "$pending" = false ] || break
+              conclusion=$(jq -r .conclusion <<<"$job")
+              if [ "$conclusion" = success ]; then
+                exit 0
+              fi
+              echo "::error::同じ中身の ci-ok が $conclusion"
+              exit 1
+            done
+            if [ "$pending" = false ]; then
+              echo "::error::同じ中身 (${TARGET_PATH:-tree 全体}) を通した ci-ok がない。CI の後に base が動くと、CI が通したものと中身が違う。CI が通った PR から出し直す。"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::CI が30分で終わらなかった"
+          exit 1

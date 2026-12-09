@@ -222,9 +222,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      # 本番のデプロイは、出すコミットの tree と同じものを CI が通したかで、テストを流し直さずに済ませる。
+      # デプロイは、出すものと同じ中身を CI が通したかで、テストを流し直さずに済ませる。
       # PR の CI は head ではなく base とのテスト用マージを流すので、その tree を残す。
-      # 残せなくても本番のデプロイが止まるだけなので、PR のマージは止めない。
+      # 残せなくてもデプロイ (Staging はルールだけ) が止まるだけなので、PR のマージは止めない。
       - name: Record tested tree
         continue-on-error: true
         env:
