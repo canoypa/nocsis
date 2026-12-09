@@ -1,5 +1,6 @@
 import type { DateTime } from "luxon";
 
+import { cleanupAnonymousUsers } from "./anonymous_users_cleanup_service.js";
 import { finalizeAllDayduty } from "./dayduty_finalize_service.js";
 import { notifyAllDayduty } from "./dayduty_notify_service.js";
 
@@ -16,6 +17,7 @@ const jobs: Record<string, ScheduledJob> = {
   // まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
   "dayduty-finalize": finalizeAllDayduty,
   "dayduty-notify": notifyAllDayduty,
+  "anonymous-users-cleanup": cleanupAnonymousUsers,
 };
 
 export class UnknownScheduledJobError extends Error {

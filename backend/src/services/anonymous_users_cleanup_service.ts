@@ -1,23 +1,24 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { getAuth, type UserRecord } from "firebase-admin/auth";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import type { UserRecord } from "firebase-admin/auth";
+import { Timestamp } from "firebase-admin/firestore";
 import type { DateTime } from "luxon";
 
-import { firebaseApp } from "~/client/firebaseApp.js";
+import { auth, firestore } from "../clients/firebase.js";
 
 const UNUSED_DAYS = 30;
 /** getUsers が一度に受け取れる数 */
 const CHUNK = 100;
-/** 毎分の定期実行が既定の60秒で打ち切られる前に止める。残りは翌日に回す */
-const BUDGET_MS = 40_000;
+/** Job が 600 秒で打ち切られる前に止める。残りは翌日に回す */
+const BUDGET_MS = 500_000;
 
 /**
  * 30日以上使われていない匿名アカウントを、付与ごと消す。
  * 教室ディスプレイとして登録されていた端末は、一覧に「解除された」と残す。
  */
-export const cleanupAnonymousUsers = async (now: DateTime): Promise<void> => {
-  const auth = getAuth(firebaseApp);
+export const cleanupAnonymousUsers = async (
+  now: DateTime<true>,
+): Promise<string[]> => {
   const startedAt = Date.now();
   const isStale = staleAt(now);
 
@@ -57,6 +58,9 @@ export const cleanupAnonymousUsers = async (now: DateTime): Promise<void> => {
     // deleteUsers は秒に1回まで
     await sleep(1000);
   }
+
+  // グループごとのジョブではないので、動かせなかったグループはない。消せなかったアカウントはログに残し、翌日に消し直す
+  return [];
 };
 
 const staleAt = (now: DateTime) => {
@@ -81,7 +85,6 @@ const lastUsedAt = (user: UserRecord) =>
   );
 
 const revokeAll = async (uid: string, removedAt: Timestamp) => {
-  const firestore = getFirestore(firebaseApp);
   const bindings = await firestore
     .collection("role_bindings")
     .where("subject", "==", `user:${uid}`)
@@ -113,5 +116,3 @@ const revokeAll = async (uid: string, removedAt: Timestamp) => {
     }
   });
 };
-
-export default cleanupAnonymousUsers;
