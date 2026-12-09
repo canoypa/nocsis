@@ -35,6 +35,8 @@ module "nocsis" {
 
   secrets = {
     "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime", "jobs-runtime"]
+    # 利用者が登録したトークンを暗号化する鍵
+    "TOKEN_ENCRYPTION_KEY" = ["backend-runtime", "jobs-runtime"]
   }
 
   # Staging では無効でも困っていないが、本番では firebase deploy が呼んでいるので止めない。

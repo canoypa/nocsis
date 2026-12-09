@@ -3,6 +3,13 @@ import assert from "node:assert";
 import { secretManagerClient } from "../clients/secret_manager.js";
 
 const secretCache = new Map<string, string>();
+// 認証ライブラリの推測 (gcloud の設定やメタデータサーバー) には頼らない。別のプロジェクトを読みうる。
+const currentProjectId = () => {
+  const projectId =
+    process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
+  assert(projectId, "GOOGLE_CLOUD_PROJECT が設定されていません");
+  return projectId;
+};
 
 /**
  * Secret Manager からシークレットを取得する
@@ -19,13 +26,8 @@ export const fetchSecret = async (
   const cachedValue = cache ? secretCache.get(secretName) : undefined;
   if (cachedValue) return cachedValue;
 
-  // 動いているプロジェクトの Secret を読む。Staging から本番の Secret を読ませない。
-  // 認証ライブラリの推測 (gcloud の設定やメタデータサーバー) には頼らない。別のプロジェクトを読みうる。
-  const projectId =
-    process.env.GOOGLE_CLOUD_PROJECT ?? process.env.GCLOUD_PROJECT;
-  assert(projectId, "GOOGLE_CLOUD_PROJECT が設定されていません");
   const secretPath = secretManagerClient.secretVersionPath(
-    projectId,
+    currentProjectId(),
     secretName,
     "latest",
   );
@@ -40,6 +42,40 @@ export const fetchSecret = async (
   if (cache) secretCache.set(secretName, secret);
 
   return secret;
+};
+
+export type SecretVersion = {
+  /** "latest" を読んだときも、そのとき最新だったバージョンになる */
+  version: string;
+  value: Buffer;
+};
+
+/**
+ * Secret をバージョンを指して読み、読んだバージョンと一緒に返す
+ *
+ * @param secretName シークレット名
+ * @param version バージョン ("1" などか "latest")
+ */
+export const fetchSecretVersion = async (
+  secretName: string,
+  version: string,
+): Promise<SecretVersion> => {
+  const [response] = await secretManagerClient.accessSecretVersion({
+    name: secretManagerClient.secretVersionPath(
+      currentProjectId(),
+      secretName,
+      version,
+    ),
+  });
+
+  const value = response.payload?.data;
+  assert(value?.length, "シークレット値を取得できませんでした");
+  assert(response.name, "シークレットのバージョンを取得できませんでした");
+  const resolved = String(
+    secretManagerClient.matchSecretVersionFromSecretVersionName(response.name),
+  );
+
+  return { version: resolved, value: Buffer.from(value) };
 };
 
 /**

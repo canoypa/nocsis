@@ -1,6 +1,7 @@
 import { WebClient } from "@slack/web-api";
 
 import { fetchSecret } from "./secret_manager_service.js";
+import { readToken } from "./token_vault_service.js";
 
 /** gRPC の NOT_FOUND。Secret がない */
 const NOT_FOUND = 5;
@@ -8,8 +9,15 @@ const NOT_FOUND = 5;
 /** Slack のトークンがなく、Slack と連携していないグループ */
 export class SlackNotConfiguredError extends Error {}
 
-/** グループの Slack のトークン */
+/**
+ * グループの Slack のトークン。画面で登録したものを先に見て、無ければ Secret Manager に手で入れたものを読む
+ */
 export const slackToken = async (groupId: string) => {
+  const registered = await readToken(groupId, "slack");
+  if (registered) return registered;
+
+  // TODO(#2116): 全グループが画面で登録し直したら、Secret Manager から読むのをやめる
+
   try {
     // トークンを入れ直したとき、古いトークンを使い続けないよう毎回読む
     return await fetchSecret(`group_${groupId}-slack_token`, { cache: false });

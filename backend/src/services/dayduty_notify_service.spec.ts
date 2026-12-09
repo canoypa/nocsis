@@ -1,10 +1,13 @@
+import { randomBytes } from "node:crypto";
+
 import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { notifyAllDayduty, notifyDayduty } from "./dayduty_notify_service.js";
-import { fetchSecret } from "./secret_manager_service.js";
+import { fetchSecret, fetchSecretVersion } from "./secret_manager_service.js";
+import { storeToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
@@ -18,7 +21,10 @@ vi.mock("@slack/web-api", () => ({
     }
   },
 }));
-vi.mock("./secret_manager_service.js", () => ({ fetchSecret: vi.fn() }));
+vi.mock("./secret_manager_service.js", () => ({
+  fetchSecret: vi.fn(),
+  fetchSecretVersion: vi.fn(),
+}));
 
 const GROUP_ID = "test_group_notify";
 const OTHER_GROUP_ID = "test_group_notify_other";
@@ -83,6 +89,7 @@ describe("日直の通知", () => {
       const rules = await ref.collection("dayduty_rules").get();
       for (const doc of rules.docs) await doc.ref.delete();
       await ref.collection("notifications").doc("dayduty").delete();
+      await ref.collection("tokens").doc("slack").delete();
       await ref.delete();
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
@@ -100,6 +107,21 @@ describe("日直の通知", () => {
       expect(postMessage.mock.calls).toEqual([
         message(token, "slack_notify_B", "今日の日直は、notify_Bさんです。"),
         message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
+      ]);
+    });
+
+    it("画面で登録したトークンがあれば、Secret のトークンより優先すること", async () => {
+      vi.mocked(fetchSecretVersion).mockResolvedValue({
+        version: "1",
+        value: Buffer.from(randomBytes(32).toString("base64")),
+      });
+      await storeToken(GROUP_ID, "slack", "xoxb-registered");
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect(postMessage.mock.calls.map(([token]) => token)).toEqual([
+        "xoxb-registered",
+        "xoxb-registered",
       ]);
     });
 
