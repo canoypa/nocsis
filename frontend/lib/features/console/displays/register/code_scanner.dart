@@ -51,6 +51,9 @@ class _CodeScannerState extends State<CodeScanner> {
   bool _failed = false;
   bool _read = false;
 
+  /// 起動しようとして、カメラを許可されなかった
+  bool _refused = false;
+
   @override
   void initState() {
     super.initState();
@@ -81,7 +84,10 @@ class _CodeScannerState extends State<CodeScanner> {
 
   Future<void> _start() async {
     if (_starting || _controller != null) return;
-    setState(() => _starting = true);
+    setState(() {
+      _starting = true;
+      _refused = false;
+    });
     try {
       await loadBarcodeLibrary();
     } catch (_) {
@@ -105,12 +111,13 @@ class _CodeScannerState extends State<CodeScanner> {
   void _onCameraState() {
     final error = _controller?.value.error;
     if (error?.errorCode != MobileScannerErrorCode.permissionDenied) return;
+    _refused = true;
     _dropController();
     widget.onRefused();
   }
 
   Future<void> _dropController() async {
-    final controller = _controller;
+    final controller = _controller?..removeListener(_onCameraState);
     setState(() => _controller = null);
     // 映像の部品が外れてから捨てる
     await WidgetsBinding.instance.endOfFrame;
@@ -202,10 +209,11 @@ class _CodeScannerState extends State<CodeScanner> {
                     )
                   : _status(const Chip(label: Text('QR コードにカメラを向けてください'))),
             ),
-            // 許可があれば、起動を待つ間もボタンを出さない
+            // 許可があれば、起動を待つ間もボタンを出さない。許可があっても OS が
+            // ブラウザにカメラを使わせていなければ起動できないので、そのときはボタンを出す
             null
                 when widget.availability == null ||
-                    widget.availability == .granted ||
+                    (widget.availability == .granted && !_refused) ||
                     _starting =>
               const SizedBox.expand(),
             // ページからは許可を求め直せないので、押せるものを出さない

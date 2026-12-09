@@ -126,6 +126,14 @@ void main() {
       expect(camera.starts, 2);
     });
 
+    testWidgets('許可されているのに起動を断られたら、ボタンを出す', (tester) async {
+      useFakeCamera(startError: refused);
+      await pumpScanner(tester);
+
+      expect(refusals, 1);
+      expect(find.text('QR コードを読み取る'), findsOneWidget);
+    });
+
     testWidgets('拒まれていれば、求め直せないので、許可の仕方だけを出す', (tester) async {
       final camera = useFakeCamera(startError: refused);
       await pumpScanner(tester, availability: CameraAvailability.denied);
