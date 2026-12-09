@@ -159,10 +159,20 @@ jobs:
       environment: Staging
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
 
+  # ほかのブランチから流しても、消すものは変わらない。
+  delete_scheduled_function:
+    needs: deploy_backend
+    if: ${{ !cancelled() && needs.deploy_backend.result == 'success' }}
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-delete_scheduled_function.yml
+    with:
+      environment: Staging
+
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [gate, verify_ci, infra, deploy_indexes, deploy_rules, migrate, deploy_backend, deploy_frontend]
+    needs: [gate, verify_ci, infra, deploy_indexes, deploy_rules, migrate, deploy_backend, deploy_frontend, delete_scheduled_function]
     if: ${{ !cancelled() && needs.gate.outputs.deploy == 'true' }}
     environment:
       name: Staging
