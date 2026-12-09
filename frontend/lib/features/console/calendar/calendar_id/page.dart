@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:chopper/chopper.dart' show Response;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,26 +41,23 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
     goParent: () => ConsoleCalendarPageRoute(groupId).go(context),
   );
 
-  Future<void> _submit(String groupId, GroupCalendars saved) async {
+  Future<void> _submit(String groupId) async {
     setState(() {
       _submitting = true;
       _error = null;
     });
-    final id = _id.text.trim();
 
-    Response<GroupCalendars>? response;
+    Response<GroupCalendar>? response;
     try {
       final client = await ref.read(apiClientProvider.future);
-      response = await client.apiV1GroupsGroupIdCalendarsPut(
+      response = await client.apiV1GroupsGroupIdCalendarsKindPut(
         groupId: groupId,
-        body: GroupCalendarsPutJson(
-          classesCalendarId: widget.kind == CalendarKind.classes
-              ? id
-              : saved.classes.calendarId,
-          eventsCalendarId: widget.kind == CalendarKind.events
-              ? id
-              : saved.events.calendarId,
-        ),
+        kind: switch (widget.kind) {
+          CalendarKind.classes =>
+            ApiV1GroupsGroupIdCalendarsKindPutKind.classes,
+          CalendarKind.events => ApiV1GroupsGroupIdCalendarsKindPutKind.events,
+        },
+        body: GroupCalendarPutJson(calendarId: _id.text.trim()),
       );
     } catch (_) {
       response = null;
@@ -74,18 +69,11 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
       _back(groupId);
       return;
     }
-    final readable = response?.statusCode == 400
-        ? widget.kind
-              .of(
-                GroupCalendars.fromJson(
-                  jsonDecode(response!.bodyString) as Map<String, dynamic>,
-                ),
-              )
-              .readable
-        : null;
     setState(() {
       _submitting = false;
-      _error = readable == false ? 'サービスアカウントに共有されていません。' : '保存できませんでした。';
+      _error = response?.statusCode == 400
+          ? 'サービスアカウントに共有されていません。'
+          : '保存できませんでした。';
     });
   }
 
@@ -131,14 +119,14 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
                 enabled: saved != null && !_submitting,
                 autofocus: true,
                 onChanged: (_) => setState(() => _error = null),
-                onSubmitted: (_) => canSubmit ? _submit(groupId, saved) : null,
+                onSubmitted: (_) => canSubmit ? _submit(groupId) : null,
                 decoration: InputDecoration(
                   labelText: 'カレンダー ID',
                   errorText: _error,
                 ),
               ),
               FilledButton(
-                onPressed: canSubmit ? () => _submit(groupId, saved) : null,
+                onPressed: canSubmit ? () => _submit(groupId) : null,
                 child: const Text('保存'),
               ),
             ],
