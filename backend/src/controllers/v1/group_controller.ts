@@ -11,6 +11,7 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import { groupName, groupSchema } from "../../resources/v1/groups.js";
+import { findMunicipality } from "../../services/municipality_service.js";
 
 export const groupRoutes = new Hono<AuthorizedEnv>();
 
@@ -24,8 +25,24 @@ const paramSchema = z
 
 // カレンダー ID は、読めるかを確かめてから保存する calendars の API でだけ変える
 const patchJsonSchema = groupSchema
-  .omit({ id: true, classes_calendar_id: true, events_calendar_id: true })
-  .extend({ name: groupName.meta({ description: "名前。50文字まで" }) })
+  .omit({
+    id: true,
+    classes_calendar_id: true,
+    events_calendar_id: true,
+    weather_point: true,
+  })
+  .extend({
+    name: groupName.meta({ description: "名前。50文字まで" }),
+    weather_municipality_code: z
+      .string()
+      .refine((code) => findMunicipality(code) !== undefined, {
+        message: "一覧にない市区町村コードです",
+      })
+      .meta({
+        description:
+          "天気を取る市区町村の全国地方公共団体コード。緯度経度は backend がその市区町村の点に決める",
+      }),
+  })
   .partial()
   .refine((data) => Object.keys(data).length > 0)
   .meta({
@@ -120,7 +137,7 @@ groupRoutes
     validator("json", patchJsonSchema),
     async (c) => {
       const groupId = c.req.param("id");
-      const data = c.req.valid("json");
+      const { weather_municipality_code, ...data } = c.req.valid("json");
 
       const groupRef = firestore.collection("groups").doc(groupId);
 
@@ -130,7 +147,24 @@ groupRoutes
         throw new HTTPException(404, { message: "グループが存在しません。" });
       }
 
-      await groupRef.update(data);
+      const municipality =
+        weather_municipality_code === undefined
+          ? undefined
+          : findMunicipality(weather_municipality_code);
+      await groupRef.update({
+        ...data,
+        ...(municipality && {
+          weather_point: {
+            lat: municipality.latitude,
+            lon: municipality.longitude,
+            municipality: {
+              code: municipality.code,
+              prefecture: municipality.prefecture,
+              name: municipality.name,
+            },
+          },
+        }),
+      });
 
       const updatedGroupSnapshot = await groupRef.get();
       const updatedGroup = groupSchema.parse({

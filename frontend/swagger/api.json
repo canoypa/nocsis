@@ -2,7 +2,31 @@
   "openapi": "3.1.0",
   "components": {
     "schemas": {
-      "WeatherPointOutput": {
+      "WeatherMunicipality": {
+        "description": "地点に選んだ市区町村。緯度経度はその市区町村の点。選び直す前のグループには無い",
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "全国地方公共団体コード (6桁)"
+          },
+          "prefecture": {
+            "type": "string",
+            "description": "都道府県名"
+          },
+          "name": {
+            "type": "string",
+            "description": "市区町村名"
+          }
+        },
+        "required": [
+          "code",
+          "prefecture",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "WeatherPoint": {
         "type": "object",
         "properties": {
           "lat": {
@@ -12,6 +36,9 @@
           "lon": {
             "type": "number",
             "description": "経度"
+          },
+          "municipality": {
+            "$ref": "#/components/schemas/WeatherMunicipality"
           }
         },
         "required": [
@@ -49,7 +76,7 @@
             "description": "Slackイベント通知チャンネルID"
           },
           "weather_point": {
-            "$ref": "#/components/schemas/WeatherPointOutput"
+            "$ref": "#/components/schemas/WeatherPoint"
           }
         },
         "required": [
@@ -63,24 +90,6 @@
         ],
         "additionalProperties": false,
         "description": "グループ"
-      },
-      "WeatherPoint": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number",
-            "description": "緯度"
-          },
-          "lon": {
-            "type": "number",
-            "description": "経度"
-          }
-        },
-        "required": [
-          "lat",
-          "lon"
-        ],
-        "description": "天気情報を取得する地点"
       },
       "GroupPatchJson": {
         "type": "object",
@@ -98,8 +107,9 @@
             "type": "string",
             "description": "Slackイベント通知チャンネルID"
           },
-          "weather_point": {
-            "$ref": "#/components/schemas/WeatherPoint"
+          "weather_municipality_code": {
+            "type": "string",
+            "description": "天気を取る市区町村の全国地方公共団体コード。緯度経度は backend がその市区町村の点に決める"
           }
         },
         "description": "グループの更新に使用するJSONデータ"

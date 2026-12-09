@@ -55,7 +55,7 @@ void main() {
           eventsCalendarId: 'events',
           daydutyStartDate: '2026-04-06',
           slackEventChannelId: '',
-          weatherPoint: WeatherPointOutput(lat: 0, lon: 0),
+          weatherPoint: WeatherPoint(lat: 0, lon: 0),
         ),
       ),
     );
