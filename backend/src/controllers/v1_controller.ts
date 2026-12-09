@@ -12,6 +12,7 @@ import { meRoutes } from "./v1/me_controller.js";
 import { membersRoutes } from "./v1/members_controller.js";
 import { slackLinksRoutes } from "./v1/slack_links_controller.js";
 import { slackMembersRoutes } from "./v1/slack_members_controller.js";
+import { slackTokenRoutes } from "./v1/slack_token_controller.js";
 import { teachersRoutes } from "./v1/teachers_controller.js";
 import { weatherRoutes } from "./v1/weather_controller.js";
 
@@ -26,6 +27,7 @@ v1Routes.route("/groups", eventsRoutes);
 v1Routes.route("/groups", membersRoutes);
 v1Routes.route("/groups", slackMembersRoutes);
 v1Routes.route("/groups", slackLinksRoutes);
+v1Routes.route("/groups", slackTokenRoutes);
 v1Routes.route("/groups", teachersRoutes);
 v1Routes.route("/groups", weatherRoutes);
 v1Routes.route("/display-pairings", displayPairingsRoutes);

@@ -99,3 +99,88 @@ export const listSlackMembers = async (
 
   return members;
 };
+
+export type SlackTokenCheck =
+  | { authenticated: false }
+  | {
+      authenticated: true;
+      workspace: { name: string; url: string; icon?: string };
+      botName: string;
+      /** Nocsis が使う権限のそれぞれを持つか */
+      scopes: {
+        chatWrite: boolean;
+        usersRead: boolean;
+        channelsRead: boolean;
+        teamRead: boolean;
+      };
+    };
+
+/** トークンが使えないことを表す、auth.test の失敗 */
+const UNAUTHENTICATED = new Set([
+  "invalid_auth",
+  "not_authed",
+  "token_revoked",
+  "token_expired",
+  "account_inactive",
+  "not_allowed_token_type",
+]);
+
+const slackErrorOf = (err: unknown) =>
+  (err as { data?: { error?: unknown } }).data?.error;
+
+/**
+ * トークンが使えるかと、どのワークスペースのどのボットで、Nocsis が使う権限のどれを持つかを Slack に問い合わせる。
+ * ワークスペースのアイコンは、team:read があるときだけ読む
+ */
+export const checkSlackToken = async (
+  token: string,
+): Promise<SlackTokenCheck> => {
+  // 画面が待っているので、rate limit の解除は待たずに失敗にする
+  const slack = new WebClient(token, {
+    retryConfig: { retries: 2, factor: 2, minTimeout: 1_000 },
+    rejectRateLimitedCalls: true,
+    timeout: 10_000,
+  });
+
+  let identity: Awaited<ReturnType<typeof slack.auth.test>>;
+  try {
+    identity = await slack.auth.test();
+  } catch (err) {
+    if (UNAUTHENTICATED.has(String(slackErrorOf(err)))) {
+      return { authenticated: false };
+    }
+    throw err;
+  }
+
+  const granted = new Set(identity.response_metadata?.scopes ?? []);
+  const scopes = {
+    chatWrite: granted.has("chat:write"),
+    usersRead: granted.has("users:read"),
+    channelsRead: granted.has("channels:read"),
+    teamRead: granted.has("team:read"),
+  };
+
+  return {
+    authenticated: true,
+    workspace: {
+      name: identity.team ?? "",
+      url: identity.url ?? "",
+      icon: scopes.teamRead ? await teamIconOf(slack) : undefined,
+    },
+    botName: identity.user ?? "",
+    scopes,
+  };
+};
+
+/** アイコンは無くても困らないので、読めなければ出さない */
+const teamIconOf = async (slack: WebClient) => {
+  try {
+    const { team } = await slack.team.info();
+    return team?.icon?.image_68 || undefined;
+  } catch (err) {
+    console.warn("Slack のワークスペースのアイコンを読めませんでした", {
+      error: slackErrorOf(err),
+    });
+    return undefined;
+  }
+};

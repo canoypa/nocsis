@@ -6,7 +6,11 @@ import {
   secretManagerHandler,
   useExternalApiServer,
 } from "../../tests/helpers/external_apis.js";
-import { listSlackMembers, SlackNotConfiguredError } from "./slack_service.js";
+import {
+  checkSlackToken,
+  listSlackMembers,
+  SlackNotConfiguredError,
+} from "./slack_service.js";
 
 // msw と Firestore エミュレータは一緒に使えないので、画面で登録したトークンは無いことにする
 vi.mock("./token_vault_service.js", () => ({
@@ -129,6 +133,114 @@ describe("listSlackMembers", () => {
 
     await expect(listSlackMembers(GROUP_ID)).rejects.toMatchObject({
       data: { error: "missing_scope" },
+    });
+  });
+});
+
+describe("checkSlackToken", () => {
+  const AUTH_TEST_URL = "https://slack.com/api/auth.test";
+  const TEAM_INFO_URL = "https://slack.com/api/team.info";
+
+  const authTest = (scopes: string) =>
+    http.post(AUTH_TEST_URL, () =>
+      HttpResponse.json(
+        {
+          ok: true,
+          team: "さくら小学校",
+          url: "https://sakura-shogakko.slack.com/",
+          user: "nocsis",
+        },
+        { headers: { "x-oauth-scopes": scopes } },
+      ),
+    );
+
+  it("ワークスペースとボットと、Nocsis が使う権限のそれぞれを持つかを返す", async () => {
+    externalApiServer.use(authTest("chat:write,users:read,commands"));
+
+    await expect(checkSlackToken("xoxb-test")).resolves.toEqual({
+      authenticated: true,
+      workspace: {
+        name: "さくら小学校",
+        url: "https://sakura-shogakko.slack.com/",
+      },
+      botName: "nocsis",
+      scopes: {
+        chatWrite: true,
+        usersRead: true,
+        channelsRead: false,
+        teamRead: false,
+      },
+    });
+  });
+
+  it("team:read があれば、ワークスペースのアイコンを返す", async () => {
+    externalApiServer.use(
+      authTest("chat:write,team:read"),
+      http.post(TEAM_INFO_URL, () =>
+        HttpResponse.json({
+          ok: true,
+          team: {
+            icon: { image_68: "https://avatars.slack-edge.com/team_68.png" },
+          },
+        }),
+      ),
+    );
+
+    const check = await checkSlackToken("xoxb-test");
+
+    expect(check).toMatchObject({
+      workspace: { icon: "https://avatars.slack-edge.com/team_68.png" },
+    });
+  });
+
+  it("アイコンを読めなくても、ほかの結果を返す", async () => {
+    externalApiServer.use(
+      authTest("chat:write,team:read"),
+      http.post(TEAM_INFO_URL, () =>
+        HttpResponse.json({ ok: false, error: "ratelimited" }),
+      ),
+    );
+
+    const check = await checkSlackToken("xoxb-test");
+
+    expect(check).toEqual({
+      authenticated: true,
+      workspace: {
+        name: "さくら小学校",
+        url: "https://sakura-shogakko.slack.com/",
+      },
+      botName: "nocsis",
+      scopes: {
+        chatWrite: true,
+        usersRead: false,
+        channelsRead: false,
+        teamRead: true,
+      },
+    });
+  });
+
+  it.each(["invalid_auth", "token_revoked", "account_inactive"])(
+    "Slack が %s を返すトークンは使えないと返す",
+    async (error) => {
+      externalApiServer.use(
+        http.post(AUTH_TEST_URL, () => HttpResponse.json({ ok: false, error })),
+      );
+
+      await expect(checkSlackToken("xoxb-test")).resolves.toEqual({
+        authenticated: false,
+      });
+    },
+  );
+
+  it("トークンと関係ない失敗は投げる", async () => {
+    externalApiServer.use(
+      http.post(AUTH_TEST_URL, () =>
+        HttpResponse.json({ ok: false, error: "internal_error" }),
+      ),
+    );
+
+    await expect(checkSlackToken("xoxb-test")).rejects.toMatchObject({
+      data: { error: "internal_error" },
     });
   });
 });
