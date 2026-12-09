@@ -1,10 +1,13 @@
 # Secret の入れ物と、誰が読めるかだけを持つ。値 (version) は Terraform に置かない。
 # グループごとの group_* は Terraform の外で作るので、入れ物は扱わず、読む権限だけを名前で絞って付ける。
 locals {
-  secret_accessor_members = {
-    "backend-runtime"   = google_service_account.this["backend-runtime"].member
-    "functions-runtime" = google_service_account.this["functions-runtime"].member
-  }
+  secret_accessor_members = merge(
+    {
+      "backend-runtime"   = google_service_account.this["backend-runtime"].member
+      "functions-runtime" = google_service_account.this["functions-runtime"].member
+    },
+    var.scheduled_jobs_enabled ? { "jobs-runtime" = google_service_account.jobs_runtime[0].member } : {},
+  )
 
   # グループの Slack のトークン (group_<id>-slack_token) だけに当たる条件
   group_slack_token_condition = <<-EOT
