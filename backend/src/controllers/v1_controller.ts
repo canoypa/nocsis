@@ -6,6 +6,7 @@ import { daydutRoutes } from "./v1/dayduty_controller.js";
 import { displayPairingsRoutes } from "./v1/display_pairings_controller.js";
 import { displaysRoutes } from "./v1/displays_controller.js";
 import { eventsRoutes } from "./v1/events_controller.js";
+import { groupCalendarsRoutes } from "./v1/group_calendars_controller.js";
 import { groupRoutes } from "./v1/group_controller.js";
 import { meRoutes } from "./v1/me_controller.js";
 import { membersRoutes } from "./v1/members_controller.js";
@@ -17,6 +18,7 @@ import { weatherRoutes } from "./v1/weather_controller.js";
 const v1Routes = new Hono();
 
 v1Routes.route("/groups", groupRoutes);
+v1Routes.route("/groups", groupCalendarsRoutes);
 v1Routes.route("/groups", classesRoutes);
 v1Routes.route("/groups", daydutRoutes);
 v1Routes.route("/groups", displaysRoutes);

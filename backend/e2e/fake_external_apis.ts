@@ -90,7 +90,7 @@ const calendarEvents = (calendarId: string, url: URL) => {
     }
     day = day.plus({ days: 1 });
   }
-  return { items };
+  return { accessRole: "reader", items };
 };
 
 const handlers = [

@@ -115,7 +115,9 @@ const defaultHandlers = [
     }),
   ),
   secretManagerHandler({}),
-  http.get(CALENDAR_EVENTS_URL, () => HttpResponse.json({ items: [] })),
+  http.get(CALENDAR_EVENTS_URL, () =>
+    HttpResponse.json({ accessRole: "reader", items: [] }),
+  ),
   http.get(OPEN_METEO_FORECAST_URL, () =>
     HttpResponse.json(openMeteoForecast()),
   ),
