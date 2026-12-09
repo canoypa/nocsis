@@ -75,6 +75,19 @@ void main() {
       expect(find.text('読み取りました'), findsOneWidget);
     });
 
+    testWidgets('「もう一度読み取る」を押すと、また読み取る', (tester) async {
+      await pumpScanner(tester);
+      camera.read(url);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('もう一度読み取る'));
+      await tester.pumpAndSettle();
+      camera.read(url);
+      await tester.pumpAndSettle();
+
+      expect(codes, ['482915', '482915']);
+    });
+
     testWidgets('登録の QR コードでなければ、止めずに読み続ける', (tester) async {
       await pumpScanner(tester);
       camera.read('https://example.com/');
