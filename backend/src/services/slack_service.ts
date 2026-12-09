@@ -13,17 +13,20 @@ export class SlackNotConfiguredError extends Error {}
  * グループの Slack のトークン。画面で登録したものを先に見て、無ければ Secret Manager に手で入れたものを読む
  */
 export const slackToken = async (groupId: string) => {
-  const registered = await readToken(groupId, "slack");
-  if (registered) return registered;
+  const token =
+    (await readToken(groupId, "slack")) ?? (await legacySlackToken(groupId));
+  if (!token) throw new SlackNotConfiguredError("Slack のトークンがありません");
+  return token;
+};
 
-  // TODO(#2116): 全グループが画面で登録し直したら、Secret Manager から読むのをやめる
-
+// TODO(#2116): 全グループが画面で登録し直したら、Secret Manager から読むのをやめる
+/** Secret Manager に手で入れたトークン。無ければ undefined */
+export const legacySlackToken = async (groupId: string) => {
   try {
     // トークンを入れ直したとき、古いトークンを使い続けないよう毎回読む
     return await fetchSecret(`group_${groupId}-slack_token`, { cache: false });
   } catch (err) {
-    if ((err as { code?: unknown }).code === NOT_FOUND)
-      throw new SlackNotConfiguredError("Slack のトークンがありません");
+    if ((err as { code?: unknown }).code === NOT_FOUND) return undefined;
     throw err;
   }
 };

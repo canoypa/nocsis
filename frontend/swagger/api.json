@@ -2544,6 +2544,9 @@
           },
           "500": {
             "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack に問い合わせられなかった"
           }
         },
         "security": [
@@ -2578,7 +2581,7 @@
             }
           },
           "400": {
-            "description": "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは本文が無い",
+            "description": "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは返さない",
             "content": {
               "application/json": {
                 "schema": {
@@ -2598,6 +2601,9 @@
           },
           "500": {
             "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack に問い合わせられなかった"
           }
         },
         "security": [
@@ -2671,6 +2677,9 @@
           "404": {
             "description": "Not Found"
           },
+          "409": {
+            "description": "Secret Manager に手で入れたトークンがあり、画面からは解除できない"
+          },
           "500": {
             "description": "Internal Server Error"
           }
@@ -2722,6 +2731,9 @@
           },
           "500": {
             "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack に問い合わせられなかった"
           }
         },
         "security": [

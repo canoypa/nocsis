@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute, resolver, validator } from "hono-openapi";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 
 import { authentication } from "../../middlewares/authenticate.js";
@@ -16,6 +17,7 @@ import {
 } from "../../resources/v1/slack_token.js";
 import {
   checkSlackToken,
+  legacySlackToken,
   SlackNotConfiguredError,
   slackToken,
 } from "../../services/slack_service.js";
@@ -42,6 +44,35 @@ const checkResponse = (description: string) => ({
   },
 });
 
+// 失敗の詳細 (data) には、送られたトークンがそのまま入る
+const tokenJson = validator("json", slackTokenJsonSchema, (result, c) => {
+  if (!result.success) {
+    return c.json(
+      { message: "Slack のボットトークン (xoxb-) ではありません。" },
+      400,
+    );
+  }
+});
+
+const askSlack = async (token: string) => {
+  try {
+    return await checkSlackToken(token);
+  } catch (err) {
+    // err をそのまま書かない。通信の失敗では、送ったリクエストの Authorization ヘッダーまで入る
+    console.error("Slack にトークンを問い合わせられませんでした", {
+      code: (err as { code?: unknown }).code,
+      message: (err as { message?: unknown }).message,
+    });
+    throw new HTTPException(502, {
+      message: "Slack にトークンを問い合わせられませんでした。",
+    });
+  }
+};
+
+const slackUnavailable = {
+  502: { description: "Slack に問い合わせられなかった" },
+};
+
 const registeredToken = async (groupId: string) => {
   try {
     return await slackToken(groupId);
@@ -65,6 +96,7 @@ slackTokenRoutes
           },
         },
         ...errors,
+        ...slackUnavailable,
       },
       security: [{ bearer: [] }],
     }),
@@ -80,7 +112,7 @@ slackTokenRoutes
 
       return c.json<z.infer<typeof slackTokenSchema>>({
         registered: true,
-        check: await checkSlackToken(token),
+        check: await askSlack(token),
       });
     },
   )
@@ -93,6 +125,7 @@ slackTokenRoutes
         200: checkResponse("Successful response"),
         400: { description: "ボットトークンの形をしていない" },
         ...errors,
+        ...slackUnavailable,
       },
       security: [{ bearer: [] }],
     }),
@@ -101,12 +134,12 @@ slackTokenRoutes
     authorize("group.update", groupOf("groupId")),
     groupExists("groupId"),
     // 権限の無い相手に、本文の検証結果 (400) を先に返さない
-    validator("json", slackTokenJsonSchema),
+    tokenJson,
     async (c) => {
       const { token } = c.req.valid("json");
 
       return c.json<z.infer<typeof slackTokenCheckSchema>>(
-        await checkSlackToken(token),
+        await askSlack(token),
       );
     },
   )
@@ -118,9 +151,10 @@ slackTokenRoutes
       responses: {
         200: checkResponse("登録した。Slack に問い合わせた結果を返す"),
         400: checkResponse(
-          "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは本文が無い",
+          "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは返さない",
         ),
         ...errors,
+        ...slackUnavailable,
       },
       security: [{ bearer: [] }],
     }),
@@ -128,11 +162,11 @@ slackTokenRoutes
     authentication,
     authorize("group.update", groupOf("groupId")),
     groupExists("groupId"),
-    validator("json", slackTokenJsonSchema),
+    tokenJson,
     async (c) => {
       const { token } = c.req.valid("json");
 
-      const check = await checkSlackToken(token);
+      const check = await askSlack(token);
       if (!check.authenticated || !check.scopes.chatWrite) {
         return c.json<z.infer<typeof slackTokenCheckSchema>>(check, 400);
       }
@@ -149,6 +183,10 @@ slackTokenRoutes
       responses: {
         204: { description: "解除した。登録していなかったときも同じ" },
         ...errors,
+        409: {
+          description:
+            "Secret Manager に手で入れたトークンがあり、画面からは解除できない",
+        },
       },
       security: [{ bearer: [] }],
     }),
@@ -157,7 +195,17 @@ slackTokenRoutes
     authorize("group.update", groupOf("groupId")),
     groupExists("groupId"),
     async (c) => {
-      await removeToken(c.req.param("groupId"), "slack");
+      const groupId = c.req.param("groupId");
+      // TODO(#2116): Secret Manager から読むのをやめたら、この確認も外す
+      // 画面で登録したものだけを消すと、手で入れたトークンに黙って戻り、通知が止まらない
+      if (await legacySlackToken(groupId)) {
+        throw new HTTPException(409, {
+          message:
+            "Secret Manager に手で入れたトークンがあるので、画面からは解除できません。",
+        });
+      }
+
+      await removeToken(groupId, "slack");
 
       return c.body(null, 204);
     },
