@@ -110,7 +110,7 @@ jobs:
     uses: ./.github/workflows/reusable-deploy_firestore.yml
     with:
       environment: Staging
-      only: firestore:indexes
+      target: indexes
 
   # ほかのブランチのマイグレーションを Staging で流すと、書き換えたデータと _migrations の記録が残り、
   # develop を出し直しても元に戻らない。そのため、develop からデプロイしたときだけ流す。
@@ -127,7 +127,7 @@ jobs:
 
   deploy_backend:
     needs: [deploy_indexes, build_backend, migrate]
-    # develop 以外では infra と migrate を飛ばすので、飛ばしたときも出す。
+    # develop 以外では migrate を飛ばすので、飛ばしたときも出す。infra の結果は deploy_indexes が見る。
     if: ${{ !cancelled() && needs.deploy_indexes.result == 'success' && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
     permissions:
       id-token: write
@@ -146,7 +146,7 @@ jobs:
     uses: ./.github/workflows/reusable-deploy_firestore.yml
     with:
       environment: Staging
-      only: firestore:rules
+      target: rules
 
   deploy_frontend:
     needs: [build_frontend, deploy_backend]

@@ -7,11 +7,10 @@ on:
         description: "Deployment environment"
         required: true
         type: string
-      only:
-        description: "firebase deploy --only に渡す対象"
-        required: false
+      target:
+        description: "出すもの (rules / indexes)"
+        required: true
         type: string
-        default: "firestore:rules,firestore:indexes"
 
 permissions: {}
 
@@ -41,26 +40,32 @@ jobs:
           service_account: wlif-deploy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
       - name: Deploy
         env:
-          ONLY: ${{ inputs.only }}
-        run: pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only "$ONLY" --force
+          TARGET: ${{ inputs.target }}
+        run: |
+          case "$TARGET" in
+            rules | indexes) ;;
+            *) echo "::error::target は rules か indexes ($TARGET)"; exit 1 ;;
+          esac
+          pnpm firebase deploy --project ${{ vars.GCP_PROJECT_ID }} --only "firestore:$TARGET" --force
       - name: Set up Cloud SDK
-        if: ${{ contains(inputs.only, 'firestore:indexes') }}
+        if: ${{ inputs.target == 'indexes' }}
         uses: google-github-actions/setup-gcloud@v3.0.1
       # firebase deploy はインデックスを作り始めるだけで、でき上がりを待たない。作りかけのインデックスに
       # 頼るクエリは落ちるので、マイグレーションと backend を出す前にここで待つ。
       - name: Wait for indexes
-        if: ${{ contains(inputs.only, 'firestore:indexes') }}
+        if: ${{ inputs.target == 'indexes' }}
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
-          for _ in $(seq 1 40); do
+          # 作るのに失敗したインデックスは、firebase deploy では作り直されない。止めると、そのインデックスと
+          # 関係のないリリースまで出せなくなるので、知らせるだけにする。
+          for _ in $(seq 1 120); do
             states=$(gcloud firestore indexes composite list --project "$PROJECT_ID" --format='value(state)')
-            if grep -q NEEDS_REPAIR <<<"$states"; then
-              echo "::error::作るのに失敗したインデックスがある"
-              exit 1
-            fi
-            grep -q CREATING <<<"$states" || exit 0
+            grep -q CREATING <<<"$states" || {
+              ! grep -q NEEDS_REPAIR <<<"$states" || echo "::warning::作るのに失敗したインデックスがある。コンソールで作り直す"
+              exit 0
+            }
             sleep 15
           done
-          echo "::error::インデックスが10分で作り終わらなかった"
+          echo "::error::インデックスが30分で作り終わらなかった。作り終わってからこのジョブを再実行する"
           exit 1
