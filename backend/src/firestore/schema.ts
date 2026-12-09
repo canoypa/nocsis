@@ -187,13 +187,14 @@ export const tokens = define({
     .register(fieldMeta, { description: "トークンを使うサービス (slack)" }),
   fields: z.object({
     key_version: id().register(fieldMeta, {
-      description: "暗号化に使った鍵の、Secret Manager の版の番号",
+      description: "暗号化に使った鍵の、Secret Manager のバージョン",
     }),
     iv: bytes().register(fieldMeta, {
       description: "AES-GCM の初期化ベクトル",
     }),
     ciphertext: bytes().register(fieldMeta, {
       description: "暗号化したトークン",
+      secret: true,
     }),
     auth_tag: bytes().register(fieldMeta, {
       description: "AES-GCM の認証タグ",

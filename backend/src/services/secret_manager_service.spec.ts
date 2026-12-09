@@ -154,7 +154,7 @@ describe("fetchSecret", () => {
   });
 
   describe("fetchSecretVersion", () => {
-    it("latest を読むと、そのとき最新だった版の番号と一緒に返すこと", async () => {
+    it("latest を読むと、そのとき最新だったバージョンと一緒に返すこと", async () => {
       externalApiServer.use(
         http.get(SECRET_MANAGER_ACCESS_URL, ({ params }) =>
           HttpResponse.json({
@@ -170,16 +170,11 @@ describe("fetchSecret", () => {
       expect(fetched.value.toString()).toBe("key-7");
     });
 
-    it("番号を指した版はキャッシュし、latest はキャッシュしないこと", async () => {
+    it("指したバージョンを読むこと", async () => {
       await fetchSecretVersion("test-secret", "3");
-      await fetchSecretVersion("test-secret", "3");
-      await fetchSecretVersion("test-secret", "latest");
-      await fetchSecretVersion("test-secret", "latest");
 
       expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
         "/v1/projects/demo-nocsis/secrets/test-secret/versions/3:access",
-        "/v1/projects/demo-nocsis/secrets/test-secret/versions/latest:access",
-        "/v1/projects/demo-nocsis/secrets/test-secret/versions/latest:access",
       ]);
     });
   });

@@ -7,7 +7,6 @@ import { collection } from "../firestore/collection.js";
 import { tokens } from "../firestore/schema.js";
 import { fetchSecretVersion } from "./secret_manager_service.js";
 
-/** 利用者が登録したトークンを暗号化する鍵。中身は 32 バイトの乱数を base64 にしたもの */
 const KEY_SECRET = "TOKEN_ENCRYPTION_KEY";
 
 const ALGORITHM = "aes-256-gcm";

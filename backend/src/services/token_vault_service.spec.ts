@@ -18,7 +18,7 @@ const TOKEN = "xoxb-1234-5678-abcdef";
 const tokenDoc = (groupId: string) =>
   firestore.doc(`groups/${groupId}/tokens/slack`);
 
-/** 版の番号ごとの鍵。latest は一番大きい番号 */
+/** バージョンごとの鍵。latest は一番大きいバージョン */
 const useKeys = (keys: Record<string, Buffer>) => {
   vi.mocked(fetchSecretVersion).mockImplementation(async (_, version) => {
     const resolved =
@@ -26,7 +26,7 @@ const useKeys = (keys: Record<string, Buffer>) => {
         ? String(Math.max(...Object.keys(keys).map(Number)))
         : version;
     const key = keys[resolved];
-    if (!key) throw new Error(`版 ${version} がありません`);
+    if (!key) throw new Error(`バージョン ${version} がありません`);
     return { version: resolved, value: Buffer.from(key.toString("base64")) };
   });
 };
@@ -81,7 +81,7 @@ describe("利用者が登録したトークンの置き場", () => {
     );
   });
 
-  it("鍵を替えると新しい版で置き、前の版で置いたトークンも読める", async () => {
+  it("鍵を替えると新しいバージョンで置き、前のバージョンで置いたトークンも読める", async () => {
     await storeToken(OTHER_GROUP_ID, "slack", "xoxb-old");
     useKeys({ "1": firstKey, "2": randomBytes(32) });
 

@@ -16,6 +16,8 @@ export const slackToken = async (groupId: string) => {
   const registered = await readToken(groupId, "slack");
   if (registered) return registered;
 
+  // TODO(#2116): 全グループが画面で登録し直したら、Secret Manager から読むのをやめる
+
   try {
     // トークンを入れ直したとき、古いトークンを使い続けないよう毎回読む
     return await fetchSecret(`group_${groupId}-slack_token`, { cache: false });
