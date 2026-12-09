@@ -16,13 +16,25 @@ import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])
-class ConsoleCalendarPage extends ConsumerWidget {
+class ConsoleCalendarPage extends ConsumerStatefulWidget {
   const ConsoleCalendarPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConsoleCalendarPage> createState() =>
+      _ConsoleCalendarPageState();
+}
+
+class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
+  /// 保存しようとして読めなかったときの、入力したカレンダーを読めるか
+  ({String groupId, GroupCalendars calendars})? _rejected;
+
+  @override
+  Widget build(BuildContext context) {
     final groupId = ref.watch(currentGroupIdProvider);
     final calendars = ref.watch(groupCalendarsProvider(groupId));
+    final rejected = _rejected?.groupId == groupId
+        ? _rejected!.calendars
+        : null;
 
     return PageBody(
       title: 'カレンダー',
@@ -45,12 +57,21 @@ class ConsoleCalendarPage extends ConsumerWidget {
                     key: ValueKey(groupId),
                     groupId: groupId,
                     calendars: calendars.value,
+                    onSaved: () => setState(() => _rejected = null),
+                    onRejected: (result) => setState(
+                      () => _rejected = (groupId: groupId, calendars: result),
+                    ),
                   ),
                   _CalendarChecks(
-                    calendars: calendars.isLoading ? null : calendars.value,
+                    calendars: calendars.isLoading
+                        ? null
+                        : rejected ?? calendars.value,
                     onCheck: calendars.isLoading
                         ? null
-                        : () => ref.invalidate(groupCalendarsProvider(groupId)),
+                        : () {
+                            setState(() => _rejected = null);
+                            ref.invalidate(groupCalendarsProvider(groupId));
+                          },
                   ),
                 ],
               ),
@@ -116,10 +137,17 @@ class _CalendarForm extends ConsumerStatefulWidget {
   /// 読み込みが終わるまでは null
   final GroupCalendars? calendars;
 
+  final VoidCallback onSaved;
+
+  /// 読めないカレンダーがあって保存できなかったときに、それぞれを読めるかを受け取る
+  final ValueChanged<GroupCalendars> onRejected;
+
   const _CalendarForm({
     super.key,
     required this.groupId,
     required this.calendars,
+    required this.onSaved,
+    required this.onRejected,
   });
 
   @override
@@ -194,6 +222,7 @@ class _CalendarFormState extends ConsumerState<_CalendarForm> {
     if (response != null && response.isSuccessful) {
       _classes.text = _classes.text.trim();
       _events.text = _events.text.trim();
+      widget.onSaved();
       ref.invalidate(groupCalendarsProvider(widget.groupId));
       messenger.showSnackBar(const SnackBar(content: Text('カレンダーを保存しました。')));
     } else if (response?.statusCode == 400) {
@@ -204,6 +233,7 @@ class _CalendarFormState extends ConsumerState<_CalendarForm> {
         classes: !result.classes.readable,
         events: !result.events.readable,
       );
+      widget.onRejected(result);
     } else {
       messenger.showSnackBar(
         const SnackBar(content: Text('カレンダーを保存できませんでした。')),
@@ -253,7 +283,7 @@ class _CalendarFormState extends ConsumerState<_CalendarForm> {
   }
 }
 
-/// 保存したカレンダーを、共有先で読めるか
+/// カレンダーを、共有先で読めるか
 class _CalendarChecks extends StatelessWidget {
   /// 確かめている間は null
   final GroupCalendars? calendars;
@@ -275,8 +305,13 @@ class _CalendarChecks extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             onPressed: onCheck,
-            icon: const Icon(Symbols.fact_check),
-            label: const Text('共有を確認'),
+            icon: calendars == null
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Symbols.fact_check),
+            label: Text(calendars == null ? '確認中' : '共有を確認'),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,34 +350,34 @@ class _Check extends StatelessWidget {
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
+      spacing: 8,
       children: [
-        SizedBox.square(
-          dimension: 20,
-          child: switch (readable) {
-            null => const Padding(
-              padding: EdgeInsets.all(2),
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            true => Icon(
-              Symbols.check_circle,
-              size: 20,
-              color: colorScheme.primary,
-              semanticLabel: '読めます',
-            ),
-            false => Icon(
-              Symbols.cancel,
-              size: 20,
-              color: colorScheme.error,
-              semanticLabel: '読めません',
-            ),
+        Icon(
+          switch (readable) {
+            null => Symbols.radio_button_unchecked,
+            true => Symbols.check_circle,
+            false => Symbols.cancel,
+          },
+          size: 20,
+          color: switch (readable) {
+            null => colorScheme.onSurfaceVariant,
+            true => colorScheme.primary,
+            false => colorScheme.error,
+          },
+          semanticLabel: switch (readable) {
+            null => null,
+            true => '読めます',
+            false => '読めません',
           },
         ),
         Expanded(
           child: Text.rich(
             TextSpan(
               children: [
-                TextSpan(text: name, style: theme.textTheme.titleSmall),
+                TextSpan(
+                  text: name,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
                 const TextSpan(text: '  '),
                 TextSpan(text: use),
               ],
