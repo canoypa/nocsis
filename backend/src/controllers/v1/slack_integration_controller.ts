@@ -12,7 +12,7 @@ import {
 import { groupExists } from "../../middlewares/group_exists.js";
 import {
   slackTokenCheckSchema,
-  slackIntegrationPutJsonSchema,
+  slackBotTokenJsonSchema,
   slackIntegrationSchema,
 } from "../../resources/v1/slack_integration.js";
 import {
@@ -48,18 +48,14 @@ const checkResponse = (description: string) => ({
 });
 
 // 失敗の詳細 (data) には、送られたトークンがそのまま入る
-const tokenJson = validator(
-  "json",
-  slackIntegrationPutJsonSchema,
-  (result, c) => {
-    if (!result.success) {
-      return c.json(
-        { message: "Slack のボットトークン (xoxb-) ではありません。" },
-        400,
-      );
-    }
-  },
-);
+const tokenJson = validator("json", slackBotTokenJsonSchema, (result, c) => {
+  if (!result.success) {
+    return c.json(
+      { message: "Slack のボットトークン (xoxb-) ではありません。" },
+      400,
+    );
+  }
+});
 
 const askSlack = async (token: string) => {
   try {
@@ -123,6 +119,33 @@ slackIntegrationRoutes
         registered: true,
         check: await askSlack(token),
       });
+    },
+  )
+  .post(
+    "/:groupId/slack/integration/check",
+    describeRoute({
+      description:
+        "登録する前に、Slack のボットトークンを Slack に問い合わせる。トークンは保存しない",
+      responses: {
+        200: checkResponse("Successful response"),
+        400: { description: "ボットトークンの形をしていない" },
+        ...errors,
+        ...slackUnavailable,
+      },
+      security: [{ bearer: [] }],
+    }),
+    validator("param", paramSchema),
+    authentication,
+    authorize("group.update", groupOf("groupId")),
+    groupExists("groupId"),
+    // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+    tokenJson,
+    async (c) => {
+      const { token } = c.req.valid("json");
+
+      return c.json<z.infer<typeof slackTokenCheckSchema>>(
+        await askSlack(token),
+      );
     },
   )
   .put(

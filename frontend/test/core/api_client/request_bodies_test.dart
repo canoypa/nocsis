@@ -34,8 +34,8 @@ final Map<String, Object Function()> _bodies = {
   'MembersDeleteJson': () => const MembersDeleteJson(ids: ['m1']),
   'MemberPatchJson': () => const MemberPatchJson(name: 'テスト 太郎'),
   'SlackLinkPutJson': () => const SlackLinkPutJson(slackUserId: 'U1'),
-  'SlackIntegrationPutJson': () =>
-      const SlackIntegrationPutJson(token: 'xoxb-1234-5678-abcdef'),
+  'SlackBotTokenJson': () =>
+      const SlackBotTokenJson(token: 'xoxb-1234-5678-abcdef'),
   'TeacherCreateJson': () => const TeacherCreateJson(name: 'テスト 先生'),
   'TeachersDeleteJson': () => const TeachersDeleteJson(ids: ['t1']),
   'TeacherPatchJson': () => const TeacherPatchJson(name: 'テスト 先生'),

@@ -97,10 +97,11 @@ describe("グループの Slack のボットトークン", () => {
     method: string,
     {
       body,
+      suffix = "",
       idToken = adminLogin.idToken,
-    }: { body?: unknown; idToken?: string } = {},
+    }: { body?: unknown; suffix?: string; idToken?: string } = {},
   ) =>
-    app.request(path, {
+    app.request(`${path}${suffix}`, {
       method,
       headers: {
         Authorization: `Bearer ${idToken}`,
@@ -186,6 +187,48 @@ describe("グループの Slack のボットトークン", () => {
       });
 
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe("POST check", () => {
+    it("トークンを Slack に問い合わせた結果を返し、保存しない", async () => {
+      vi.mocked(checkSlackToken).mockResolvedValue(withoutChatWrite);
+
+      const response = await request("POST", {
+        suffix: "/check",
+        body: { token: ` ${TOKEN} ` },
+      });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(withoutChatWrite);
+      expect(vi.mocked(checkSlackToken)).toHaveBeenCalledWith(TOKEN);
+      await expect(
+        readIntegrationToken(GROUP_ID, "slack"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("ボットトークンの形をしていなければ、Slack に問い合わせず 400 を返す", async () => {
+      const response = await request("POST", {
+        suffix: "/check",
+        body: { token: "xoxp-1234-5678" },
+      });
+
+      expect(response.status).toBe(400);
+      expect(vi.mocked(checkSlackToken)).not.toHaveBeenCalled();
+      expect(await response.text()).not.toContain("xoxp-1234-5678");
+    });
+
+    it("グループを見るだけの人には、本文を確かめる前に 403 を返す", async () => {
+      const viewer = await temporaryUser("test_slack_token_viewer");
+      await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
+
+      const response = await request("POST", {
+        suffix: "/check",
+        body: {},
+        idToken: (await login(viewer)).idToken,
+      });
+
+      expect(response.status).toBe(403);
     });
   });
 
