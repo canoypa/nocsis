@@ -166,7 +166,7 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
                   controller: _code,
                   errorText: _error,
                   // 開いてすぐキーボードが出ると、カメラの映像が隠れる
-                  autofocus: !canScan,
+                  autofocus: !canScan && _code.text.isEmpty,
                   onChanged: (_) => setState(() {}),
                   onSubmitted: () => _canSubmit ? _submit() : null,
                 ),

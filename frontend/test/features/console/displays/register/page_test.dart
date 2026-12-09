@@ -80,6 +80,12 @@ void main() {
     expect(codeFocused(tester), isFalse);
   });
 
+  testWidgets('コードが入っていれば、打つものが無いので、コードの欄に合わせない', (tester) async {
+    await pumpPage(tester, code: '482915');
+
+    expect(codeFocused(tester), isFalse);
+  });
+
   testWidgets('カメラの許可がまだなら、QR コードの読み取りに、カメラを起動するボタンを出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.prompt);
 
