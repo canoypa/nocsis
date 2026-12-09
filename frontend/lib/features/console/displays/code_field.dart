@@ -60,7 +60,13 @@ class _CodeFieldState extends State<CodeField> {
 
   /// マスを押して入ってきたときは、押したマスを選ぶ
   var _pointerDown = false;
+
+  /// 押している指。2本目からは見ない
+  int? _pointer;
   var _pointerDownAt = Offset.zero;
+
+  /// 押したまま動かした。押すのをやめたか、スクロールに変わった
+  var _moved = false;
 
   void _onFocusChange() {
     if (_focusNode.hasFocus && !_pointerDown) _index = _lastSelectable;
@@ -278,19 +284,40 @@ class _CodeFieldState extends State<CodeField> {
                   child: Listener(
                     behavior: HitTestBehavior.translucent,
                     onPointerDown: (event) {
+                      if (_pointer != null) return;
+                      _pointer = event.pointer;
                       _pointerDown = true;
                       _pointerDownAt = event.localPosition;
+                      _moved = false;
+                    },
+                    onPointerMove: (event) {
+                      if (event.pointer != _pointer) return;
+                      final slop = computeHitSlop(
+                        event.kind,
+                        MediaQuery.gestureSettingsOf(context),
+                      );
+                      if ((event.localPosition - _pointerDownAt).distance >
+                          slop) {
+                        _moved = true;
+                      }
                     },
                     onPointerUp: (event) {
-                      // 押したまま動かしたのは、押すのをやめたかスクロール
-                      if ((event.localPosition - _pointerDownAt).distance >
-                          kTouchSlop) {
-                        _pointerDown = false;
-                        return;
+                      if (event.pointer != _pointer) return;
+                      _pointer = null;
+                      if (!_moved) return _select(event.localPosition.dx);
+                      _pointerDown = false;
+                      // 長押しなどで入力欄が自分で選ばれていたら、空いたマスより先を選ばせない
+                      if (_focusNode.hasFocus) {
+                        setState(
+                          () => _index = _index.clamp(0, _lastSelectable),
+                        );
                       }
-                      _select(event.localPosition.dx);
                     },
-                    onPointerCancel: (_) => _pointerDown = false,
+                    onPointerCancel: (event) {
+                      if (event.pointer != _pointer) return;
+                      _pointer = null;
+                      _pointerDown = false;
+                    },
                     child: Opacity(
                       opacity: 0,
                       child: TextField(
