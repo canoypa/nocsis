@@ -44,7 +44,9 @@ void main() {
           touchDeviceProvider.overrideWithValue(
             camera != CameraAvailability.none,
           ),
-          cameraAvailabilityProvider.overrideWith((ref) async => camera),
+          cameraAvailabilityProvider.overrideWith(
+            (ref) => Stream.value(camera),
+          ),
           currentUidProvider.overrideWithValue('u1'),
           meProvider('u1').overrideWith(
             (ref) async =>

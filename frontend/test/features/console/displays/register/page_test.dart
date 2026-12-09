@@ -45,7 +45,9 @@ void main() {
           touchDeviceProvider.overrideWithValue(
             camera != CameraAvailability.none,
           ),
-          cameraAvailabilityProvider.overrideWith((ref) async => camera),
+          cameraAvailabilityProvider.overrideWith(
+            (ref) => Stream.value(camera),
+          ),
           currentUidProvider.overrideWithValue('u1'),
           meProvider('u1').overrideWith(
             (ref) async =>
@@ -93,11 +95,11 @@ void main() {
     expect(find.text('QR コードを読み取る'), findsOneWidget);
   });
 
-  testWidgets('カメラが拒まれていれば、QR コードの読み取りに、カメラの許可の仕方と試し直すボタンを出す', (tester) async {
+  testWidgets('カメラが拒まれていれば、QR コードの読み取りに、カメラの許可の仕方だけを出す', (tester) async {
     await pumpPage(tester, camera: CameraAvailability.denied);
 
-    expect(find.textContaining('サイトの設定で、カメラを許可'), findsOneWidget);
-    expect(find.text('QR コードを読み取る'), findsOneWidget);
+    expect(find.text('カメラが許可されていません。サイトの設定で許可してください。'), findsOneWidget);
+    expect(find.text('QR コードを読み取る'), findsNothing);
   });
 
   testWidgets('QR コードの読み取りを一番上に、コードの欄をその下に出す', (tester) async {

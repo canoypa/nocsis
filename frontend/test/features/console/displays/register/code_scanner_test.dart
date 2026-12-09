@@ -126,17 +126,22 @@ void main() {
       expect(camera.starts, 2);
     });
 
-    testWidgets('拒まれていれば、許可の仕方と、試し直すボタンを出す', (tester) async {
+    testWidgets('拒まれていれば、求め直せないので、許可の仕方だけを出す', (tester) async {
       final camera = useFakeCamera(startError: refused);
       await pumpScanner(tester, availability: CameraAvailability.denied);
 
-      expect(find.textContaining('サイトの設定で、カメラを許可'), findsOneWidget);
+      expect(find.text('カメラが許可されていません。サイトの設定で許可してください。'), findsOneWidget);
+      expect(find.text('QR コードを読み取る'), findsNothing);
       expect(camera.starts, 0);
+    });
 
-      await tester.tap(find.text('QR コードを読み取る'));
-      await tester.pumpAndSettle();
+    testWidgets('拒まれた後にサイトの設定で許可されたら、そのままカメラを起動する', (tester) async {
+      final camera = useFakeCamera();
+      await pumpScanner(tester, availability: CameraAvailability.denied);
+      await pumpScanner(tester);
 
       expect(camera.starts, 1);
+      expect(find.text('QR コードにカメラを向けてください'), findsOneWidget);
     });
   });
 }

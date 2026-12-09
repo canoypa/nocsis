@@ -5,4 +5,4 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'camera_availability_provider.g.dart';
 
 @riverpod
-Future<CameraAvailability> cameraAvailability(Ref ref) => checkCamera();
+Stream<CameraAvailability> cameraAvailability(Ref ref) => watchCamera();

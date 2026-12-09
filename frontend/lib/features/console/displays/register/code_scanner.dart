@@ -60,7 +60,9 @@ class _CodeScannerState extends State<CodeScanner> {
   @override
   void didUpdateWidget(CodeScanner oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.availability == null) _onAvailability(widget.availability);
+    if (widget.availability != oldWidget.availability) {
+      _onAvailability(widget.availability);
+    }
   }
 
   void _onAvailability(CameraAvailability? availability) {
@@ -198,24 +200,18 @@ class _CodeScannerState extends State<CodeScanner> {
                     widget.availability == .granted ||
                     _starting =>
               const SizedBox.expand(),
-            // 拒まれていても押せる。サイトの設定で許可した後に、読み込み直さずに使える
-            null => Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 24,
-                children: [
-                  if (widget.availability == .denied)
-                    _message(
-                      context,
-                      'カメラが許可されていません。QR コードを読み取るには、アドレスバーから開くサイトの設定で、カメラを許可してください。',
-                    ),
-                  FilledButton.tonalIcon(
-                    onPressed: _start,
-                    icon: const Icon(Symbols.qr_code_scanner),
-                    label: const Text('QR コードを読み取る'),
-                  ),
-                ],
+            // ページからは許可を求め直せないので、押せるものを出さない
+            null when widget.availability == .denied => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _message(context, 'カメラが許可されていません。サイトの設定で許可してください。'),
+              ),
+            ),
+            null => Center(
+              child: FilledButton.tonalIcon(
+                onPressed: _start,
+                icon: const Icon(Symbols.qr_code_scanner),
+                label: const Text('QR コードを読み取る'),
               ),
             ),
           },
