@@ -305,13 +305,8 @@ class _CalendarChecks extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             onPressed: onCheck,
-            icon: calendars == null
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Symbols.fact_check),
-            label: Text(calendars == null ? '確認中' : '共有を確認'),
+            icon: const Icon(Symbols.fact_check),
+            label: const Text('共有を確認'),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,22 +347,25 @@ class _Check extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Icon(
-          switch (readable) {
-            null => Symbols.radio_button_unchecked,
-            true => Symbols.check_circle,
-            false => Symbols.cancel,
-          },
-          size: 20,
-          color: switch (readable) {
-            null => colorScheme.onSurfaceVariant,
-            true => colorScheme.primary,
-            false => colorScheme.error,
-          },
-          semanticLabel: switch (readable) {
-            null => null,
-            true => '読めます',
-            false => '読めません',
+        SizedBox.square(
+          dimension: 20,
+          child: switch (readable) {
+            null => const Padding(
+              padding: EdgeInsets.all(2),
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            true => Icon(
+              Symbols.check_circle,
+              size: 20,
+              color: colorScheme.primary,
+              semanticLabel: '読めます',
+            ),
+            false => Icon(
+              Symbols.cancel,
+              size: 20,
+              color: colorScheme.error,
+              semanticLabel: '読めません',
+            ),
           },
         ),
         Expanded(
