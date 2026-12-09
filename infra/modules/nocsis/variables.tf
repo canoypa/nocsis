@@ -82,6 +82,11 @@ variable "secrets" {
     ]))
     error_message = "読める SA は backend-runtime か functions-runtime か jobs-runtime。既定の SA (compute / appspot) には読ませない。"
   }
+
+  validation {
+    condition     = var.scheduled_jobs_enabled || !contains(flatten(values(var.secrets)), "jobs-runtime")
+    error_message = "jobs-runtime は定期ジョブを置く環境 (scheduled_jobs_enabled) にしか無い。"
+  }
 }
 
 variable "extra_services" {

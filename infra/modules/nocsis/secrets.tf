@@ -4,8 +4,7 @@ locals {
   secret_accessor_members = {
     "backend-runtime"   = google_service_account.this["backend-runtime"].member
     "functions-runtime" = google_service_account.this["functions-runtime"].member
-    # 定期ジョブを置かない環境には無い。その環境の secrets には書かない
-    "jobs-runtime" = one(google_service_account.jobs_runtime[*].member)
+    "jobs-runtime"      = one(google_service_account.jobs_runtime[*].member)
   }
 
   # グループの Slack のトークン (group_<id>-slack_token) だけに当たる条件
