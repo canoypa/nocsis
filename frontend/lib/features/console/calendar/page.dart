@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -16,11 +15,36 @@ import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])
-class ConsoleCalendarPage extends ConsumerWidget {
+class ConsoleCalendarPage extends ConsumerStatefulWidget {
   const ConsoleCalendarPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ConsoleCalendarPage> createState() =>
+      _ConsoleCalendarPageState();
+}
+
+class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
+  // 共有は Google カレンダーのタブでするので、このタブへ戻ってきたら読めるかを確かめ直す
+  late final _lifecycle = AppLifecycleListener(
+    onResume: () => ref.invalidate(
+      groupCalendarsProvider(ref.read(currentGroupIdProvider)),
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final groupId = ref.watch(currentGroupIdProvider);
     final calendars = ref.watch(groupCalendarsProvider(groupId));
     final checked = calendars.isLoading ? null : calendars.value;
@@ -32,15 +56,12 @@ class ConsoleCalendarPage extends ConsumerWidget {
         PageSection(
           title: 'Google カレンダー',
           children: [
-            const Text(
-              '授業とイベントの Google カレンダーを下のサービスアカウントに共有すると、教室の画面とホームに表示できます。',
-            ),
+            const Text('授業とイベントの Google カレンダーを設定すると、教室の画面とホームに表示できます。'),
             if (calendars case AsyncValue(hasError: true, hasValue: false))
               const NoticeText('カレンダーの設定を読み込めませんでした。')
-            else ...[
+            else
               SegmentedList(
                 children: [
-                  _ReaderAccount(email: calendars.value?.readerEmail),
                   for (final kind in CalendarKind.values)
                     _CalendarItem(
                       kind: kind,
@@ -55,66 +76,9 @@ class ConsoleCalendarPage extends ConsumerWidget {
                     ),
                 ],
               ),
-              OutlinedButton.icon(
-                onPressed: checked == null
-                    ? null
-                    : () => ref.invalidate(groupCalendarsProvider(groupId)),
-                icon: const Icon(Symbols.fact_check),
-                label: const Text('権限を確認'),
-              ),
-            ],
           ],
         ),
       ],
-    );
-  }
-}
-
-/// カレンダーを共有する先
-class _ReaderAccount extends StatefulWidget {
-  /// 読み込みが終わるまでは null
-  final String? email;
-
-  const _ReaderAccount({required this.email});
-
-  @override
-  State<_ReaderAccount> createState() => _ReaderAccountState();
-}
-
-class _ReaderAccountState extends State<_ReaderAccount> {
-  /// 出ている「コピーしました」。もう一度押しても、同じ知らせを消して出し直さない
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _notice;
-
-  Future<void> _copy(String email) async {
-    await Clipboard.setData(ClipboardData(text: email));
-    if (!mounted || _notice != null) return;
-
-    final notice = (ScaffoldMessenger.of(context)..hideCurrentSnackBar())
-        .showSnackBar(const SnackBar(content: Text('サービスアカウントをコピーしました')));
-    setState(() => _notice = notice);
-    await notice.closed;
-    if (!mounted) return;
-    setState(() => _notice = null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final email = widget.email;
-
-    return ListTile(
-      leading: const Icon(Symbols.share),
-      title: const Text('共有先のサービスアカウント'),
-      subtitle: email == null
-          ? const Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Skeleton(child: SkeletonBlock(width: 280)),
-            )
-          : SelectableText(email),
-      trailing: IconButton(
-        tooltip: _notice != null ? 'コピーしました' : 'サービスアカウントをコピー',
-        onPressed: email == null ? null : () => _copy(email),
-        icon: Icon(_notice != null ? Symbols.check : Symbols.content_copy),
-      ),
     );
   }
 }
@@ -150,7 +114,7 @@ class _CalendarItem extends StatelessWidget {
           child: Skeleton(child: SkeletonBlock(width: 280)),
         ),
         GroupCalendar(readable: false) when !checking => Text(
-          'サービスアカウントへの共有が必要です',
+          'サービスアカウントに共有されていません',
           style: TextStyle(color: colorScheme.error),
         ),
         _ => Text(calendar.calendarId),

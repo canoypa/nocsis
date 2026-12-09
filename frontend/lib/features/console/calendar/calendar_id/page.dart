@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/features/console/calendar/calendar_id/reader_account.dart';
 import 'package:nocsis/features/console/calendar/calendar_kind.dart';
 import 'package:nocsis/features/console/calendar/group_calendars_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -84,7 +85,7 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
         : null;
     setState(() {
       _submitting = false;
-      _error = readable == false ? 'サービスアカウントへの共有が必要です。' : '保存できませんでした。';
+      _error = readable == false ? '上のサービスアカウントに共有されていません。' : '保存できませんでした。';
     });
   }
 
@@ -106,9 +107,18 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
       onBack: () => _back(groupId),
       child: PageBody(
         title: '${widget.kind.label}のカレンダー',
-        description:
-            '${widget.kind.use}カレンダー ID は、Google カレンダーの設定の「カレンダーの統合」にあります。',
+        description: widget.kind.use,
         children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              const Text(
+                'Google カレンダーの設定の「特定のユーザーまたはグループと共有する」に、次のサービスアカウントを追加します。',
+              ),
+              ReaderAccount(email: saved?.readerEmail),
+            ],
+          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,
@@ -121,6 +131,8 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
                 onSubmitted: (_) => canSubmit ? _submit(groupId, saved) : null,
                 decoration: InputDecoration(
                   labelText: 'カレンダー ID',
+                  helperText: 'Google カレンダーの設定の「カレンダーの統合」にあります。',
+                  helperMaxLines: 2,
                   errorText: _error,
                 ),
               ),
