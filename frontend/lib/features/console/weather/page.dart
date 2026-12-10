@@ -63,6 +63,7 @@ class _WeatherPointForm extends ConsumerStatefulWidget {
 class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   final _prefectureText = TextEditingController();
   final _municipalityText = TextEditingController();
+  final _prefectureMenu = MenuController();
 
   /// 欄に出ている都道府県。入っていれば市区町村をその都道府県で絞り、空なら全国から選べる
   String? _prefecture;
@@ -224,19 +225,27 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
       children: [
         _SelectAllOnFocus(
           controller: _prefectureText,
-          child: DropdownMenu<String>(
-            controller: _prefectureText,
-            expandedInsets: EdgeInsets.zero,
-            label: const Text('都道府県'),
-            trailingIcon: const Icon(Symbols.arrow_drop_down),
-            selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-            initialSelection: _prefecture,
-            enabled: enabled,
-            enableFilter: true,
-            requestFocusOnTap: true,
-            menuHeight: 320,
-            onSelected: _selectPrefecture,
-            dropdownMenuEntries: _prefectureEntries,
+          child: Actions(
+            actions: {
+              EditableTextTapOutsideIntent: _KeepFocusWhileMenuOpen(
+                _prefectureMenu,
+              ),
+            },
+            child: DropdownMenu<String>(
+              menuController: _prefectureMenu,
+              controller: _prefectureText,
+              expandedInsets: EdgeInsets.zero,
+              label: const Text('都道府県'),
+              trailingIcon: const Icon(Symbols.arrow_drop_down),
+              selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+              initialSelection: _prefecture,
+              enabled: enabled,
+              enableFilter: true,
+              requestFocusOnTap: true,
+              menuHeight: 320,
+              onSelected: _selectPrefecture,
+              dropdownMenuEntries: _prefectureEntries,
+            ),
           ),
         ),
         _SelectAllOnFocus(
@@ -282,5 +291,21 @@ class _SelectAllOnFocus extends StatelessWidget {
       },
       child: child,
     );
+  }
+}
+
+/// メニューが開いている間は、欄の外を押しても欄から外さない。メニューの候補は欄の外にあり、
+/// Web では押した時点で欄から外れる。スマホではキーボードが閉じて画面の高さが変わり、
+/// メニューが閉じて押した候補が選ばれない
+class _KeepFocusWhileMenuOpen
+    extends ContextAction<EditableTextTapOutsideIntent> {
+  final MenuController menu;
+
+  _KeepFocusWhileMenuOpen(this.menu);
+
+  @override
+  Object? invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) {
+    if (menu.isOpen) return null;
+    return callingAction?.invoke(intent);
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,11 @@ void main() {
     of: find.byType(ListView),
     matching: find.byType(MenuItemButton),
   );
+  FocusNode editableFocus(WidgetTester tester, Finder field) => tester
+      .widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      )
+      .focusNode;
   FilledButton save(WidgetTester tester) =>
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
 
@@ -276,6 +282,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(prefectureField()).controller!.text, '広島県');
+  });
+
+  // Web では欄の外を押すと押した時点で欄から外れ、スマホではキーボードが閉じて画面の高さが変わり、
+  // メニューが閉じて押した候補が選ばれない
+  testWidgets('都道府県のメニューの候補を押している間も、欄から外れない', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.widgetWithText(MenuItemButton, '広島県').last),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+
+    expect(editableFocus(tester, prefectureField()).hasFocus, isTrue);
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(prefectureField()).controller!.text, '広島県');
+  });
+
+  testWidgets('都道府県のメニューが閉じていれば、欄の外を押すと欄から外れる', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('気象データを取得する地点')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+
+    expect(editableFocus(tester, prefectureField()).hasFocus, isFalse);
+    await gesture.up();
   });
 
   testWidgets('都道府県をメニューで選ぶと、市区町村の候補をその都道府県だけにする', (tester) async {
