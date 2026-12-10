@@ -143,6 +143,24 @@ void main() {
     expect(find.widgetWithText(TextField, '広島県'), findsOneWidget);
   });
 
+  testWidgets('キーボードが出ていても、候補を見えるところに2行以上出す', (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await app.pump(tester, size: const Size(412, 915));
+
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+
+    final list = find.ancestor(
+      of: options().first,
+      matching: find.byType(ListView),
+    );
+    final rect = tester.getRect(list);
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(915 - 300));
+    expect(rect.height, greaterThanOrEqualTo(112));
+  });
+
   testWidgets('選んだ後に欄へ戻って Enter を押しても、選んでいる市区町村のまま', (tester) async {
     await app.pump(tester);
 

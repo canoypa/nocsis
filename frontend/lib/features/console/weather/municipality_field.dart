@@ -8,6 +8,12 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 const _optionsMaxHeight = 320.0;
 
+/// 候補を2行出せる高さ
+const _optionsMinHeight = 112.0;
+
+/// 欄と候補、候補と画面の端の間
+const _optionsGap = 8.0;
+
 /// 市区町村を打って絞り込み、候補から選ぶ欄。
 /// 候補から選んだときだけ [onSelected] に市区町村が渡り、選んだ名前と違う文字にしたら null が渡る。
 ///
@@ -133,6 +139,25 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
     _reveal++;
   });
 
+  /// 欄の下に候補を2行出せなければ、広いほうの上に開く。開いた側の画面の端またはキーボードまでに収める
+  ({bool above, double height}) _optionsPlacement() {
+    const fallback = (above: false, height: _optionsMaxHeight);
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return fallback;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    // Scaffold の中ではキーボードの高さが消されているので、画面そのものから読む
+    final view = MediaQueryData.fromView(View.of(context));
+    final below =
+        view.size.height - view.viewInsets.bottom - bottom - _optionsGap;
+    final above = top - view.padding.top - _optionsGap;
+    final up = below < _optionsMinHeight && above > below;
+    return (
+      above: up,
+      height: (up ? above : below).clamp(0, _optionsMaxHeight).toDouble(),
+    );
+  }
+
   String _label(Municipality municipality) =>
       widget.sameNamed.contains(municipality)
       ? '${municipality.name} (${municipality.prefecture})'
@@ -154,26 +179,36 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
     return LayoutBuilder(
       builder: (context, constraints) => OverlayPortal(
         controller: _overlay,
-        overlayChildBuilder: (context) => !open
-            ? const SizedBox.shrink()
-            : CompositedTransformFollower(
-                link: _link,
-                targetAnchor: Alignment.bottomLeft,
-                showWhenUnlinked: false,
-                child: Align(
-                  alignment: AlignmentDirectional.topStart,
-                  child: TextFieldTapRegion(
-                    child: _Options(
-                      width: constraints.maxWidth,
-                      options: options,
-                      highlighted: highlighted,
-                      reveal: _reveal,
-                      label: _label,
-                      onSelected: _select,
-                    ),
-                  ),
+        overlayChildBuilder: (context) {
+          if (!open) return const SizedBox.shrink();
+          final placement = _optionsPlacement();
+          return CompositedTransformFollower(
+            link: _link,
+            targetAnchor: placement.above
+                ? Alignment.topLeft
+                : Alignment.bottomLeft,
+            followerAnchor: placement.above
+                ? Alignment.bottomLeft
+                : Alignment.topLeft,
+            showWhenUnlinked: false,
+            child: Align(
+              alignment: placement.above
+                  ? AlignmentDirectional.bottomStart
+                  : AlignmentDirectional.topStart,
+              child: TextFieldTapRegion(
+                child: _Options(
+                  width: constraints.maxWidth,
+                  maxHeight: placement.height,
+                  options: options,
+                  highlighted: highlighted,
+                  reveal: _reveal,
+                  label: _label,
+                  onSelected: _select,
                 ),
               ),
+            ),
+          );
+        },
         child: CompositedTransformTarget(
           link: _link,
           child: CallbackShortcuts(
@@ -239,6 +274,7 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
 /// DropdownMenu のメニューと同じ見た目で、見えている行だけを作る
 class _Options extends StatefulWidget {
   final double width;
+  final double maxHeight;
   final List<Municipality> options;
   final int highlighted;
 
@@ -249,6 +285,7 @@ class _Options extends StatefulWidget {
 
   const _Options({
     required this.width,
+    required this.maxHeight,
     required this.options,
     required this.highlighted,
     required this.reveal,
@@ -330,7 +367,7 @@ class _OptionsState extends State<_Options> {
         constraints: BoxConstraints(
           maxWidth: widget.width,
           minWidth: widget.width,
-          maxHeight: _optionsMaxHeight,
+          maxHeight: widget.maxHeight,
         ),
         // 打っている欄からフォーカスを動かさない。動くと欄が外れて候補が閉じる
         child: ExcludeFocus(
