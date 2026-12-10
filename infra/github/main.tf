@@ -1,8 +1,8 @@
 # GitHub の environment、その変数と secret を持つ。
 #
 # environment は Staging と Production の両方がこのリポジトリにあるので、GCP のプロジェクトごとの
-# root には分けず、ここで1つにまとめて持つ。apply は main の Production のジョブだけが流す。
-# develop で流せると、main を通らずに Production の保護を緩められる。
+# root には分けず、ここで1つにまとめて持つ。apply は develop の GitHub environment のジョブだけが流す。
+# develop へのマージで Production の保護も変えられるので、防ぐのは develop への PR のレビュー。
 terraform {
   required_version = ">= 1.10"
 

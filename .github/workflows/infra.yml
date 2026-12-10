@@ -38,7 +38,7 @@ jobs:
           - dir: production
             project_id: class-clock-40088
             project_number: "219141289630"
-          # state は本番のバケットにある。
+          # state は本番のプロジェクトの、GitHub の設定専用のバケットにある。
           - dir: github
             project_id: class-clock-40088
             project_number: "219141289630"
