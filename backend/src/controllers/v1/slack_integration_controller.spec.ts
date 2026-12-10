@@ -52,6 +52,7 @@ const usable: SlackTokenCheck = {
   botName: "nocsis",
   scopes: {
     chatWrite: true,
+    chatWriteCustomize: true,
     usersRead: true,
     channelsRead: false,
     teamRead: false,

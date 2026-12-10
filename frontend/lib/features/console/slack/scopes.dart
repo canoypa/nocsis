@@ -26,6 +26,13 @@ class SlackScopes extends StatelessWidget {
         ),
         _Scope(
           checking: checking,
+          granted: scopes?.chatWriteCustomize,
+          required: false,
+          scope: 'chat:write.customize',
+          use: '通知の送り主の名前とアイコンに使います。',
+        ),
+        _Scope(
+          checking: checking,
           granted: scopes?.usersRead,
           required: false,
           scope: 'users:read',

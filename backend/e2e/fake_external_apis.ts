@@ -148,7 +148,12 @@ const handlers = [
         url: "https://e2e-shogakko.slack.com/",
         user: "nocsis",
       },
-      { headers: { "x-oauth-scopes": "chat:write,users:read,channels:read" } },
+      {
+        headers: {
+          "x-oauth-scopes":
+            "chat:write,chat:write.customize,users:read,channels:read",
+        },
+      },
     ),
   ),
   // scripts/seed.ts のグループの送り先 ("slack") と、frontend/integration_test/app_test.dart が

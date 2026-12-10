@@ -36,6 +36,7 @@ chopper.Response<T> failed<T>(int status, Object body) => chopper.Response(
 
 SlackTokenCheck slackCheck({
   bool chatWrite = true,
+  bool chatWriteCustomize = true,
   bool usersRead = true,
   bool channelsRead = true,
   bool teamRead = true,
@@ -51,6 +52,7 @@ SlackTokenCheck slackCheck({
   botName: 'nocsis',
   scopes: SlackTokenCheck$Scopes(
     chatWrite: chatWrite,
+    chatWriteCustomize: chatWriteCustomize,
     usersRead: usersRead,
     channelsRead: channelsRead,
     teamRead: teamRead,

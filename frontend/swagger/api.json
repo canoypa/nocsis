@@ -719,6 +719,10 @@
                 "type": "boolean",
                 "description": "chat:write。通知を送るのに要る"
               },
+              "chatWriteCustomize": {
+                "type": "boolean",
+                "description": "chat:write.customize。通知の送り主の名前とアイコンを変えるのに使う"
+              },
               "usersRead": {
                 "type": "boolean",
                 "description": "users:read。メンバーに結びつける人を一覧するのに使う"
@@ -734,6 +738,7 @@
             },
             "required": [
               "chatWrite",
+              "chatWriteCustomize",
               "usersRead",
               "channelsRead",
               "teamRead"

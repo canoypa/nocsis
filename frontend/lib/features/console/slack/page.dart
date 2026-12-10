@@ -260,6 +260,7 @@ class _ScopeSummary extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final allGranted =
         scopes.chatWrite &&
+        scopes.chatWriteCustomize &&
         scopes.usersRead &&
         scopes.channelsRead &&
         scopes.teamRead;

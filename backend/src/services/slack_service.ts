@@ -153,6 +153,7 @@ export type SlackTokenCheck =
       /** Nocsis が使う権限のそれぞれを持つか */
       scopes: {
         chatWrite: boolean;
+        chatWriteCustomize: boolean;
         usersRead: boolean;
         channelsRead: boolean;
         teamRead: boolean;
@@ -199,6 +200,7 @@ export const checkSlackToken = async (
   const granted = new Set(identity.response_metadata?.scopes ?? []);
   const scopes = {
     chatWrite: granted.has("chat:write"),
+    chatWriteCustomize: granted.has("chat:write.customize"),
     usersRead: granted.has("users:read"),
     channelsRead: granted.has("channels:read"),
     teamRead: granted.has("team:read"),
