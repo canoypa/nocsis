@@ -118,7 +118,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
         PageSection(
           title: 'イベントの通知',
           children: [
-            const Text('毎朝 7 時に、その日のカレンダーのイベントを、選んだチャンネルに知らせます。'),
+            const Text('毎朝 7 時に、その日のカレンダーのイベントを、Slack のチャンネルに知らせます。'),
             if (groupFailed)
               const NoticeText('通知の設定を読み込めませんでした。')
             else
