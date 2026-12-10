@@ -21,6 +21,7 @@ import {
   SlackNotConfiguredError,
   slackToken,
 } from "../../services/slack_service.js";
+import { clearSlackSettings } from "../../services/slack_settings_service.js";
 import {
   integrationAccount,
   removeIntegrationToken,
@@ -229,7 +230,8 @@ slackIntegrationRoutes
   .delete(
     "/:groupId/slack/integration",
     describeRoute({
-      description: "Slack のボットトークンの登録を解除する",
+      description:
+        "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す",
       responses: {
         204: { description: "解除した。登録していなかったときも同じ" },
         ...errors,
@@ -255,6 +257,8 @@ slackIntegrationRoutes
         });
       }
 
+      // 途中で失敗しても登録が残り、解除し直せるよう、トークンを最後に消す
+      await clearSlackSettings(groupId);
       await removeIntegrationToken(groupId, "slack");
 
       return c.body(null, 204);
