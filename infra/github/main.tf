@@ -34,7 +34,7 @@ locals {
     # GitHub の設定の state は本番のプロジェクトに置く。
     "GitHub:GCP_PROJECT_ID"         = "class-clock-40088"
     "GitHub:GCP_PROJECT_NUMBER"     = "219141289630"
-    "GitHub:UTSUMI_AOI_CLIENT_ID"   = "Iv23liK4vrdUfmmhRLsy"
+    "GitHub:BOT_CLIENT_ID"          = "Iv23liK4vrdUfmmhRLsy"
     "Production:APP_URL"            = "https://nocsis.app"
     "Production:GCP_PROJECT_ID"     = "class-clock-40088"
     "Production:GCP_PROJECT_NUMBER" = "219141289630"
@@ -46,7 +46,7 @@ locals {
   # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
   # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
   environment_secrets = {
-    GitHub     = ["UTSUMI_AOI_PRIVATE_KEY"]
+    GitHub     = ["BOT_PRIVATE_KEY"]
     Production = ["TF_GITHUB_APPLY_TOKEN"]
     Staging    = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
   }
@@ -121,10 +121,10 @@ locals {
   }
 }
 
-# 内海さんのトークンを使う workflow は、この apply より先に変数が要るので、リポジトリの管理者が画面で置いたものを取り込む。
+# bot のトークンを使う workflow は、この apply より先に変数が要るので、リポジトリの管理者が画面で置いたものを取り込む。
 import {
-  to = github_actions_environment_variable.this["GitHub:UTSUMI_AOI_CLIENT_ID"]
-  id = "nocsis:GitHub:UTSUMI_AOI_CLIENT_ID"
+  to = github_actions_environment_variable.this["GitHub:BOT_CLIENT_ID"]
+  id = "nocsis:GitHub:BOT_CLIENT_ID"
 }
 
 resource "github_actions_environment_variable" "this" {

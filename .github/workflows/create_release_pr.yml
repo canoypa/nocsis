@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   create_release_pr:
     runs-on: ubuntu-latest
-    # 内海さんの鍵からは、この PR に要らない書き込み権限のトークンも作れる。PR の CI から読めないよう、
+    # bot の鍵からは、この PR に要らない書き込み権限のトークンも作れる。PR の CI から読めないよう、
     # develop だけが使える GitHub environment に置いている。
     environment:
       name: GitHub
@@ -24,8 +24,8 @@ jobs:
         id: token
         uses: actions/create-github-app-token@v3.4.0
         with:
-          client-id: ${{ vars.UTSUMI_AOI_CLIENT_ID }}
-          private-key: ${{ secrets.UTSUMI_AOI_PRIVATE_KEY }}
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: read
           permission-pull-requests: write
       - name: Create Release Pull Request
