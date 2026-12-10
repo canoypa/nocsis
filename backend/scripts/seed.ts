@@ -166,7 +166,11 @@ await firestore
     slack_event_channel_id: config.slackEventChannelId,
     // Staging には Slack のトークンが無く、e2e のトークンは偽物なので、毎朝の日直通知が落ちる。
     dayduty_notification_enabled: false,
-    weather_point: { lat: 35.6812, lon: 139.7671 },
+    weather_point: {
+      lat: 35.693389,
+      lon: 139.755213,
+      municipality: { code: "131016", prefecture: "東京都", name: "千代田区" },
+    },
   });
 
 // 1人にしている。日直は日付で回るので、増やすと e2e が表示を確かめる生徒が日によって変わる。
