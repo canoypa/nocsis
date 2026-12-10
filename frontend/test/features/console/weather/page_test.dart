@@ -192,38 +192,30 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('都道府県をメニューで選ばずに離れると、打った文字を捨てて元の都道府県に戻す', (tester) async {
+  testWidgets('都道府県を消すと、市区町村も消して、全国から選べるようにする', (tester) async {
     await app.pump(tester);
 
     await tester.tap(prefectureField());
     await tester.pumpAndSettle();
-    await tester.enterText(prefectureField(), '広島');
-    await tester.pumpAndSettle();
-    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.enterText(prefectureField(), '');
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(TextField, '東京都'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '千代田区'), findsNothing);
+    expect(save(tester).onPressed, isNull);
   });
 
-  for (final (text, prefecture) in [('', ''), ('広嶋', '東京都')]) {
-    testWidgets('都道府県を「$text」にして Enter を押しても、選んでいる市区町村は残す', (tester) async {
-      await app.pump(tester);
+  testWidgets('都道府県を合わない文字にして Enter を押しても、選んでいる市区町村は残す', (tester) async {
+    await app.pump(tester);
 
-      await tester.tap(prefectureField());
-      await tester.pumpAndSettle();
-      await tester.enterText(prefectureField(), text);
-      await tester.pumpAndSettle();
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    await tester.enterText(prefectureField(), '広嶋');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(prefectureField()).controller!.text,
-        prefecture,
-      );
-    });
-  }
+    expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
+  });
 
   testWidgets('都道府県を消して離れると、市区町村を全国から選べるように戻す', (tester) async {
     await app.pump(tester);

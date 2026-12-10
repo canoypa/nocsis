@@ -80,6 +80,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   @override
   void initState() {
     super.initState();
+    _prefectureText.addListener(_onPrefectureTextChange);
     _fill();
   }
 
@@ -141,25 +142,29 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   }
 
   void _selectPrefecture(String? prefecture) {
-    // 何にも合わない文字で Enter を押すと null が来る。離れたときと同じく、選んでいる市区町村は残す
-    if (prefecture == null) return _restorePrefecture();
+    // 何にも合わない文字で Enter を押すと null が来る。選んだことにはしない
+    if (prefecture == null) return;
     setState(() {
       _prefecture = prefecture;
       _error = null;
       if (_selected != null && _selected!.prefecture != prefecture) {
-        _selected = null;
-        _municipalityText.clear();
+        _clearMunicipality();
       }
     });
   }
 
-  /// 都道府県の欄は打って絞り込めるが、メニューで選ばずに離れたら、打った文字を捨てて選んでいる都道府県に戻す。
-  /// 消して離れたときは絞り込みをやめる
-  void _restorePrefecture() {
+  /// 都道府県を消したら、その都道府県から選んだ市区町村も消し、全国から選べるようにする
+  void _onPrefectureTextChange() {
+    if (_prefectureText.text.isNotEmpty || _prefecture == null) return;
     setState(() {
-      if (_prefectureText.text.isEmpty) _prefecture = null;
-      _prefectureText.text = _prefecture ?? '';
+      _prefecture = null;
+      _clearMunicipality();
     });
+  }
+
+  void _clearMunicipality() {
+    _selected = null;
+    _municipalityText.clear();
   }
 
   void _selectMunicipality(Municipality? municipality) {
@@ -217,7 +222,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
       children: [
         _SelectAllOnFocus(
           controller: _prefectureText,
-          onLeave: _restorePrefecture,
           child: DropdownMenu<String>(
             controller: _prefectureText,
             expandedInsets: EdgeInsets.zero,
@@ -263,14 +267,9 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
 /// DropdownMenu に focusNode を渡すと Web で押しても欄に入らないので、外から包んで見る
 class _SelectAllOnFocus extends StatelessWidget {
   final TextEditingController controller;
-  final VoidCallback? onLeave;
   final Widget child;
 
-  const _SelectAllOnFocus({
-    required this.controller,
-    this.onLeave,
-    required this.child,
-  });
+  const _SelectAllOnFocus({required this.controller, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -278,10 +277,7 @@ class _SelectAllOnFocus extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onFocusChange: (focused) {
-        if (!focused) {
-          onLeave?.call();
-          return;
-        }
+        if (!focused) return;
         controller.selection = TextSelection(
           baseOffset: 0,
           extentOffset: controller.text.length,
