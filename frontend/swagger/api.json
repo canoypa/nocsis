@@ -3,7 +3,7 @@
   "components": {
     "schemas": {
       "WeatherMunicipality": {
-        "description": "地点に選んだ市区町村。緯度経度はその市区町村の点。選び直す前のグループには無い",
+        "description": "地点に選んだ市区町村。まだ選んでいないグループには無い",
         "type": "object",
         "properties": {
           "code": {
@@ -109,7 +109,7 @@
           },
           "weather_municipality_code": {
             "type": "string",
-            "description": "天気を取る市区町村の全国地方公共団体コード。緯度経度は backend がその市区町村の点に決める"
+            "description": "天気を取る市区町村の全国地方公共団体コード"
           }
         },
         "description": "グループの更新に使用するJSONデータ"

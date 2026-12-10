@@ -39,8 +39,7 @@ const patchJsonSchema = groupSchema
         message: "一覧にない市区町村コードです",
       })
       .meta({
-        description:
-          "天気を取る市区町村の全国地方公共団体コード。緯度経度は backend がその市区町村の点に決める",
+        description: "天気を取る市区町村の全国地方公共団体コード",
       }),
   })
   .partial()

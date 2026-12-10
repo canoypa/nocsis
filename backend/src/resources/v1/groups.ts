@@ -32,11 +32,12 @@ export const groupSchema = z
             prefecture: z.string().meta({ description: "都道府県名" }),
             name: z.string().meta({ description: "市区町村名" }),
           })
+          // TODO(#2124): マイグレーション (#2157) で全グループに入れた後、必須にする
           .optional()
           .meta({
             $id: "WeatherMunicipality",
             description:
-              "地点に選んだ市区町村。緯度経度はその市区町村の点。選び直す前のグループには無い",
+              "地点に選んだ市区町村。まだ選んでいないグループには無い",
           }),
       })
       .meta({
