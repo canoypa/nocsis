@@ -22,9 +22,8 @@ module "nocsis" {
   # 日直は帳簿がなくても計算で出せ、帳簿と通知が要るのは本番だけなので、Staging には置かない。
   scheduled_jobs_enabled = true
 
-  auth_authorized_domains      = ["class-clock-40088.firebaseapp.com", "class-clock-40088.web.app", "nocsis.app"]
-  auth_email_password_required = false
-  auth_google_client_id        = "219141289630-1duqb26tbk7dte61804hjqg64qmhfsc2.apps.googleusercontent.com"
+  auth_authorized_domains = ["class-clock-40088.firebaseapp.com", "class-clock-40088.web.app", "nocsis.app"]
+  auth_google_client_id   = "219141289630-1duqb26tbk7dte61804hjqg64qmhfsc2.apps.googleusercontent.com"
 
   hosting_app_id         = "1:219141289630:web:6988629faf082890b1ad8f"
   hosting_custom_domains = ["nocsis.app"]
@@ -35,12 +34,13 @@ module "nocsis" {
   wlif_deploy_environments = ["Production"]
 
   secrets = {
-    "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime"]
+    "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime", "jobs-runtime"]
+    # 利用者が登録したトークンを暗号化する鍵
+    "TOKEN_ENCRYPTION_KEY" = ["backend-runtime", "jobs-runtime"]
   }
 
-  # events-reader が Google カレンダーを読む。
-  # firebasestorage は Staging では無効でも困っていないが、本番では firebase deploy が呼んでいるので止めない。
-  extra_services = ["calendar-json.googleapis.com", "firebasestorage.googleapis.com"]
+  # Staging では無効でも困っていないが、本番では firebase deploy が呼んでいるので止めない。
+  extra_services = ["firebasestorage.googleapis.com"]
 
   # 使っていない API。止める順序は services.tf のコメントを読む。
   retiring_services = [
@@ -60,12 +60,5 @@ module "nocsis" {
   # 手で設定していたもの。要るかは別に決める。
   audit_log_configs = {
     "storage.googleapis.com" = ["ADMIN_READ", "DATA_READ", "DATA_WRITE"]
-  }
-
-  extra_service_accounts = {
-    "events-reader" = {
-      display_name = "Events Reader"
-      description  = "Google カレンダーから Class Clock のイベントを取得する"
-    }
   }
 }

@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/classroom/cron_provider.dart';
@@ -10,10 +12,32 @@ import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// ログインした直後のトークン。本人確認が要る画面にも、そのまま入れる
+class _JustLoggedInToken extends Fake implements IdTokenResult {
+  static final _loggedInAt = DateTime(2020);
+
+  @override
+  DateTime get authTime => _loggedInAt;
+
+  @override
+  DateTime get issuedAtTime => _loggedInAt;
+
+  @override
+  String get signInProvider => 'google.com';
+
+  @override
+  Map<String, dynamic>? get claims => null;
+}
+
 /// テストでは画像を取りに行けないので、アイコンの画像を持たない人にする
 // ignore: must_be_immutable
 class _UserWithoutPhoto extends MockUser {
-  _UserWithoutPhoto() : super(uid: 'u1', email: 'taro@example.com');
+  _UserWithoutPhoto()
+    : super(
+        uid: 'u1',
+        email: 'taro@example.com',
+        idTokenResult: _JustLoggedInToken(),
+      );
 
   @override
   String? get photoURL => null;
@@ -80,6 +104,7 @@ void main() {
     String location,
     MockFirebaseAuth auth, {
     Me? me,
+    Future<Me> Function()? loadMe,
   }) async {
     tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
     final container = ProviderContainer(
@@ -87,6 +112,8 @@ void main() {
         firebaseAuthProvider.overrideWithValue(auth),
         if (me != null)
           meProvider(auth.currentUser!.uid).overrideWith((ref) async => me),
+        if (loadMe != null)
+          meProvider(auth.currentUser!.uid).overrideWith((ref) => loadMe()),
         // 教室の画面の時計のタイマーは、テストが終わるときにまだ残っている
         for (final format in ['* * * * *', '*/15 * * * *', '0 0 * * *'])
           cronProvider(format).overrideWithValue(DateTime(2026)),
@@ -140,17 +167,97 @@ void main() {
     expect(currentLocation(container), '/display');
   });
 
-  testWidgets('QR コードから開いた登録画面に、そのまま留まる', (tester) async {
-    SharedPreferences.setMockInitialValues({'latest_group_id': 'g1'});
+  group('教室ディスプレイの QR コードから開く', () {
+    Membership membership(String id, List<Permission> permissions) =>
+        Membership(
+          group: MembershipGroup(id: id, name: id),
+          permissions: permissions,
+        );
+    final canRegister = Permission.values.toList();
+    const viewer = [Permission.groupRead];
 
-    final container = await pumpRouter(
-      tester,
-      '/display/register?code=123456',
-      MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
+    for (final (name, latest, memberships, expected) in [
+      (
+        '最後に開いたグループで登録できれば、そのグループ',
+        'g2',
+        [membership('g1', canRegister), membership('g2', canRegister)],
+        '/groups/g2/console/displays/register?code=123456',
+      ),
+      (
+        '最後に開いたグループで登録できなければ、登録できる最初のグループ',
+        'g1',
+        [membership('g1', viewer), membership('g2', canRegister)],
+        '/groups/g2/console/displays/register?code=123456',
+      ),
+    ]) {
+      testWidgets('$nameの登録の画面へ、コードを持って移る', (tester) async {
+        SharedPreferences.setMockInitialValues({'latest_group_id': latest});
 
-    expect(currentLocation(container), '/display/register?code=123456');
+        final container = await pumpRouter(
+          tester,
+          '/display/register?code=123456',
+          MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+          me: Me(memberships: memberships),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(currentLocation(container), expected);
+      });
+    }
+
+    testWidgets('6桁でないコードは渡さず、コードを打つ登録の画面を開く', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=12345678',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        me: Me(memberships: [membership('g1', canRegister)]),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register',
+      );
+    });
+
+    testWidgets('登録できるグループが無ければ、一度だけ取り直す（後から管理者にされた直後のため）', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      var loads = 0;
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=123456',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        loadMe: () async => Me(
+          memberships: [membership('g1', loads++ == 0 ? viewer : canRegister)],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register?code=123456',
+      );
+    });
+
+    testWidgets('権限が取れなければ、最後に開いたグループへコードを持って移る', (tester) async {
+      SharedPreferences.setMockInitialValues({'latest_group_id': 'g1'});
+
+      final container = await pumpRouter(
+        tester,
+        '/display/register?code=123456',
+        MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+        loadMe: () async => throw Exception('offline'),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        currentLocation(container),
+        '/groups/g1/console/displays/register?code=123456',
+      );
+    });
   });
 
   group('端末の匿名アカウント', () {
@@ -205,7 +312,12 @@ void main() {
     });
   });
 
-  group('設定のダイアログ', () {
+  group('設定', () {
+    final appBarBack = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.byTooltip('戻る'),
+    );
+
     const member = Me(
       memberships: [
         Membership(
@@ -226,69 +338,73 @@ void main() {
       return container;
     }
 
-    for (final (path, title) in [
-      ('email', 'メールアドレスを変更する'),
-      ('password', 'パスワードを設定する'),
-    ]) {
-      testWidgets('/settings/$path を開くと「$title」のダイアログに留まる', (tester) async {
-        final container = await open(tester, '/groups/g1/settings/$path');
+    testWidgets('設定の本人確認の URL を開くと「本人確認」に留まる', (tester) async {
+      final container = await open(
+        tester,
+        '/groups/g1/settings/reauthenticate',
+      );
 
-        expect(currentLocation(container), '/groups/g1/settings/$path');
-        expect(find.text(title), findsWidgets);
-      });
-    }
-
-    testWidgets(
-      '/settings/google-account を開くと、「別アカウントと連携する」のダイアログの上に本人確認を重ねる',
-      (tester) async {
-        final container = await open(
-          tester,
-          '/groups/g1/settings/google-account',
-        );
-
-        expect(find.text('本人確認'), findsOneWidget);
-
-        await tester.tap(find.byTooltip('戻る'));
-        await tester.pumpAndSettle();
-
-        expect(
-          currentLocation(container),
-          '/groups/g1/settings/google-account',
-        );
-        expect(find.text('別アカウントと連携する'), findsWidgets);
-      },
-    );
-
-    testWidgets('/reauthenticate を開くと「本人確認」に留まる', (tester) async {
-      final container = await open(tester, '/reauthenticate');
-
-      expect(currentLocation(container), '/reauthenticate');
+      expect(currentLocation(container), '/groups/g1/settings/reauthenticate');
       expect(find.text('本人確認'), findsOneWidget);
     });
 
-    testWidgets('メールアドレスの「変更する」で、URL を変えずにダイアログを開く', (tester) async {
+    testWidgets('メールアドレスの「変更する」で変更の画面を開き、アプリバーの戻るで設定に戻る', (tester) async {
       final container = await open(tester, '/groups/g1/settings');
 
       await tester.tap(find.text('変更する'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('メールアドレスの変更'), findsOneWidget);
+
+      await tester.tap(appBarBack);
       await tester.pumpAndSettle();
 
       expect(currentLocation(container), '/groups/g1/settings');
-      expect(find.text('メールアドレスを変更する'), findsWidgets);
+      expect(find.text('メールアドレスの変更'), findsNothing);
+      expect(find.text('アカウント'), findsOneWidget);
     });
 
-    testWidgets('ブラウザの戻るで開く前の履歴に戻ると、ダイアログが閉じる', (tester) async {
-      final container = await open(tester, '/groups/g1/settings');
-      final provider = container.read(routerProvider).routeInformationProvider;
-      final beforeOpening = provider.value;
+    testWidgets('変更の画面では、戻るはアプリバーの1つだけ', (tester) async {
+      await open(tester, '/groups/g1/settings/email');
 
-      await tester.tap(find.text('変更する'));
-      await tester.pumpAndSettle();
-      // ブラウザの戻るは、開く前の履歴の URL と state を渡してくる
-      provider.didPushRouteInformation(beforeOpening);
+      expect(find.byTooltip('戻る'), findsOneWidget);
+    });
+
+    testWidgets('変更の画面の題は、アプリバーでなく本文の見出しに出す', (tester) async {
+      await open(tester, '/groups/g1/settings/email');
+
+      expect(
+        find.descendant(
+          of: find.byType(PageTitle),
+          matching: find.text('メールアドレスの変更'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('メールアドレスの変更'),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('直接開いた変更の画面の戻るで、設定の画面へ移る', (tester) async {
+      final container = await open(tester, '/groups/g1/settings/email');
+
+      await tester.tap(appBarBack);
       await tester.pumpAndSettle();
 
-      expect(find.text('メールアドレスを変更する'), findsNothing);
-      expect(find.text('設定'), findsWidgets);
+      expect(currentLocation(container), '/groups/g1/settings');
+    });
+
+    testWidgets('設定の画面の題は、アプリバーに出す', (tester) async {
+      await open(tester, '/groups/g1/settings');
+
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('設定')),
+        findsOneWidget,
+      );
     });
   });
 }

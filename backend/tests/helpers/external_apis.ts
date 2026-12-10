@@ -32,6 +32,12 @@ export const TEST_ACCESS_TOKEN = "test-access-token";
 export const SECRET_MANAGER_ACCESS_URL =
   "https://secretmanager.googleapis.com/v1/projects/:project/secrets/:secret/versions/:version";
 
+/** なりすますサービスアカウントは params.account の末尾に `:generateAccessToken` が付いて入る */
+export const IAM_GENERATE_ACCESS_TOKEN_URL =
+  "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/:account";
+
+export const IMPERSONATED_ACCESS_TOKEN = "impersonated-access-token";
+
 export const CALENDAR_EVENTS_URL =
   "https://www.googleapis.com/calendar/v3/calendars/:calendarId/events";
 
@@ -74,10 +80,6 @@ export const openMeteoForecast = ({
   },
 });
 
-export const defaultSecrets: Record<string, string> = {
-  CALENDAR_ACCOUNT_KEY: JSON.stringify(serviceAccountKey),
-};
-
 /**
  * Secret Manager の accessSecretVersion (REST) に応答するハンドラ
  */
@@ -106,8 +108,16 @@ const defaultHandlers = [
       token_type: "Bearer",
     }),
   ),
-  secretManagerHandler(defaultSecrets),
-  http.get(CALENDAR_EVENTS_URL, () => HttpResponse.json({ items: [] })),
+  http.post(IAM_GENERATE_ACCESS_TOKEN_URL, () =>
+    HttpResponse.json({
+      accessToken: IMPERSONATED_ACCESS_TOKEN,
+      expireTime: new Date(Date.now() + 3600 * 1000).toISOString(),
+    }),
+  ),
+  secretManagerHandler({}),
+  http.get(CALENDAR_EVENTS_URL, () =>
+    HttpResponse.json({ accessRole: "reader", items: [] }),
+  ),
   http.get(OPEN_METEO_FORECAST_URL, () =>
     HttpResponse.json(openMeteoForecast()),
   ),

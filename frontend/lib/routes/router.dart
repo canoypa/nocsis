@@ -11,38 +11,24 @@ import 'package:nocsis/features/classroom/page.dart';
 import 'package:nocsis/features/console/calendar/page.dart';
 import 'package:nocsis/features/console/dayduty/page.dart';
 import 'package:nocsis/features/console/displays/page.dart';
-import 'package:nocsis/features/console/displays/register_dialog.dart';
-import 'package:nocsis/features/console/displays/remove_dialog.dart';
-import 'package:nocsis/features/console/displays/rename_dialog.dart';
+import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/features/console/group/page.dart';
 import 'package:nocsis/features/console/layout.dart';
-import 'package:nocsis/features/console/members/add_dialog.dart';
-import 'package:nocsis/features/console/members/delete_dialog.dart';
-import 'package:nocsis/features/console/members/import_dialog.dart';
 import 'package:nocsis/features/console/members/page.dart';
-import 'package:nocsis/features/console/members/edit_dialog.dart';
-import 'package:nocsis/features/console/members/member_builder.dart';
-import 'package:nocsis/features/console/members/add_teacher_dialog.dart';
-import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
-import 'package:nocsis/features/console/members/edit_teacher_dialog.dart';
-import 'package:nocsis/features/console/members/teacher_builder.dart';
 import 'package:nocsis/features/console/slack/page.dart';
 import 'package:nocsis/features/console/weather/page.dart';
 import 'package:nocsis/features/display/pairing/page.dart';
-import 'package:nocsis/features/display/register/page.dart';
 import 'package:nocsis/features/licenses/page.dart';
 import 'package:nocsis/features/login/page.dart';
 import 'package:nocsis/features/personal/events/page.dart';
 import 'package:nocsis/features/reauthentication/page.dart';
+import 'package:nocsis/features/settings/password/page.dart';
+import 'package:nocsis/features/settings/email/page.dart';
 import 'package:nocsis/features/personal/home/page.dart';
 import 'package:nocsis/features/personal/layout.dart';
 import 'package:nocsis/features/no_group/page.dart';
 import 'package:nocsis/features/not_found/page.dart';
-import 'package:nocsis/features/settings/change_email_dialog.dart';
-import 'package:nocsis/features/settings/change_password_dialog.dart';
 import 'package:nocsis/features/settings/page.dart';
-import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
-import 'package:nocsis/routes/dialog_page.dart';
 import 'package:nocsis/features/settings/layout.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -64,7 +50,6 @@ part 'display_page_route.dart';
 part 'group/group_shell_route.dart';
 part 'licenses_page_route.dart';
 part 'login_page_route.dart';
-part 'reauthentication_page_route.dart';
 part 'personal/personal_events_page_route.dart';
 part 'personal/personal_home_page_route.dart';
 part 'personal/personal_shell_route.dart';
@@ -238,6 +223,50 @@ GoRouter router(Ref ref) {
     return await redirectFromTopPage(continueUri) ?? continueUri.toString();
   }
 
+  /// 教室ディスプレイの QR コードはグループを知らないので、最後に開いたグループ、
+  /// 無ければ登録できる最初のグループの登録の画面へ送る
+  Future<String?> redirectDisplayRegister(GoRouterState state) async {
+    final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
+    if (state.fullPath != DisplayRegisterPageRoute.path || uid == null) {
+      return null;
+    }
+
+    // 6桁でないコードを渡すと、QR コードから開いた画面になり、登録できないまま止まる
+    final code = switch (state.uri.queryParameters['code']) {
+      final code? when RegExp(r'^\d{6}$').hasMatch(code) => code,
+      _ => null,
+    };
+    final sharedPreferences = await SharedPreferences.getInstance();
+    final latestGroupId = sharedPreferences.getString('latest_group_id');
+
+    List<String> registrableGroupIds(Me me) => [
+      for (final membership in me.memberships)
+        if (canRegisterDisplay(me, membership.group.id)) membership.group.id,
+    ];
+
+    String? groupId;
+    try {
+      var groupIds = registrableGroupIds(await readMe(uid));
+      if (groupIds.isEmpty) {
+        // 後から管理者にされた直後かもしれないので、一度だけ取り直す
+        ref.invalidate(meProvider(uid));
+        groupIds = registrableGroupIds(await readMe(uid));
+      }
+      groupId = groupIds.contains(latestGroupId)
+          ? latestGroupId
+          : groupIds.firstOrNull;
+    } catch (_) {
+      // 読み取ったコードを捨てないよう、最後に開いたグループへ送る。開けるかは次の判定が見る
+      ref.invalidate(meProvider(uid));
+      groupId = latestGroupId;
+    }
+
+    if (groupId == null) {
+      throw const _PageNotFound();
+    }
+    return RegisterDisplayPageRoute(groupId, code: code).location;
+  }
+
   /// [routeAccess] の宣言を満たさないルートは、URL を変えずにその場で 404 を出す
   Future<String?> redirectByAccess(GoRouterState state) async {
     final path = state.fullPath;
@@ -300,6 +329,7 @@ GoRouter router(Ref ref) {
           await redirectDevice(state) ??
           await redirectLoggedInUser(state) ??
           await redirectFromTopPage(state.uri) ??
+          await redirectDisplayRegister(state) ??
           await redirectByAccess(state);
     },
   );

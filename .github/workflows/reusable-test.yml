@@ -12,51 +12,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test-functions:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./functions
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7.0.1
-      - name: Setup Tools
-        uses: jdx/mise-action@v5.5.0
-        with:
-          install_args: node pnpm java
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - name: Setup pnpm cache
-        uses: actions/cache@v6.1.0
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-functions-${{ hashFiles('functions/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-functions-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Test
-        run: pnpm run test
-      # 閾値割れでも数値を残すため、Test が落ちても実行する。
-      - name: Coverage summary
-        if: ${{ !cancelled() }}
-        run: |
-          {
-            echo "### functions coverage"
-            echo
-            if [ -f coverage/coverage-summary.json ]; then
-              echo "| metric | % | covered/total |"
-              echo "| --- | --- | --- |"
-              jq -r '.total | to_entries[]
-                | select(.key | IN("statements","branches","functions","lines"))
-                | "| \(.key) | \(.value.pct)% | \(.value.covered)/\(.value.total) |"' \
-                coverage/coverage-summary.json
-            else
-              echo "レポートが生成されていません。Test の失敗内容を参照してください。"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
   test-backend:
     runs-on: ubuntu-latest
     defaults:

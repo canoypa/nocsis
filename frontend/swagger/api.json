@@ -104,6 +104,64 @@
         },
         "description": "グループの更新に使用するJSONデータ"
       },
+      "GroupCalendar": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "description": "Google カレンダーの ID"
+          },
+          "readable": {
+            "type": "boolean",
+            "description": "共有先のサービスアカウントで、このカレンダーの予定を読めるか"
+          }
+        },
+        "required": [
+          "calendarId",
+          "readable"
+        ],
+        "additionalProperties": false,
+        "description": "グループが読む Google カレンダー"
+      },
+      "GroupCalendars": {
+        "type": "object",
+        "properties": {
+          "readerEmail": {
+            "type": "string",
+            "description": "カレンダーを共有する先のサービスアカウント"
+          },
+          "classes": {
+            "$ref": "#/components/schemas/GroupCalendar",
+            "description": "授業のカレンダー"
+          },
+          "events": {
+            "$ref": "#/components/schemas/GroupCalendar",
+            "description": "イベントのカレンダー"
+          }
+        },
+        "required": [
+          "readerEmail",
+          "classes",
+          "events"
+        ],
+        "additionalProperties": false,
+        "description": "グループが読む授業とイベントの Google カレンダー"
+      },
+      "GroupCalendarPutJson": {
+        "type": "object",
+        "properties": {
+          "calendarId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Google カレンダーの ID"
+          }
+        },
+        "required": [
+          "calendarId"
+        ],
+        "description": "グループが読むカレンダーを設定するのに使う JSON データ"
+      },
       "Class": {
         "type": "object",
         "properties": {
@@ -428,18 +486,21 @@
             "description": "動かす生徒の ID"
           },
           "after": {
-            "description": "この生徒の後ろに置く。null なら先頭に置く",
+            "description": "この生徒の後ろに置く。before とどちらか1つを送る。null なら先頭に置くが、外す予定なので先頭へは before で今の先頭の生徒を指す",
             "type": [
               "string",
               "null"
             ]
+          },
+          "before": {
+            "description": "この生徒の前に置く。after とどちらか1つを送る",
+            "type": "string"
           }
         },
         "required": [
-          "id",
-          "after"
+          "id"
         ],
-        "description": "生徒を1人、ほかの生徒の後ろか先頭へ動かす操作"
+        "description": "生徒を1人、ほかの生徒の前か後ろへ動かす操作"
       },
       "MembersOrderJson": {
         "type": "object",
@@ -593,6 +654,114 @@
           "slackUserId"
         ],
         "description": "メンバーに Slack の人を結びつけるのに使う JSON データ"
+      },
+      "SlackTokenCheck": {
+        "type": "object",
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "description": "Slack がトークンを受け付けたか。false なら workspace・botName・scopes は無い"
+          },
+          "workspace": {
+            "description": "トークンの Slack app を入れたワークスペース",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "ワークスペースの ID"
+              },
+              "name": {
+                "type": "string",
+                "description": "ワークスペースの名前"
+              },
+              "url": {
+                "type": "string",
+                "description": "ワークスペースの URL"
+              },
+              "icon": {
+                "description": "ワークスペースのアイコン (68px) の URL。team:read が無ければ無い",
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "botName": {
+            "description": "トークンのボットのユーザー名",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "Nocsis が使う権限のそれぞれを持つか",
+            "type": "object",
+            "properties": {
+              "chatWrite": {
+                "type": "boolean",
+                "description": "chat:write。通知を送るのに要る"
+              },
+              "usersRead": {
+                "type": "boolean",
+                "description": "users:read。メンバーに結びつける人を一覧するのに使う"
+              },
+              "channelsRead": {
+                "type": "boolean",
+                "description": "channels:read。送り先のチャンネルを一覧するのに使う"
+              },
+              "teamRead": {
+                "type": "boolean",
+                "description": "team:read。ワークスペースのアイコンを読むのに使う"
+              }
+            },
+            "required": [
+              "chatWrite",
+              "usersRead",
+              "channelsRead",
+              "teamRead"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "authenticated"
+        ],
+        "additionalProperties": false,
+        "description": "Slack のボットトークンを Slack に問い合わせた結果"
+      },
+      "SlackIntegration": {
+        "type": "object",
+        "properties": {
+          "registered": {
+            "type": "boolean",
+            "description": "トークンを登録しているか"
+          },
+          "check": {
+            "$ref": "#/components/schemas/SlackTokenCheck"
+          }
+        },
+        "required": [
+          "registered"
+        ],
+        "additionalProperties": false,
+        "description": "グループの Slack 連携。通知に使うボットトークンを登録しているか"
+      },
+      "SlackBotTokenJson": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^xoxb-[\\w-]+$",
+            "description": "Slack のボットトークン (xoxb-)"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "description": "Slack のボットトークンを確かめる・登録するのに使う JSON データ"
       },
       "Teacher": {
         "type": "object",
@@ -869,6 +1038,47 @@
         ],
         "description": "連携する Google アカウントの差し替えに使う JSON データ"
       },
+      "Municipality": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "全国地方公共団体コード (6桁)"
+          },
+          "prefecture": {
+            "type": "string",
+            "description": "都道府県名"
+          },
+          "name": {
+            "type": "string",
+            "description": "市区町村名。同じ都道府県に同じ名前があれば郡名を前に付ける (古宇郡泊村など)"
+          }
+        },
+        "required": [
+          "code",
+          "prefecture",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "天気の地点に選べる市区町村"
+      },
+      "Municipalities": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Municipality"
+            },
+            "description": "全国地方公共団体コードの順"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "天気の地点に選べる市区町村の一覧"
+      },
       "ClientError": {
         "type": "object",
         "properties": {
@@ -1042,6 +1252,159 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/GroupPatchJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/calendars": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdCalendars",
+        "description": "グループが読む授業とイベントのカレンダーと、それぞれを今読めるかを取得する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupCalendars"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/calendars/{kind}": {
+      "put": {
+        "operationId": "putApiV1GroupsByGroupIdCalendarsByKind",
+        "description": "グループが読む授業かイベントのカレンダーを設定する。読めなければ保存しない",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupCalendar"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "カレンダーを読めない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupCalendar"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "classes",
+                "events"
+              ]
+            },
+            "required": true,
+            "description": "授業 (classes) かイベント (events) か"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCalendarPutJson"
               }
             }
           }
@@ -1697,7 +2060,7 @@
     "/api/v1/groups/{groupId}/members/order": {
       "patch": {
         "operationId": "patchApiV1GroupsByGroupIdMembersOrder",
-        "description": "生徒を1人ずつ、ほかの生徒の後ろか先頭へ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
+        "description": "生徒を1人ずつ、ほかの生徒の前か後ろへ動かし、出席番号を振り直す。動かす操作は1つのトランザクションでまとめて当てる",
         "responses": {
           "200": {
             "description": "並べ替えた後の全員",
@@ -1722,7 +2085,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "動かす生徒か前に来る生徒がいない。ほかの人が消した。何も変えない"
+            "description": "動かす生徒か、指した前後の生徒がいない。ほかの人が消した。何も変えない"
           },
           "500": {
             "description": "Internal Server Error"
@@ -2182,6 +2545,300 @@
         ]
       }
     },
+    "/api/v1/groups/{groupId}/slack/integration": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackIntegration",
+        "description": "グループが Slack のボットトークンを登録しているかと、登録していれば、そのトークンを今 Slack に問い合わせた結果を取得する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackIntegration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack に問い合わせられなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      },
+      "put": {
+        "operationId": "putApiV1GroupsByGroupIdSlackIntegration",
+        "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
+        "responses": {
+          "200": {
+            "description": "登録した。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Slack が受け付けないか、chat:write が無い。Slack に問い合わせた結果を返す。ボットトークンの形をしていないときは返さない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack に問い合わせられなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlackBotTokenJson"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteApiV1GroupsByGroupIdSlackIntegration",
+        "description": "Slack のボットトークンの登録を解除する",
+        "responses": {
+          "204": {
+            "description": "解除した。登録していなかったときも同じ"
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Secret Manager に手で入れたトークンがあり、画面からは解除できない"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/integration/check": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdSlackIntegrationCheck",
+        "description": "登録する前に、Slack のボットトークンを Slack に問い合わせる。登録しているものと別のワークスペースのトークンなら 409 を返す。トークンは保存しない",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ボットトークンの形をしていない"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack に問い合わせられなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlackBotTokenJson"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/groups/{groupId}/teachers": {
       "get": {
         "operationId": "getApiV1GroupsByGroupIdTeachers",
@@ -2615,6 +3272,35 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/municipalities": {
+      "get": {
+        "operationId": "getApiV1Municipalities",
+        "description": "天気の地点に選べる市区町村の一覧を取得する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Municipalities"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/client-errors": {

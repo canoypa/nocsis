@@ -3,11 +3,7 @@ part of 'package:nocsis/routes/router.dart';
 const consoleDisplaysPageRoute = TypedGoRoute<ConsoleDisplaysPageRoute>(
   path: ConsoleDisplaysPageRoute.path,
   routes: [
-    TypedGoRoute<RegisterDisplayDialogRoute>(
-      path: RegisterDisplayDialogRoute.path,
-    ),
-    TypedGoRoute<RenameDisplayDialogRoute>(path: RenameDisplayDialogRoute.path),
-    TypedGoRoute<RemoveDisplayDialogRoute>(path: RemoveDisplayDialogRoute.path),
+    TypedGoRoute<RegisterDisplayPageRoute>(path: RegisterDisplayPageRoute.path),
   ],
 );
 
@@ -38,68 +34,37 @@ class ConsoleDisplaysPageRoute extends GoRouteData
   }
 }
 
-class RegisterDisplayDialogRoute extends GoRouteData
-    with $RegisterDisplayDialogRoute {
+class RegisterDisplayPageRoute extends GoRouteData
+    with $RegisterDisplayPageRoute {
   static const path = 'register';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
+
+  // コンソールのナビやグループの切り替えより上に重ねるので、グループの Navigator に出す
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
 
   final String groupId;
 
-  const RegisterDisplayDialogRoute(this.groupId);
+  /// 教室ディスプレイの QR コードから開いたときのコード
+  final String? code;
+
+  const RegisterDisplayPageRoute(this.groupId, {this.code});
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
+    return CustomTransitionPage(
       key: state.pageKey,
-      builder: (_) => RegisterDisplayDialog(groupId: groupId),
-    );
-  }
-}
-
-class RenameDisplayDialogRoute extends GoRouteData
-    with $RenameDisplayDialogRoute {
-  static const path = ':displayId/name';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
-
-  final String groupId;
-  final String displayId;
-
-  const RenameDisplayDialogRoute(this.groupId, this.displayId);
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => ActiveDisplayBuilder(
-        groupId: groupId,
-        displayId: displayId,
-        builder: (display) =>
-            RenameDisplayDialog(groupId: groupId, display: display),
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: RegisterDisplayPage(code: code),
       ),
-    );
-  }
-}
-
-class RemoveDisplayDialogRoute extends GoRouteData
-    with $RemoveDisplayDialogRoute {
-  static const path = ':displayId/remove';
-  static final GlobalKey<NavigatorState> $parentNavigatorKey = rootNavigatorKey;
-
-  final String groupId;
-  final String displayId;
-
-  const RemoveDisplayDialogRoute(this.groupId, this.displayId);
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) {
-    return DialogPage(
-      key: state.pageKey,
-      builder: (_) => ActiveDisplayBuilder(
-        groupId: groupId,
-        displayId: displayId,
-        builder: (display) =>
-            RemoveDisplayDialog(groupId: groupId, display: display),
-      ),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return SharedAxisTransition(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          transitionType: SharedAxisTransitionType.horizontal,
+          child: child,
+        );
+      },
     );
   }
 }

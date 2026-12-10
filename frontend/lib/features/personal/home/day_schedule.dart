@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/panes.dart';
+import 'package:nocsis/components/empty_state.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nocsis/features/personal/basic_card.dart';
+import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/features/personal/home/class_list.dart';
 import 'package:nocsis/features/personal/home/event_list.dart';
 import 'package:nocsis/features/personal/home/day_schedules_provider.dart';
@@ -22,33 +25,48 @@ class DaySchedule extends ConsumerWidget {
     return snapshot.when(
       data: (data) {
         if (data.classes.items.isEmpty && data.events.items.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [Icon(Symbols.event_available), Text("予定なし")],
-            ),
+          return const EmptyState(
+            icon: Symbols.event_available,
+            text: '予定はありません。',
           );
         }
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (data.classes.items.isNotEmpty)
-              ClassListView(items: data.classes.items),
-            if (data.events.items.isNotEmpty)
-              EventListView(items: data.events.items),
-          ],
+        return Padding(
+          padding: _padding(context),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 24,
+            children: [
+              if (data.classes.items.isNotEmpty)
+                ClassListView(items: data.classes.items),
+              if (data.events.items.isNotEmpty)
+                EventListView(items: data.events.items),
+            ],
+          ),
         );
       },
       loading: () {
-        return const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8),
-          child: BasicCardListSkeleton(),
+        return Padding(
+          padding: _padding(context),
+          child: const ScheduleListSkeleton(),
         );
       },
       error: (error, stackTrace) {
-        return const Center(child: Text('Something went wrong'));
+        return Center(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: paneMargin(context)),
+            child: const NoticeText(
+              '予定を読み込めませんでした。',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        );
       },
     );
   }
+}
+
+EdgeInsets _padding(BuildContext context) {
+  final spacing = paneMargin(context);
+  return EdgeInsets.fromLTRB(spacing, 0, spacing, 24);
 }

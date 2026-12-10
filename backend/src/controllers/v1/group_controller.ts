@@ -22,8 +22,7 @@ const paramSchema = z
     description: "グループのIDを指定するパラメータ",
   });
 
-// カレンダー ID は運用者が Firestore で設定する。共通のサービスアカウントで読むので、
-// 管理者が変えられると、そのアカウントが読める別のグループのカレンダーまで読めてしまう
+// カレンダー ID は、読めるかを確かめてから保存する calendars の API でだけ変える
 const patchJsonSchema = groupSchema
   .omit({ id: true, classes_calendar_id: true, events_calendar_id: true })
   .extend({ name: groupName.meta({ description: "名前。50文字まで" }) })

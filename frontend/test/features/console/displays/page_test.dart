@@ -10,8 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/page.dart';
+import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/routes/router.dart';
 
 import '../../../helpers/mock_api_client.dart';
@@ -19,17 +22,8 @@ import '../../../helpers/mock_api_client.dart';
 chopper.Response<T> _response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
-/// 教室ディスプレイの画面とダイアログのルートだけを持つルーター
+/// 教室ディスプレイの画面と、その下の登録の画面だけを持つルーター
 GoRouter displaysRouter(String initialLocation) {
-  GoRoute dialog(
-    String path,
-    GoRouteData Function(GoRouterState state) route,
-  ) => GoRoute(
-    path: path,
-    parentNavigatorKey: rootNavigatorKey,
-    pageBuilder: (context, state) => route(state).buildPage(context, state),
-  );
-
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
@@ -43,22 +37,11 @@ GoRouter displaysRouter(String initialLocation) {
           ),
         ),
         routes: [
-          dialog(
-            RegisterDisplayDialogRoute.path,
-            (_) => const RegisterDisplayDialogRoute('g1'),
-          ),
-          dialog(
-            RenameDisplayDialogRoute.path,
-            (state) => RenameDisplayDialogRoute(
-              'g1',
-              state.pathParameters['displayId']!,
-            ),
-          ),
-          dialog(
-            RemoveDisplayDialogRoute.path,
-            (state) => RemoveDisplayDialogRoute(
-              'g1',
-              state.pathParameters['displayId']!,
+          GoRoute(
+            path: RegisterDisplayPageRoute.path,
+            builder: (context, state) => ProviderScope(
+              overrides: [currentGroupIdProvider.overrideWithValue('g1')],
+              child: const RegisterDisplayPage(),
             ),
           ),
         ],
@@ -98,12 +81,26 @@ void main() {
   Future<GoRouter> pumpPage(
     WidgetTester tester, {
     String location = '/groups/g1/console/displays',
+    List<Permission>? permissions,
   }) async {
     final router = displaysRouter(location);
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) async => mockApi)],
+        overrides: [
+          apiClientProvider.overrideWith((ref) async => mockApi),
+          currentUidProvider.overrideWithValue('u1'),
+          meProvider('u1').overrideWith(
+            (ref) async => Me(
+              memberships: [
+                Membership(
+                  group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                  permissions: permissions ?? Permission.values.toList(),
+                ),
+              ],
+            ),
+          ),
+        ],
         retry: (_, _) => null,
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -163,7 +160,7 @@ void main() {
     expect(find.text('まだありません。'), findsOneWidget);
   });
 
-  testWidgets('端末で開く URL をコピーできる', (tester) async {
+  testWidgets('端末で開く URL をコピーすると、SnackBar とボタンの両方で知らせる', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -181,6 +178,37 @@ void main() {
 
     expect(copied, endsWith('/display'));
     expect(find.text('URL をコピーしました'), findsOneWidget);
+    expect(find.byTooltip('コピーしました'), findsOneWidget);
+
+    // SnackBar は出きってから数え始め、4 秒で消える
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('URL をコピーしました'), findsNothing);
+    expect(find.byTooltip('URL をコピー'), findsOneWidget);
+  });
+
+  testWidgets('知らせが出ている間にもう一度コピーしても、知らせを出し直さず、ボタンの知らせも残す', (tester) async {
+    var copies = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') copies++;
+        return null;
+      },
+    );
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('URL をコピー'));
+    await tester.pumpAndSettle();
+    final shown = tester.widget<SnackBar>(find.byType(SnackBar));
+
+    await tester.tap(find.byTooltip('コピーしました'));
+    await tester.pumpAndSettle();
+
+    expect(copies, 2);
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)), same(shown));
+    expect(find.byTooltip('コピーしました'), findsOneWidget);
   });
 
   testWidgets('確かめてから登録を解除する', (tester) async {
@@ -208,7 +236,17 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('コードが見つからなければ、ダイアログにそう出す', (tester) async {
+  testWidgets('教室ディスプレイを登録できない相手には「ディスプレイを登録」を出さない', (tester) async {
+    await pumpPage(
+      tester,
+      permissions: [Permission.roleBindingRead, Permission.displayUpdate],
+    );
+
+    expect(find.text('ディスプレイを登録'), findsNothing);
+    expect(find.text('1年1組 黒板横'), findsOneWidget);
+  });
+
+  testWidgets('コードが見つからなければ、登録の画面にそう出す', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
         groupId: 'g1',
@@ -217,12 +255,12 @@ void main() {
     ).thenAnswer((_) async => _response(404));
     await pumpPage(tester);
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.tap(find.text('ディスプレイを登録'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), ' 前方 ');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '登録'));
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
 
     verify(
@@ -234,20 +272,21 @@ void main() {
     expect(find.text('コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'), findsOneWidget);
   });
 
-  testWidgets('名前は空のままでも登録できる', (tester) async {
+  testWidgets('名前は空のままでも登録でき、登録したら一覧に戻って読み直す', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
         groupId: 'g1',
         body: any(named: 'body'),
       ),
     ).thenAnswer((_) async => _response(201));
-    await pumpPage(tester);
+    final router = await pumpPage(tester);
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.tap(find.text('ディスプレイを登録'));
     await tester.pumpAndSettle();
+    expect(currentLocation(router), '/groups/g1/console/displays/register');
     await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '登録'));
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
 
     verify(
@@ -256,33 +295,41 @@ void main() {
         body: const DisplayCreateJson(code: '123456', name: ''),
       ),
     ).called(1);
+    expect(currentLocation(router), '/groups/g1/console/displays');
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
   });
 
-  testWidgets('ダイアログは URL を変えずに開く', (tester) async {
-    final router = await pumpPage(tester);
+  testWidgets('登録の画面を URL で開いて登録したら、一覧へ移る', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response(201));
+    final router = await pumpPage(
+      tester,
+      location: '/groups/g1/console/displays/register',
+    );
 
-    await tester.tap(find.text('コードで登録'));
+    await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
     await tester.pumpAndSettle();
 
     expect(currentLocation(router), '/groups/g1/console/displays');
-    expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
+    expect(find.text('1年1組 黒板横'), findsOneWidget);
   });
 
-  for (final (path, text) in [
-    ('register', 'ディスプレイに表示されているコードを入力してください。'),
-    ('d1/name', '名前を変更'),
-    ('d1/remove', '「1年1組 黒板横」の登録を解除しますか？'),
-  ]) {
-    testWidgets('/displays/$path を開くと、そのダイアログに留まる', (tester) async {
-      final router = await pumpPage(
-        tester,
-        location: '/groups/g1/console/displays/$path',
-      );
+  testWidgets('/displays/register を開くと、登録の画面に留まる', (tester) async {
+    final router = await pumpPage(
+      tester,
+      location: '/groups/g1/console/displays/register',
+    );
 
-      expect(currentLocation(router), '/groups/g1/console/displays/$path');
-      expect(find.text(text), findsOneWidget);
-    });
-  }
+    expect(currentLocation(router), '/groups/g1/console/displays/register');
+    expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
+  });
 
   testWidgets('名前を変えると、ダイアログを閉じて一覧に新しい名前を出す', (tester) async {
     when(
@@ -318,4 +365,126 @@ void main() {
     expect(find.text('前方'), findsOneWidget);
     expect(find.text('1年1組 黒板横'), findsNothing);
   });
+
+  testWidgets('登録の返事を待つ間に画面を離れても、登録できたら一覧を読み直す', (tester) async {
+    final response = Completer<chopper.Response<Display>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => response.future);
+    final router = await pumpPage(tester);
+
+    await tester.tap(find.text('ディスプレイを登録'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '登録'));
+    await tester.pump();
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, '登録'), findsNothing);
+
+    response.complete(_response(201));
+    await tester.pumpAndSettle();
+
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
+  });
+
+  testWidgets('名前の変更の返事を待つ間にダイアログを閉じても、変えられたら一覧を読み直す', (tester) async {
+    final response = Completer<chopper.Response<Display>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+        groupId: 'g1',
+        displayId: 'd1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => response.future);
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('名前を変更'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, '保存'), findsNothing);
+
+    response.complete(_response(204));
+    await tester.pumpAndSettle();
+
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
+  });
+
+  for (final (moment, settle) in [('離れきってから', true), ('離れる途中で', false)]) {
+    testWidgets('登録の返事を待つ間に画面を$moment登録できなかったら、SnackBar で知らせる', (tester) async {
+      final response = Completer<chopper.Response<Display>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      final router = await pumpPage(tester);
+
+      await tester.tap(find.text('ディスプレイを登録'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'コード'), '123456');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '登録'));
+      await tester.pump();
+      router.pop();
+      await (settle ? tester.pumpAndSettle() : tester.pump());
+
+      response.complete(_response(404));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
+  for (final (moment, settle) in [('閉じきってから', true), ('閉じる途中で', false)]) {
+    testWidgets('名前の変更の返事を待つ間にダイアログを$moment変えられなかったら、SnackBar で知らせる', (
+      tester,
+    ) async {
+      final response = Completer<chopper.Response<Display>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: 'g1',
+          displayId: 'd1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpPage(tester);
+
+      await tester.tap(find.byTooltip('名前を変更'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await (settle ? tester.pumpAndSettle() : tester.pump());
+
+      response.completeError(Exception('network'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('名前を変更できませんでした。'),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
 }

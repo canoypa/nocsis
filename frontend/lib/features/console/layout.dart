@@ -14,26 +14,29 @@ class ConsoleLayout extends ConsumerWidget {
 
   const ConsoleLayout({super.key, required this.child});
 
-  /// ドロワーの並びと同じ順
+  /// ナビの行き先と同じ順。区切りは数えない
   static const _destinationPaths = [
     ConsoleTopPageRoute.path,
     ConsoleMemberPageRoute.path,
-    ConsoleCalendarPageRoute.path,
     ConsoleDayDutyPageRoute.path,
+    ConsoleDisplaysPageRoute.path,
+    ConsoleCalendarPageRoute.path,
     ConsoleWeatherPageRoute.path,
     ConsoleSlackPageRoute.path,
-    ConsoleDisplaysPageRoute.path,
   ];
 
+  /// 下の画面 (教室ディスプレイの登録など) を開いている間も、その親の行き先を選んでおく。
+  /// どの行き先もトップの下にあるので、いちばん長く一致するものを選ぶ
   int _getNavigationIndex(BuildContext context) {
-    final location = GoRouterState.of(context).fullPath!;
-    // ダイアログは画面の子ルートなので、開いている間も元の画面を選んだままにする
-    final index = _destinationPaths.indexWhere(
-      (path) =>
-          path != ConsoleTopPageRoute.path &&
-          (location == path || location.startsWith('$path/')),
-    );
-    return index == -1 ? 0 : index;
+    final path = GoRouterState.of(context).fullPath!;
+    var index = 0;
+    for (final (i, destination) in _destinationPaths.indexed) {
+      final matches = path == destination || path.startsWith('$destination/');
+      if (matches && destination.length > _destinationPaths[index].length) {
+        index = i;
+      }
+    }
+    return index;
   }
 
   @override
@@ -46,11 +49,11 @@ class ConsoleLayout extends ConsumerWidget {
       onDestinationSelected: (value) {
         final GoRouteData route = switch (value) {
           1 => ConsoleMemberPageRoute(groupId),
-          2 => ConsoleCalendarPageRoute(groupId),
-          3 => ConsoleDayDutyPageRoute(groupId),
-          4 => ConsoleWeatherPageRoute(groupId),
-          5 => ConsoleSlackPageRoute(groupId),
-          6 => ConsoleDisplaysPageRoute(groupId),
+          2 => ConsoleDayDutyPageRoute(groupId),
+          3 => ConsoleDisplaysPageRoute(groupId),
+          4 => ConsoleCalendarPageRoute(groupId),
+          5 => ConsoleWeatherPageRoute(groupId),
+          6 => ConsoleSlackPageRoute(groupId),
           _ => ConsoleTopPageRoute(groupId),
         };
         route.go(context);
@@ -67,14 +70,20 @@ class ConsoleLayout extends ConsumerWidget {
           label: Text('メンバー'),
         ),
         NavigationDrawerDestination(
-          icon: Icon(Symbols.calendar_today),
-          selectedIcon: Icon(Symbols.calendar_today, fill: 1),
-          label: Text('カレンダー'),
-        ),
-        NavigationDrawerDestination(
           icon: Icon(Symbols.person_pin),
           selectedIcon: Icon(Symbols.person_pin, fill: 1),
           label: Text('日直'),
+        ),
+        NavigationDrawerDestination(
+          icon: Icon(Symbols.tv),
+          selectedIcon: Icon(Symbols.tv, fill: 1),
+          label: Text('教室ディスプレイ'),
+        ),
+        Padding(padding: EdgeInsets.fromLTRB(28, 16, 28, 10), child: Divider()),
+        NavigationDrawerDestination(
+          icon: Icon(Symbols.calendar_today),
+          selectedIcon: Icon(Symbols.calendar_today, fill: 1),
+          label: Text('カレンダー'),
         ),
         NavigationDrawerDestination(
           icon: Icon(Symbols.wb_sunny),
@@ -85,11 +94,6 @@ class ConsoleLayout extends ConsumerWidget {
           icon: Icon(CustomIcons.slack_outlined),
           selectedIcon: Icon(CustomIcons.slack),
           label: Text('Slack 連携'),
-        ),
-        NavigationDrawerDestination(
-          icon: Icon(Symbols.tv),
-          selectedIcon: Icon(Symbols.tv, fill: 1),
-          label: Text('教室ディスプレイ'),
         ),
       ],
       child: child,

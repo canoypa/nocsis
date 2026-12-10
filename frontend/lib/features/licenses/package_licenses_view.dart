@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/skeleton.dart';
+import 'package:nocsis/features/licenses/licenses_load_error.dart';
 import 'package:nocsis/features/licenses/licenses_provider.dart';
 import 'package:nocsis/features/licenses/package_licenses.dart';
 
@@ -31,11 +33,8 @@ class PackageLicensesView extends ConsumerWidget {
         null => _Message(padding: padding, text: 'パッケージが見つかりません。'),
       },
       // 失敗すると Riverpod は読み込み中に戻して読み直し続けるので、その間も失敗を出す
-      _ when snapshot.hasError => _Message(
-        padding: padding,
-        text: 'ライセンスを読み込めませんでした。',
-      ),
-      _ => _LicenseTextsSkeleton(padding: padding),
+      _ when snapshot.hasError => LicensesLoadError(padding: padding),
+      _ => _LicenseTextsSkeleton(package: package, padding: padding),
     };
   }
 }
@@ -120,40 +119,48 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: padding,
-      child: Text(
-        text,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
+    return Padding(padding: padding, child: NoticeText(text));
   }
 }
 
+/// 読み込み中の [_LicenseTexts]
 class _LicenseTextsSkeleton extends StatelessWidget {
+  final String package;
   final EdgeInsets padding;
 
-  const _LicenseTextsSkeleton({required this.padding});
+  const _LicenseTextsSkeleton({required this.package, required this.padding});
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Padding(
       padding: padding,
-      child: Skeleton(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SkeletonBlock(width: 200, height: 24),
-            const SizedBox(height: 40),
-            for (final width in [320.0, 280.0, 300.0, 180.0]) ...[
-              SkeletonBlock(width: width),
-              const SizedBox(height: 12),
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxTextWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(package, style: textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              // 件数は1つの値なので skeleton にせず、行の高さだけ空けておく
+              Text('', style: textTheme.bodyMedium),
+              const SizedBox(height: 24),
+              Skeleton(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final width in [320.0, 280.0, 300.0, 180.0]) ...[
+                      SkeletonBlock(width: width),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );

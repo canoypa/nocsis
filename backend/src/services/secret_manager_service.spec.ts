@@ -7,7 +7,11 @@ import {
   secretManagerHandler,
   useExternalApiServer,
 } from "../../tests/helpers/external_apis.js";
-import { clearSecretCache, fetchSecret } from "./secret_manager_service.js";
+import {
+  clearSecretCache,
+  fetchSecret,
+  fetchSecretVersion,
+} from "./secret_manager_service.js";
 
 useExternalApiServer();
 
@@ -146,6 +150,32 @@ describe("fetchSecret", () => {
       );
 
       expect(requests).toHaveLength(0);
+    });
+  });
+
+  describe("fetchSecretVersion", () => {
+    it("latest を読むと、そのとき最新だったバージョンと一緒に返すこと", async () => {
+      externalApiServer.use(
+        http.get(SECRET_MANAGER_ACCESS_URL, ({ params }) =>
+          HttpResponse.json({
+            name: `projects/123/secrets/${params.secret}/versions/7`,
+            payload: { data: Buffer.from("key-7").toString("base64") },
+          }),
+        ),
+      );
+
+      const fetched = await fetchSecretVersion("test-secret", "latest");
+
+      expect(fetched.version).toBe("7");
+      expect(fetched.value.toString()).toBe("key-7");
+    });
+
+    it("指したバージョンを読むこと", async () => {
+      await fetchSecretVersion("test-secret", "3");
+
+      expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+        "/v1/projects/demo-nocsis/secrets/test-secret/versions/3:access",
+      ]);
     });
   });
 });

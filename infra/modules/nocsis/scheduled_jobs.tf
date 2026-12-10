@@ -8,8 +8,12 @@ locals {
   scheduled_jobs = var.scheduled_jobs_enabled ? [
     # 前日までの日直の帳簿を書く。まだ書いていない日だけを書くので、止まった日は次の実行で追いつく
     { name = "dayduty-finalize", at = "00:00" },
+    # 30日以上使われていない教室ディスプレイの匿名アカウントを消す。消したものは消し直さないので、再試行しても同じ結果になる
+    { name = "anonymous-users-cleanup", at = "03:00" },
     # 今日の日直を Slack で知らせる。その日に送った相手を残すので、再試行しても同じ人に二重には送らない
     { name = "dayduty-notify", at = "07:00" },
+    # 今日の行事を Slack で知らせる。その日に送ったことを残すので、再試行しても二重には送らない
+    { name = "events-notify", at = "07:00" },
   ] : []
   scheduled_job_names = toset([for job in local.scheduled_jobs : job.name])
 }
@@ -29,11 +33,12 @@ resource "google_service_account" "jobs_runtime" {
 
   account_id   = "jobs-runtime"
   display_name = "jobs runtime"
-  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログ、グループごとの Slack トークンのみ。"
+  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログ、グループごとの Slack トークン、行事を読むカレンダーの鍵、匿名アカウントの削除のみ。"
 }
 
 resource "google_project_iam_member" "jobs_runtime" {
   for_each = var.scheduled_jobs_enabled ? toset([
+    "projects/${var.project_id}/roles/authUserRemover",
     "roles/datastore.user",
     "roles/logging.logWriter",
   ]) : toset([])
@@ -41,6 +46,8 @@ resource "google_project_iam_member" "jobs_runtime" {
   project = var.project_id
   role    = each.key
   member  = google_service_account.jobs_runtime[0].member
+
+  depends_on = [google_project_iam_custom_role.this]
 }
 
 # tf-apply が、Job を jobs-runtime で、Workflow と Scheduler を scheduled-jobs で動かすように設定するのに要る。

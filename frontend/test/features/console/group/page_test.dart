@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -15,6 +16,7 @@ import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/fake_backend.dart';
 import '../../../helpers/mock_api_client.dart';
 
 chopper.Response<T> _response<T>(int status, [T? body]) =>
@@ -142,16 +144,24 @@ void main() {
     expect(save().onPressed, isNull);
   });
 
-  testWidgets('保存すると、前後の空白を除いた名前を送り、保存したと出す', (tester) async {
+  testWidgets('保存すると、前後の空白を除いた名前だけを送り、保存したと出す', (tester) async {
+    Object? sentJson;
+    // 送る JSON は生成コードが作るので、本物のクライアントを通して確かめる
+    final backend = fakeBackend({
+      '/api/v1/groups/g1': _group('3年2組').toJson(),
+    }, onRequest: (request) => sentJson = jsonDecode(request.body));
     when(
       () => mockApi.apiV1GroupsIdPatch(
         id: 'g1',
         body: any(named: 'body'),
       ),
-    ).thenAnswer((_) async {
+    ).thenAnswer((invocation) async {
       when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
           .thenAnswer((_) async => _response(200, _group('3年2組')));
-      return _response(200, _group('3年2組'));
+      return backend.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: invocation.namedArguments[#body] as GroupPatchJson,
+      );
     });
     await pumpApp(tester, '/groups/g1/console');
 
@@ -160,21 +170,106 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    final body =
-        verify(
-              () => mockApi.apiV1GroupsIdPatch(
-                id: 'g1',
-                body: captureAny(named: 'body'),
-              ),
-            ).captured.single
-            as GroupPatchJson;
-    expect(body.name, '3年2組');
+    expect(sentJson, {'name': '3年2組'});
     expect(find.text('グループ名を保存しました。'), findsOneWidget);
     expect(find.widgetWithText(TextField, '3年2組'), findsOneWidget);
     final save = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, '保存'),
     );
     expect(save.onPressed, isNull);
+  });
+
+  testWidgets('保存したあと、取り直すまでは保存した名前と比べる', (tester) async {
+    final reloaded = Completer<chopper.Response<Group>>();
+    when(
+      () => mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async {
+      when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) => reloaded.future);
+      return _response(200, _group('3年2組'));
+    });
+    await pumpApp(tester, '/groups/g1/console');
+
+    FilledButton save() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('グループ名を保存しました。'), findsOneWidget);
+    expect(save().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '3年3組');
+    await tester.pump();
+    expect(save().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    expect(save().onPressed, isNull);
+
+    reloaded.complete(_response(200, _group('3年1組')));
+    await tester.pumpAndSettle();
+
+    expect(save().onPressed, isNotNull);
+  });
+
+  testWidgets('保存している間に書き換えた名前は、保存したものとして扱わない', (tester) async {
+    final saved = Completer<chopper.Response<Group>>();
+    when(
+      () => mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => saved.future);
+    await pumpApp(tester, '/groups/g1/console');
+
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '3年3組');
+    saved.complete(_response(200, _group('3年2組')));
+    await tester.pump();
+
+    final save = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '保存'),
+    );
+    expect(save.onPressed, isNotNull);
+  });
+
+  testWidgets('保存したあと、グループを取り直す間も保存のボタンを押せるように戻さない', (tester) async {
+    await pumpApp(tester, '/groups/g1/console');
+    final refetched = Completer<chopper.Response<Group>>();
+    when(
+      () => mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async {
+      when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) => refetched.future);
+      return _response(200, _group('3年2組'));
+    });
+
+    await tester.enterText(find.byType(TextField), '3年2組');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    FilledButton save() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+    expect(refetched.isCompleted, isFalse);
+    expect(save().onPressed, isNull);
+
+    refetched.complete(_response(200, _group('3年2組')));
+    await tester.pumpAndSettle();
+    expect(save().onPressed, isNull);
   });
 
   testWidgets('保存できなかったら、入力欄にそう出す', (tester) async {
@@ -201,21 +296,5 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     expect(find.text('グループを読み込めませんでした。'), findsOneWidget);
-  });
-
-  testWidgets('教室ディスプレイのダイアログの URL を開いても、ナビは教室ディスプレイを選んだままにする', (tester) async {
-    when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
-        .thenAnswer((_) async => _response(200, const Displays(items: [])));
-    await pumpApp(tester, '/groups/g1/console/displays/register');
-
-    expect(find.text('ディスプレイに表示されているコードを入力してください。'), findsOneWidget);
-    final drawer = tester.widget<NavigationDrawer>(
-      find.byType(NavigationDrawer),
-    );
-    final destinations = drawer.children
-        .whereType<NavigationDrawerDestination>()
-        .toList();
-    final selected = destinations[drawer.selectedIndex!].label as Text;
-    expect(selected.data, '教室ディスプレイ');
   });
 }

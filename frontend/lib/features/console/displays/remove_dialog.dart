@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
-import 'package:nocsis/features/console/displays/displays_provider.dart';
-import 'package:nocsis/routes/dialog_page.dart';
+import 'package:nocsis/providers/displays.dart';
+import 'package:nocsis/core/dialog.dart';
 
 class RemoveDisplayDialog extends StatelessWidget {
   final String groupId;
@@ -17,14 +18,11 @@ class RemoveDisplayDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('「${display.name}」の登録を解除しますか？'),
+    return BasicDialog(
+      title: '「${display.name}」の登録を解除しますか？',
       content: const Text('この端末には予定や天気が表示されなくなります。また使うときは登録し直してください。'),
       actions: [
-        TextButton(
-          onPressed: () => closeDialog(context),
-          child: const Text('キャンセル'),
-        ),
+        const BasicDialogCancelButton(),
         TextButton(
           onPressed: () {
             removeDisplay(
@@ -49,7 +47,7 @@ Future<void> removeDisplay(
   required String failure,
 }) async {
   // 応答を待つあいだに行やダイアログが消えるので、context は最初に読むだけにする
-  final container = ProviderScope.containerOf(context);
+  final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
 
   try {

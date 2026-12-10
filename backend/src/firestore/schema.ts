@@ -10,6 +10,7 @@ import { define, fieldMeta } from "./collection.js";
 const timestamp = () => z.instanceof(Timestamp);
 const isoDate = () => z.iso.date();
 const id = () => z.string().min(1);
+const bytes = () => z.instanceof(Uint8Array);
 const count = () => z.number().int().nonnegative();
 
 const name = () =>
@@ -73,7 +74,7 @@ export const displays = define({
     }),
     removed_at: timestamp().optional().register(fieldMeta, {
       description:
-        "匿名アカウントが消えて、登録が外れた日時。functions の掃除が書く",
+        "匿名アカウントが消えて、登録が外れた日時。匿名アカウントの掃除が書く",
     }),
   }),
 });
@@ -163,17 +164,49 @@ export const dayduty_rules = define({
 
 export const notifications = define({
   path: "groups/{groupId}/notifications",
-  description: "通知を今日送った相手。通知の種類ごとに1件",
+  description: "通知を今日送った記録。通知の種類ごとに1件",
   id: z
-    .literal("dayduty")
-    .register(fieldMeta, { description: "通知の種類 (dayduty)" }),
+    .enum(["dayduty", "events"])
+    .register(fieldMeta, { description: "通知の種類 (日直 / 行事)" }),
   fields: z.object({
     date: isoDate().register(fieldMeta, {
       description: "送った日 (YYYY-MM-DD)",
     }),
-    sent: z
-      .array(id())
-      .register(fieldMeta, { description: "送った相手の名簿の ID" }),
+    sent: z.array(id()).optional().register(fieldMeta, {
+      description: "日直の通知で、送った相手の名簿の ID",
+    }),
+  }),
+});
+
+const tokenProvider = z.literal("slack");
+
+/** トークンを使うサービス */
+export type TokenProvider = z.infer<typeof tokenProvider>;
+
+export const tokens = define({
+  path: "groups/{groupId}/tokens",
+  description: "利用者が登録した外のサービスのトークン。暗号化して置く",
+  id: tokenProvider.register(fieldMeta, {
+    description: "トークンを使うサービス (slack)",
+  }),
+  fields: z.object({
+    key_version: id().register(fieldMeta, {
+      description: "暗号化に使った鍵の、Secret Manager のバージョン",
+    }),
+    iv: bytes().register(fieldMeta, {
+      description: "AES-GCM の初期化ベクトル",
+    }),
+    ciphertext: bytes().register(fieldMeta, {
+      description: "暗号化したトークン",
+      secret: true,
+    }),
+    auth_tag: bytes().register(fieldMeta, {
+      description: "AES-GCM の認証タグ",
+    }),
+    account: z.string().register(fieldMeta, {
+      description:
+        "トークンが属する、外のサービスのアカウントの ID (Slack ならワークスペースの ID)",
+    }),
   }),
 });
 

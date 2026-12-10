@@ -92,6 +92,7 @@ describe("どのグループにも招かれていないアカウント", () => {
         "POST /api/v1/client-errors",
         "POST /api/v1/display-pairings",
         "DELETE /api/v1/display-pairings",
+        "GET /api/v1/municipalities",
         "GET /api/api-spec",
         "GET /api/api-doc",
         "GET /api/health",

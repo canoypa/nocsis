@@ -12,6 +12,8 @@ paths:
 
 スキーマやルートを変えたら `pnpm run generate-openapi` を実行し、`frontend/swagger/api.json` を同じコミットに含める。CI の `lint-backend` が再生成して `git diff --exit-code` で落とす。
 
+書き込みの API の本文やルートを変えたら、frontend の e2e でその操作を通す (frontend.instructions.md の「書き込みの操作を足したら、e2e でも通す」)。backend のテストは手で書いた本文を送るので、生成した API クライアントとのずれは見つからない。
+
 ## 認証の後に、認可のミドルウェアを置く
 
 `middlewares/authenticate.ts` は Firebase ID トークンを検証して `currentUserId` を context に置くところで終わる。認可はその後ろに置く `authorize(permission, groupOf("..."))`（`middlewares/authorize.ts`）が `role_bindings` を見て決める。コントローラで参加を確かめ直さない。
@@ -20,7 +22,7 @@ paths:
 
 ## テストは `.spec.ts`
 
-対象は `src/**/*.spec.ts`。functions は `.test.ts` なので、綴りを引きずらない。同じ Firestore を共有するため `fileParallelism: false` が要る。
+対象は `src/**/*.spec.ts`。テストファイルどうしが1つのエミュレータを共有し、全グループや全ユーザーを読む処理もあるので、`fileParallelism: false` が要る。
 
 ## レスポンスの項目は2段階で外す
 

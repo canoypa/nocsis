@@ -32,10 +32,16 @@ class ConsoleShellRoute extends ShellRouteData {
         child: ConsoleLayout(child: navigator),
       ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeThroughTransition(
-          animation: animation,
+        // 下の画面が重なるときは、その画面と一緒に横へ送る
+        return SharedAxisTransition(
+          animation: kAlwaysCompleteAnimation,
           secondaryAnimation: secondaryAnimation,
-          child: child,
+          transitionType: SharedAxisTransitionType.horizontal,
+          child: FadeThroughTransition(
+            animation: animation,
+            secondaryAnimation: kAlwaysDismissedAnimation,
+            child: child,
+          ),
         );
       },
     );

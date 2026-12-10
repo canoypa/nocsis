@@ -25,11 +25,6 @@ jobs:
   #
   # backend のイメージはここでビルドしない。test の smoke-backend が同じ Dockerfile で
   # ビルドし、起動まで確かめる。
-  build-functions:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build_functions.yml
-
   build-frontend:
     permissions:
       contents: read
@@ -117,14 +112,132 @@ jobs:
       - name: Verify lockfile
         run: gh actions-lock --verify
 
+  # 必須チェックの pr-dependencies はジョブの結果にせず、API で付ける。ジョブは成功か失敗にしか
+  # ならず、順番待ちが失敗と同じ赤に見えるため。順番待ちの間は進行中のままにしてマージを止める。
+  # sub-issue の並べ替え・blocked by・Resolves を変えたときは流れ直さないので、このジョブを手で再実行する。
+  report-pr-dependencies:
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      BASE_REF: ${{ github.base_ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check prerequisite issues
+        id: check
+        shell: bash
+        run: |
+          if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "$BASE_REF 向けの PR なので見ない"
+            exit 0
+          fi
+          if [ "$PR_AUTHOR" = "renovate[bot]" ]; then
+            echo "Renovate の PR なので見ない"
+            exit 0
+          fi
+
+          # 本文の Resolves を自分で読まない。Development の欄で手でつないだ issue も含めるため
+          issues=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$PR_NUMBER" -f query='
+            query ($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  closingIssuesReferences(first: 50) { nodes { url } }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[].url')
+          if [ -z "$issues" ]; then
+            echo "::error::Resolves する issue がない"
+            echo "reason=Resolves する issue がない" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          # この PR が閉じる issue は、マージするまで開いているので数えない
+          own=$(jq -Rnc '[inputs]' <<<"$issues")
+          not_own=".[] | select(.state == \"open\" and ((.html_url | IN(\$own[])) | not)) | .html_url"
+
+          open=""
+          for url in $issues; do
+            api="repos/${url#https://github.com/}"
+            blockers=$(gh api "$api/dependencies/blocked_by?per_page=100" | jq -r --argjson own "$own" "$not_own")
+            open+="$blockers"$'\n'
+            parent=$(gh api "$api" --jq '.parent_issue_url // ""')
+            if [ -n "$parent" ]; then
+              earlier=$(gh api "$parent/sub_issues?per_page=100" | jq -r --argjson own "$own" --arg url "$url" \
+                "(map(.html_url) | index(\$url)) as \$i | if \$i == null then empty else .[:\$i] | $not_own end")
+              open+="$earlier"$'\n'
+            fi
+          done
+
+          open=$(grep -v '^$' <<<"$open" | sort -u || true)
+          if [ -n "$open" ]; then
+            while read -r issue; do
+              echo "::notice::先に閉じる issue が開いている: $issue"
+            done <<<"$open"
+            echo "waiting=$(jq -Rnc '[inputs]' <<<"$open")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report pr-dependencies
+        if: ${{ always() }}
+        shell: bash
+        env:
+          # 必須チェックは merge コミットではなく PR の先頭のコミットで見られる
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHECK_OUTCOME: ${{ steps.check.outcome }}
+          WAITING: ${{ steps.check.outputs.waiting }}
+          REASON: ${{ steps.check.outputs.reason }}
+        run: |
+          if [ "$CHECK_OUTCOME" != success ]; then
+            check=$(jq -n --arg reason "${REASON:-確かめられなかった}" '{status: "completed", conclusion: "failure",
+              output: {title: $reason, summary: "直したら、ジョブ report-pr-dependencies を再実行する。"}}')
+          elif [ -n "$WAITING" ]; then
+            check=$(jq -n --argjson waiting "$WAITING" '{status: "in_progress",
+              output: {title: "順番待ち", summary: ("次の issue が閉じると流れ直す。並びを変えたときは、ジョブ report-pr-dependencies を再実行する。\n\n" + ($waiting | map("- " + .) | join("\n")))}}')
+          else
+            check=$(jq -n '{status: "completed", conclusion: "success",
+              output: {title: "先に閉じる issue はない", summary: "先に閉じる issue はない。"}}')
+          fi
+
+          # 流し直したときに新しく付けると、前に付けた進行中のチェックが残る
+          pending=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=pr-dependencies&filter=latest" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions" and .status != "completed")][0].id // ""')
+          if [ -n "$pending" ]; then
+            gh api -X PATCH "repos/$REPO/check-runs/$pending" --input - <<<"$check" > /dev/null
+          else
+            jq --arg sha "$HEAD_SHA" '. + {name: "pr-dependencies", head_sha: $sha}' <<<"$check" |
+              gh api "repos/$REPO/check-runs" --input - > /dev/null
+          fi
+
   # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
   ci-ok:
     if: ${{ always() }}
-    needs: [lint, test, build-functions, build-frontend, api-compat, actions-lock]
+    needs: [lint, test, build-frontend, api-compat, actions-lock]
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      # デプロイは、出すものと同じ中身を CI が通したかで、テストを流し直さずに済ませる。
+      # PR の CI は head ではなく base とのテスト用マージを流すので、その tree を残す。
+      # 残せなくてもデプロイ (Staging はルールだけ) が止まるだけなので、PR のマージは止めない。
+      - name: Record tested tree
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in 1 2 3; do
+            if tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha); then
+              echo "::notice title=tested-tree::$tree"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
       - name: Check results
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
