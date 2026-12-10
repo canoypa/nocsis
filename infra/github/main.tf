@@ -34,6 +34,7 @@ locals {
     # GitHub の設定の state は本番のプロジェクトに置く。
     "GitHub:GCP_PROJECT_ID"         = "class-clock-40088"
     "GitHub:GCP_PROJECT_NUMBER"     = "219141289630"
+    "GitHub:UTSUMI_AOI_CLIENT_ID"   = "Iv23liK4vrdUfmmhRLsy"
     "Production:APP_URL"            = "https://nocsis.app"
     "Production:GCP_PROJECT_ID"     = "class-clock-40088"
     "Production:GCP_PROJECT_NUMBER" = "219141289630"
@@ -45,10 +46,11 @@ locals {
   # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
   # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
   environment_secrets = {
+    GitHub     = ["UTSUMI_AOI_PRIVATE_KEY"]
     Production = ["TF_GITHUB_APPLY_TOKEN"]
     Staging    = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
   }
-  repository_secrets = ["CREATE_RELEASE_PR_TOKEN", "TF_GITHUB_PLAN_TOKEN"]
+  repository_secrets = ["TF_GITHUB_PLAN_TOKEN"]
 }
 
 # 書かない項目は provider の既定値に戻るので、既定値と同じものも書く。prevent_self_review は
@@ -117,6 +119,12 @@ locals {
     Production = github_repository_environment.production.environment
     Staging    = github_repository_environment.staging.environment
   }
+}
+
+# 内海さんのトークンを使う workflow は、この apply より先に変数が要るので、Cano が画面で置いたものを取り込む。
+import {
+  to = github_actions_environment_variable.this["GitHub:UTSUMI_AOI_CLIENT_ID"]
+  id = "nocsis:GitHub:UTSUMI_AOI_CLIENT_ID"
 }
 
 resource "github_actions_environment_variable" "this" {
