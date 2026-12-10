@@ -311,7 +311,8 @@ void main() {
     final hiroshima = find.widgetWithText(MenuItemButton, '府中市 (広島県)');
     await pumpUntilFound(tester, hiroshima);
     await tester.tap(hiroshima);
-    await tester.pump();
+    // MenuItemButton は押した次のフレームで onPressed を呼ぶ。候補が閉じるまでは保存の上に重なっている
+    await pumpUntilGone(tester, hiroshima);
     await tester.tap(find.text('保存'));
 
     await pumpUntilFound(tester, find.text('天気の地点を保存しました。'));
