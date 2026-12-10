@@ -1,5 +1,13 @@
 import type { UserRecord } from "firebase-admin/auth";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
@@ -58,7 +66,7 @@ describe("Slack のチャンネルの一覧", () => {
 
   it("ワークスペースのチャンネルを返す", async () => {
     vi.mocked(listSlackChannels).mockResolvedValue([
-      { id: "C01", name: "general" },
+      { id: "C01", name: "general", isMember: true },
     ]);
 
     const response = await list();
@@ -67,7 +75,7 @@ describe("Slack のチャンネルの一覧", () => {
     expect(vi.mocked(listSlackChannels)).toHaveBeenCalledWith(GROUP_ID);
     expect(await response.json()).toEqual({
       listable: true,
-      items: [{ id: "C01", name: "general" }],
+      items: [{ id: "C01", name: "general", isMember: true }],
     });
   });
 
@@ -104,10 +112,10 @@ describe("Slack のチャンネルの一覧", () => {
     const display = await auth.createUser({
       uid: "test_slack_channels_display",
     });
+    onTestFinished(() => auth.deleteUser(display.uid));
     const displayLogin = await login(display);
     await grantGroup(display.uid, GROUP_ID, "roles/group.display");
 
     expect((await list(displayLogin.idToken)).status).toBe(403);
-    await auth.deleteUser(display.uid);
   });
 });

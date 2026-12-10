@@ -14,6 +14,7 @@ import { slackChannelsSchema } from "../../resources/v1/slack_channels.js";
 import {
   listSlackChannels,
   SlackNotConfiguredError,
+  UNAUTHENTICATED,
 } from "../../services/slack_service.js";
 
 /** グループが連携している Slack のワークスペースのチャンネル */
@@ -63,13 +64,7 @@ slackChannelsRoutes.get(
       if (err instanceof SlackNotConfiguredError) throw notConnected();
       const slackError = (err as { data?: { error?: unknown } }).data?.error;
       // アプリを外したワークスペースなど、トークンが使えなくなったグループも連携していない
-      if (
-        slackError === "invalid_auth" ||
-        slackError === "token_revoked" ||
-        slackError === "account_inactive"
-      ) {
-        throw notConnected();
-      }
+      if (UNAUTHENTICATED.has(String(slackError))) throw notConnected();
       if (slackError === "missing_scope") {
         // 通知は送れるので、連携はしている。チャンネル ID を手で入れてもらう
         return c.json<z.infer<typeof slackChannelsSchema>>({

@@ -104,7 +104,7 @@ export const listSlackMembers = async (
   return members;
 };
 
-export type SlackChannel = { id: string; name: string };
+export type SlackChannel = { id: string; name: string; isMember: boolean };
 
 /** 1回で読むチャンネルの数。conversations.list のページ付けで Slack が勧める件数 */
 const CHANNEL_PAGE_SIZE = 200;
@@ -131,7 +131,11 @@ export const listSlackChannels = async (
     });
     for (const channel of page.channels ?? []) {
       if (channel.id && channel.name) {
-        channels.push({ id: channel.id, name: channel.name });
+        channels.push({
+          id: channel.id,
+          name: channel.name,
+          isMember: channel.is_member === true,
+        });
       }
     }
     cursor = page.response_metadata?.next_cursor || undefined;
@@ -156,7 +160,7 @@ export type SlackTokenCheck =
     };
 
 /** トークンが使えないことを表す、auth.test の失敗 */
-const UNAUTHENTICATED = new Set([
+export const UNAUTHENTICATED = new Set([
   "invalid_auth",
   "not_authed",
   "token_revoked",

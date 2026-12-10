@@ -151,7 +151,7 @@ describe("listSlackChannels", () => {
         if (!params.get("cursor")) {
           return HttpResponse.json({
             ok: true,
-            channels: [{ id: "C01", name: "general" }],
+            channels: [{ id: "C01", name: "general", is_member: true }],
             response_metadata: { next_cursor: "next" },
           });
         }
@@ -164,8 +164,8 @@ describe("listSlackChannels", () => {
     );
 
     await expect(listSlackChannels(GROUP_ID)).resolves.toEqual([
-      { id: "C01", name: "general" },
-      { id: "C02", name: "random" },
+      { id: "C01", name: "general", isMember: true },
+      { id: "C02", name: "random", isMember: false },
     ]);
     expect(requests.map((params) => params.get("cursor"))).toEqual([
       null,

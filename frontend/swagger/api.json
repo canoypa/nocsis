@@ -789,11 +789,16 @@
           "name": {
             "type": "string",
             "description": "チャンネルの名前 (# を除く)"
+          },
+          "isMember": {
+            "type": "boolean",
+            "description": "ボットがチャンネルに入っているか。入っていないチャンネルには、chat:write だけでは送れない"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "isMember"
         ],
         "additionalProperties": false,
         "description": "Slack のワークスペースの公開チャンネル"
