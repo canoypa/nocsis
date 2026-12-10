@@ -251,6 +251,33 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
+  testWidgets('都道府県の候補を押している間に画面が組み立て直されても、押した候補を選ぶ', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.widgetWithText(MenuItemButton, '広島県').last),
+    );
+    await tester.pump();
+    // Web では候補を押した瞬間に欄からフォーカスが外れ、その変化で欄を含む部分が組み立て直されることがある
+    tester
+        .element(
+          find.ancestor(
+            of: find.byType(DropdownMenu<String>),
+            matching: find.byWidgetPredicate(
+              (w) => w.runtimeType.toString() == '_WeatherPointForm',
+            ),
+          ),
+        )
+        .markNeedsBuild();
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(prefectureField()).controller!.text, '広島県');
+  });
+
   testWidgets('都道府県をメニューで選ぶと、市区町村の候補をその都道府県だけにする', (tester) async {
     await app.pump(tester);
 

@@ -73,7 +73,9 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   /// いま保存されているとわかっている市区町村のコード。保存したら、取り直すのを待たずにそのコードにする
   String? _savedCode;
 
-  late List<String> _prefectures;
+  /// 読み込んだときに一度だけ作る。DropdownMenu は別の List を受け取ると候補のボタンを作り直し、
+  /// 押している間に組み立て直されると、押していた候補が選ばれない
+  List<DropdownMenuEntry<String>> _prefectureEntries = const [];
   late Set<Municipality> _sameNamed;
 
   @override
@@ -100,7 +102,10 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     if (_filled || group == null || municipalities == null) return;
     _filled = true;
 
-    _prefectures = {for (final m in municipalities) m.prefecture}.toList();
+    _prefectureEntries = [
+      for (final prefecture in {for (final m in municipalities) m.prefecture})
+        DropdownMenuEntry(value: prefecture, label: prefecture),
+    ];
     final counts = <String, int>{};
     for (final m in municipalities) {
       counts[m.name] = (counts[m.name] ?? 0) + 1;
@@ -231,11 +236,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
             requestFocusOnTap: true,
             menuHeight: 320,
             onSelected: _selectPrefecture,
-            dropdownMenuEntries: [
-              if (_loaded)
-                for (final prefecture in _prefectures)
-                  DropdownMenuEntry(value: prefecture, label: prefecture),
-            ],
+            dropdownMenuEntries: _prefectureEntries,
           ),
         ),
         _SelectAllOnFocus(
