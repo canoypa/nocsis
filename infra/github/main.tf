@@ -121,7 +121,7 @@ locals {
   }
 }
 
-# 内海さんのトークンを使う workflow は、この apply より先に変数が要るので、Cano が画面で置いたものを取り込む。
+# 内海さんのトークンを使う workflow は、この apply より先に変数が要るので、リポジトリの管理者が画面で置いたものを取り込む。
 import {
   to = github_actions_environment_variable.this["GitHub:UTSUMI_AOI_CLIENT_ID"]
   id = "nocsis:GitHub:UTSUMI_AOI_CLIENT_ID"
