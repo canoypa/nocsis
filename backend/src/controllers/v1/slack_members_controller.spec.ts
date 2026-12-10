@@ -96,6 +96,28 @@ describe("Slack のメンバーの一覧", () => {
     expect(await response.json()).toEqual({ listable: false, items: [] });
   });
 
+  it("トークンが期限切れなら 409 を返す", async () => {
+    slackFails("token_expired");
+
+    expect((await list()).status).toBe(409);
+  });
+
+  it("通信に失敗しても、送ったトークンをログに書かない", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(listSlackMembers).mockRejectedValue(
+      Object.assign(new Error("A request error occurred: ECONNRESET"), {
+        code: "slack_webapi_request_error",
+        original: {
+          config: { headers: { Authorization: "Bearer xoxb-secret" } },
+        },
+      }),
+    );
+
+    expect((await list()).status).toBe(502);
+    expect(JSON.stringify(error.mock.calls)).not.toContain("xoxb-secret");
+    error.mockRestore();
+  });
+
   it("ほかの失敗は 502 を返す", async () => {
     slackFails("fatal_error");
 
