@@ -305,6 +305,62 @@ void main() {
     );
   });
 
+  e2eTest('Slack 連携の画面で、イベントの通知を切り替え、送り先のチャンネルを選ぶ', (tester) async {
+    // ほかのテストや次の実行が読む seed の設定に戻す
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final restored = await client.apiV1GroupsIdPatch(
+        id: _groupId,
+        body: const GroupPatchJson(
+          slackEventChannelId: 'slack',
+          eventNotificationEnabled: true,
+        ),
+      );
+      expect(restored.isSuccessful, isTrue);
+    });
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/slack');
+
+    await pumpUntilFound(tester, find.text('# e2e-お知らせ'));
+    final eventSwitch = find.widgetWithText(SwitchListTile, '当日のイベントを通知する');
+    bool switchValue() => tester.widget<SwitchListTile>(eventSwitch).value;
+    expect(switchValue(), isTrue);
+
+    // 切ると保存し、読み直したグループの設定でも切れている。保存を待つ間は押せない
+    bool saved(bool value) =>
+        switchValue() == value &&
+        tester.widget<SwitchListTile>(eventSwitch).onChanged != null;
+    await tester.ensureVisible(eventSwitch);
+    await tester.tap(eventSwitch);
+    await pumpUntil(tester, () => saved(false), 'イベントの通知を切って保存した状態');
+    await tester.tap(eventSwitch);
+    await pumpUntil(tester, () => saved(true), 'イベントの通知を入れて保存した状態');
+
+    // 送り先を選ぶと保存して戻り、選んだチャンネルが出る
+    final change = find.widgetWithText(TextButton, '変更');
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextButton &&
+            w.onPressed != null &&
+            w.child is Text &&
+            (w.child! as Text).data == '変更',
+      ),
+    );
+    await tester.ensureVisible(change);
+    await tester.tap(change);
+    await pumpUntilFound(tester, find.text('# e2e-行事'));
+    await tester.tap(find.text('# e2e-行事'));
+
+    await pumpUntilGone(tester, find.text('チャンネルを検索'));
+    await pumpUntilFound(tester, find.text('# e2e-行事'));
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/groups/$_groupId/console/slack',
+    );
+  });
+
   // seed の生徒は教室画面のテストが日直として読むので触らず、作った2人だけを並べ替えて消す
   e2eTest('メンバーの画面で生徒を追加・編集・並べ替え・削除し、Slack アカウントを設定して外せる', (tester) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;

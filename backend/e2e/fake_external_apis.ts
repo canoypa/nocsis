@@ -151,6 +151,18 @@ const handlers = [
       { headers: { "x-oauth-scopes": "chat:write,users:read,channels:read" } },
     ),
   ),
+  // scripts/seed.ts のグループの送り先 ("slack") と、frontend/integration_test/app_test.dart が
+  // 送り先を替える先
+  http.post("https://slack.com/api/conversations.list", () =>
+    HttpResponse.json({
+      ok: true,
+      channels: [
+        { id: "slack", name: "e2e-お知らせ", is_member: true },
+        { id: "CE2E0002", name: "e2e-行事", is_member: true },
+      ],
+      response_metadata: { next_cursor: "" },
+    }),
+  ),
   http.post("https://slack.com/api/users.list", () =>
     HttpResponse.json({
       ok: true,
