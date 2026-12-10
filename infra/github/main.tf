@@ -1,8 +1,8 @@
 # GitHub の environment、その変数と secret を持つ。
 #
 # environment は Staging と Production の両方がこのリポジトリにあるので、GCP のプロジェクトごとの
-# root には分けず、ここで1つにまとめて持つ。apply は main の Production のジョブだけが流す。
-# develop で流せると、main を通らずに Production の保護を緩められる。
+# root には分けず、ここで1つにまとめて持つ。apply は develop の GitHub environment のジョブだけが流す。
+# develop へのマージで Production の保護も変えられるので、防ぐのは develop への PR のレビュー。
 terraform {
   required_version = ">= 1.10"
 
@@ -13,15 +13,14 @@ terraform {
     }
   }
 
-  # 本番の tf-apply が書き、tf-plan が読めるバケットに相乗りする。
+  # tf-github が書き、tf-plan が読める専用のバケット。
   backend "gcs" {
-    bucket = "class-clock-40088-tfstate"
-    prefix = "github"
+    bucket = "class-clock-40088-github-tfstate"
   }
 }
 
-# トークンは GITHUB_TOKEN の環境変数で渡す。PR の plan は読むだけの、main の apply は書ける
-# fine-grained PAT を使う。どちらの secret も Terraform では持たない (自分を動かすトークンを消せないように)。
+# トークンは GITHUB_TOKEN の環境変数で渡す。PR の plan は読むだけの fine-grained PAT、develop の apply は
+# bot のトークンを使う。PAT と bot の鍵の secret は Terraform では持たない (自分を動かすトークンを消せないように)。
 provider "github" {
   owner = "canoypa"
 }
@@ -46,9 +45,8 @@ locals {
   # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
   # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
   environment_secrets = {
-    GitHub     = ["BOT_PRIVATE_KEY"]
-    Production = ["TF_GITHUB_APPLY_TOKEN"]
-    Staging    = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
+    GitHub  = ["BOT_PRIVATE_KEY"]
+    Staging = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
   }
   repository_secrets = ["TF_GITHUB_PLAN_TOKEN"]
 }
