@@ -1,0 +1,113 @@
+import type { UserRecord } from "firebase-admin/auth";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
+import { type LoginResult, login } from "../../../tests/helpers/users.js";
+import { auth, firestore } from "../../clients/firebase.js";
+import { app } from "../../routes.js";
+import {
+  listSlackChannels,
+  SlackNotConfiguredError,
+} from "../../services/slack_service.js";
+
+// 外部 API の msw はエミュレータと同時に使えないので、Slack を読むところを差し替える
+vi.mock("../../services/slack_service.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/slack_service.js")>()),
+  listSlackChannels: vi.fn(),
+}));
+
+const GROUP_ID = "test_group_slack_channels";
+
+/** @slack/web-api が Slack の失敗を伝える形 */
+const slackFails = (error: string) =>
+  vi
+    .mocked(listSlackChannels)
+    .mockRejectedValue(
+      Object.assign(new Error(error), { data: { ok: false, error } }),
+    );
+
+afterEach(async () => {
+  await clearBindings();
+});
+
+describe("Slack のチャンネルの一覧", () => {
+  let admin: UserRecord;
+  let adminLogin: LoginResult;
+
+  const path = `/api/v1/groups/${GROUP_ID}/slack/channels`;
+
+  const list = (idToken = adminLogin.idToken) =>
+    app.request(path, {
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        Accept: "application/json",
+      },
+    });
+
+  beforeEach(async () => {
+    admin = await auth.createUser({ uid: "test_slack_channels_admin" });
+    adminLogin = await login(admin);
+    await firestore.doc(`groups/${GROUP_ID}`).set({ name: "教室" });
+    await grantGroup(admin.uid, GROUP_ID);
+
+    return async () => {
+      await auth.deleteUser(admin.uid);
+      await firestore.doc(`groups/${GROUP_ID}`).delete();
+    };
+  });
+
+  it("ワークスペースのチャンネルを返す", async () => {
+    vi.mocked(listSlackChannels).mockResolvedValue([
+      { id: "C01", name: "general" },
+    ]);
+
+    const response = await list();
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(listSlackChannels)).toHaveBeenCalledWith(GROUP_ID);
+    expect(await response.json()).toEqual({
+      listable: true,
+      items: [{ id: "C01", name: "general" }],
+    });
+  });
+
+  it("トークンが無ければ 409 を返す", async () => {
+    vi.mocked(listSlackChannels).mockRejectedValue(
+      new SlackNotConfiguredError(),
+    );
+
+    expect((await list()).status).toBe(409);
+  });
+
+  it("トークンが使えなくなっていれば 409 を返す", async () => {
+    slackFails("token_revoked");
+
+    expect((await list()).status).toBe(409);
+  });
+
+  it("チャンネルを読む権限が無ければ、読めないことを返す", async () => {
+    slackFails("missing_scope");
+
+    const response = await list();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ listable: false, items: [] });
+  });
+
+  it("ほかの失敗は 502 を返す", async () => {
+    slackFails("fatal_error");
+
+    expect((await list()).status).toBe(502);
+  });
+
+  it("group.update を持たない相手には 403 を返す", async () => {
+    const display = await auth.createUser({
+      uid: "test_slack_channels_display",
+    });
+    const displayLogin = await login(display);
+    await grantGroup(display.uid, GROUP_ID, "roles/group.display");
+
+    expect((await list(displayLogin.idToken)).status).toBe(403);
+    await auth.deleteUser(display.uid);
+  });
+});

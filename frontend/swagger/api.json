@@ -779,6 +779,47 @@
         ],
         "description": "Slack のボットトークンを確かめる・登録するのに使う JSON データ"
       },
+      "SlackChannel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "チャンネルの ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "チャンネルの名前 (# を除く)"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Slack のワークスペースの公開チャンネル"
+      },
+      "SlackChannels": {
+        "type": "object",
+        "properties": {
+          "listable": {
+            "type": "boolean",
+            "description": "一覧を読めたか。Slack のアプリにチャンネルを読む権限 (channels:read) が無ければ false で、items は空"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackChannel"
+            },
+            "description": "Slack が返す順"
+          }
+        },
+        "required": [
+          "listable",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "グループが連携している Slack のワークスペースの公開チャンネル。アーカイブしたものは含めない"
+      },
       "Teacher": {
         "type": "object",
         "properties": {
@@ -2853,6 +2894,86 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/channels": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackChannels",
+        "description": "グループが連携している Slack のワークスペースの公開チャンネルを一覧する。イベントの通知の送り先を選ぶのに使う。Slack のアプリにチャンネルを読む権限 (channels:read) が無ければ、読めないことを返す",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackChannels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Slack と連携していない"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack から読めなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
       }
     },
     "/api/v1/groups/{groupId}/teachers": {

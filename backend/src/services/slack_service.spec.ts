@@ -8,6 +8,7 @@ import {
 } from "../../tests/helpers/external_apis.js";
 import {
   checkSlackToken,
+  listSlackChannels,
   listSlackMembers,
   SlackNotConfiguredError,
 } from "./slack_service.js";
@@ -132,6 +133,57 @@ describe("listSlackMembers", () => {
     );
 
     await expect(listSlackMembers(GROUP_ID)).rejects.toMatchObject({
+      data: { error: "missing_scope" },
+    });
+  });
+});
+
+describe("listSlackChannels", () => {
+  const CONVERSATIONS_LIST_URL = "https://slack.com/api/conversations.list";
+
+  it("アーカイブしたものを除いた公開チャンネルを、ページをまたいで読む", async () => {
+    withToken();
+    const requests: URLSearchParams[] = [];
+    externalApiServer.use(
+      http.post(CONVERSATIONS_LIST_URL, async ({ request }) => {
+        const params = new URLSearchParams(await request.text());
+        requests.push(params);
+        if (!params.get("cursor")) {
+          return HttpResponse.json({
+            ok: true,
+            channels: [{ id: "C01", name: "general" }],
+            response_metadata: { next_cursor: "next" },
+          });
+        }
+        return HttpResponse.json({
+          ok: true,
+          channels: [{ id: "C02", name: "random" }],
+          response_metadata: { next_cursor: "" },
+        });
+      }),
+    );
+
+    await expect(listSlackChannels(GROUP_ID)).resolves.toEqual([
+      { id: "C01", name: "general" },
+      { id: "C02", name: "random" },
+    ]);
+    expect(requests.map((params) => params.get("cursor"))).toEqual([
+      null,
+      "next",
+    ]);
+    expect(requests[0]?.get("types")).toBe("public_channel");
+    expect(requests[0]?.get("exclude_archived")).toBe("true");
+  });
+
+  it("権限が足りなければ、Slack の missing_scope を伝える", async () => {
+    withToken();
+    externalApiServer.use(
+      http.post(CONVERSATIONS_LIST_URL, () =>
+        HttpResponse.json({ ok: false, error: "missing_scope" }),
+      ),
+    );
+
+    await expect(listSlackChannels(GROUP_ID)).rejects.toMatchObject({
       data: { error: "missing_scope" },
     });
   });
