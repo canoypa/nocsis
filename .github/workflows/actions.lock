@@ -15,6 +15,7 @@ workflows:
         - 'jdx/mise-action@v5.5.0'
     '.github/workflows/migrate.yml': []
     '.github/workflows/recheck_pr_dependencies.yml': []
+    '.github/workflows/recheck_release_separation.yml': []
     '.github/workflows/reusable-build_backend.yml':
         - 'actions/checkout@v7.0.1'
         - 'google-github-actions/auth@v3.0.0'

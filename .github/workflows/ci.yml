@@ -213,6 +213,133 @@ jobs:
               gh api "repos/$REPO/check-runs" --input - > /dev/null
           fi
 
+  # マイグレーションとほかのコードを同じ本番リリースに混ぜない。混ぜると、不具合が出たときに
+  # どちらが原因か切り分けられず、コードだけを戻すこともできない。リリース PR で気づいても
+  # develop はもう混ざっているので、develop に入れる時点で止める。
+  # pr-dependencies と同じく、待つ間は進行中のチェックにしてマージを止める。develop と main が
+  # 進んだときと1時間ごとに recheck_release_separation.yml が流し直す。流し直しでは
+  # github.sha (CI を始めたときの base とのマージ) が変わらないので、今の base を API で読む。
+  report-release-separation:
+    runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BASE_REF: ${{ github.base_ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      # マイグレーションと一緒に出してよいもの: 書き込む形の定義と、エミュレータの seed
+      WITH_MIGRATION: ^backend/src/migrations/|^backend/src/firestore/schema\.ts$|^backend/scripts/seed\.ts$
+      MIN_INTERVAL_HOURS: 24
+    steps:
+      - name: Check release contents
+        id: check
+        # 失敗は次の step がチェックの失敗として付ける。CI の実行そのものは落とさない
+        continue-on-error: true
+        shell: bash
+        run: |
+          api() {
+            for _ in 1 2 3; do
+              gh api "$@" && return 0
+              sleep 5
+            done
+            return 1
+          }
+
+          # compare は files を 300 件までしか返さない。超えたら見落とすので、確かめられないとする
+          changes() {
+            local json
+            json=$(api "repos/$REPO/compare/$1") || return 1
+            if [ "$(jq '.files | length' <<<"$json")" -ge 300 ]; then
+              echo "::error::$1 の変更が 300 ファイルを超え、確かめられない"
+              return 1
+            fi
+            jq -r '.files[] | [.status, .filename] | @tsv' <<<"$json"
+          }
+
+          # 本番で流れるのは新しく足したマイグレーションだけ。テストや流し終えたものの片付けは数えない
+          classify() {
+            local migrations others
+            migrations=$(awk -F'\t' '$1 == "added" && $2 ~ /^backend\/src\/migrations\/[0-9]{8}_[^\/]+\.ts$/ && $2 !~ /\.spec\.ts$/ { print $2 }' <<<"$1")
+            others=$(cut -f2 <<<"$1" | grep -Ev "$WITH_MIGRATION" || true)
+            echo "$migrations" > "$RUNNER_TEMP/migrations"
+            echo "$others" > "$RUNNER_TEMP/others"
+            [ -n "$migrations" ] && [ -n "$others" ]
+          }
+
+          report() {
+            {
+              echo "state=$1"
+              echo "title=$2"
+              echo "summary<<EOS"
+              printf '本番に出ていないマイグレーション:\n%s\n\nほかの変更 (先頭 20 件):\n%s\n' \
+                "$(grep -v '^$' "$RUNNER_TEMP/migrations" | sed 's/^/- /')" \
+                "$(grep -v '^$' "$RUNNER_TEMP/others" | head -n 20 | sed 's/^/- /')"
+              echo "EOS"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          if [ "$BASE_REF" = "$DEFAULT_BRANCH" ]; then
+            own=$(changes "$DEFAULT_BRANCH...$HEAD_SHA")
+            if classify "$own"; then
+              report mixed "この PR の中で、マイグレーションとほかのコードが混ざっている"
+              exit 0
+            fi
+            unreleased=$(changes "main...$DEFAULT_BRANCH")
+            if classify "$(printf '%s\n%s' "$unreleased" "$own" | grep -v '^$')"; then
+              report waiting "前のリリースを待つ: 本番に出ていない develop の変更と合わせると、マイグレーションとほかのコードが混ざる"
+            fi
+          elif [ "$BASE_REF" = main ]; then
+            release=$(changes "main...$HEAD_SHA")
+            if classify "$release"; then
+              report mixed "マイグレーションとほかのコードが同じリリースに混ざっている"
+              exit 0
+            fi
+            # マイグレーションを出す日は、前のリリースの不具合と見分けられるように空ける
+            if grep -q . "$RUNNER_TEMP/migrations"; then
+              released=$(api "repos/$REPO/commits/main" --jq '.commit.committer.date')
+              elapsed=$(( $(date +%s) - $(date -d "$released" +%s) ))
+              if [ "$elapsed" -lt $(( MIN_INTERVAL_HOURS * 3600 )) ]; then
+                report waiting "前の本番リリース ($released) から $MIN_INTERVAL_HOURS 時間たつのを待つ"
+              fi
+            fi
+          fi
+
+      - name: Report release-separation
+        if: ${{ always() }}
+        shell: bash
+        env:
+          CHECK_OUTCOME: ${{ steps.check.outcome }}
+          STATE: ${{ steps.check.outputs.state }}
+          TITLE: ${{ steps.check.outputs.title }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          if [ "$CHECK_OUTCOME" != success ]; then
+            check=$(jq -n '{status: "completed", conclusion: "failure",
+              output: {title: "確かめられなかった", summary: "ジョブ report-release-separation を再実行する。"}}')
+          elif [ "$STATE" = mixed ]; then
+            check=$(jq -n --arg title "$TITLE" --arg summary "$SUMMARY" '{status: "completed", conclusion: "failure",
+              output: {title: $title, summary: ("マイグレーションとほかのコードを別の PR にし、別のリリースで出す。\n\n" + $summary)}}')
+          elif [ "$STATE" = waiting ]; then
+            check=$(jq -n --arg title "$TITLE" --arg summary "$SUMMARY" '{status: "in_progress",
+              output: {title: $title, summary: ("develop や main が進んだときと1時間ごとに流れ直す。\n\n" + $summary)}}')
+          else
+            check=$(jq -n '{status: "completed", conclusion: "success",
+              output: {title: "混ざらない", summary: "マイグレーションとほかのコードは混ざらない。"}}')
+          fi
+
+          # 流し直したときに新しく付けると、前に付けた進行中のチェックが残る
+          pending=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?check_name=release-separation&filter=latest" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions" and .status != "completed")][0].id // ""')
+          if [ -n "$pending" ]; then
+            gh api -X PATCH "repos/$REPO/check-runs/$pending" --input - <<<"$check" > /dev/null
+          else
+            jq --arg sha "$HEAD_SHA" '. + {name: "release-separation", head_sha: $sha}' <<<"$check" |
+              gh api "repos/$REPO/check-runs" --input - > /dev/null
+          fi
+
   # 個々のジョブを ruleset の必須チェックに並べない。ジョブを足すたびに ruleset の
   # 更新が要り、忘れると Renovate の自動マージが新しいジョブを待たずに通る。
   ci-ok:
