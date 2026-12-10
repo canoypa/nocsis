@@ -1,9 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 
 import { firestore } from "../clients/firebase.js";
-import { collection } from "../firestore/collection.js";
-import { classmates } from "../firestore/schema.js";
-import { MEMBER_LINKS } from "./member_service.js";
+import { linksOf, membersOf } from "./slack_link_service.js";
 
 /**
  * グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す。
@@ -12,13 +10,8 @@ import { MEMBER_LINKS } from "./member_service.js";
 export const clearSlackSettings = (groupId: string) =>
   firestore.runTransaction(async (tx) => {
     const [members, links] = await Promise.all([
-      tx.get(collection(classmates).where("group_id", "==", groupId)),
-      tx.get(
-        firestore
-          .collection(MEMBER_LINKS)
-          .where("group_id", "==", groupId)
-          .where("provider", "==", "slack"),
-      ),
+      tx.get(membersOf(groupId)),
+      tx.get(linksOf(groupId)),
     ]);
 
     for (const link of links.docs) tx.delete(link.ref);
