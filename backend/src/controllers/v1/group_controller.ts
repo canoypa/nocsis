@@ -24,7 +24,12 @@ const paramSchema = z
 
 // カレンダー ID は、読めるかを確かめてから保存する calendars の API でだけ変える
 const patchJsonSchema = groupSchema
-  .omit({ id: true, classes_calendar_id: true, events_calendar_id: true })
+  .omit({
+    id: true,
+    classes_calendar_id: true,
+    events_calendar_id: true,
+    dayduty_start_date: true,
+  })
   .extend({ name: groupName.meta({ description: "名前。50文字まで" }) })
   .partial()
   .refine((data) => Object.keys(data).length > 0)

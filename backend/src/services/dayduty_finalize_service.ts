@@ -13,7 +13,6 @@ import {
 import {
   DaydutyNotConfiguredError,
   loadOrder,
-  startDateOf,
   transactionReader,
 } from "./dayduty_service.js";
 
@@ -27,18 +26,15 @@ const daysAfter = (date: string, days: number) =>
 
 const readInputs = async (tx: Transaction, groupId: string) => {
   const group = groupRef(groupId);
-  const [groupSnapshot, order, last, members, records, rules] =
-    await Promise.all([
-      tx.get(group),
-      loadOrder(groupId, transactionReader(tx)),
-      tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
-      tx.get(group.collection("dayduty_members")),
-      tx.get(group.collection("dayduty_records")),
-      tx.get(group.collection("dayduty_rules")),
-    ]);
+  const [order, last, members, records, rules] = await Promise.all([
+    loadOrder(groupId, transactionReader(tx)),
+    tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
+    tx.get(group.collection("dayduty_members")),
+    tx.get(group.collection("dayduty_records")),
+    tx.get(group.collection("dayduty_rules")),
+  ]);
 
   return {
-    group: groupSnapshot.data(),
     students: order.map((m) => m.id),
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     turns: Object.fromEntries<number>(
@@ -52,8 +48,8 @@ const readInputs = async (tx: Transaction, groupId: string) => {
 /**
  * 最後に確定した日の翌日から until (YYYY-MM-DD) までを確定する。確定した日の数を返す
  *
- * まだ確定した日がなければ、開始日から全員 0 回で数え、until の日と全員の使った番の数だけを書く。
- * 帳簿は数え直さずに続きから始めるためのもので、なくても開始日から数えれば同じ結果になる
+ * まだ確定した日がなければ、until の日だけを全員 0 回から数えて書く。日直を読む側も、帳簿がなければ
+ * 全員 0 回から数えるので、確定しても結果は変わらない
  */
 export const finalizeDayduty = async (
   groupId: string,
@@ -69,8 +65,10 @@ export const finalizeDayduty = async (
   if (lastDate !== undefined && lastDate >= until) return 0;
 
   return firestore.runTransaction(async (tx) => {
-    const { group, students, lastFinalized, turns, ops, rules } =
-      await readInputs(tx, groupId);
+    const { students, lastFinalized, turns, ops, rules } = await readInputs(
+      tx,
+      groupId,
+    );
     if (lastFinalized !== undefined && lastFinalized >= until) return 0;
 
     const ref = groupRef(groupId);
@@ -88,30 +86,14 @@ export const finalizeDayduty = async (
       }
     };
 
-    if (lastFinalized === undefined) {
-      const from = startDateOf(group);
-      if (until < from) return 0;
-      if (students.length === 0) {
-        throw new DaydutyNotConfiguredError("No students found in group");
-      }
-      const counted = computeDayduty({
-        order: students,
-        turns: {},
-        from,
-        to: until,
-        ops,
-        rules,
-      });
-      const last = counted.days[counted.days.length - 1];
-      writeDay(last.date, last.members, counted.turns);
-      writeTurns(counted.turns);
-      return 1;
+    if (lastFinalized === undefined && students.length === 0) {
+      throw new DaydutyNotConfiguredError("No students found in group");
     }
 
     const { days } = computeDayduty({
       order: students,
       turns,
-      from: daysAfter(lastFinalized, 1),
+      from: lastFinalized === undefined ? until : daysAfter(lastFinalized, 1),
       to: until,
       ops,
       rules,
