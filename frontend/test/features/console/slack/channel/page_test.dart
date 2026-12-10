@@ -70,6 +70,24 @@ void main() {
     expect(save(tester).onPressed, isNotNull);
   });
 
+  testWidgets('続けて選び直せる。候補を押している途中で欄からフォーカスが外れても選べる', (tester) async {
+    await app.pump(tester, page);
+    await choose(tester, 'random');
+
+    await tester.tap(field());
+    await tester.pumpAndSettle();
+    // Web では候補を押した時点で欄からフォーカスが外れ、離すのはその後になる
+    final press = await tester.startGesture(
+      tester.getCenter(find.text('行事').last),
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await press.up();
+    await tester.pumpAndSettle();
+
+    expect(text(tester), '行事');
+  });
+
   testWidgets('選んで保存すると、Slack 連携の画面へ戻る', (tester) async {
     answerPatch(200);
     await app.pump(tester, page);

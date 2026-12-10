@@ -192,6 +192,11 @@ class _ChannelListState extends ConsumerState<_ChannelList> {
       name.text = items.where((c) => c.id == saved).firstOrNull?.name ?? '';
     }
 
+    final entries = [
+      for (final channel in items)
+        DropdownMenuEntry(value: channel.id, label: channel.name),
+    ];
+
     return ListenableBuilder(
       listenable: name,
       builder: (context, _) {
@@ -217,15 +222,11 @@ class _ChannelListState extends ConsumerState<_ChannelList> {
               selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
               enabled: !submitting,
               enableFilter: true,
+              // 既定ではスマホで欄に入れず、打って絞り込めない
+              requestFocusOnTap: true,
               errorText: notJoined ? 'チャンネルに Slack app の追加が必要です。' : null,
-              onSelected: (_) {
-                // 選び終えた欄にカーソルとつまみが残り、下のエラーに重なる
-                FocusScope.of(context).unfocus();
-              },
-              dropdownMenuEntries: [
-                for (final channel in items)
-                  DropdownMenuEntry(value: channel.id, label: channel.name),
-              ],
+              // 文字が変わるたびに作り直すと、候補のボタンが作り直され、押している途中のタップが消える
+              dropdownMenuEntries: entries,
             ),
             FilledButton(
               onPressed: canSubmit ? () => widget.onSubmit(current.id) : null,

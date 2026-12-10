@@ -177,6 +177,8 @@ void main() {
       await tester.tap(find.byType(DropdownMenu<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('random').last);
+      // Web では候補を押すと欄からフォーカスが外れる。テストの環境では外れず、カーソルが残る
+      FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
 
       await expectGolden('channel_not_joined_$name');
