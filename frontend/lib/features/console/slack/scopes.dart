@@ -22,7 +22,7 @@ class SlackScopes extends StatelessWidget {
           granted: scopes?.chatWrite,
           required: true,
           scope: 'chat:write',
-          use: '日直とイベントの通知を送るのに必要です。',
+          use: '日直とイベントの通知を送るのに使います。',
         ),
         _Scope(
           checking: checking,
@@ -36,21 +36,21 @@ class SlackScopes extends StatelessWidget {
           granted: scopes?.usersRead,
           required: false,
           scope: 'users:read',
-          use: 'メンバーの画面で Slack アカウントを検索できるようになります。',
+          use: 'メンバーの画面で Slack アカウントを検索するのに使います。',
         ),
         _Scope(
           checking: checking,
           granted: scopes?.channelsRead,
           required: false,
           scope: 'channels:read',
-          use: '通知の送り先のチャンネルを一覧から選べるようになります。',
+          use: '通知の送り先のチャンネルを一覧から選ぶのに使います。',
         ),
         _Scope(
           checking: checking,
           granted: scopes?.teamRead,
           required: false,
           scope: 'team:read',
-          use: 'ワークスペースのアイコンを表示できるようになります。',
+          use: 'ワークスペースのアイコンの表示に使います。',
         ),
       ],
     );
