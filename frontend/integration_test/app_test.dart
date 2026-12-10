@@ -274,6 +274,37 @@ void main() {
     );
   });
 
+  // seed のグループは Secret Manager のトークンで連携しているので、登録の解除は断られる。
+  // 同じワークスペースのトークンへの変更だけを通す。偽の Slack はどのトークンも受け付ける
+  e2eTest('Slack 連携の画面で、貼ったトークンを確かめて登録する', (tester) async {
+    await pumpApp(tester);
+    registerTextInput(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/slack');
+
+    await pumpUntilFound(tester, find.text('E2E 小学校'));
+    await tester.tap(find.text('トークンを変更'));
+    await pumpUntilFound(tester, find.text('ボットトークンを変更'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'ボットトークン'),
+      'xoxb-e2e-registered',
+    );
+
+    // 貼ったトークンを確かめ終えると保存できる
+    final save = find.byWidgetPredicate(
+      (w) => w is FilledButton && w.onPressed != null,
+    );
+    await pumpUntilFound(tester, save);
+    await tester.tap(save);
+
+    // 登録すると Slack 連携の画面へ戻り、ワークスペースが出る
+    await pumpUntilGone(tester, find.text('ボットトークンを変更'));
+    await pumpUntilFound(tester, find.text('E2E 小学校'));
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/groups/$_groupId/console/slack',
+    );
+  });
+
   // seed の生徒は教室画面のテストが日直として読むので触らず、作った2人だけを並べ替えて消す
   e2eTest('メンバーの画面で生徒を追加・編集・並べ替え・削除し、Slack アカウントを設定して外せる', (tester) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;
