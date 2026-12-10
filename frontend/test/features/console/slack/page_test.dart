@@ -384,6 +384,17 @@ void main() {
       expect(find.text('チャンネルに Slack app の追加が必要です。'), findsOneWidget);
     });
 
+    testWidgets('送り先がアーカイブか削除で一覧に無ければ、選び直すよう知らせる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0ARCHIVED'));
+      await app.pump(tester, page);
+
+      expect(find.text('C0ARCHIVED'), findsOneWidget);
+      expect(find.text('チャンネルの選び直しが必要です。'), findsOneWidget);
+    });
+
     testWidgets('タブに戻ってきたら、送り先に Slack app が入ったかを確かめ直す', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),

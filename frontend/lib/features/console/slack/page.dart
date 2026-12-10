@@ -498,10 +498,14 @@ class _EventChannel extends ConsumerWidget {
     // 選んだ後に Slack app が外されることもあるので、選ぶときだけでなく、開くたびに今の送り先で確かめる。
     // 公開チャンネルでも、Slack app が入っていないと chat:write では送れない
     final botMissing = channel != null && !channel.isMember;
+    // 一覧はアーカイブしたチャンネルを除くので、一覧に無ければアーカイブか削除で送れない
+    final channelMissing =
+        channelId.isNotEmpty && channels?.value != null && channel == null;
     // 送れない理由は、補足の1行目の値に続けて2行目に出す。M3 の Lists は補足を3行までにする
     final String? problem = switch (enabled) {
       false => null,
       _ when channelId.isEmpty => '通知には送り先が必要です。',
+      _ when channelMissing => 'チャンネルの選び直しが必要です。',
       _ when botMissing => 'チャンネルに Slack app の追加が必要です。',
       _ => null,
     };

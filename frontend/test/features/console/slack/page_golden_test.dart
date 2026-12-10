@@ -119,6 +119,19 @@ void main() {
       await expectGolden('channel_list_open_$name');
     });
 
+    testWidgets('送り先がアーカイブか削除されたとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0ARCHIVED'));
+      await cacheWorkspaceIcon(tester);
+      await app.pump(tester, page, size: size);
+      await tester.ensureVisible(find.text('送り先のチャンネル'));
+      await tester.pumpAndSettle();
+
+      await expectGolden('channel_missing_$name');
+    });
+
     testWidgets('通知の設定 ($name)', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
