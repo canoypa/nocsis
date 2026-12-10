@@ -82,6 +82,7 @@ slackMembersRoutes.get(
       console.error("Slack のメンバーを読めませんでした", {
         groupId,
         code: (err as { code?: unknown }).code,
+        message: (err as { message?: unknown }).message,
         slackError,
       });
       throw new HTTPException(502, {

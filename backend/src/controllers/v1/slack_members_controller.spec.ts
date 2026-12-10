@@ -1,5 +1,13 @@
 import type { UserRecord } from "firebase-admin/auth";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
@@ -104,6 +112,7 @@ describe("Slack のメンバーの一覧", () => {
 
   it("通信に失敗しても、送ったトークンをログに書かない", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => error.mockRestore());
     vi.mocked(listSlackMembers).mockRejectedValue(
       Object.assign(new Error("A request error occurred: ECONNRESET"), {
         code: "slack_webapi_request_error",
@@ -114,8 +123,11 @@ describe("Slack のメンバーの一覧", () => {
     );
 
     expect((await list()).status).toBe(502);
+    expect(error).toHaveBeenCalledWith(
+      "Slack のメンバーを読めませんでした",
+      expect.objectContaining({ code: "slack_webapi_request_error" }),
+    );
     expect(JSON.stringify(error.mock.calls)).not.toContain("xoxb-secret");
-    error.mockRestore();
   });
 
   it("ほかの失敗は 502 を返す", async () => {
