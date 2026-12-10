@@ -327,7 +327,10 @@ void main() {
       await app.pump(tester, page);
 
       expect(find.text('# random'), findsOneWidget);
-      expect(find.text('このチャンネルに Slack app を追加してください。'), findsOneWidget);
+      expect(
+        find.text('通知を送るには、このチャンネルに Slack app を追加してください。'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('タブに戻ってきたら、送り先にボットが参加したかを確かめ直す', (tester) async {
@@ -347,7 +350,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
-      expect(find.text('このチャンネルに Slack app を追加してください。'), findsNothing);
+      expect(find.text('通知を送るには、このチャンネルに Slack app を追加してください。'), findsNothing);
     });
   });
 }
