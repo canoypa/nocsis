@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -38,10 +41,12 @@ SlackTokenCheck slackCheck({
   bool teamRead = true,
 }) => SlackTokenCheck(
   authenticated: true,
-  workspace: const SlackTokenCheck$Workspace(
+  workspace: SlackTokenCheck$Workspace(
     id: 'T0SAKURA',
     name: 'さくら小学校',
     url: 'https://sakura-shogakko.slack.com/',
+    // backend は team:read があるときだけアイコンを返す
+    icon: teamRead ? workspaceIcon : null,
   ),
   botName: 'nocsis',
   scopes: SlackTokenCheck$Scopes(
@@ -53,6 +58,28 @@ SlackTokenCheck slackCheck({
 );
 
 const unauthenticated = SlackTokenCheck(authenticated: false);
+
+const workspaceIcon = 'https://avatars.slack-edge.com/sakura_68.png';
+
+/// ワークスペースのアイコンを、読みに行かずに出せるよう画像のキャッシュに入れておく。
+/// テストでは外へ読みに行けず、頭文字の代わりの形になる
+Future<void> cacheWorkspaceIcon(WidgetTester tester) =>
+    tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder)
+        ..drawRect(
+          const Rect.fromLTWH(0, 0, 68, 68),
+          Paint()..color = const Color(0xFFF2B8C6),
+        )
+        ..drawCircle(const Offset(34, 34), 18, Paint()..color = Colors.white);
+      final image = await recorder.endRecording().toImage(68, 68);
+      tester.binding.imageCache.putIfAbsent(
+        const NetworkImage(workspaceIcon),
+        () => OneFrameImageStreamCompleter(
+          SynchronousFuture(ImageInfo(image: image)),
+        ),
+      );
+    });
 
 Group slackGroup({
   String slackEventChannelId = 'C0GENERAL',

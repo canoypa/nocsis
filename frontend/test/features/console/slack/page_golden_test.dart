@@ -64,10 +64,34 @@ void main() {
       await expectGolden('loading_$name');
     });
 
+    testWidgets('登録していて、権限がすべてあるとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      await cacheWorkspaceIcon(tester);
+      await app.pump(tester, page, size: size);
+
+      await expectGolden('registered_$name');
+    });
+
+    testWidgets('送り先にボットが参加していないとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0RANDOM'));
+      await cacheWorkspaceIcon(tester);
+      await app.pump(tester, page, size: size);
+      await tester.ensureVisible(find.text('# random'));
+      await tester.pumpAndSettle();
+
+      await expectGolden('channel_bot_missing_$name');
+    });
+
     testWidgets('登録の解除を確かめるとき ($name)', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
       );
+      await cacheWorkspaceIcon(tester);
       await app.pump(tester, page, size: size);
       await tester.tap(find.text('登録を解除'));
       await tester.pumpAndSettle();

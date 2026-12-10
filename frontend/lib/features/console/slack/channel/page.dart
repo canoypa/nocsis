@@ -172,14 +172,13 @@ class _ChannelList extends ConsumerWidget {
     final channels = ref.watch(slackChannelsProvider(groupId));
     final saved = this.saved;
     final current = selected ?? saved;
-    // ボットが参加していないチャンネルには chat:write で送れないので、選ばせない
-    final items = channels.value?.items.where((c) => c.isMember).toList();
+    final items = channels.value?.items;
     final loaded = items != null && saved != null;
     final canSubmit = loaded && !submitting && current != saved;
 
     return PageBody(
       title: '送り先のチャンネル',
-      description: 'イベントの通知を送るチャンネルを選んでください。選べるのは、Slack app を追加したチャンネルです。',
+      description: 'イベントの通知を送るチャンネルを選んでください。',
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,

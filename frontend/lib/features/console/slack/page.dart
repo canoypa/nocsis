@@ -28,11 +28,14 @@ class ConsoleSlackPage extends ConsumerStatefulWidget {
 }
 
 class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
-  // 権限は Slack の管理画面のタブで変えるので、このタブへ戻ってきたら確かめ直す
+  // 権限やチャンネルへのボットの追加は Slack のタブでするので、このタブへ戻ってきたら確かめ直す
   late final _lifecycle = AppLifecycleListener(
-    onResume: () => ref.invalidate(
-      slackIntegrationProvider(ref.read(currentGroupIdProvider)),
-    ),
+    onResume: () {
+      final groupId = ref.read(currentGroupIdProvider);
+      ref
+        ..invalidate(slackIntegrationProvider(groupId))
+        ..invalidate(slackChannelsProvider(groupId));
+    },
   );
 
   @override
@@ -451,18 +454,20 @@ class _EventChannel extends ConsumerWidget {
     final enabled =
         registered == true && group?.eventNotificationEnabled == true;
 
+    final channel = channels?.value?.items
+        .where((c) => c.id == channelId)
+        .firstOrNull;
     final String? name = switch (channels) {
       _ when channelId.isEmpty => '未設定',
       null => channelId,
-      AsyncValue(:final value?) => switch (value.items
-          .where((c) => c.id == channelId)
-          .firstOrNull) {
-        final channel? => '# ${channel.name}',
-        null => channelId,
-      },
+      AsyncValue(hasValue: true) =>
+        channel == null ? channelId : '# ${channel.name}',
       AsyncValue(hasError: true) => channelId,
       _ => null,
     };
+    // 選んだ後にボットが外されることもあるので、選ぶときでなく、開くたびに今の送り先で確かめる。
+    // 公開チャンネルでも、ボットが参加していないと chat:write では送れない
+    final botMissing = channel != null && !channel.isMember;
 
     return ListTile(
       enabled: enabled,
@@ -474,7 +479,19 @@ class _EventChannel extends ConsumerWidget {
                 child: SkeletonBlock(width: 96),
               ),
             )
-          : Text(registered || showSaved ? name : '未設定'),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(registered || showSaved ? name : '未設定'),
+                if (botMissing && enabled)
+                  Text(
+                    'このチャンネルに Slack app を追加してください。',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
       trailing: TextButton(
         onPressed: enabled
             ? () => context.go(

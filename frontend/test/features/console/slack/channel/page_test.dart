@@ -49,14 +49,13 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('ボットが参加していないチャンネルは、選ばせない', (tester) async {
+  testWidgets('ボットが参加していないチャンネルも選べる', (tester) async {
     await app.pump(tester, page);
 
     await tester.tap(field());
     await tester.pumpAndSettle();
 
-    expect(find.text('行事'), findsWidgets);
-    expect(find.text('random'), findsNothing);
+    expect(find.text('random'), findsWidgets);
   });
 
   testWidgets('選んで保存すると、Slack 連携の画面へ戻る', (tester) async {
