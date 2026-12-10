@@ -55,6 +55,8 @@ describe("GroupController", () => {
         dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
         weather_point: weatherPoint,
+        dayduty_notification_enabled: true,
+        event_notification_enabled: true,
       });
     });
 
@@ -201,6 +203,8 @@ describe("GroupController", () => {
             name: "世田谷区",
           },
         },
+        dayduty_notification_enabled: true,
+        event_notification_enabled: true,
       });
     });
 
@@ -307,8 +311,50 @@ describe("GroupController", () => {
           dayduty_start_date: "2000-01-01",
           slack_event_channel_id: "slack_event_channel_id",
           weather_point: weatherPoint,
+          dayduty_notification_enabled: true,
+          event_notification_enabled: true,
         });
       });
+    });
+
+    it("通知を受けるかを変えられること", async () => {
+      const response = await app.request("/api/v1/groups/test_group_1", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${loginResult.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          dayduty_notification_enabled: false,
+          event_notification_enabled: false,
+        }),
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({
+        dayduty_notification_enabled: false,
+        event_notification_enabled: false,
+      });
+    });
+
+    it("通知の項目を送らなければ、書き込まないこと", async () => {
+      await app.request("/api/v1/groups/test_group_1", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${loginResult.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ name: "Updated Test Name" }),
+      });
+
+      const stored = (
+        await firestore.collection("groups").doc("test_group_1").get()
+      ).data();
+      expect(stored).not.toHaveProperty("dayduty_notification_enabled");
+      expect(stored).not.toHaveProperty("event_notification_enabled");
     });
 
     describe("カレンダー ID を送った場合", () => {

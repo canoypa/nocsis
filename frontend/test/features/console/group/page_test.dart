@@ -29,6 +29,8 @@ Group _group(String name) => Group(
   eventsCalendarId: 'events',
   daydutyStartDate: '2026-04-06',
   slackEventChannelId: '',
+  daydutyNotificationEnabled: true,
+  eventNotificationEnabled: true,
   weatherPoint: const WeatherPoint(
     lat: 0,
     lon: 0,

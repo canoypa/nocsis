@@ -34,6 +34,8 @@ Group groupWith(Municipality municipality) => Group(
   eventsCalendarId: 'events',
   daydutyStartDate: '2026-04-06',
   slackEventChannelId: '',
+  daydutyNotificationEnabled: true,
+  eventNotificationEnabled: true,
   weatherPoint: WeatherPoint(
     lat: 0,
     lon: 0,
