@@ -340,5 +340,36 @@ void main() {
 
       expect(switchOf(tester, '日直を通知する').onChanged, isNotNull);
     });
+
+    testWidgets('送り先に Slack app が入っていなければ、追加するよう知らせる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0RANDOM'));
+      await app.pump(tester, page);
+
+      expect(find.text('# random'), findsOneWidget);
+      expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsOneWidget);
+    });
+
+    testWidgets('タブに戻ってきたら、送り先に Slack app が入ったかを確かめ直す', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0RANDOM'));
+      await app.pump(tester, page);
+      app.answerChannels(
+        const SlackChannels(
+          listable: true,
+          items: [SlackChannel(id: 'C0RANDOM', name: 'random', isMember: true)],
+        ),
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsNothing);
+    });
   });
 }

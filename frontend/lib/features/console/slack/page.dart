@@ -28,7 +28,7 @@ class ConsoleSlackPage extends ConsumerStatefulWidget {
 }
 
 class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
-  // 権限やチャンネルは Slack のタブで変えるので、このタブへ戻ってきたら読み直す
+  // 権限やチャンネルへのボットの追加は Slack のタブでするので、このタブへ戻ってきたら確かめ直す
   late final _lifecycle = AppLifecycleListener(
     onResume: () {
       final groupId = ref.read(currentGroupIdProvider);
@@ -465,6 +465,9 @@ class _EventChannel extends ConsumerWidget {
       AsyncValue(hasError: true) => channelId,
       _ => null,
     };
+    // 選んだ後に Slack app が外されることもあるので、選ぶときだけでなく、開くたびに今の送り先で確かめる。
+    // 公開チャンネルでも、Slack app が入っていないと chat:write では送れない
+    final botMissing = channel != null && !channel.isMember;
 
     return ListTile(
       enabled: enabled,
@@ -481,7 +484,19 @@ class _EventChannel extends ConsumerWidget {
               '通知を送るには、送り先の設定が必要です。',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             )
-          : Text(registered || showSaved ? name : '未設定'),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(registered || showSaved ? name : '未設定'),
+                if (botMissing && enabled)
+                  Text(
+                    'このチャンネルに Slack app の追加が必要です。',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
       trailing: TextButton(
         onPressed: enabled
             ? () => context.go(

@@ -74,6 +74,19 @@ void main() {
       await expectGolden('registered_$name');
     });
 
+    testWidgets('送り先にボットが参加していないとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0RANDOM'));
+      await cacheWorkspaceIcon(tester);
+      await app.pump(tester, page, size: size);
+      await tester.ensureVisible(find.text('# random'));
+      await tester.pumpAndSettle();
+
+      await expectGolden('channel_bot_missing_$name');
+    });
+
     testWidgets('登録の解除を確かめるとき ($name)', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
