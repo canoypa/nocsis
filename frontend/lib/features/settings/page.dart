@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/components/segmented_list.dart';
+import 'package:nocsis/components/action_row.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/custom_icons.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -44,7 +45,7 @@ class SettingsTopPage extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: _ActionRow(
+                  child: ActionRow(
                     compact: compact,
                     content: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -83,7 +84,7 @@ class SettingsTopPage extends ConsumerWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: _ActionRow(
+                  child: ActionRow(
                     compact: compact,
                     content: Row(
                       children: [
@@ -136,7 +137,7 @@ class SettingsTopPage extends ConsumerWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: _ActionRow(
+                  child: ActionRow(
                     compact: compact,
                     content: const Row(
                       children: [
@@ -169,36 +170,6 @@ class SettingsTopPage extends ConsumerWidget {
             ),
           ],
         ),
-      ],
-    );
-  }
-}
-
-/// 狭い幅ではボタンを次の行に回す
-class _ActionRow extends StatelessWidget {
-  final bool compact;
-  final Widget content;
-  final Widget action;
-
-  const _ActionRow({
-    required this.compact,
-    required this.content,
-    required this.action,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [content, const SizedBox(height: 8), action],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(child: content),
-        const SizedBox(width: 16),
-        action,
       ],
     );
   }

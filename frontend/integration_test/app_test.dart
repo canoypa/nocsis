@@ -231,6 +231,49 @@ void main() {
     await pumpUntilFound(tester, find.text('グループ名を保存しました。'));
   });
 
+  // seed のイベントのカレンダーはトップと教室画面のテストが読むので、変えたら元に戻す
+  e2eTest('コンソールでイベントのカレンダーを保存できる', (tester) async {
+    final calendarId = 'e2e-${DateTime.now().millisecondsSinceEpoch}';
+    final client = await container.read(apiClientProvider.future);
+    final original = (await client.apiV1GroupsGroupIdCalendarsGet(
+      groupId: _groupId,
+    )).body!.events.calendarId;
+    addTearDown(() async {
+      final restored = await client.apiV1GroupsGroupIdCalendarsKindPut(
+        groupId: _groupId,
+        kind: ApiV1GroupsGroupIdCalendarsKindPutKind.events,
+        body: GroupCalendarPutJson(calendarId: original),
+      );
+      // 戻せないと、イベントを読むほかのテストが理由の分からないまま落ちる
+      expect(restored.isSuccessful, isTrue);
+    });
+    await pumpApp(tester);
+    // 欄は開くとすぐにフォーカスを取るので、そのときの入力の接続が差し替え先に向くよう先に登録する
+    registerTextInput(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/calendar');
+
+    final change = find.widgetWithText(TextButton, '変更する');
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate((w) => w is TextButton && w.onPressed != null),
+    );
+    await tester.tap(change.last);
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate((w) => w is TextField && w.enabled == true),
+    );
+    await tester.enterText(find.byType(TextField), calendarId);
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+
+    // 保存できると一覧へ戻り、保存した ID が出る
+    await pumpUntilFound(tester, find.text(calendarId));
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/groups/$_groupId/console/calendar',
+    );
+  });
+
   // seed の生徒は教室画面のテストが日直として読むので触らず、作った2人だけを並べ替えて消す
   e2eTest('メンバーの画面で生徒を追加・編集・並べ替え・削除し、Slack アカウントを設定して外せる', (tester) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;
