@@ -1,0 +1,253 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+
+import '../../../helpers/fake_backend.dart';
+import 'test_app.dart';
+
+void main() {
+  late WeatherTestApp app;
+
+  setUpAll(() => registerFallbackValue(const GroupPatchJson()));
+  setUp(() => app = WeatherTestApp());
+  tearDown(() => app.dispose());
+
+  // 都道府県のメニューの行も MenuItemButton なので、市区町村の候補の一覧の中だけを数える
+  Finder options() => find.descendant(
+    of: find.byType(ListView),
+    matching: find.byType(MenuItemButton),
+  );
+  FilledButton save(WidgetTester tester) =>
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+
+  testWidgets('開くと、保存されている都道府県と市区町村を欄に出し、変えるまでは保存できない', (tester) async {
+    await app.pump(tester);
+
+    expect(app.location, '/groups/g1/console/weather');
+    expect(find.widgetWithText(TextField, '東京都'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
+    expect(save(tester).onPressed, isNull);
+  });
+
+  testWidgets('欄に入ると文字を全部選び、打てば置き換わる', (tester) async {
+    await app.pump(tester);
+
+    for (final (finder, text) in [
+      (field('市区町村'), '千代田区'),
+      (prefectureField(), '東京都'),
+    ]) {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+      final controller = tester.widget<TextField>(finder).controller!;
+      expect(
+        controller.selection,
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      );
+    }
+  });
+
+  testWidgets('何も打たずに市区町村の欄を開くと、全国の市区町村を候補に出す', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+
+    for (final label in ['札幌市', '府中市 (東京都)', '府中市 (広島県)', '府中町']) {
+      expect(find.widgetWithText(MenuItemButton, label), findsOneWidget);
+    }
+  });
+
+  testWidgets('打った文字で絞り込み、同じ名前があるものだけ都道府県を添える', (tester) async {
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '府中');
+
+    expect(options(), findsNWidgets(3));
+    expect(find.widgetWithText(MenuItemButton, '府中市 (東京都)'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, '府中市 (広島県)'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, '府中町'), findsOneWidget);
+  });
+
+  testWidgets('市区町村を選ぶと、欄には名前だけを出し、都道府県を埋める', (tester) async {
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '府中');
+    await tester.tap(find.widgetWithText(MenuItemButton, '府中市 (広島県)'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '府中市'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '広島県'), findsOneWidget);
+    expect(save(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('選んだ後に欄へ戻ると、選び直せるように候補を全部出す', (tester) async {
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '府中');
+    await tester.tap(find.widgetWithText(MenuItemButton, '府中町'));
+    await tester.pumpAndSettle();
+    expect(options(), findsNothing);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+
+    expect(options(), findsNWidgets(municipalities.length));
+  });
+
+  testWidgets('矢印キーで候補を動かし、Enter で選べる', (tester) async {
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '府中');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '府中市'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '広島県'), findsOneWidget);
+    expect(options(), findsNothing);
+  });
+
+  testWidgets('選んだ後に欄へ戻って Enter を押しても、選んでいる市区町村のまま', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '東京都'), findsOneWidget);
+    expect(save(tester).onPressed, isNull);
+  });
+
+  testWidgets('都道府県をメニューで選ばずに離れると、打った文字を捨てて元の都道府県に戻す', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    await tester.enterText(prefectureField(), '広島');
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '東京都'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
+  });
+
+  testWidgets('都道府県を消して離れると、市区町村を全国から選べるように戻す', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, '広島県').last);
+    await tester.pumpAndSettle();
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    await tester.enterText(prefectureField(), '');
+    await tester.pumpAndSettle();
+    // 欄の外を押してメニューを閉じ、欄から離れる
+    await tester.tap(find.text('気象データを取得する地点'));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+
+    expect(options(), findsNWidgets(municipalities.length));
+  });
+
+  testWidgets('候補から選ばずに打っただけの文字は、保存できない', (tester) async {
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '府中');
+    await tester.tap(find.widgetWithText(MenuItemButton, '府中町'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('市区町村'), '府中町あ');
+    await tester.pumpAndSettle();
+
+    expect(save(tester).onPressed, isNull);
+  });
+
+  testWidgets('都道府県をメニューで選ぶと、市区町村の候補をその都道府県だけにする', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(prefectureField());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, '広島県').last);
+    await tester.pumpAndSettle();
+
+    // 東京都の千代田区は広島県にないので、選んでいた市区町村を外す
+    expect(find.widgetWithText(TextField, '千代田区'), findsNothing);
+    expect(save(tester).onPressed, isNull);
+
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+    expect(options(), findsNWidgets(2));
+    expect(find.widgetWithText(MenuItemButton, '府中市'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, '府中町'), findsOneWidget);
+  });
+
+  testWidgets('保存すると、選んだ市区町村のコードだけを送り、保存したと出す', (tester) async {
+    Object? sentJson;
+    // 送る JSON は生成コードが作るので、本物のクライアントを通して確かめる
+    final backend = fakeBackend({
+      '/api/v1/groups/g1': groupWith(municipalities[3]).toJson(),
+    }, onRequest: (request) => sentJson = jsonDecode(request.body));
+    when(
+      () => app.mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((invocation) async {
+      app.answerGroup(municipalities[3]);
+      return backend.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: invocation.namedArguments[#body] as GroupPatchJson,
+      );
+    });
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '府中');
+    await tester.tap(find.widgetWithText(MenuItemButton, '府中市 (広島県)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(sentJson, {'weather_municipality_code': '342084'});
+    expect(find.text('天気の地点を保存しました。'), findsOneWidget);
+    expect(save(tester).onPressed, isNull);
+  });
+
+  testWidgets('保存できなかったら、欄に知らせる', (tester) async {
+    when(
+      () => app.mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => response(500));
+    await app.pump(tester);
+
+    await typeMunicipality(tester, '札幌');
+    await tester.tap(find.widgetWithText(MenuItemButton, '札幌市'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('天気の地点を保存できませんでした。'), findsOneWidget);
+    expect(save(tester).onPressed, isNotNull);
+  });
+
+  testWidgets('市区町村の一覧を読めなかったら、そう知らせる', (tester) async {
+    when(() => app.mockApi.apiV1MunicipalitiesGet())
+        .thenAnswer((_) async => response(500));
+    await app.pump(tester);
+
+    expect(find.text('天気の地点を読み込めませんでした。'), findsOneWidget);
+  });
+}

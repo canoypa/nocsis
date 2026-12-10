@@ -274,6 +274,54 @@ void main() {
     );
   });
 
+  // seed の地点は教室画面の天気が読むので、変えたら元に戻す
+  e2eTest('コンソールで天気の地点を市区町村から選んで保存できる', (tester) async {
+    final client = await container.read(apiClientProvider.future);
+    final original = (await client.apiV1GroupsIdGet(id: _groupId))
+        .body!
+        .weatherPoint
+        .municipality
+        .code;
+    addTearDown(() async {
+      final restored = await client.apiV1GroupsIdPatch(
+        id: _groupId,
+        body: GroupPatchJson(weatherMunicipalityCode: original),
+      );
+      expect(restored.isSuccessful, isTrue);
+    });
+    await pumpApp(tester);
+    registerTextInput(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/weather');
+
+    final municipality = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '市区町村',
+    );
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.decoration?.labelText == '市区町村' &&
+            w.enabled == true,
+      ),
+    );
+    await tester.tap(municipality);
+    await tester.pump();
+    await tester.enterText(municipality, '府中');
+    final hiroshima = find.widgetWithText(MenuItemButton, '府中市 (広島県)');
+    await pumpUntilFound(tester, hiroshima);
+    await tester.tap(hiroshima);
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+
+    await pumpUntilFound(tester, find.text('天気の地点を保存しました。'));
+    final saved = (await client.apiV1GroupsIdGet(id: _groupId))
+        .body!
+        .weatherPoint
+        .municipality;
+    expect(saved.code, '342084');
+  });
+
   // seed の生徒は教室画面のテストが日直として読むので触らず、作った2人だけを並べ替えて消す
   e2eTest('メンバーの画面で生徒を追加・編集・並べ替え・削除し、Slack アカウントを設定して外せる', (tester) async {
     final stamp = DateTime.now().millisecondsSinceEpoch;
