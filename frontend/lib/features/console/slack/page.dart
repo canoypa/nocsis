@@ -38,10 +38,58 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
     },
   );
 
+  // 押した向きを、保存が済んで読み直した設定が届くまで出す。保存中もスイッチは押せるままにし、
+  // 送り先の行も押した向きに合わせて、使えるかどうかが行き来しないようにする
+  bool? _daydutyPending;
+  bool? _eventPending;
+  int _daydutyAsked = 0;
+  int _eventAsked = 0;
+  Future<void> _daydutySaving = Future.value();
+  Future<void> _eventSaving = Future.value();
+
   @override
   void initState() {
     super.initState();
     _lifecycle;
+  }
+
+  Future<void> _changeDayduty(String groupId, bool value) async {
+    final asked = ++_daydutyAsked;
+    setState(() => _daydutyPending = value);
+    // 続けて押したときに、前の保存より先に届いて上書きされないよう、押した順に送る
+    final saving = _daydutySaving.then((_) async {
+      if (!mounted) return;
+      await updateSlackSettingsOrNotify(
+        context,
+        groupId,
+        GroupPatchJson(daydutyNotificationEnabled: value),
+      );
+    });
+    _daydutySaving = saving;
+    await saving;
+    // 続けて押していれば、最後の保存が済むまで押した向きのままにする
+    if (mounted && asked == _daydutyAsked) {
+      setState(() => _daydutyPending = null);
+    }
+  }
+
+  Future<void> _changeEvent(String groupId, bool value) async {
+    final asked = ++_eventAsked;
+    setState(() => _eventPending = value);
+    // 続けて押したときに、前の保存より先に届いて上書きされないよう、押した順に送る
+    final saving = _eventSaving.then((_) async {
+      if (!mounted) return;
+      await updateSlackSettingsOrNotify(
+        context,
+        groupId,
+        GroupPatchJson(eventNotificationEnabled: value),
+      );
+    });
+    _eventSaving = saving;
+    await saving;
+    if (mounted && asked == _eventAsked) {
+      setState(() => _eventPending = null);
+    }
   }
 
   @override
@@ -104,12 +152,10 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
                     title: '日直を通知する',
                     registered: registered,
                     showSaved: integrationFailed,
-                    value: group?.daydutyNotificationEnabled,
-                    onChanged: (value) => updateSlackSettingsOrNotify(
-                      context,
-                      groupId,
-                      GroupPatchJson(daydutyNotificationEnabled: value),
-                    ),
+                    value: group == null
+                        ? null
+                        : _daydutyPending ?? group.daydutyNotificationEnabled,
+                    onChanged: (value) => _changeDayduty(groupId, value),
                   ),
                 ],
               ),
@@ -128,12 +174,10 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
                     title: '当日のイベントを通知する',
                     registered: registered,
                     showSaved: integrationFailed,
-                    value: group?.eventNotificationEnabled,
-                    onChanged: (value) => updateSlackSettingsOrNotify(
-                      context,
-                      groupId,
-                      GroupPatchJson(eventNotificationEnabled: value),
-                    ),
+                    value: group == null
+                        ? null
+                        : _eventPending ?? group.eventNotificationEnabled,
+                    onChanged: (value) => _changeEvent(groupId, value),
                   ),
                   _EventChannel(
                     groupId: groupId,
@@ -141,6 +185,8 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
                     showSaved: integrationFailed,
                     channelsReadable: channelsReadable,
                     group: group,
+                    eventEnabled:
+                        _eventPending ?? group?.eventNotificationEnabled,
                   ),
                 ],
               ),
@@ -367,7 +413,7 @@ class _Loading extends StatelessWidget {
 }
 
 /// 通知のスイッチ。押したらすぐ保存し、保存を待つ間も押した向きで出す
-class _NotificationSwitch extends StatefulWidget {
+class _NotificationSwitch extends StatelessWidget {
   final String title;
 
   /// トークンを登録しているか。読み込むまでは null
@@ -378,9 +424,7 @@ class _NotificationSwitch extends StatefulWidget {
 
   /// 読み込むまでは null
   final bool? value;
-
-  /// 保存して、読み直した設定が届くまで待つ
-  final Future<void> Function(bool value) onChanged;
+  final ValueChanged<bool> onChanged;
 
   const _NotificationSwitch({
     required this.title,
@@ -391,37 +435,23 @@ class _NotificationSwitch extends StatefulWidget {
   });
 
   @override
-  State<_NotificationSwitch> createState() => _NotificationSwitchState();
-}
-
-class _NotificationSwitchState extends State<_NotificationSwitch> {
-  bool? _pending;
-
-  Future<void> _change(bool value) async {
-    setState(() => _pending = value);
-    // 読み直した設定が届くまで、押した向きのまま待つ
-    await widget.onChanged(value);
-    if (mounted) setState(() => _pending = null);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final registered = widget.registered;
-    final value = widget.value;
+    final registered = this.registered;
+    final value = this.value;
     if (registered == null || value == null) {
       // 入り切りも使えるかどうかもデータで決まるので、読み込むまでは仮の値を出さず、使えない見た目にする
       return ListTile(
         enabled: false,
-        title: Text(widget.title),
+        title: Text(title),
         trailing: const Skeleton(
           child: SkeletonBlock(width: 52, height: 32, radius: 16),
         ),
       );
     }
     return SwitchListTile(
-      title: Text(widget.title),
-      value: (registered || widget.showSaved) && (_pending ?? value),
-      onChanged: registered && _pending == null ? _change : null,
+      title: Text(title),
+      value: (registered || showSaved) && value,
+      onChanged: registered ? onChanged : null,
     );
   }
 }
@@ -436,12 +466,16 @@ class _EventChannel extends ConsumerWidget {
   final bool channelsReadable;
   final Group? group;
 
+  /// イベントの通知が入っているか。スイッチを押した向きを、保存を待たずに反映する
+  final bool? eventEnabled;
+
   const _EventChannel({
     required this.groupId,
     required this.registered,
     required this.showSaved,
     required this.channelsReadable,
     required this.group,
+    required this.eventEnabled,
   });
 
   @override
@@ -452,8 +486,7 @@ class _EventChannel extends ConsumerWidget {
     final channels = registered == true && channelsReadable
         ? ref.watch(slackChannelsProvider(groupId))
         : null;
-    final enabled =
-        registered == true && group?.eventNotificationEnabled == true;
+    final enabled = registered == true && eventEnabled == true;
 
     final channel = channels?.value?.items
         .where((c) => c.id == channelId)
