@@ -59,6 +59,9 @@ export const groups = define({
     dayduty_notification_enabled: z.boolean().register(fieldMeta, {
       description: "日直を Slack で知らせるか",
     }),
+    event_notification_enabled: z.boolean().optional().register(fieldMeta, {
+      description: "当日のイベントを Slack で知らせるか。無ければ知らせる",
+    }),
   }),
 });
 

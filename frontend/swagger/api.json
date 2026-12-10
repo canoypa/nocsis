@@ -49,6 +49,16 @@
             "type": "string",
             "description": "Slackイベント通知チャンネルID"
           },
+          "dayduty_notification_enabled": {
+            "default": true,
+            "description": "日直を Slack で知らせるか",
+            "type": "boolean"
+          },
+          "event_notification_enabled": {
+            "default": true,
+            "description": "当日のイベントを Slack で知らせるか",
+            "type": "boolean"
+          },
           "weather_point": {
             "$ref": "#/components/schemas/WeatherPointOutput"
           }
@@ -59,6 +69,8 @@
           "classes_calendar_id",
           "events_calendar_id",
           "slack_event_channel_id",
+          "dayduty_notification_enabled",
+          "event_notification_enabled",
           "weather_point"
         ],
         "additionalProperties": false,
@@ -93,6 +105,14 @@
           "slack_event_channel_id": {
             "type": "string",
             "description": "Slackイベント通知チャンネルID"
+          },
+          "dayduty_notification_enabled": {
+            "type": "boolean",
+            "description": "日直を Slack で知らせるか"
+          },
+          "event_notification_enabled": {
+            "type": "boolean",
+            "description": "当日のイベントを Slack で知らせるか"
           },
           "weather_point": {
             "$ref": "#/components/schemas/WeatherPoint"

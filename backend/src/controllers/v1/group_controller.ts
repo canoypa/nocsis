@@ -30,7 +30,16 @@ const patchJsonSchema = groupSchema
     events_calendar_id: true,
     dayduty_start_date: true,
   })
-  .extend({ name: groupName.meta({ description: "名前。50文字まで" }) })
+  .extend({
+    name: groupName.meta({ description: "名前。50文字まで" }),
+    // 読むときの既定値を、送られなかった項目に書き込まない
+    dayduty_notification_enabled: z
+      .boolean()
+      .meta({ description: "日直を Slack で知らせるか" }),
+    event_notification_enabled: z
+      .boolean()
+      .meta({ description: "当日のイベントを Slack で知らせるか" }),
+  })
   .partial()
   .refine((data) => Object.keys(data).length > 0)
   .meta({

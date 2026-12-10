@@ -55,6 +55,8 @@ void main() {
           eventsCalendarId: 'events',
           daydutyStartDate: '2026-04-06',
           slackEventChannelId: '',
+          daydutyNotificationEnabled: true,
+          eventNotificationEnabled: true,
           weatherPoint: WeatherPointOutput(lat: 0, lon: 0),
         ),
       ),
