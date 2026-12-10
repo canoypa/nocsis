@@ -51,9 +51,10 @@ export const groups = define({
     dayduty_start_date: z
       .string()
       .refine((value) => DateTime.fromISO(value).isValid)
+      .optional()
       .register(fieldMeta, {
         description:
-          "日直を数え始める日。ISO 8601 の日付か日時 (日時なら日本時間のその日)",
+          "使わない。日直は帳簿から数える。以前は日直を数え始める日だった",
       }),
     dayduty_notification_enabled: z.boolean().register(fieldMeta, {
       description: "日直を Slack で知らせるか",

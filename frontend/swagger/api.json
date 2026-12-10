@@ -41,8 +41,9 @@
             "description": "イベントカレンダーID"
           },
           "dayduty_start_date": {
+            "deprecated": true,
             "type": "string",
-            "description": "日直開始日"
+            "description": "日直開始日。日直は開始日を使わずに数える"
           },
           "slack_event_channel_id": {
             "type": "string",
@@ -57,7 +58,6 @@
           "name",
           "classes_calendar_id",
           "events_calendar_id",
-          "dayduty_start_date",
           "slack_event_channel_id",
           "weather_point"
         ],
@@ -89,10 +89,6 @@
             "type": "string",
             "minLength": 1,
             "description": "名前。50文字まで"
-          },
-          "dayduty_start_date": {
-            "type": "string",
-            "description": "日直開始日"
           },
           "slack_event_channel_id": {
             "type": "string",

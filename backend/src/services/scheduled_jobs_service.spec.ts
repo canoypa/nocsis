@@ -1,5 +1,13 @@
 import { DateTime } from "luxon";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import {
@@ -51,7 +59,7 @@ describe("runScheduledJob", () => {
   beforeEach(async () => {
     vi.mocked(fetchSecret).mockResolvedValue("token");
     postMessage.mockResolvedValue({ ok: true });
-    await group.set({ name: "Test Group", dayduty_start_date: "2026-11-30" });
+    await group.set({ name: "Test Group" });
     await firestore.collection("classmates").doc("scheduled_A").set({
       group_id: GROUP_ID,
       role: "student",
@@ -127,6 +135,13 @@ describe("runScheduledJob", () => {
   });
 
   it("日直を知らせるジョブは、何度動かしても1回だけ知らせること", async () => {
+    // 帳簿のないグループは今日から数えるので、今日を知らせる日にそろえる
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T22:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
     for (let i = 0; i < 3; i++) {
       expect(
         await runScheduledJob("dayduty-notify", at("2026-12-01T22:00:00Z")),

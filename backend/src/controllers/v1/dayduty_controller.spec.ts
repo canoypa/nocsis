@@ -22,7 +22,6 @@ describe("Dayduty Controller", () => {
       .doc("test_group_1")
       .set({
         name: "Test Group",
-        dayduty_start_date: "2025-01-01",
         classes_calendar_id: "",
         events_calendar_id: "",
         slack_event_channel_id: "",
@@ -188,7 +187,6 @@ describe("Dayduty Controller", () => {
           .doc("test_group_3")
           .set({
             name: "Test Group No Students",
-            dayduty_start_date: "2025-01-01",
             classes_calendar_id: "",
             events_calendar_id: "",
             slack_event_channel_id: "",
@@ -256,7 +254,7 @@ describe("Dayduty Controller", () => {
     describe("日付を指定した場合", () => {
       it("指定した日の日直情報が取得できること", async () => {
         const response = await app.request(
-          "/api/v1/groups/test_group_1/dayduty?date=2025-01-01T00:00:00%2B09:00",
+          "/api/v1/groups/test_group_1/dayduty?date=2099-01-01T00:00:00%2B09:00",
           {
             method: "GET",
             headers: {
