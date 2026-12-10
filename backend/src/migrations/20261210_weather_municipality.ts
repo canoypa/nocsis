@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import {
   type Migration,
   updateDocuments,
@@ -27,22 +29,30 @@ function nearestMunicipality(lat: number, lon: number): Municipality {
   );
 }
 
+// 緯度経度として読めない地点は、どの市区町村にも当てずに数えるだけにする
+const currentPoint = z.object({
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  municipality: z.unknown().optional(),
+});
+
 /**
  * 天気の地点に市区町村を持たないグループに、今の緯度経度にいちばん近い市区町村を入れ、
  * 緯度経度もその市区町村の点にそろえる。
  */
 export const migrate: Migration = async (ctx) => {
+  let invalid = 0;
   const counts = await updateDocuments(
     ctx,
     ctx.firestore.collection("groups"),
     (doc) => {
-      const point = doc.get("weather_point") as
-        | { lat: number; lon: number; municipality?: unknown }
-        | undefined;
-      if (point === undefined || point.municipality !== undefined) {
+      const point = currentPoint.safeParse(doc.get("weather_point"));
+      if (!point.success) {
+        invalid++;
         return undefined;
       }
-      const municipality = nearestMunicipality(point.lat, point.lon);
+      if (point.data.municipality != null) return undefined;
+      const municipality = nearestMunicipality(point.data.lat, point.data.lon);
       return {
         weather_point: {
           lat: municipality.latitude,
@@ -56,5 +66,5 @@ export const migrate: Migration = async (ctx) => {
       };
     },
   );
-  return counts;
+  return { ...counts, invalid };
 };

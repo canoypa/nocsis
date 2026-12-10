@@ -69,4 +69,28 @@ describe("天気の地点の市区町村", () => {
     expect(counts).toMatchObject({ matched: 1, written: 0 });
     expect(await weatherPoint("g1")).toEqual({ lat: 35.6466, lon: 139.6532 });
   });
+
+  it("緯度経度として読めない地点は変えずに数える", async () => {
+    await firestore.doc("groups/g1").set({ name: "1組", weather_point: null });
+    await firestore
+      .doc("groups/g2")
+      .set({ name: "2組", weather_point: { lat: "35", lon: 139 } });
+
+    const counts = await migrate({ firestore, apply: true });
+
+    expect(counts).toMatchObject({ matched: 0, invalid: 2 });
+    expect(await weatherPoint("g1")).toBeNull();
+    expect(await weatherPoint("g2")).toEqual({ lat: "35", lon: 139 });
+  });
+
+  it("市区町村が null の地点にも入れる", async () => {
+    await firestore.doc("groups/g1").set({
+      name: "1組",
+      weather_point: { lat: 35.6466, lon: 139.6532, municipality: null },
+    });
+
+    await migrate({ firestore, apply: true });
+
+    expect(await weatherPoint("g1")).toEqual(setagayaPoint);
+  });
 });
