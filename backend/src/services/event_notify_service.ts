@@ -91,7 +91,7 @@ export const notifyEvents = async (
 };
 
 /**
- * 行事を知らせるチャンネルがあるすべてのグループに、今日の行事を知らせる。知らせられなかったグループの ID を返す
+ * 行事の通知を止めておらず、知らせるチャンネルがあるすべてのグループに、今日の行事を知らせる。知らせられなかったグループの ID を返す
  */
 export const notifyAllEvents = async (
   now: DateTime<true>,
