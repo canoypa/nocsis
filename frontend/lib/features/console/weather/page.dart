@@ -69,7 +69,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   Municipality? _selected;
   bool _filled = false;
   bool _submitting = false;
-  String? _error;
 
   /// いま保存されているとわかっている市区町村のコード。保存したら、取り直すのを待たずにそのコードにする
   String? _savedCode;
@@ -146,7 +145,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     if (prefecture == null) return;
     setState(() {
       _prefecture = prefecture;
-      _error = null;
       if (_selected != null && _selected!.prefecture != prefecture) {
         _clearMunicipality();
       }
@@ -170,7 +168,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   void _selectMunicipality(Municipality? municipality) {
     setState(() {
       _selected = municipality;
-      _error = null;
       if (municipality != null) {
         _prefecture = municipality.prefecture;
         _prefectureText.text = municipality.prefecture;
@@ -181,10 +178,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   Future<void> _submit() async {
     final group = widget.group!;
     final selected = _selected!;
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
 
     bool succeeded;
@@ -200,16 +194,19 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     }
     if (!mounted) return;
 
+    setState(() => _submitting = false);
     if (succeeded) {
       _savedCode = selected.code;
       ref.invalidate(groupProvider(group.id));
       messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
+    } else {
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text('天気の地点は反映されていません。'),
+          action: SnackBarAction(label: '再試行', onPressed: _submit),
+        ),
+      );
     }
-
-    setState(() {
-      _submitting = false;
-      _error = succeeded ? null : '天気の地点を保存できませんでした。';
-    });
   }
 
   @override
@@ -249,7 +246,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
             sameNamed: _prefecture != null || !_loaded ? const {} : _sameNamed,
             selected: _selected,
             enabled: enabled,
-            errorText: _error,
             onSelected: _selectMunicipality,
           ),
         ),

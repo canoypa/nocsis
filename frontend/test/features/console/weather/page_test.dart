@@ -302,13 +302,17 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('保存できなかったら、欄に知らせる', (tester) async {
+  testWidgets('保存できなかったら、反映されていないと知らせ、選んだまま再試行できる', (tester) async {
+    var attempts = 0;
     when(
       () => app.mockApi.apiV1GroupsIdPatch(
         id: 'g1',
         body: any(named: 'body'),
       ),
-    ).thenAnswer((_) async => response(500));
+    ).thenAnswer((_) async {
+      attempts++;
+      return response(500);
+    });
     await app.pump(tester);
     await clearPrefecture(tester);
 
@@ -318,8 +322,13 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('天気の地点を保存できませんでした。'), findsOneWidget);
+    expect(find.text('天気の地点は反映されていません。'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '札幌市'), findsOneWidget);
     expect(save(tester).onPressed, isNotNull);
+
+    await tester.tap(find.text('再試行'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
   });
 
   testWidgets('市区町村の一覧を読めなかったら、そう知らせる', (tester) async {

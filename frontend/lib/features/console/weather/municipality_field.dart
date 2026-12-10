@@ -31,7 +31,6 @@ class MunicipalityField extends StatefulWidget {
 
   final Municipality? selected;
   final bool enabled;
-  final String? errorText;
   final ValueChanged<Municipality?> onSelected;
 
   const MunicipalityField({
@@ -41,7 +40,6 @@ class MunicipalityField extends StatefulWidget {
     required this.sameNamed,
     required this.selected,
     required this.enabled,
-    required this.errorText,
     required this.onSelected,
   });
 
@@ -242,7 +240,6 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
               },
               decoration: InputDecoration(
                 labelText: '市区町村',
-                errorText: widget.errorText,
                 // DropdownMenu の右の印と同じ作り。並べたときに位置がそろう
                 suffixIcon: Padding(
                   padding: const EdgeInsets.all(4),
