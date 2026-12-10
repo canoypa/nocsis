@@ -18,6 +18,7 @@ import 'package:nocsis/features/console/group/page.dart';
 import 'package:nocsis/features/console/layout.dart';
 import 'package:nocsis/features/console/members/page.dart';
 import 'package:nocsis/features/console/slack/page.dart';
+import 'package:nocsis/features/console/slack/token/page.dart';
 import 'package:nocsis/features/console/weather/page.dart';
 import 'package:nocsis/features/display/pairing/page.dart';
 import 'package:nocsis/features/licenses/page.dart';
