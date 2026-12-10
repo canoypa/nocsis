@@ -24,5 +24,6 @@ export const clearSlackSettings = (groupId: string) =>
     tx.update(firestore.collection("groups").doc(groupId), {
       slack_event_channel_id: "",
       dayduty_notification_enabled: false,
+      event_notification_enabled: false,
     });
   });

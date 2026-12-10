@@ -25,6 +25,15 @@ export const groupSchema = z
     slack_event_channel_id: z
       .string()
       .meta({ description: "Slackイベント通知チャンネルID" }),
+    // 項目ができる前のグループは知らせていたので、無ければ知らせる
+    dayduty_notification_enabled: z
+      .boolean()
+      .default(true)
+      .meta({ description: "日直を Slack で知らせるか" }),
+    event_notification_enabled: z
+      .boolean()
+      .default(true)
+      .meta({ description: "当日のイベントを Slack で知らせるか" }),
     weather_point: z
       .object({
         lat: z.number().meta({ description: "緯度" }),

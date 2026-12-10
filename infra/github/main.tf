@@ -1,8 +1,8 @@
 # GitHub の environment、その変数と secret を持つ。
 #
 # environment は Staging と Production の両方がこのリポジトリにあるので、GCP のプロジェクトごとの
-# root には分けず、ここで1つにまとめて持つ。apply は main の Production のジョブだけが流す。
-# develop で流せると、main を通らずに Production の保護を緩められる。
+# root には分けず、ここで1つにまとめて持つ。apply は develop の GitHub environment のジョブだけが流す。
+# develop へのマージで Production の保護も変えられるので、防ぐのは develop への PR のレビュー。
 terraform {
   required_version = ">= 1.10"
 
@@ -13,15 +13,14 @@ terraform {
     }
   }
 
-  # 本番の tf-apply が書き、tf-plan が読めるバケットに相乗りする。
+  # tf-github が書き、tf-plan が読める専用のバケット。
   backend "gcs" {
-    bucket = "class-clock-40088-tfstate"
-    prefix = "github"
+    bucket = "class-clock-40088-github-tfstate"
   }
 }
 
-# トークンは GITHUB_TOKEN の環境変数で渡す。PR の plan は読むだけの、main の apply は書ける
-# fine-grained PAT を使う。どちらの secret も Terraform では持たない (自分を動かすトークンを消せないように)。
+# トークンは GITHUB_TOKEN の環境変数で渡す。PR の plan は読むだけの fine-grained PAT、develop の apply は
+# bot のトークンを使う。PAT と bot の鍵の secret は Terraform では持たない (自分を動かすトークンを消せないように)。
 provider "github" {
   owner = "canoypa"
 }
@@ -34,6 +33,7 @@ locals {
     # GitHub の設定の state は本番のプロジェクトに置く。
     "GitHub:GCP_PROJECT_ID"         = "class-clock-40088"
     "GitHub:GCP_PROJECT_NUMBER"     = "219141289630"
+    "GitHub:BOT_CLIENT_ID"          = "Iv23liK4vrdUfmmhRLsy"
     "Production:APP_URL"            = "https://nocsis.app"
     "Production:GCP_PROJECT_ID"     = "class-clock-40088"
     "Production:GCP_PROJECT_NUMBER" = "219141289630"
@@ -45,10 +45,10 @@ locals {
   # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
   # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
   environment_secrets = {
-    Production = ["TF_GITHUB_APPLY_TOKEN"]
-    Staging    = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
+    GitHub  = ["BOT_PRIVATE_KEY"]
+    Staging = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
   }
-  repository_secrets = ["CREATE_RELEASE_PR_TOKEN", "TF_GITHUB_PLAN_TOKEN"]
+  repository_secrets = ["TF_GITHUB_PLAN_TOKEN"]
 }
 
 # 書かない項目は provider の既定値に戻るので、既定値と同じものも書く。prevent_self_review は
@@ -117,6 +117,12 @@ locals {
     Production = github_repository_environment.production.environment
     Staging    = github_repository_environment.staging.environment
   }
+}
+
+# bot のトークンを使う workflow は、この apply より先に変数が要るので、リポジトリの管理者が画面で置いたものを取り込む。
+import {
+  to = github_actions_environment_variable.this["GitHub:BOT_CLIENT_ID"]
+  id = "nocsis:GitHub:BOT_CLIENT_ID"
 }
 
 resource "github_actions_environment_variable" "this" {

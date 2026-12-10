@@ -432,6 +432,7 @@ describe("グループの Slack のボットトークン", () => {
         name: "教室",
         slack_event_channel_id: "C0GENERAL",
         dayduty_notification_enabled: true,
+        event_notification_enabled: true,
       });
       await firestore.doc("classmates/test_slack_student").set({
         group_id: GROUP_ID,
@@ -458,6 +459,7 @@ describe("グループの Slack のボットトークン", () => {
         name: "教室",
         slack_event_channel_id: "",
         dayduty_notification_enabled: false,
+        event_notification_enabled: false,
       });
       expect(
         (await firestore.doc("classmates/test_slack_student").get()).get(

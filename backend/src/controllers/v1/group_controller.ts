@@ -42,6 +42,13 @@ const patchJsonSchema = groupSchema
       .meta({
         description: "天気を取る市区町村の全国地方公共団体コード",
       }),
+    // 読むときの既定値を、送られなかった項目に書き込まない
+    dayduty_notification_enabled: z
+      .boolean()
+      .meta({ description: "日直を Slack で知らせるか" }),
+    event_notification_enabled: z
+      .boolean()
+      .meta({ description: "当日のイベントを Slack で知らせるか" }),
   })
   .partial()
   .refine((data) => Object.keys(data).length > 0)
