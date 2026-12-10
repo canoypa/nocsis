@@ -281,7 +281,7 @@ class _ChannelIdForm extends StatelessWidget {
     final submittable = canSubmit && !loading && !submitting;
     return PageBody(
       title: '送り先のチャンネル ID',
-      description: 'Slack でチャンネル名を押して開く詳細の、一番下にあるチャンネル ID を入力してください。',
+      description: 'イベントの通知を送るチャンネルの ID を入力してください。',
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
