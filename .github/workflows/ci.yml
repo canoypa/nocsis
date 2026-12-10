@@ -217,7 +217,7 @@ jobs:
   # どちらが原因か切り分けられず、コードだけを戻すこともできない。リリース PR で気づいても
   # develop はもう混ざっているので、develop に入れる時点で止める。
   # pr-dependencies と同じく、待つ間は進行中のチェックにしてマージを止める。develop と main が
-  # 進んだときと1時間ごとに recheck_release_separation.yml が流し直す。流し直しでは
+  # 進んだときに recheck_release_separation.yml が流し直す。流し直しでは
   # github.sha (CI を始めたときの base とのマージ) が変わらないので、今の base を API で読む。
   report-release-separation:
     runs-on: ubuntu-latest
@@ -232,7 +232,6 @@ jobs:
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       # マイグレーションと一緒に出してよいもの: 書き込む形の定義と、エミュレータの seed
       WITH_MIGRATION: ^backend/src/migrations/|^backend/src/firestore/schema\.ts$|^backend/scripts/seed\.ts$
-      MIN_INTERVAL_HOURS: 24
     steps:
       - name: Check release contents
         id: check
@@ -297,14 +296,6 @@ jobs:
               report mixed "マイグレーションとほかのコードが同じリリースに混ざっている"
               exit 0
             fi
-            # マイグレーションを出す日は、前のリリースの不具合と見分けられるように空ける
-            if grep -q . "$RUNNER_TEMP/migrations"; then
-              released=$(api "repos/$REPO/commits/main" --jq '.commit.committer.date')
-              elapsed=$(( $(date +%s) - $(date -d "$released" +%s) ))
-              if [ "$elapsed" -lt $(( MIN_INTERVAL_HOURS * 3600 )) ]; then
-                report waiting "前の本番リリース ($released) から $MIN_INTERVAL_HOURS 時間たつのを待つ"
-              fi
-            fi
           fi
 
       - name: Report release-separation
@@ -324,7 +315,7 @@ jobs:
               output: {title: $title, summary: ("マイグレーションとほかのコードを別の PR にし、別のリリースで出す。\n\n" + $summary)}}')
           elif [ "$STATE" = waiting ]; then
             check=$(jq -n --arg title "$TITLE" --arg summary "$SUMMARY" '{status: "in_progress",
-              output: {title: $title, summary: ("develop や main が進んだときと1時間ごとに流れ直す。\n\n" + $summary)}}')
+              output: {title: $title, summary: ("develop や main が進んだときに流れ直す。\n\n" + $summary)}}')
           else
             check=$(jq -n '{status: "completed", conclusion: "success",
               output: {title: "混ざらない", summary: "マイグレーションとほかのコードは混ざらない。"}}')

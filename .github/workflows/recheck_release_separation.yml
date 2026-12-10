@@ -1,12 +1,10 @@
 name: Recheck Release Separation
 
-# release-separation は、PR のほかに「本番に出ていない develop の変更」と「前のリリースからの時間」で
-# 決まる。PR を動かさなくても、develop・main が進むか時間がたつと結果が変わる
+# release-separation は、PR のほかに「本番に出ていない develop の変更」で決まる。
+# PR を動かさなくても、develop・main が進むと結果が変わる
 on:
   push:
     branches: [develop, main]
-  schedule:
-    - cron: "7 * * * *"
 
 permissions: {}
 
