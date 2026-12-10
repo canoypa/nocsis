@@ -468,13 +468,18 @@ class _EventChannel extends ConsumerWidget {
 
     return ListTile(
       enabled: enabled,
-      title: Text(channelsReadable ? '送り先のチャンネル' : '送り先のチャンネル ID'),
+      title: const Text('送り先のチャンネル'),
       subtitle: registered == null || group == null || name == null
           ? const Skeleton(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: SkeletonBlock(width: 96),
               ),
+            )
+          : enabled && channelId.isEmpty
+          ? Text(
+              '通知を送るには、送り先の設定が必要です。',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             )
           : Text(registered || showSaved ? name : '未設定'),
       trailing: TextButton(

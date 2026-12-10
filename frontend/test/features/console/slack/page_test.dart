@@ -255,7 +255,6 @@ void main() {
       );
       await app.pump(tester, page);
 
-      expect(find.text('送り先のチャンネル ID'), findsOneWidget);
       expect(find.text('C0GENERAL'), findsOneWidget);
     });
 
@@ -292,6 +291,29 @@ void main() {
       await app.pump(tester, page);
 
       expect(find.text('通知の設定を読み込めませんでした。'), findsNWidgets(2));
+    });
+
+    testWidgets('イベントの通知が入っていて送り先が未設定なら、送られないことを知らせる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: ''));
+      await app.pump(tester, page);
+
+      expect(find.text('通知を送るには、送り先の設定が必要です。'), findsOneWidget);
+    });
+
+    testWidgets('イベントの通知が切れていれば、送り先が未設定でも知らせない', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(
+        slackGroup(slackEventChannelId: '', eventNotificationEnabled: false),
+      );
+      await app.pump(tester, page);
+
+      expect(find.text('通知を送るには、送り先の設定が必要です。'), findsNothing);
+      expect(find.text('未設定'), findsOneWidget);
     });
 
     testWidgets('連携を読み込めなくても、保存した送り先を出す', (tester) async {
