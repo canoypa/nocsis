@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { getDayduty, GroupNotFoundError } from "./dayduty_service.js";
@@ -60,10 +60,25 @@ describe("getDayduty", () => {
   });
 
   describe("帳簿がない場合", () => {
-    it("読み始めの日から全員 0 回で、出席番号順に数えること", async () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // 日本時間では 2025-01-01 の 8:00
+      vi.setSystemTime(new Date("2024-12-31T23:00:00Z"));
+      return () => {
+        vi.useRealTimers();
+      };
+    });
+
+    it("今日から全員 0 回で、出席番号順に数えること", async () => {
       const days = await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06");
 
-      expect(namesOf(days)).toEqual(["A", "B", "C", "D"]);
+      expect(namesOf(days)).toEqual(["C", "D", "A", "B"]);
+    });
+
+    it("今日より前の日は、日直なしで返されること", async () => {
+      const days = await getDayduty(GROUP_ID, "2024-12-31", "2025-01-01");
+
+      expect(namesOf(days)).toEqual(["", "A"]);
     });
 
     it("抜けた人を除いて数えること", async () => {

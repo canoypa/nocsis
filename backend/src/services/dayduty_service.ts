@@ -121,8 +121,8 @@ const loadTurns = async (groupId: string, read: Reader): Promise<Turns> => {
  * from から to まで (YYYY-MM-DD、どちらも含む) の日直
  *
  * 帳簿に書いた日は書いてあるとおりに返し、その先は最後の帳簿から今の名簿で続きを数える。
- * 帳簿がまだないグループは、from から全員 0 回で数える。初めての確定も、確定する日から全員 0 回で
- * 数えるので、確定した後も同じ結果になる。最初の帳簿より前の日は空。何も書かない
+ * 帳簿がまだないグループは、今日から全員 0 回で数える。初めての確定も、確定する日から全員 0 回で
+ * 数えるので、確定した後も同じ結果になる。最初の帳簿 (帳簿がなければ今日) より前の日は空。何も書かない
  */
 export const getDayduty = async (
   groupId: string,
@@ -169,7 +169,9 @@ const readDayduty = async (
   }
 
   if (lastFinalized === undefined) {
-    compute({ from, turns: {} }, to);
+    // from から数えると、同じ日でも読む範囲によって日直が変わる
+    const today = isoDate(DateTime.now().setZone(AppConfig.TIMEZONE));
+    if (today <= to) compute({ from: today, turns: {} }, to);
   } else if (lastFinalized < to) {
     compute(
       {
