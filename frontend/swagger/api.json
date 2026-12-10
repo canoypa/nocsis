@@ -807,14 +807,14 @@
             "description": "チャンネルの名前 (# を除く)"
           },
           "isMember": {
+            "deprecated": true,
             "type": "boolean",
-            "description": "ボットがチャンネルに入っているか。入っていないチャンネルには、chat:write だけでは送れない"
+            "description": "ボットがチャンネルに入っているか。画面は送り先を選ぶときに使わない"
           }
         },
         "required": [
           "id",
-          "name",
-          "isMember"
+          "name"
         ],
         "additionalProperties": false,
         "description": "Slack のワークスペースの公開チャンネル"

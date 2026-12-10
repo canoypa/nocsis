@@ -211,10 +211,7 @@ class _ChannelListState extends ConsumerState<_ChannelList> {
         final current = items
             .where((c) => c.name == name.text.trim())
             .firstOrNull;
-        // chat:write だけでは、Slack app が入っていないチャンネルに送れない
-        final notJoined = current != null && !current.isMember;
-        final canSubmit =
-            !submitting && current != null && current.id != saved && !notJoined;
+        final canSubmit = !submitting && current != null && current.id != saved;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +235,6 @@ class _ChannelListState extends ConsumerState<_ChannelList> {
                 enableFilter: true,
                 // 既定ではスマホで欄に入れず、打って絞り込めない
                 requestFocusOnTap: true,
-                errorText: notJoined ? 'チャンネルに Slack app の追加が必要です。' : null,
                 // 文字が変わるたびに作り直すと、候補のボタンが作り直され、押している途中のタップが消える
                 dropdownMenuEntries: entries,
               ),

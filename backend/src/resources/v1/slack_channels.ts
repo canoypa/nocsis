@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { deprecated } from "../../openapi/deprecated.js";
+
 export const slackChannelsSchema = z
   .object({
     listable: z.boolean().meta({
@@ -14,10 +16,12 @@ export const slackChannelsSchema = z
             name: z
               .string()
               .meta({ description: "チャンネルの名前 (# を除く)" }),
-            isMember: z.boolean().meta({
-              description:
-                "ボットがチャンネルに入っているか。入っていないチャンネルには、chat:write だけでは送れない",
-            }),
+            isMember: deprecated(
+              z.boolean().meta({
+                description:
+                  "ボットがチャンネルに入っているか。画面は送り先を選ぶときに使わない",
+              }),
+            ),
           })
           .meta({
             $id: "SlackChannel",

@@ -74,19 +74,6 @@ void main() {
       await expectGolden('registered_$name');
     });
 
-    testWidgets('送り先にボットが参加していないとき ($name)', (tester) async {
-      app.answerIntegration(
-        SlackIntegration(registered: true, check: slackCheck()),
-      );
-      app.answerGroup(slackGroup(slackEventChannelId: 'C0RANDOM'));
-      await cacheWorkspaceIcon(tester);
-      await app.pump(tester, page, size: size);
-      await tester.ensureVisible(find.text('# random'));
-      await tester.pumpAndSettle();
-
-      await expectGolden('channel_bot_missing_$name');
-    });
-
     testWidgets('登録の解除を確かめるとき ($name)', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
@@ -117,19 +104,6 @@ void main() {
       await tester.pumpAndSettle();
 
       await expectGolden('channel_list_open_$name');
-    });
-
-    testWidgets('送り先がアーカイブか削除されたとき ($name)', (tester) async {
-      app.answerIntegration(
-        SlackIntegration(registered: true, check: slackCheck()),
-      );
-      app.answerGroup(slackGroup(slackEventChannelId: 'C0ARCHIVED'));
-      await cacheWorkspaceIcon(tester);
-      await app.pump(tester, page, size: size);
-      await tester.ensureVisible(find.text('送り先のチャンネル'));
-      await tester.pumpAndSettle();
-
-      await expectGolden('channel_missing_$name');
     });
 
     testWidgets('通知の設定 ($name)', (tester) async {
@@ -167,21 +141,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       await expectGolden('channel_loading_$name');
-    });
-
-    testWidgets('Slack app が入っていないチャンネルを選んだとき ($name)', (tester) async {
-      app.answerIntegration(
-        SlackIntegration(registered: true, check: slackCheck()),
-      );
-      await app.pump(tester, '$page/channel', size: size);
-      await tester.tap(find.byType(DropdownMenu<String>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('random').last);
-      // Web では候補を押すと欄からフォーカスが外れる。テストの環境では外れず、カーソルが残る
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
-
-      await expectGolden('channel_not_joined_$name');
     });
 
     testWidgets('送り先のチャンネル ID を入れるとき ($name)', (tester) async {

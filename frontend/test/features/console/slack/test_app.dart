@@ -110,9 +110,9 @@ Group slackGroup({
 const channels = SlackChannels(
   listable: true,
   items: [
-    SlackChannel(id: 'C0GENERAL', name: 'general', isMember: true),
-    SlackChannel(id: 'C0EVENTS', name: '行事', isMember: true),
-    SlackChannel(id: 'C0RANDOM', name: 'random', isMember: false),
+    SlackChannel(id: 'C0GENERAL', name: 'general'),
+    SlackChannel(id: 'C0EVENTS', name: '行事'),
+    SlackChannel(id: 'C0RANDOM', name: 'random'),
   ],
 );
 

@@ -57,20 +57,6 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('Slack app が入っていないチャンネルは、選べるが保存できない', (tester) async {
-    await app.pump(tester, page);
-
-    await choose(tester, 'random');
-
-    expect(find.text('チャンネルに Slack app の追加が必要です。'), findsOneWidget);
-    expect(save(tester).onPressed, isNull);
-
-    await choose(tester, '行事');
-
-    expect(find.text('チャンネルに Slack app の追加が必要です。'), findsNothing);
-    expect(save(tester).onPressed, isNotNull);
-  });
-
   testWidgets('続けて選び直せる。候補を押している途中で欄からフォーカスが外れても選べる', (tester) async {
     await app.pump(tester, page);
     await choose(tester, 'random');

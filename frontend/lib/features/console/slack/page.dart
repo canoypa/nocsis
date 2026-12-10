@@ -28,14 +28,11 @@ class ConsoleSlackPage extends ConsumerStatefulWidget {
 }
 
 class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
-  // 権限やチャンネルへのボットの追加は Slack のタブでするので、このタブへ戻ってきたら確かめ直す
+  // 権限は Slack のタブで足すので、このタブへ戻ってきたら確かめ直す
   late final _lifecycle = AppLifecycleListener(
-    onResume: () {
-      final groupId = ref.read(currentGroupIdProvider);
-      ref
-        ..invalidate(slackIntegrationProvider(groupId))
-        ..invalidate(slackChannelsProvider(groupId));
-    },
+    onResume: () => ref.invalidate(
+      slackIntegrationProvider(ref.read(currentGroupIdProvider)),
+    ),
   );
 
   // 押した向きを、保存が済んで読み直した設定が届くまで出す。保存中もスイッチは押せるままにし、
@@ -495,22 +492,9 @@ class _EventChannel extends ConsumerWidget {
       AsyncValue(hasError: true) => channelId,
       _ => null,
     };
-    // 選んだ後に Slack app が外されることもあるので、選ぶときだけでなく、開くたびに今の送り先で確かめる。
-    // 公開チャンネルでも、Slack app が入っていないと chat:write では送れない
-    final botMissing = channel != null && !channel.isMember;
-    // 一覧はアーカイブしたチャンネルを除くので、一覧に無ければアーカイブか削除で送れない
-    final channelMissing =
-        channelId.isNotEmpty &&
-        (channels?.value?.listable ?? false) &&
-        channel == null;
-    // 送れない理由は、補足の1行目の値に続けて2行目に出す。M3 の Lists は補足を3行までにする
-    final String? problem = switch (enabled) {
-      false => null,
-      _ when channelId.isEmpty => '通知には送り先が必要です。',
-      _ when channelMissing => 'チャンネルの選び直しが必要です。',
-      _ when botMissing => 'チャンネルに Slack app の追加が必要です。',
-      _ => null,
-    };
+    // 送り先に送れるか (Slack app が入っているか、アーカイブしていないかなど) は、送ってみるまで
+    // 確かには分からないので、ここでは確かめない
+    final problem = enabled && channelId.isEmpty ? '通知には送り先が必要です。' : null;
 
     return ListTile(
       enabled: enabled,
