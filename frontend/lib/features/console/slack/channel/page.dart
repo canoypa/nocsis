@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/slack/slack_channels_provider.dart';
@@ -28,7 +29,6 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
   final _id = TextEditingController();
   bool _filled = false;
   bool _submitting = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -43,12 +43,10 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
 
   Future<void> _save(String groupId, String channelId) async {
     if (_submitting) return;
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    setState(() => _submitting = true);
 
-    // 返事を待つ間に画面を離れても、設定は読み直し、失敗は SnackBar で知らせる
+    // 返事を待つ間に画面を離れても、設定は読み直し、失敗は SnackBar で知らせる。
+    // 選んだ値が悪いのではないので、欄のエラーにはしない
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     final succeeded = await updateSlackSettings(
@@ -57,25 +55,18 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
       GroupPatchJson(slackEventChannelId: channelId),
     );
     // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    if (!mounted ||
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
-        isLeavingToParent(context)) {
-      if (!succeeded) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('送り先のチャンネルを保存できませんでした。')),
-        );
-      }
+    final here =
+        mounted &&
+        (ModalRoute.of(context)?.isCurrent ?? false) &&
+        !isLeavingToParent(context);
+    if (!succeeded) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('送り先のチャンネルを保存できませんでした。')),
+      );
+      if (here) setState(() => _submitting = false);
       return;
     }
-
-    if (succeeded) {
-      _back(groupId);
-      return;
-    }
-    setState(() {
-      _submitting = false;
-      _error = '保存できませんでした。';
-    });
+    if (here) _back(groupId);
   }
 
   @override
@@ -106,39 +97,51 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
 
     return SubpageScaffold(
       onBack: () => _back(groupId),
-      child: switch (readable) {
-        _
-            when (group.hasError && !group.hasValue) ||
-                (integration.hasError && !integration.hasValue) =>
-          const PageBody(
-            title: '送り先のチャンネル',
-            children: [NoticeText('Slack の設定を読み込めませんでした。')],
-          ),
-        true => _ChannelList(
-          groupId: groupId,
-          saved: saved,
-          selected: _selected,
-          submitting: _submitting,
-          error: _error,
-          onSelected: (id) => setState(() {
-            _selected = id;
-            _error = null;
-          }),
-          onSubmit: () => _save(groupId, _selected!),
-        ),
-        _ => _ChannelIdForm(
-          id: _id,
-          loading: readable == null || saved == null,
-          submitting: _submitting,
-          error: _error,
-          canSubmit:
-              saved != null &&
-              _id.text.trim().isNotEmpty &&
-              _id.text.trim() != saved,
-          onChanged: () => setState(() => _error = null),
-          onSubmit: () => _save(groupId, _id.text.trim()),
-        ),
-      },
+      child: PageBody(
+        title: '送り先のチャンネル',
+        description: 'イベントの通知を送るチャンネルを指定してください。',
+        children: [
+          switch (readable) {
+            _
+                when (group.hasError && !group.hasValue) ||
+                    (integration.hasError && !integration.hasValue) =>
+              const NoticeText('Slack の設定を読み込めませんでした。'),
+            true => _ChannelList(
+              groupId: groupId,
+              saved: saved,
+              selected: _selected,
+              submitting: _submitting,
+              onSelected: (id) => setState(() => _selected = id),
+              onSubmit: () => _save(groupId, _selected!),
+            ),
+            false when saved != null => _ChannelIdForm(
+              id: _id,
+              submitting: _submitting,
+              canSubmit: _id.text.trim().isNotEmpty && _id.text.trim() != saved,
+              onChanged: () => setState(() {}),
+              onSubmit: () => _save(groupId, _id.text.trim()),
+            ),
+            _ => const _Loading(),
+          },
+        ],
+      ),
+    );
+  }
+}
+
+/// 一覧から選ぶか ID を入れるかは、連携の権限を読むまで分からないので、欄の形だけ出す
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        Skeleton(child: SkeletonBlock(width: double.infinity, height: 56)),
+        FilledButton(onPressed: null, child: Text('保存')),
+      ],
     );
   }
 }
@@ -153,7 +156,6 @@ class _ChannelList extends ConsumerWidget {
   /// 選んだチャンネル。選ぶまでは null
   final String? selected;
   final bool submitting;
-  final String? error;
   final ValueChanged<String> onSelected;
   final VoidCallback onSubmit;
 
@@ -162,7 +164,6 @@ class _ChannelList extends ConsumerWidget {
     required this.saved,
     required this.selected,
     required this.submitting,
-    required this.error,
     required this.onSelected,
     required this.onSubmit,
   });
@@ -173,46 +174,41 @@ class _ChannelList extends ConsumerWidget {
     final saved = this.saved;
     final current = selected ?? saved;
     final items = channels.value?.items;
-    final loaded = items != null && saved != null;
-    final canSubmit = loaded && !submitting && current != saved;
+    if (channels case AsyncValue(hasError: true, hasValue: false)) {
+      return const NoticeText('チャンネルの一覧を読み込めませんでした。');
+    }
+    if (items == null || saved == null) return const _Loading();
 
-    return PageBody(
-      title: '送り先のチャンネル',
-      description: 'イベントの通知を送るチャンネルを選んでください。',
+    // chat:write だけでは、Slack app が入っていないチャンネルに送れない
+    final notJoined = items.any((c) => c.id == current && !c.isMember);
+    final canSubmit = !submitting && current != saved && !notJoined;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            if (channels case AsyncValue(hasError: true, hasValue: false))
-              const NoticeText('チャンネルの一覧を読み込めませんでした。')
-            else
-              DropdownMenu<String>(
-                // 一覧が届いてから作り直し、今の送り先を選んだ形で出す
-                key: ValueKey(loaded),
-                expandedInsets: EdgeInsets.zero,
-                label: const Text('チャンネル'),
-                leadingIcon: const Icon(Symbols.tag),
-                trailingIcon: const Icon(Symbols.arrow_drop_down),
-                selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-                enabled: loaded && !submitting,
-                enableFilter: true,
-                requestFocusOnTap: true,
-                initialSelection: saved,
-                errorText: error,
-                onSelected: (id) {
-                  if (id != null) onSelected(id);
-                },
-                dropdownMenuEntries: [
-                  for (final channel in items ?? const <SlackChannel>[])
-                    DropdownMenuEntry(value: channel.id, label: channel.name),
-                ],
-              ),
-            FilledButton(
-              onPressed: canSubmit ? onSubmit : null,
-              child: const Text('保存'),
-            ),
+        DropdownMenu<String>(
+          expandedInsets: EdgeInsets.zero,
+          label: const Text('チャンネル'),
+          leadingIcon: const Icon(Symbols.tag),
+          trailingIcon: const Icon(Symbols.arrow_drop_down),
+          selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+          enabled: !submitting,
+          enableFilter: true,
+          requestFocusOnTap: true,
+          initialSelection: saved,
+          errorText: notJoined ? 'このチャンネルに Slack app の追加が必要です。' : null,
+          onSelected: (id) {
+            if (id != null) onSelected(id);
+          },
+          dropdownMenuEntries: [
+            for (final channel in items)
+              DropdownMenuEntry(value: channel.id, label: channel.name),
           ],
+        ),
+        FilledButton(
+          onPressed: canSubmit ? onSubmit : null,
+          child: const Text('保存'),
         ),
       ],
     );
@@ -222,18 +218,14 @@ class _ChannelList extends ConsumerWidget {
 /// チャンネルの一覧を読めないときに、ID を入れる
 class _ChannelIdForm extends StatelessWidget {
   final TextEditingController id;
-  final bool loading;
   final bool submitting;
-  final String? error;
   final bool canSubmit;
   final VoidCallback onChanged;
   final VoidCallback onSubmit;
 
   const _ChannelIdForm({
     required this.id,
-    required this.loading,
     required this.submitting,
-    required this.error,
     required this.canSubmit,
     required this.onChanged,
     required this.onSubmit,
@@ -241,31 +233,22 @@ class _ChannelIdForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final submittable = canSubmit && !loading && !submitting;
-    return PageBody(
-      title: '送り先のチャンネル ID',
-      description: 'イベントの通知を送るチャンネルの ID を入力してください。',
+    final submittable = canSubmit && !submitting;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            TextField(
-              controller: id,
-              enabled: !loading && !submitting,
-              autofocus: true,
-              onChanged: (_) => onChanged(),
-              onSubmitted: (_) => submittable ? onSubmit() : null,
-              decoration: InputDecoration(
-                labelText: 'チャンネル ID',
-                errorText: error,
-              ),
-            ),
-            FilledButton(
-              onPressed: submittable ? onSubmit : null,
-              child: const Text('保存'),
-            ),
-          ],
+        TextField(
+          controller: id,
+          enabled: !submitting,
+          autofocus: true,
+          onChanged: (_) => onChanged(),
+          onSubmitted: (_) => submittable ? onSubmit() : null,
+          decoration: const InputDecoration(labelText: 'チャンネル ID'),
+        ),
+        FilledButton(
+          onPressed: submittable ? onSubmit : null,
+          child: const Text('保存'),
         ),
       ],
     );

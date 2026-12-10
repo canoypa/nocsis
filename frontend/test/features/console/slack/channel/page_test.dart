@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -49,13 +52,18 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('ボットが参加していないチャンネルも選べる', (tester) async {
+  testWidgets('Slack app が入っていないチャンネルは、選べるが保存できない', (tester) async {
     await app.pump(tester, page);
 
-    await tester.tap(field());
-    await tester.pumpAndSettle();
+    await choose(tester, 'random');
 
-    expect(find.text('random'), findsWidgets);
+    expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsOneWidget);
+    expect(save(tester).onPressed, isNull);
+
+    await choose(tester, '行事');
+
+    expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsNothing);
+    expect(save(tester).onPressed, isNotNull);
   });
 
   testWidgets('選んで保存すると、Slack 連携の画面へ戻る', (tester) async {
@@ -84,7 +92,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.location, page);
-    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text('送り先のチャンネルを保存できませんでした。'), findsOneWidget);
+    expect(save(tester).onPressed, isNotNull);
   });
 
   testWidgets('channels:read が無ければ、チャンネル ID を入れて保存する', (tester) async {
@@ -97,7 +106,7 @@ void main() {
     answerPatch(200);
     await app.pump(tester, page);
 
-    expect(find.text('送り先のチャンネル ID'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'チャンネル ID'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'C0GENERAL'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), ' C0OTHER ');
@@ -148,7 +157,19 @@ void main() {
     app.answerChannels(const SlackChannels(listable: false, items: []));
     await app.pump(tester, page);
 
-    expect(find.text('送り先のチャンネル ID'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'チャンネル ID'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'C0GENERAL'), findsOneWidget);
+  });
+
+  testWidgets('連携を読み込むまでは、欄の形だけ出して保存させない', (tester) async {
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationGet(groupId: 'g1'),
+    ).thenAnswer((_) => Completer<chopper.Response<SlackIntegration>>().future);
+    await app.pump(tester, page, settle: false);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(DropdownMenu<String>), findsNothing);
+    expect(save(tester).onPressed, isNull);
   });
 }
