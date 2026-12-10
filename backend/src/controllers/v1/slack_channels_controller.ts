@@ -76,6 +76,7 @@ slackChannelsRoutes.get(
       console.error("Slack のチャンネルを読めませんでした", {
         groupId,
         code: (err as { code?: unknown }).code,
+        message: (err as { message?: unknown }).message,
         slackError,
       });
       throw new HTTPException(502, {

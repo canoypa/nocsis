@@ -14,6 +14,7 @@ import { slackMembersSchema } from "../../resources/v1/slack_members.js";
 import {
   listSlackMembers,
   SlackNotConfiguredError,
+  UNAUTHENTICATED,
 } from "../../services/slack_service.js";
 
 /** グループが連携している Slack のワークスペースの人 */
@@ -69,13 +70,7 @@ slackMembersRoutes.get(
       if (err instanceof SlackNotConfiguredError) throw notConnected();
       const slackError = (err as { data?: { error?: unknown } }).data?.error;
       // アプリを外したワークスペースなど、トークンが使えなくなったグループも連携していない
-      if (
-        slackError === "invalid_auth" ||
-        slackError === "token_revoked" ||
-        slackError === "account_inactive"
-      ) {
-        throw notConnected();
-      }
+      if (UNAUTHENTICATED.has(String(slackError))) throw notConnected();
       if (slackError === "missing_scope") {
         // 通知は送れるので、連携はしている。メンバー ID を手で入れてもらう
         return c.json<z.infer<typeof slackMembersSchema>>({
@@ -83,7 +78,13 @@ slackMembersRoutes.get(
           items: [],
         });
       }
-      console.error("Slack のメンバーを読めませんでした", { groupId, err });
+      // err をそのまま書かない。通信の失敗では、送ったリクエストの Authorization ヘッダーまで入る
+      console.error("Slack のメンバーを読めませんでした", {
+        groupId,
+        code: (err as { code?: unknown }).code,
+        message: (err as { message?: unknown }).message,
+        slackError,
+      });
       throw new HTTPException(502, {
         message: "Slack のメンバーを読めませんでした。",
       });
