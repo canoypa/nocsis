@@ -113,6 +113,8 @@ void main() {
       app.answerGroup(slackGroup(slackEventChannelId: ''));
       await cacheWorkspaceIcon(tester);
       await app.pump(tester, page, size: size);
+      await tester.ensureVisible(find.text('送り先のチャンネル'));
+      await tester.pumpAndSettle();
 
       await expectGolden('channel_unset_$name');
     });
