@@ -135,10 +135,8 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
     final highlighted = options.isEmpty
         ? 0
         : (_highlighted ??
-                  max(0, options.indexWhere((m) => m == widget.selected))).clamp(
-            0,
-            options.length - 1,
-          );
+                  max(0, options.indexWhere((m) => m == widget.selected)))
+              .clamp(0, options.length - 1);
     // IME で変換している間の矢印キーと Enter は、変換の操作に使う
     final composing = widget.controller.value.composing.isValid;
 
