@@ -500,7 +500,9 @@ class _EventChannel extends ConsumerWidget {
     final botMissing = channel != null && !channel.isMember;
     // 一覧はアーカイブしたチャンネルを除くので、一覧に無ければアーカイブか削除で送れない
     final channelMissing =
-        channelId.isNotEmpty && channels?.value != null && channel == null;
+        channelId.isNotEmpty &&
+        (channels?.value?.listable ?? false) &&
+        channel == null;
     // 送れない理由は、補足の1行目の値に続けて2行目に出す。M3 の Lists は補足を3行までにする
     final String? problem = switch (enabled) {
       false => null,

@@ -395,6 +395,18 @@ void main() {
       expect(find.text('チャンネルの選び直しが必要です。'), findsOneWidget);
     });
 
+    testWidgets('一覧を読めないと分かったときは、一覧に無くても選び直すよう知らせない', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0ARCHIVED'));
+      app.answerChannels(const SlackChannels(listable: false, items: []));
+      await app.pump(tester, page);
+
+      expect(find.text('C0ARCHIVED'), findsOneWidget);
+      expect(find.text('チャンネルの選び直しが必要です。'), findsNothing);
+    });
+
     testWidgets('タブに戻ってきたら、送り先に Slack app が入ったかを確かめ直す', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
