@@ -188,6 +188,17 @@ describe("すべてのグループへの行事の通知", () => {
     expect(channels()).not.toContain("channel_other");
   });
 
+  it("イベントの通知を切ったグループには知らせないこと", async () => {
+    await groups
+      .doc(OTHER_GROUP_ID)
+      .update({ event_notification_enabled: false });
+
+    await notifyAllEvents(NOW);
+
+    expect(channels()).toContain("channel_events");
+    expect(channels()).not.toContain("channel_other");
+  });
+
   it("Slack と連携していないグループは、失敗にせず飛ばすこと", async () => {
     vi.mocked(fetchSecret).mockImplementation(async (name) => {
       if (name === `group_${OTHER_GROUP_ID}-slack_token`) throw NOT_FOUND;

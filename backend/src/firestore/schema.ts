@@ -73,8 +73,11 @@ export const groups = define({
         description:
           "使わない。日直は帳簿から数える。以前は日直を数え始める日だった",
       }),
-    dayduty_notification_enabled: z.boolean().register(fieldMeta, {
-      description: "日直を Slack で知らせるか",
+    dayduty_notification_enabled: z.boolean().optional().register(fieldMeta, {
+      description: "日直を Slack で知らせるか。無ければ知らせる",
+    }),
+    event_notification_enabled: z.boolean().optional().register(fieldMeta, {
+      description: "当日のイベントを Slack で知らせるか。無ければ知らせる",
     }),
   }),
 });
