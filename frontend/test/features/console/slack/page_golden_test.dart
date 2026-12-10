@@ -119,6 +119,18 @@ void main() {
       await expectGolden('channel_list_open_$name');
     });
 
+    testWidgets('通知の設定 ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      await cacheWorkspaceIcon(tester);
+      await app.pump(tester, page, size: size);
+      await tester.ensureVisible(find.text('送り先のチャンネル'));
+      await tester.pumpAndSettle();
+
+      await expectGolden('notifications_$name');
+    });
+
     testWidgets('送り先が未設定で、イベントの通知が入っているとき ($name)', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
@@ -167,6 +179,12 @@ void main() {
       await app.pump(tester, '$page/channel', size: size);
 
       await expectGolden('channel_id_$name');
+    });
+
+    testWidgets('トークンを貼る前 ($name)', (tester) async {
+      await app.pump(tester, '$page/token', size: size);
+
+      await expectGolden('token_empty_$name');
     });
 
     testWidgets('貼ったトークンに必須の権限が無いとき ($name)', (tester) async {

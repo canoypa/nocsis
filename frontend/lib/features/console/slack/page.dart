@@ -276,13 +276,10 @@ class _Integration extends StatelessWidget {
           ],
         ),
         if (check?.scopes case final scopes?)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _ScopeSummary(
-              checking: checking,
-              scopes: scopes,
-              child: SlackScopes(checking: checking, scopes: scopes),
-            ),
+          _ScopeSummary(
+            checking: checking,
+            scopes: scopes,
+            child: SlackScopes(checking: checking, scopes: scopes),
           ),
       ],
     );
@@ -315,8 +312,7 @@ class _ScopeSummary extends StatelessWidget {
       // 確かめ直している間は前の結果のままなので、開け閉めしない。そろったか欠けたかが変わったときだけ、開き直すかたたむ
       key: ValueKey(allGranted),
       initiallyExpanded: !allGranted,
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 16),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       shape: const Border(),
       collapsedShape: const Border(),
       leading: checking
@@ -513,6 +509,11 @@ class _EventChannel extends ConsumerWidget {
     return ListTile(
       enabled: enabled,
       isThreeLine: problem != null,
+      // M3 の Lists は、88dp 未満の行では末尾を縦の中央に、88dp 以上 (3行) では上にそろえる。
+      // 補足を Column にしているので、2行のときも Flutter は中央にそろえない
+      titleAlignment: problem != null
+          ? ListTileTitleAlignment.top
+          : ListTileTitleAlignment.center,
       title: const Text('送り先のチャンネル'),
       subtitle: registered == null || group == null || name == null
           ? const Skeleton(
