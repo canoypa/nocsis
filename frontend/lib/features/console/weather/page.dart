@@ -64,11 +64,8 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   final _prefectureText = TextEditingController();
   final _municipalityText = TextEditingController();
 
+  /// 欄に出ている都道府県。入っていれば市区町村をその都道府県で絞り、空なら全国から選べる
   String? _prefecture;
-
-  /// 都道府県を利用者がメニューで選んだか。選んだときだけ市区町村をその都道府県で絞る。
-  /// 市区町村を選んで埋まった都道府県で絞ると、ほかの都道府県の市区町村を直に打てなくなる
-  bool _prefectureChosen = false;
   Municipality? _selected;
   bool _filled = false;
   bool _submitting = false;
@@ -138,7 +135,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
 
   List<Municipality> get _candidates {
     final municipalities = widget.municipalities ?? const [];
-    return !_prefectureChosen
+    return _prefecture == null
         ? municipalities
         : municipalities.where((m) => m.prefecture == _prefecture).toList();
   }
@@ -148,7 +145,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     if (prefecture == null) return _restorePrefecture();
     setState(() {
       _prefecture = prefecture;
-      _prefectureChosen = true;
       _error = null;
       if (_selected != null && _selected!.prefecture != prefecture) {
         _selected = null;
@@ -161,10 +157,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   /// 消して離れたときは絞り込みをやめる
   void _restorePrefecture() {
     setState(() {
-      if (_prefectureText.text.isEmpty) {
-        _prefectureChosen = false;
-        _prefecture = _selected?.prefecture;
-      }
+      if (_prefectureText.text.isEmpty) _prefecture = null;
       _prefectureText.text = _prefecture ?? '';
     });
   }
@@ -175,7 +168,6 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
       _error = null;
       if (municipality != null) {
         _prefecture = municipality.prefecture;
-        _prefectureChosen = false;
         _prefectureText.text = municipality.prefecture;
       }
     });
@@ -250,7 +242,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
           child: MunicipalityField(
             controller: _municipalityText,
             candidates: _candidates,
-            sameNamed: _prefectureChosen || !_loaded ? const {} : _sameNamed,
+            sameNamed: _prefecture != null || !_loaded ? const {} : _sameNamed,
             selected: _selected,
             enabled: enabled,
             errorText: _error,

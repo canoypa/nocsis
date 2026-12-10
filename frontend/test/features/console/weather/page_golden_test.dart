@@ -38,6 +38,7 @@ void main() {
 
     testWidgets('市区町村を打って候補を出したとき ($name)', (tester) async {
       await app.pump(tester, size: size);
+      await clearPrefecture(tester);
       await typeMunicipality(tester, '府中');
 
       await expectLater(
@@ -78,6 +79,7 @@ void main() {
         ),
       ).thenAnswer((_) async => response(500));
       await app.pump(tester, size: size);
+      await clearPrefecture(tester);
       await typeMunicipality(tester, '札幌');
       await tester.tap(find.widgetWithText(MenuItemButton, '札幌市'));
       await tester.pumpAndSettle();

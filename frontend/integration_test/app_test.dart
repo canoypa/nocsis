@@ -308,11 +308,12 @@ void main() {
     await tester.tap(municipality);
     await tester.pump();
     await tester.enterText(municipality, '府中');
-    final hiroshima = find.widgetWithText(MenuItemButton, '府中市 (広島県)');
-    await pumpUntilFound(tester, hiroshima);
-    await tester.tap(hiroshima);
+    // seed の地点の東京都で絞られているので、都道府県は添えずに出る
+    final fuchu = find.widgetWithText(MenuItemButton, '府中市');
+    await pumpUntilFound(tester, fuchu);
+    await tester.tap(fuchu);
     // MenuItemButton は押した次のフレームで onPressed を呼ぶ。候補が閉じるまでは保存の上に重なっている
-    await pumpUntilGone(tester, hiroshima);
+    await pumpUntilGone(tester, fuchu);
     await tester.tap(find.text('保存'));
 
     await pumpUntilFound(tester, find.text('天気の地点を保存しました。'));
@@ -320,7 +321,7 @@ void main() {
         .body!
         .weatherPoint
         .municipality;
-    expect(saved.code, '342084');
+    expect(saved.code, '132063');
   });
 
   // seed のグループは Secret Manager のトークンで連携しているので、登録の解除は断られる。

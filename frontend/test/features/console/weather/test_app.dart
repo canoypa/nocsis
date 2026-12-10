@@ -140,3 +140,15 @@ Future<void> typeMunicipality(WidgetTester tester, String text) async {
   await tester.enterText(field('市区町村'), text);
   await tester.pumpAndSettle();
 }
+
+/// 都道府県を消して欄から離れ、市区町村を全国から選べるようにする
+Future<void> clearPrefecture(WidgetTester tester) async {
+  await tester.tap(prefectureField());
+  await tester.pumpAndSettle();
+  await tester.enterText(prefectureField(), '');
+  await tester.pumpAndSettle();
+  // 欄の外を押してメニューを閉じ、欄から離れる
+  await tester.tap(find.text('気象データを取得する地点'));
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}

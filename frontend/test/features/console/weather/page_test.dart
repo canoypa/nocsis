@@ -50,9 +50,21 @@ void main() {
     }
   });
 
-  testWidgets('何も打たずに市区町村の欄を開くと、全国の市区町村を候補に出す', (tester) async {
+  testWidgets('開いたときに入っている都道府県で、市区町村の候補を絞る', (tester) async {
     await app.pump(tester);
 
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+
+    expect(options(), findsNWidgets(2));
+    expect(find.widgetWithText(MenuItemButton, '千代田区'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, '府中市'), findsOneWidget);
+  });
+
+  testWidgets('都道府県を消すと、何も打たなくても全国の市区町村を候補に出す', (tester) async {
+    await app.pump(tester);
+
+    await clearPrefecture(tester);
     await tester.tap(field('市区町村'));
     await tester.pumpAndSettle();
 
@@ -63,6 +75,7 @@ void main() {
 
   testWidgets('打った文字で絞り込み、同じ名前があるものだけ都道府県を添える', (tester) async {
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '府中');
 
@@ -74,6 +87,7 @@ void main() {
 
   testWidgets('市区町村を選ぶと、欄には名前だけを出し、都道府県を埋める', (tester) async {
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '府中');
     await tester.tap(find.widgetWithText(MenuItemButton, '府中市 (広島県)'));
@@ -84,8 +98,9 @@ void main() {
     expect(save(tester).onPressed, isNotNull);
   });
 
-  testWidgets('選んだ後に欄へ戻ると、選び直せるように候補を全部出す', (tester) async {
+  testWidgets('選んだ後に欄へ戻ると、選び直せるようにその都道府県の候補を全部出す', (tester) async {
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '府中');
     await tester.tap(find.widgetWithText(MenuItemButton, '府中町'));
@@ -97,11 +112,13 @@ void main() {
     await tester.tap(field('市区町村'));
     await tester.pumpAndSettle();
 
-    expect(options(), findsNWidgets(municipalities.length));
+    // 府中町を選ぶと都道府県が広島県で埋まる
+    expect(options(), findsNWidgets(2));
   });
 
   testWidgets('矢印キーで候補を動かし、Enter で選べる', (tester) async {
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '府中');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -116,6 +133,7 @@ void main() {
 
   testWidgets('IME で変換を確定した後も、矢印キーと Enter で選べる', (tester) async {
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await tester.tap(field('市区町村'));
     await tester.pumpAndSettle();
@@ -188,7 +206,7 @@ void main() {
     expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
   });
 
-  for (final text in ['', '広嶋']) {
+  for (final (text, prefecture) in [('', ''), ('広嶋', '東京都')]) {
     testWidgets('都道府県を「$text」にして Enter を押しても、選んでいる市区町村は残す', (tester) async {
       await app.pump(tester);
 
@@ -200,7 +218,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '東京都'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(prefectureField()).controller!.text,
+        prefecture,
+      );
     });
   }
 
@@ -227,6 +248,7 @@ void main() {
 
   testWidgets('候補から選ばずに打っただけの文字は、保存できない', (tester) async {
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '府中');
     await tester.tap(find.widgetWithText(MenuItemButton, '府中町'));
@@ -275,6 +297,7 @@ void main() {
       );
     });
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '府中');
     await tester.tap(find.widgetWithText(MenuItemButton, '府中市 (広島県)'));
@@ -295,6 +318,7 @@ void main() {
       ),
     ).thenAnswer((_) async => response(500));
     await app.pump(tester);
+    await clearPrefecture(tester);
 
     await typeMunicipality(tester, '札幌');
     await tester.tap(find.widgetWithText(MenuItemButton, '札幌市'));
