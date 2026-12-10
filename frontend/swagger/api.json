@@ -2,7 +2,31 @@
   "openapi": "3.1.0",
   "components": {
     "schemas": {
-      "WeatherPointOutput": {
+      "WeatherMunicipality": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "全国地方公共団体コード (6桁)"
+          },
+          "prefecture": {
+            "type": "string",
+            "description": "都道府県名"
+          },
+          "name": {
+            "type": "string",
+            "description": "市区町村名"
+          }
+        },
+        "required": [
+          "code",
+          "prefecture",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "地点の市区町村"
+      },
+      "WeatherPoint": {
         "type": "object",
         "properties": {
           "lat": {
@@ -12,11 +36,15 @@
           "lon": {
             "type": "number",
             "description": "経度"
+          },
+          "municipality": {
+            "$ref": "#/components/schemas/WeatherMunicipality"
           }
         },
         "required": [
           "lat",
-          "lon"
+          "lon",
+          "municipality"
         ],
         "additionalProperties": false,
         "description": "天気情報を取得する地点"
@@ -60,7 +88,7 @@
             "type": "boolean"
           },
           "weather_point": {
-            "$ref": "#/components/schemas/WeatherPointOutput"
+            "$ref": "#/components/schemas/WeatherPoint"
           }
         },
         "required": [
@@ -75,24 +103,6 @@
         ],
         "additionalProperties": false,
         "description": "グループ"
-      },
-      "WeatherPoint": {
-        "type": "object",
-        "properties": {
-          "lat": {
-            "type": "number",
-            "description": "緯度"
-          },
-          "lon": {
-            "type": "number",
-            "description": "経度"
-          }
-        },
-        "required": [
-          "lat",
-          "lon"
-        ],
-        "description": "天気情報を取得する地点"
       },
       "GroupPatchJson": {
         "type": "object",
@@ -114,8 +124,9 @@
             "type": "boolean",
             "description": "当日のイベントを Slack で知らせるか"
           },
-          "weather_point": {
-            "$ref": "#/components/schemas/WeatherPoint"
+          "weather_municipality_code": {
+            "type": "string",
+            "description": "天気を取る市区町村の全国地方公共団体コード"
           }
         },
         "description": "グループの更新に使用するJSONデータ"

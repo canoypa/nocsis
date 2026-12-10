@@ -4,23 +4,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import type { LoginResult } from "../../../tests/helpers/users.js";
 import { login } from "../../../tests/helpers/users.js";
+import { weatherPoint } from "../../../tests/helpers/weather_point.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
 
 afterEach(clearBindings);
 
 const createGroup = (id: string, name: string) =>
-  firestore
-    .collection("groups")
-    .doc(id)
-    .set({
-      name,
-      classes_calendar_id: "",
-      events_calendar_id: "",
-      dayduty_start_date: "",
-      slack_event_channel_id: "",
-      weather_point: { lat: 35.0, lon: 139.0 },
-    });
+  firestore.collection("groups").doc(id).set({
+    name,
+    classes_calendar_id: "",
+    events_calendar_id: "",
+    dayduty_start_date: "",
+    slack_event_channel_id: "",
+    weather_point: weatherPoint,
+  });
 
 describe("MeController", () => {
   describe("GET /api/v1/me", () => {

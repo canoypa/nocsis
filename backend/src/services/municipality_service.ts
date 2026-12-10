@@ -9,3 +9,11 @@ export type Municipality = {
 };
 
 export const municipalities: readonly Municipality[] = municipalitiesJson;
+
+const municipalitiesByCode = new Map(
+  municipalities.map((municipality) => [municipality.code, municipality]),
+);
+
+export function findMunicipality(code: string): Municipality | undefined {
+  return municipalitiesByCode.get(code);
+}

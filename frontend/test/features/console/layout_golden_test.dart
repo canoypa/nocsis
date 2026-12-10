@@ -57,7 +57,15 @@ void main() {
           slackEventChannelId: '',
           daydutyNotificationEnabled: true,
           eventNotificationEnabled: true,
-          weatherPoint: WeatherPointOutput(lat: 0, lon: 0),
+          weatherPoint: WeatherPoint(
+            lat: 0,
+            lon: 0,
+            municipality: WeatherMunicipality(
+              code: '131016',
+              prefecture: '東京都',
+              name: '千代田区',
+            ),
+          ),
         ),
       ),
     );
