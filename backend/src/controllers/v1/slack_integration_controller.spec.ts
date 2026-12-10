@@ -423,6 +423,55 @@ describe("グループの Slack のボットトークン", () => {
       ).resolves.toBeUndefined();
     });
 
+    it("グループの Slack の設定をすべて消す", async () => {
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
+      await firestore.doc(`groups/${GROUP_ID}`).set({
+        name: "教室",
+        slack_event_channel_id: "C0GENERAL",
+        dayduty_notification_enabled: true,
+        event_notification_enabled: true,
+      });
+      await firestore.doc("classmates/test_slack_student").set({
+        group_id: GROUP_ID,
+        role: "student",
+        stuNo: 1,
+        name: "青木 葵",
+        slackUserId: "U0LEGACY",
+      });
+      await firestore.doc("member_links/slack_test_slack_teacher").set({
+        group_id: GROUP_ID,
+        member_id: "test_slack_teacher",
+        provider: "slack",
+        external_id: "U0TEACHER",
+      });
+      onTestFinished(async () => {
+        await firestore.doc("classmates/test_slack_student").delete();
+        await firestore.doc("member_links/slack_test_slack_teacher").delete();
+      });
+
+      const response = await request("DELETE");
+
+      expect(response.status).toBe(204);
+      expect((await firestore.doc(`groups/${GROUP_ID}`).get()).data()).toEqual({
+        name: "教室",
+        slack_event_channel_id: "",
+        dayduty_notification_enabled: false,
+        event_notification_enabled: false,
+      });
+      expect(
+        (await firestore.doc("classmates/test_slack_student").get()).get(
+          "slackUserId",
+        ),
+      ).toBeUndefined();
+      expect(
+        (await firestore.doc("member_links/slack_test_slack_teacher").get())
+          .exists,
+      ).toBe(false);
+    });
+
     it("Secret Manager に手で入れたトークンがあれば、解除せず 409 を返す", async () => {
       await storeIntegrationToken(GROUP_ID, "slack", {
         token: TOKEN,
@@ -430,9 +479,18 @@ describe("グループの Slack のボットトークン", () => {
       });
       vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
 
+      await firestore
+        .doc(`groups/${GROUP_ID}`)
+        .update({ slack_event_channel_id: "C0GENERAL" });
+
       const response = await request("DELETE");
 
       expect(response.status).toBe(409);
+      expect(
+        (await firestore.doc(`groups/${GROUP_ID}`).get()).get(
+          "slack_event_channel_id",
+        ),
+      ).toBe("C0GENERAL");
       await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
         TOKEN,
       );

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { deprecated } from "../../openapi/deprecated.js";
 import { countGraphemes } from "../../utils/graphemes.js";
 
 export const groupName = z
@@ -16,10 +17,23 @@ export const groupSchema = z
     events_calendar_id: z
       .string()
       .meta({ description: "イベントカレンダーID" }),
-    dayduty_start_date: z.string().meta({ description: "日直開始日" }),
+    dayduty_start_date: deprecated(
+      z
+        .string()
+        .meta({ description: "日直開始日。日直は開始日を使わずに数える" }),
+    ),
     slack_event_channel_id: z
       .string()
       .meta({ description: "Slackイベント通知チャンネルID" }),
+    // 項目ができる前のグループは知らせていたので、無ければ知らせる
+    dayduty_notification_enabled: z
+      .boolean()
+      .default(true)
+      .meta({ description: "日直を Slack で知らせるか" }),
+    event_notification_enabled: z
+      .boolean()
+      .default(true)
+      .meta({ description: "当日のイベントを Slack で知らせるか" }),
     weather_point: z
       .object({
         lat: z.number().meta({ description: "緯度" }),

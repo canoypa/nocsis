@@ -41,12 +41,23 @@
             "description": "イベントカレンダーID"
           },
           "dayduty_start_date": {
+            "deprecated": true,
             "type": "string",
-            "description": "日直開始日"
+            "description": "日直開始日。日直は開始日を使わずに数える"
           },
           "slack_event_channel_id": {
             "type": "string",
             "description": "Slackイベント通知チャンネルID"
+          },
+          "dayduty_notification_enabled": {
+            "default": true,
+            "description": "日直を Slack で知らせるか",
+            "type": "boolean"
+          },
+          "event_notification_enabled": {
+            "default": true,
+            "description": "当日のイベントを Slack で知らせるか",
+            "type": "boolean"
           },
           "weather_point": {
             "$ref": "#/components/schemas/WeatherPointOutput"
@@ -57,8 +68,9 @@
           "name",
           "classes_calendar_id",
           "events_calendar_id",
-          "dayduty_start_date",
           "slack_event_channel_id",
+          "dayduty_notification_enabled",
+          "event_notification_enabled",
           "weather_point"
         ],
         "additionalProperties": false,
@@ -90,13 +102,17 @@
             "minLength": 1,
             "description": "名前。50文字まで"
           },
-          "dayduty_start_date": {
-            "type": "string",
-            "description": "日直開始日"
-          },
           "slack_event_channel_id": {
             "type": "string",
             "description": "Slackイベント通知チャンネルID"
+          },
+          "dayduty_notification_enabled": {
+            "type": "boolean",
+            "description": "日直を Slack で知らせるか"
+          },
+          "event_notification_enabled": {
+            "type": "boolean",
+            "description": "当日のイベントを Slack で知らせるか"
           },
           "weather_point": {
             "$ref": "#/components/schemas/WeatherPoint"
@@ -762,6 +778,52 @@
           "token"
         ],
         "description": "Slack のボットトークンを確かめる・登録するのに使う JSON データ"
+      },
+      "SlackChannel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "チャンネルの ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "チャンネルの名前 (# を除く)"
+          },
+          "isMember": {
+            "type": "boolean",
+            "description": "ボットがチャンネルに入っているか。入っていないチャンネルには、chat:write だけでは送れない"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isMember"
+        ],
+        "additionalProperties": false,
+        "description": "Slack のワークスペースの公開チャンネル"
+      },
+      "SlackChannels": {
+        "type": "object",
+        "properties": {
+          "listable": {
+            "type": "boolean",
+            "description": "一覧を読めたか。Slack のアプリにチャンネルを読む権限 (channels:read) が無ければ false で、items は空"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlackChannel"
+            },
+            "description": "Slack が返す順"
+          }
+        },
+        "required": [
+          "listable",
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "グループが連携している Slack のワークスペースの公開チャンネル。アーカイブしたものは含めない"
       },
       "Teacher": {
         "type": "object",
@@ -2700,7 +2762,7 @@
       },
       "delete": {
         "operationId": "deleteApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンの登録を解除する",
+        "description": "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す",
         "responses": {
           "204": {
             "description": "解除した。登録していなかったときも同じ"
@@ -2837,6 +2899,86 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/channels": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackChannels",
+        "description": "グループが連携している Slack のワークスペースの公開チャンネルを一覧する。イベントの通知の送り先を選ぶのに使う。Slack のアプリにチャンネルを読む権限 (channels:read) が無ければ、読めないことを返す",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackChannels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Slack と連携していない"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Slack から読めなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
       }
     },
     "/api/v1/groups/{groupId}/teachers": {

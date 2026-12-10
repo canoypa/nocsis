@@ -54,6 +54,8 @@ describe("GroupController", () => {
         dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
         weather_point: { lat: 0, lon: 0 },
+        dayduty_notification_enabled: true,
+        event_notification_enabled: true,
       });
     });
 
@@ -177,7 +179,6 @@ describe("GroupController", () => {
         },
         body: JSON.stringify({
           name: "Updated Test Name",
-          dayduty_start_date: "2099-12-31",
           slack_event_channel_id: "updated_slack_event_channel_id",
           weather_point: { lat: 99, lon: 99 },
         }),
@@ -190,10 +191,34 @@ describe("GroupController", () => {
         name: "Updated Test Name",
         classes_calendar_id: "classes_calendar_id",
         events_calendar_id: "events_calendar_id",
-        dayduty_start_date: "2099-12-31",
+        dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "updated_slack_event_channel_id",
         weather_point: { lat: 99, lon: 99 },
+        dayduty_notification_enabled: true,
+        event_notification_enabled: true,
       });
+    });
+
+    it("日直開始日を送っても、変えないこと", async () => {
+      const response = await app.request("/api/v1/groups/test_group_1", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${loginResult.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name: "Updated Test Name",
+          dayduty_start_date: "2099-12-31",
+        }),
+      });
+
+      expect(response.status).toBe(200);
+      const snapshot = await firestore
+        .collection("groups")
+        .doc("test_group_1")
+        .get();
+      expect(snapshot.get("dayduty_start_date")).toBe("2000-01-01");
     });
 
     describe("一部のデータを更新する場合", () => {
@@ -220,8 +245,50 @@ describe("GroupController", () => {
           dayduty_start_date: "2000-01-01",
           slack_event_channel_id: "slack_event_channel_id",
           weather_point: { lat: 0, lon: 0 },
+          dayduty_notification_enabled: true,
+          event_notification_enabled: true,
         });
       });
+    });
+
+    it("通知を受けるかを変えられること", async () => {
+      const response = await app.request("/api/v1/groups/test_group_1", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${loginResult.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          dayduty_notification_enabled: false,
+          event_notification_enabled: false,
+        }),
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({
+        dayduty_notification_enabled: false,
+        event_notification_enabled: false,
+      });
+    });
+
+    it("通知の項目を送らなければ、書き込まないこと", async () => {
+      await app.request("/api/v1/groups/test_group_1", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${loginResult.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ name: "Updated Test Name" }),
+      });
+
+      const stored = (
+        await firestore.collection("groups").doc("test_group_1").get()
+      ).data();
+      expect(stored).not.toHaveProperty("dayduty_notification_enabled");
+      expect(stored).not.toHaveProperty("event_notification_enabled");
     });
 
     describe("カレンダー ID を送った場合", () => {

@@ -104,6 +104,46 @@ export const listSlackMembers = async (
   return members;
 };
 
+export type SlackChannel = { id: string; name: string; isMember: boolean };
+
+/** 1回で読むチャンネルの数。conversations.list のページ付けで Slack が勧める件数 */
+const CHANNEL_PAGE_SIZE = 200;
+
+/** ワークスペースの公開チャンネルを、アーカイブしたものを除いて Slack が返す順に読む */
+export const listSlackChannels = async (
+  groupId: string,
+): Promise<SlackChannel[]> => {
+  // 画面が待っているので、rate limit の解除は待たずに失敗にする
+  const slack = new WebClient(await slackToken(groupId), {
+    retryConfig: { retries: 2, factor: 2, minTimeout: 1_000 },
+    rejectRateLimitedCalls: true,
+    timeout: 10_000,
+  });
+
+  const channels: SlackChannel[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await slack.conversations.list({
+      types: "public_channel",
+      exclude_archived: true,
+      limit: CHANNEL_PAGE_SIZE,
+      cursor,
+    });
+    for (const channel of page.channels ?? []) {
+      if (channel.id && channel.name) {
+        channels.push({
+          id: channel.id,
+          name: channel.name,
+          isMember: channel.is_member === true,
+        });
+      }
+    }
+    cursor = page.response_metadata?.next_cursor || undefined;
+  } while (cursor);
+
+  return channels;
+};
+
 export type SlackTokenCheck =
   | { authenticated: false }
   | {
@@ -120,7 +160,7 @@ export type SlackTokenCheck =
     };
 
 /** トークンが使えないことを表す、auth.test の失敗 */
-const UNAUTHENTICATED = new Set([
+export const UNAUTHENTICATED = new Set([
   "invalid_auth",
   "not_authed",
   "token_revoked",

@@ -91,7 +91,7 @@ export const notifyEvents = async (
 };
 
 /**
- * 行事を知らせるチャンネルがあるすべてのグループに、今日の行事を知らせる。知らせられなかったグループの ID を返す
+ * 行事の通知を止めておらず、知らせるチャンネルがあるすべてのグループに、今日の行事を知らせる。知らせられなかったグループの ID を返す
  */
 export const notifyAllEvents = async (
   now: DateTime<true>,
@@ -101,8 +101,10 @@ export const notifyAllEvents = async (
     throw new Error(`無効な日時です: ${today.invalidExplanation}`);
   const groups = await firestore.collection("groups").get();
 
-  const targets = groups.docs.filter((group) =>
-    Boolean(group.get("slack_event_channel_id")),
+  const targets = groups.docs.filter(
+    (group) =>
+      group.get("event_notification_enabled") !== false &&
+      Boolean(group.get("slack_event_channel_id")),
   );
   const results = await Promise.all(
     targets.map(async (group) => {
