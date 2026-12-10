@@ -2696,7 +2696,7 @@
       },
       "delete": {
         "operationId": "deleteApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンの登録を解除する",
+        "description": "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す",
         "responses": {
           "204": {
             "description": "解除した。登録していなかったときも同じ"
