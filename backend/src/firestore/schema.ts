@@ -58,8 +58,6 @@ export const groups = define({
               description: "市区町村名",
             }),
           })
-          // TODO(#2122): マイグレーションで全グループに入れた後、必須にする
-          .optional()
           .register(fieldMeta, {
             description: "地点の市区町村。lat・lon はその市区町村の点",
           }),
