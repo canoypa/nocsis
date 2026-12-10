@@ -222,6 +222,37 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('保存を待つ間も、スイッチは押せ、送り先の行は押した向きに合わせる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      final saved = Completer<chopper.Response<Group>>();
+      when(
+        () => app.mockApi.apiV1GroupsIdPatch(
+          id: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => saved.future);
+      await app.pump(tester, page);
+      await tester.ensureVisible(find.text('送り先のチャンネル'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('当日のイベントを通知する'));
+      await tester.pump();
+
+      expect(switchOf(tester, '当日のイベントを通知する').value, isFalse);
+      expect(switchOf(tester, '当日のイベントを通知する').onChanged, isNotNull);
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, '送り先のチャンネル'))
+            .enabled,
+        isFalse,
+      );
+
+      saved.complete(response<Group>(200));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('保存できなければ、そう知らせて元に戻す', (tester) async {
       app.answerIntegration(
         SlackIntegration(registered: true, check: slackCheck()),
