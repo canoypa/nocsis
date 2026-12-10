@@ -75,6 +75,27 @@ void main() {
       await expectGolden('remove_$name');
     });
 
+    testWidgets('送り先のチャンネルを選ぶとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      await app.pump(tester, '$page/channel', size: size);
+
+      await expectGolden('channel_list_$name');
+    });
+
+    testWidgets('送り先のチャンネル ID を入れるとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(
+          registered: true,
+          check: slackCheck(channelsRead: false),
+        ),
+      );
+      await app.pump(tester, '$page/channel', size: size);
+
+      await expectGolden('channel_id_$name');
+    });
+
     testWidgets('貼ったトークンに必須の権限が無いとき ($name)', (tester) async {
       when(
         () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationCheckPost(

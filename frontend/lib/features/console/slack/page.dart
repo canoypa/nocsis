@@ -10,6 +10,9 @@ import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/slack/remove_dialog.dart';
 import 'package:nocsis/features/console/slack/scopes.dart';
+import 'package:nocsis/features/console/slack/slack_channels_provider.dart';
+import 'package:nocsis/features/console/slack/update_group.dart';
+import 'package:nocsis/providers/group.dart';
 import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -48,6 +51,18 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
   Widget build(BuildContext context) {
     final groupId = ref.watch(currentGroupIdProvider);
     final integration = ref.watch(slackIntegrationProvider(groupId));
+    final group = ref.watch(groupProvider(groupId)).value;
+    // スイッチや送り先が使えるかもトークンの登録で決まるので、両方そろうまでは読み込み中にする。
+    // 登録を読めなければ、保存した値を出したまま変えさせない
+    final registered = switch (integration) {
+      _ when group == null => null,
+      AsyncValue(:final value?) => value.registered,
+      AsyncValue(hasError: true) => false,
+      _ => null,
+    };
+    final integrationFailed = integration.hasError && !integration.hasValue;
+    final channelsReadable =
+        integration.value?.check?.scopes?.channelsRead ?? false;
 
     return PageBody(
       title: 'Slack 連携',
@@ -72,58 +87,50 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
           ],
         ),
         PageSection(
-          title: 'イベント通知',
+          title: '日直の通知',
           children: [
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const Text('毎朝 7 時に、その日の日直が誰かを、日直本人と先生に Slack の DM で知らせます。'),
+            SegmentedList(
               children: [
-                Text('イベント通知を受け取る'),
-                Switch(value: true, onChanged: null),
+                _NotificationSwitch(
+                  title: '日直を通知する',
+                  registered: registered,
+                  showSaved: integrationFailed,
+                  value: group?.daydutyNotificationEnabled,
+                  onChanged: (value) => updateSlackSettingsOrNotify(
+                    context,
+                    groupId,
+                    GroupPatchJson(daydutyNotificationEnabled: value),
+                  ),
+                ),
               ],
-            ),
-            TextField(
-              controller: TextEditingController(text: 'WIP'),
-              enabled: false,
-              decoration: const InputDecoration(
-                constraints: BoxConstraints(maxWidth: 800),
-                labelText: '通知時刻',
-              ),
-            ),
-            TextField(
-              controller: TextEditingController(text: 'WIP'),
-              enabled: false,
-              decoration: const InputDecoration(
-                constraints: BoxConstraints(maxWidth: 800),
-                labelText: '通知するチャンネル',
-              ),
             ),
           ],
         ),
         PageSection(
-          title: '日直通知',
+          title: 'イベントの通知',
           children: [
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const Text('毎朝 7 時に、その日のカレンダーのイベントを、選んだチャンネルに知らせます。'),
+            SegmentedList(
               children: [
-                Text('日直通知を受け取る'),
-                Switch(value: true, onChanged: null),
+                _NotificationSwitch(
+                  title: '当日のイベントを通知する',
+                  registered: registered,
+                  showSaved: integrationFailed,
+                  value: group?.eventNotificationEnabled,
+                  onChanged: (value) => updateSlackSettingsOrNotify(
+                    context,
+                    groupId,
+                    GroupPatchJson(eventNotificationEnabled: value),
+                  ),
+                ),
+                _EventChannel(
+                  groupId: groupId,
+                  registered: registered,
+                  channelsReadable: channelsReadable,
+                  group: group,
+                ),
               ],
-            ),
-            TextField(
-              controller: TextEditingController(text: 'WIP'),
-              enabled: false,
-              decoration: const InputDecoration(
-                constraints: BoxConstraints(maxWidth: 800),
-                labelText: '通知時刻',
-              ),
-            ),
-            TextField(
-              controller: TextEditingController(text: 'WIP'),
-              enabled: false,
-              decoration: const InputDecoration(
-                constraints: BoxConstraints(maxWidth: 800),
-                labelText: '通知するチャンネル',
-              ),
             ),
           ],
         ),
@@ -341,6 +348,136 @@ class _Loading extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 通知のスイッチ。押したらすぐ保存し、保存を待つ間も押した向きで出す
+class _NotificationSwitch extends StatefulWidget {
+  final String title;
+
+  /// トークンを登録しているか。読み込むまでは null
+  final bool? registered;
+
+  /// 登録を読めなかったとき。保存した値を、変えられない形で出す
+  final bool showSaved;
+
+  /// 読み込むまでは null
+  final bool? value;
+
+  /// 保存できたかを返す
+  final Future<bool> Function(bool value) onChanged;
+
+  const _NotificationSwitch({
+    required this.title,
+    required this.registered,
+    required this.showSaved,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  State<_NotificationSwitch> createState() => _NotificationSwitchState();
+}
+
+class _NotificationSwitchState extends State<_NotificationSwitch> {
+  bool? _pending;
+
+  Future<void> _change(bool value) async {
+    setState(() => _pending = value);
+    final succeeded = await widget.onChanged(value);
+    // 保存できたら、読み直した設定が届くまで押した向きのまま待つ
+    if (mounted && (!succeeded || widget.value == value)) {
+      setState(() => _pending = null);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_NotificationSwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_pending != null && widget.value == _pending) _pending = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final registered = widget.registered;
+    final value = widget.value;
+    if (registered == null || value == null) {
+      // 入り切りも使えるかどうかもデータで決まるので、読み込むまでは仮の値を出さず、使えない見た目にする
+      return ListTile(
+        enabled: false,
+        title: Text(widget.title),
+        trailing: const Skeleton(
+          child: SkeletonBlock(width: 52, height: 32, radius: 16),
+        ),
+      );
+    }
+    return SwitchListTile(
+      title: Text(widget.title),
+      value: (registered || widget.showSaved) && (_pending ?? value),
+      onChanged: registered && _pending == null ? _change : null,
+    );
+  }
+}
+
+/// イベントの通知の送り先。チャンネルの一覧を読めれば名前を、読めなければ ID を出す
+class _EventChannel extends ConsumerWidget {
+  final String groupId;
+  final bool? registered;
+  final bool channelsReadable;
+  final Group? group;
+
+  const _EventChannel({
+    required this.groupId,
+    required this.registered,
+    required this.channelsReadable,
+    required this.group,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final group = this.group;
+    final registered = this.registered;
+    final channelId = group?.slackEventChannelId ?? '';
+    final channels = registered == true && channelsReadable
+        ? ref.watch(slackChannelsProvider(groupId))
+        : null;
+    final enabled =
+        registered == true && group?.eventNotificationEnabled == true;
+
+    final String? name = switch (channels) {
+      _ when channelId.isEmpty => '未設定',
+      null => channelId,
+      AsyncValue(:final value?) => switch (value.items
+          .where((c) => c.id == channelId)
+          .firstOrNull) {
+        final channel? => '# ${channel.name}',
+        null => channelId,
+      },
+      AsyncValue(hasError: true) => channelId,
+      _ => null,
+    };
+
+    return ListTile(
+      enabled: enabled,
+      title: Text(channelsReadable ? '送り先のチャンネル' : '送り先のチャンネル ID'),
+      subtitle: registered == null || group == null || name == null
+          ? const Skeleton(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SkeletonBlock(width: 96),
+              ),
+            )
+          : Text(registered ? name : '未設定'),
+      trailing: TextButton(
+        onPressed: enabled
+            ? () => context.go(
+                SlackChannelPageRoute(groupId).location,
+                extra: openedInApp,
+              )
+            : null,
+        child: const Text('変更'),
       ),
     );
   }

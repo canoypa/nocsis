@@ -54,6 +54,31 @@ SlackTokenCheck slackCheck({
 
 const unauthenticated = SlackTokenCheck(authenticated: false);
 
+Group slackGroup({
+  String slackEventChannelId = 'C0GENERAL',
+  bool daydutyNotificationEnabled = true,
+  bool eventNotificationEnabled = true,
+}) => Group(
+  id: 'g1',
+  name: '3年1組',
+  classesCalendarId: 'classes',
+  eventsCalendarId: 'events',
+  daydutyStartDate: '2026-04-06',
+  slackEventChannelId: slackEventChannelId,
+  daydutyNotificationEnabled: daydutyNotificationEnabled,
+  eventNotificationEnabled: eventNotificationEnabled,
+  weatherPoint: const WeatherPointOutput(lat: 0, lon: 0),
+);
+
+const channels = SlackChannels(
+  listable: true,
+  items: [
+    SlackChannel(id: 'C0GENERAL', name: 'general', isMember: true),
+    SlackChannel(id: 'C0EVENTS', name: '行事', isMember: true),
+    SlackChannel(id: 'C0RANDOM', name: 'random', isMember: false),
+  ],
+);
+
 /// 管理者として、Slack 連携の画面の URL を開くアプリ
 class SlackTestApp {
   final mockApi = MockApi();
@@ -75,6 +100,8 @@ class SlackTestApp {
       ),
     );
     answerIntegration(const SlackIntegration(registered: false));
+    answerGroup(slackGroup());
+    answerChannels(channels);
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
@@ -91,6 +118,14 @@ class SlackTestApp {
   void answerIntegration(SlackIntegration integration) =>
       when(() => mockApi.apiV1GroupsGroupIdSlackIntegrationGet(groupId: 'g1'))
           .thenAnswer((_) async => response(200, integration));
+
+  void answerGroup(Group group) =>
+      when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => response(200, group));
+
+  void answerChannels(SlackChannels channels) =>
+      when(() => mockApi.apiV1GroupsGroupIdSlackChannelsGet(groupId: 'g1'))
+          .thenAnswer((_) async => response(200, channels));
 
   Future<void> pump(
     WidgetTester tester,
