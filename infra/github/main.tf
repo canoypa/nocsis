@@ -45,9 +45,8 @@ locals {
   # secret は名前だけを確かめる。resource にすると、画面で値を変えたときに apply が値を書き戻すので持たない。
   # このリポジトリの Terraform 自身を動かすトークンもここで確かめる。
   environment_secrets = {
-    GitHub     = ["BOT_PRIVATE_KEY"]
-    Production = ["TF_GITHUB_APPLY_TOKEN"]
-    Staging    = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
+    GitHub  = ["BOT_PRIVATE_KEY"]
+    Staging = ["SEED_ALLOWED_EMAILS", "SEED_CLASSES_CALENDAR_ID", "SEED_EVENTS_CALENDAR_ID"]
   }
   repository_secrets = ["TF_GITHUB_PLAN_TOKEN"]
 }
