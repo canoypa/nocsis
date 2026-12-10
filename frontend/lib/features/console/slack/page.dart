@@ -485,7 +485,7 @@ class _EventChannel extends ConsumerWidget {
                 Text(registered || showSaved ? name : '未設定'),
                 if (botMissing && enabled)
                   Text(
-                    '通知を送るには、このチャンネルに Slack app を追加してください。',
+                    'Slack app の追加が必要です。',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
