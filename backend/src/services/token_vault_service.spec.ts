@@ -48,13 +48,19 @@ describe("利用者が登録したトークンの置き場", () => {
   });
 
   it("置いたトークンを読み出せる", async () => {
-    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", {
+      token: TOKEN,
+      account: "T0SAKURA",
+    });
 
     await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
   });
 
   it("Firestore にトークンをそのまま書かない", async () => {
-    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", {
+      token: TOKEN,
+      account: "T0SAKURA",
+    });
 
     const stored = (await tokenDoc(GROUP_ID).get()).data();
     expect(JSON.stringify(stored)).not.toContain(TOKEN);
@@ -68,7 +74,10 @@ describe("利用者が登録したトークンの置き場", () => {
   });
 
   it("別のグループの置き場に写した暗号文は読めない", async () => {
-    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", {
+      token: TOKEN,
+      account: "T0SAKURA",
+    });
     const stored = (await tokenDoc(GROUP_ID).get()).data();
     await tokenDoc(OTHER_GROUP_ID).set(stored ?? {});
 
@@ -78,7 +87,10 @@ describe("利用者が登録したトークンの置き場", () => {
   });
 
   it("認証タグを短く書き換えた暗号文は読めない", async () => {
-    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", {
+      token: TOKEN,
+      account: "T0SAKURA",
+    });
     const stored = (await tokenDoc(GROUP_ID).get()).data();
     await tokenDoc(GROUP_ID).update({
       auth_tag: Buffer.from(stored?.auth_tag).subarray(0, 4),
@@ -90,10 +102,16 @@ describe("利用者が登録したトークンの置き場", () => {
   });
 
   it("鍵を替えると新しいバージョンで置き、前のバージョンで置いたトークンも読める", async () => {
-    await storeIntegrationToken(OTHER_GROUP_ID, "slack", "xoxb-old");
+    await storeIntegrationToken(OTHER_GROUP_ID, "slack", {
+      token: "xoxb-old",
+      account: "T0SAKURA",
+    });
     useKeys({ "1": firstKey, "2": randomBytes(32) });
 
-    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", {
+      token: TOKEN,
+      account: "T0SAKURA",
+    });
 
     expect((await tokenDoc(GROUP_ID).get()).get("key_version")).toBe("2");
     await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(TOKEN);
@@ -106,13 +124,19 @@ describe("利用者が登録したトークンの置き場", () => {
     useKeys({ "1": randomBytes(16) });
 
     await expect(
-      storeIntegrationToken(GROUP_ID, "slack", TOKEN),
+      storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      }),
     ).rejects.toThrow("32 バイトではありません");
     expect((await tokenDoc(GROUP_ID).get()).exists).toBe(false);
   });
 
   it("消したトークンは読めない", async () => {
-    await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+    await storeIntegrationToken(GROUP_ID, "slack", {
+      token: TOKEN,
+      account: "T0SAKURA",
+    });
 
     await removeIntegrationToken(GROUP_ID, "slack");
 

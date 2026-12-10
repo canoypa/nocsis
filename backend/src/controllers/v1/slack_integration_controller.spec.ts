@@ -44,13 +44,26 @@ const TOKEN = "xoxb-1234-5678-abcdef";
 
 const usable: SlackTokenCheck = {
   authenticated: true,
-  workspace: { name: "さくら小学校", url: "https://sakura.slack.com/" },
+  workspace: {
+    id: "T0SAKURA",
+    name: "さくら小学校",
+    url: "https://sakura.slack.com/",
+  },
   botName: "nocsis",
   scopes: {
     chatWrite: true,
     usersRead: true,
     channelsRead: false,
     teamRead: false,
+  },
+};
+
+const otherWorkspace: SlackTokenCheck = {
+  ...usable,
+  workspace: {
+    id: "T0MOMIJI",
+    name: "もみじ小学校",
+    url: "https://momiji.slack.com/",
   },
 };
 
@@ -121,7 +134,10 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("登録していれば、そのトークンを今 Slack に問い合わせた結果を返す", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
 
       const response = await request("GET");
@@ -147,7 +163,10 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("Slack に問い合わせられなければ 502 を返す", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
       vi.mocked(checkSlackToken).mockRejectedValue(
         Object.assign(new Error("An API error occurred: internal_error"), {
           data: { ok: false, error: "internal_error" },
@@ -160,7 +179,10 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("トークンを返さない", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
 
       const response = await request("GET");
@@ -207,6 +229,22 @@ describe("グループの Slack のボットトークン", () => {
       ).resolves.toBeUndefined();
     });
 
+    it("登録しているものと別のワークスペースのトークンなら 409 を返す", async () => {
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-old",
+        account: "T0SAKURA",
+      });
+      vi.mocked(checkSlackToken).mockResolvedValue(otherWorkspace);
+
+      const response = await request("POST", {
+        suffix: "/check",
+        body: { token: TOKEN },
+      });
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual(otherWorkspace);
+    });
+
     it("ボットトークンの形をしていなければ、Slack に問い合わせず 400 を返す", async () => {
       const response = await request("POST", {
         suffix: "/check",
@@ -246,7 +284,10 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("登録していれば置き換える", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-old");
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-old",
+        account: "T0SAKURA",
+      });
       vi.mocked(checkSlackToken).mockResolvedValue(usable);
 
       await request("PUT", { body: { token: TOKEN } });
@@ -256,8 +297,54 @@ describe("グループの Slack のボットトークン", () => {
       );
     });
 
+    it("登録しているものと別のワークスペースのトークンなら、置き換えず 409 を返す", async () => {
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-old",
+        account: "T0SAKURA",
+      });
+      vi.mocked(checkSlackToken).mockResolvedValue(otherWorkspace);
+
+      const response = await request("PUT", { body: { token: TOKEN } });
+
+      expect(response.status).toBe(409);
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        "xoxb-old",
+      );
+    });
+
+    it("Secret Manager に手で入れたトークンと別のワークスペースのトークンなら、登録せず 409 を返す", async () => {
+      vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
+      vi.mocked(checkSlackToken).mockImplementation(async (token) =>
+        token === "xoxb-legacy" ? usable : otherWorkspace,
+      );
+
+      const response = await request("PUT", { body: { token: TOKEN } });
+
+      expect(response.status).toBe(409);
+      await expect(
+        readIntegrationToken(GROUP_ID, "slack"),
+      ).resolves.toBeUndefined();
+    });
+
+    it("Secret Manager に手で入れたトークンが Slack に受け付けられなければ、ワークスペースを比べずに登録する", async () => {
+      vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
+      vi.mocked(checkSlackToken).mockImplementation(async (token) =>
+        token === "xoxb-legacy" ? { authenticated: false } : otherWorkspace,
+      );
+
+      const response = await request("PUT", { body: { token: TOKEN } });
+
+      expect(response.status).toBe(200);
+      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
+        TOKEN,
+      );
+    });
+
     it("chat:write が無ければ登録せず、問い合わせた結果を 400 で返す", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-old");
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-old",
+        account: "T0SAKURA",
+      });
       vi.mocked(checkSlackToken).mockResolvedValue(withoutChatWrite);
 
       const response = await request("PUT", { body: { token: TOKEN } });
@@ -323,7 +410,10 @@ describe("グループの Slack のボットトークン", () => {
 
   describe("DELETE", () => {
     it("登録を解除する", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
 
       const response = await request("DELETE");
 
@@ -333,13 +423,72 @@ describe("グループの Slack のボットトークン", () => {
       ).resolves.toBeUndefined();
     });
 
+    it("グループの Slack の設定をすべて消す", async () => {
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
+      await firestore.doc(`groups/${GROUP_ID}`).set({
+        name: "教室",
+        slack_event_channel_id: "C0GENERAL",
+        dayduty_notification_enabled: true,
+      });
+      await firestore.doc("classmates/test_slack_student").set({
+        group_id: GROUP_ID,
+        role: "student",
+        stuNo: 1,
+        name: "青木 葵",
+        slackUserId: "U0LEGACY",
+      });
+      await firestore.doc("member_links/slack_test_slack_teacher").set({
+        group_id: GROUP_ID,
+        member_id: "test_slack_teacher",
+        provider: "slack",
+        external_id: "U0TEACHER",
+      });
+      onTestFinished(async () => {
+        await firestore.doc("classmates/test_slack_student").delete();
+        await firestore.doc("member_links/slack_test_slack_teacher").delete();
+      });
+
+      const response = await request("DELETE");
+
+      expect(response.status).toBe(204);
+      expect((await firestore.doc(`groups/${GROUP_ID}`).get()).data()).toEqual({
+        name: "教室",
+        slack_event_channel_id: "",
+        dayduty_notification_enabled: false,
+      });
+      expect(
+        (await firestore.doc("classmates/test_slack_student").get()).get(
+          "slackUserId",
+        ),
+      ).toBeUndefined();
+      expect(
+        (await firestore.doc("member_links/slack_test_slack_teacher").get())
+          .exists,
+      ).toBe(false);
+    });
+
     it("Secret Manager に手で入れたトークンがあれば、解除せず 409 を返す", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
       vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
+
+      await firestore
+        .doc(`groups/${GROUP_ID}`)
+        .update({ slack_event_channel_id: "C0GENERAL" });
 
       const response = await request("DELETE");
 
       expect(response.status).toBe(409);
+      expect(
+        (await firestore.doc(`groups/${GROUP_ID}`).get()).get(
+          "slack_event_channel_id",
+        ),
+      ).toBe("C0GENERAL");
       await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
         TOKEN,
       );
@@ -352,7 +501,10 @@ describe("グループの Slack のボットトークン", () => {
     });
 
     it("グループを見るだけの人には 403 を返し、解除しない", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", TOKEN);
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: TOKEN,
+        account: "T0SAKURA",
+      });
       const viewer = await temporaryUser("test_slack_token_viewer");
       await grantGroup(viewer.uid, GROUP_ID, "roles/group.viewer");
 

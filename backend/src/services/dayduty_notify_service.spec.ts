@@ -67,15 +67,35 @@ describe("日直の通知", () => {
     vi.mocked(fetchSecret).mockImplementation(async (name) => `token:${name}`);
     postMessage.mockResolvedValue({ ok: true });
 
-    await group.set({ name: "Test Group", dayduty_start_date: "2025-01-01" });
+    await group.set({ name: "Test Group" });
     await addClassmate("notify_A", GROUP_ID, { role: "student", stuNo: 1 });
     await addClassmate("notify_B", GROUP_ID, { role: "student", stuNo: 2 });
+    // 2025-01-01 は A が務めたので、2025-01-02 は B
+    await group
+      .collection("dayduty_days")
+      .doc("2025-01-01")
+      .set({
+        date: "2025-01-01",
+        members: ["notify_A"],
+        turns: { notify_A: 1, notify_B: 0 },
+      });
+    await group.collection("dayduty_members").doc("notify_A").set({ turns: 1 });
+    await group.collection("dayduty_members").doc("notify_B").set({ turns: 0 });
     await addClassmate("notify_T", GROUP_ID, { role: "teacher" });
 
-    await otherGroup.set({
-      name: "Other Group",
-      dayduty_start_date: "2025-01-01",
-    });
+    await otherGroup.set({ name: "Other Group" });
+    await otherGroup
+      .collection("dayduty_days")
+      .doc("2024-12-31")
+      .set({
+        date: "2024-12-31",
+        members: ["notify_X"],
+        turns: { notify_X: 1 },
+      });
+    await otherGroup
+      .collection("dayduty_members")
+      .doc("notify_X")
+      .set({ turns: 1 });
     await addClassmate("notify_X", OTHER_GROUP_ID, {
       role: "student",
       stuNo: 1,
@@ -86,8 +106,10 @@ describe("日直の通知", () => {
     vi.mocked(fetchSecret).mockReset();
     postMessage.mockReset();
     for (const ref of [group, otherGroup]) {
-      const rules = await ref.collection("dayduty_rules").get();
-      for (const doc of rules.docs) await doc.ref.delete();
+      for (const name of ["dayduty_rules", "dayduty_days", "dayduty_members"]) {
+        const docs = await ref.collection(name).get();
+        for (const doc of docs.docs) await doc.ref.delete();
+      }
       await ref.collection("notifications").doc("dayduty").delete();
       await ref.collection("tokens").doc("slack").delete();
       await ref.delete();
@@ -100,7 +122,6 @@ describe("日直の通知", () => {
 
   describe("notifyDayduty", () => {
     it("その日の日直と先生に、グループの Slack で送ること", async () => {
-      // 2025-01-02 は2日目なので B
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 
       const token = `token:group_${GROUP_ID}-slack_token`;
@@ -115,7 +136,10 @@ describe("日直の通知", () => {
         version: "1",
         value: Buffer.from(randomBytes(32).toString("base64")),
       });
-      await storeIntegrationToken(GROUP_ID, "slack", "xoxb-registered");
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-registered",
+        account: "T0SAKURA",
+      });
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 
@@ -317,8 +341,10 @@ describe("日直の通知", () => {
       expect(channels()).toContain("slack_notify_X");
     });
 
-    it("日直の開始日がないグループには、送らないこと", async () => {
-      await group.set({ name: "Test Group" });
+    it("生徒のいないグループには、送らないこと", async () => {
+      for (const id of ["notify_A", "notify_B"]) {
+        await firestore.collection("classmates").doc(id).delete();
+      }
 
       const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 

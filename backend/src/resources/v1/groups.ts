@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { deprecated } from "../../openapi/deprecated.js";
 import { countGraphemes } from "../../utils/graphemes.js";
 
 export const groupName = z
@@ -16,7 +17,11 @@ export const groupSchema = z
     events_calendar_id: z
       .string()
       .meta({ description: "イベントカレンダーID" }),
-    dayduty_start_date: z.string().meta({ description: "日直開始日" }),
+    dayduty_start_date: deprecated(
+      z
+        .string()
+        .meta({ description: "日直開始日。日直は開始日を使わずに数える" }),
+    ),
     slack_event_channel_id: z
       .string()
       .meta({ description: "Slackイベント通知チャンネルID" }),
@@ -32,12 +37,9 @@ export const groupSchema = z
             prefecture: z.string().meta({ description: "都道府県名" }),
             name: z.string().meta({ description: "市区町村名" }),
           })
-          // TODO(#2124): マイグレーション (#2157) で全グループに入れた後、必須にする
-          .optional()
           .meta({
             $id: "WeatherMunicipality",
-            description:
-              "地点に選んだ市区町村。まだ選んでいないグループには無い",
+            description: "地点の市区町村",
           }),
       })
       .meta({

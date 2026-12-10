@@ -3,7 +3,6 @@
   "components": {
     "schemas": {
       "WeatherMunicipality": {
-        "description": "地点に選んだ市区町村。まだ選んでいないグループには無い",
         "type": "object",
         "properties": {
           "code": {
@@ -24,7 +23,8 @@
           "prefecture",
           "name"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "地点の市区町村"
       },
       "WeatherPoint": {
         "type": "object",
@@ -43,7 +43,8 @@
         },
         "required": [
           "lat",
-          "lon"
+          "lon",
+          "municipality"
         ],
         "additionalProperties": false,
         "description": "天気情報を取得する地点"
@@ -68,8 +69,9 @@
             "description": "イベントカレンダーID"
           },
           "dayduty_start_date": {
+            "deprecated": true,
             "type": "string",
-            "description": "日直開始日"
+            "description": "日直開始日。日直は開始日を使わずに数える"
           },
           "slack_event_channel_id": {
             "type": "string",
@@ -84,7 +86,6 @@
           "name",
           "classes_calendar_id",
           "events_calendar_id",
-          "dayduty_start_date",
           "slack_event_channel_id",
           "weather_point"
         ],
@@ -98,10 +99,6 @@
             "type": "string",
             "minLength": 1,
             "description": "名前。50文字まで"
-          },
-          "dayduty_start_date": {
-            "type": "string",
-            "description": "日直開始日"
           },
           "slack_event_channel_id": {
             "type": "string",
@@ -676,6 +673,10 @@
             "description": "トークンの Slack app を入れたワークスペース",
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "description": "ワークスペースの ID"
+              },
               "name": {
                 "type": "string",
                 "description": "ワークスペースの名前"
@@ -691,6 +692,7 @@
               }
             },
             "required": [
+              "id",
               "name",
               "url"
             ],
@@ -2628,7 +2630,7 @@
       },
       "put": {
         "operationId": "putApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークンと、通知を送る権限 (chat:write) が無いトークンは登録しない",
+        "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
         "responses": {
           "200": {
             "description": "登録した。Slack に問い合わせた結果を返す",
@@ -2658,6 +2660,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
           },
           "500": {
             "description": "Internal Server Error"
@@ -2695,7 +2707,7 @@
       },
       "delete": {
         "operationId": "deleteApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンの登録を解除する",
+        "description": "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す",
         "responses": {
           "204": {
             "description": "解除した。登録していなかったときも同じ"
@@ -2765,7 +2777,7 @@
     "/api/v1/groups/{groupId}/slack/integration/check": {
       "post": {
         "operationId": "postApiV1GroupsByGroupIdSlackIntegrationCheck",
-        "description": "登録する前に、Slack のボットトークンを Slack に問い合わせる。トークンは保存しない",
+        "description": "登録する前に、Slack のボットトークンを Slack に問い合わせる。登録しているものと別のワークスペースのトークンなら 409 を返す。トークンは保存しない",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -2788,6 +2800,16 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "登録しているトークンと別のワークスペースのトークン。解除してからでないと登録できない。Slack に問い合わせた結果を返す",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackTokenCheck"
+                }
+              }
+            }
           },
           "500": {
             "description": "Internal Server Error"

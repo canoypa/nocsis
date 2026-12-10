@@ -18,10 +18,10 @@ const linkRef = (memberId: string) =>
   firestore.collection(MEMBER_LINKS).doc(`${PROVIDER}_${memberId}`);
 
 /** 生徒も先生も結びつけられる。抜けた生徒は、読むときに isEnrolled で除く */
-const membersOf = (groupId: string) =>
+export const membersOf = (groupId: string) =>
   collection(classmates).where("group_id", "==", groupId);
 
-const linksOf = (groupId: string) =>
+export const linksOf = (groupId: string) =>
   firestore
     .collection(MEMBER_LINKS)
     .where("group_id", "==", groupId)

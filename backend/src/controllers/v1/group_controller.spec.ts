@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
+import { weatherPoint } from "../../../tests/helpers/weather_point.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
 
@@ -25,7 +26,7 @@ describe("GroupController", () => {
         events_calendar_id: "events_calendar_id",
         dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
-        weather_point: { lat: 0, lon: 0 },
+        weather_point: weatherPoint,
       });
 
       await grantGroup("test_user_1", "test_group_1", "roles/group.viewer");
@@ -53,7 +54,7 @@ describe("GroupController", () => {
         events_calendar_id: "events_calendar_id",
         dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
-        weather_point: { lat: 0, lon: 0 },
+        weather_point: weatherPoint,
       });
     });
 
@@ -156,7 +157,7 @@ describe("GroupController", () => {
         events_calendar_id: "events_calendar_id",
         dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
-        weather_point: { lat: 0, lon: 0 },
+        weather_point: weatherPoint,
       });
 
       await grantGroup("test_user_1", "test_group_1", "roles/group.admin");
@@ -177,7 +178,6 @@ describe("GroupController", () => {
         },
         body: JSON.stringify({
           name: "Updated Test Name",
-          dayduty_start_date: "2099-12-31",
           slack_event_channel_id: "updated_slack_event_channel_id",
           weather_municipality_code: "131121",
         }),
@@ -190,7 +190,7 @@ describe("GroupController", () => {
         name: "Updated Test Name",
         classes_calendar_id: "classes_calendar_id",
         events_calendar_id: "events_calendar_id",
-        dayduty_start_date: "2099-12-31",
+        dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "updated_slack_event_channel_id",
         weather_point: {
           lat: 35.642166,
@@ -243,7 +243,7 @@ describe("GroupController", () => {
           .collection("groups")
           .doc("test_group_1")
           .get();
-        expect(snapshot.get("weather_point")).toEqual({ lat: 0, lon: 0 });
+        expect(snapshot.get("weather_point")).toEqual(weatherPoint);
       });
 
       it("緯度経度を直に送っても、地点を変えないこと", async () => {
@@ -257,8 +257,30 @@ describe("GroupController", () => {
           .collection("groups")
           .doc("test_group_1")
           .get();
-        expect(snapshot.get("weather_point")).toEqual({ lat: 0, lon: 0 });
+        expect(snapshot.get("weather_point")).toEqual(weatherPoint);
       });
+    });
+
+    it("日直開始日を送っても、変えないこと", async () => {
+      const response = await app.request("/api/v1/groups/test_group_1", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${loginResult.idToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name: "Updated Test Name",
+          dayduty_start_date: "2099-12-31",
+        }),
+      });
+
+      expect(response.status).toBe(200);
+      const snapshot = await firestore
+        .collection("groups")
+        .doc("test_group_1")
+        .get();
+      expect(snapshot.get("dayduty_start_date")).toBe("2000-01-01");
     });
 
     describe("一部のデータを更新する場合", () => {
@@ -284,7 +306,7 @@ describe("GroupController", () => {
           events_calendar_id: "events_calendar_id",
           dayduty_start_date: "2000-01-01",
           slack_event_channel_id: "slack_event_channel_id",
-          weather_point: { lat: 0, lon: 0 },
+          weather_point: weatherPoint,
         });
       });
     });

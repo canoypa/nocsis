@@ -30,6 +30,7 @@ const patchJsonSchema = groupSchema
     classes_calendar_id: true,
     events_calendar_id: true,
     weather_point: true,
+    dayduty_start_date: true,
   })
   .extend({
     name: groupName.meta({ description: "名前。50文字まで" }),

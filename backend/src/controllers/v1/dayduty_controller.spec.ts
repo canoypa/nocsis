@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import type { LoginResult } from "../../../tests/helpers/users.js";
 import { login } from "../../../tests/helpers/users.js";
+import { weatherPoint } from "../../../tests/helpers/weather_point.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
 
@@ -17,17 +18,13 @@ describe("Dayduty Controller", () => {
     user = await auth.createUser({ uid: "test_user_1" });
     loginResult = await login(user);
 
-    await firestore
-      .collection("groups")
-      .doc("test_group_1")
-      .set({
-        name: "Test Group",
-        dayduty_start_date: "2025-01-01",
-        classes_calendar_id: "",
-        events_calendar_id: "",
-        slack_event_channel_id: "",
-        weather_point: { lat: 0, lon: 0 },
-      });
+    await firestore.collection("groups").doc("test_group_1").set({
+      name: "Test Group",
+      classes_calendar_id: "",
+      events_calendar_id: "",
+      slack_event_channel_id: "",
+      weather_point: weatherPoint,
+    });
 
     await grantGroup(user.uid, "test_group_1");
 
@@ -152,16 +149,13 @@ describe("Dayduty Controller", () => {
 
     describe("開始日が設定されていない場合", () => {
       it("500が返されること", async () => {
-        await firestore
-          .collection("groups")
-          .doc("test_group_2")
-          .set({
-            name: "Test Group No Start Date",
-            classes_calendar_id: "",
-            events_calendar_id: "",
-            slack_event_channel_id: "",
-            weather_point: { lat: 0, lon: 0 },
-          });
+        await firestore.collection("groups").doc("test_group_2").set({
+          name: "Test Group No Start Date",
+          classes_calendar_id: "",
+          events_calendar_id: "",
+          slack_event_channel_id: "",
+          weather_point: weatherPoint,
+        });
 
         await grantGroup(user.uid, "test_group_2");
 
@@ -183,17 +177,13 @@ describe("Dayduty Controller", () => {
 
     describe("学生が存在しない場合", () => {
       it("500が返されること", async () => {
-        await firestore
-          .collection("groups")
-          .doc("test_group_3")
-          .set({
-            name: "Test Group No Students",
-            dayduty_start_date: "2025-01-01",
-            classes_calendar_id: "",
-            events_calendar_id: "",
-            slack_event_channel_id: "",
-            weather_point: { lat: 0, lon: 0 },
-          });
+        await firestore.collection("groups").doc("test_group_3").set({
+          name: "Test Group No Students",
+          classes_calendar_id: "",
+          events_calendar_id: "",
+          slack_event_channel_id: "",
+          weather_point: weatherPoint,
+        });
 
         await grantGroup(user.uid, "test_group_3");
 
@@ -256,7 +246,7 @@ describe("Dayduty Controller", () => {
     describe("日付を指定した場合", () => {
       it("指定した日の日直情報が取得できること", async () => {
         const response = await app.request(
-          "/api/v1/groups/test_group_1/dayduty?date=2025-01-01T00:00:00%2B09:00",
+          "/api/v1/groups/test_group_1/dayduty?date=2099-01-01T00:00:00%2B09:00",
           {
             method: "GET",
             headers: {
