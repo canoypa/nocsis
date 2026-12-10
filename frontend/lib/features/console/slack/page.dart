@@ -472,7 +472,7 @@ class _EventChannel extends ConsumerWidget {
     final String? problem = switch (enabled) {
       false => null,
       _ when channelId.isEmpty => '通知には送り先が必要です。',
-      _ when botMissing => 'Slack app の追加が必要です。',
+      _ when botMissing => 'チャンネルに Slack app の追加が必要です。',
       _ => null,
     };
 
