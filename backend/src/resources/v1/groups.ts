@@ -38,6 +38,18 @@ export const groupSchema = z
       .object({
         lat: z.number().meta({ description: "緯度" }),
         lon: z.number().meta({ description: "経度" }),
+        municipality: z
+          .object({
+            code: z
+              .string()
+              .meta({ description: "全国地方公共団体コード (6桁)" }),
+            prefecture: z.string().meta({ description: "都道府県名" }),
+            name: z.string().meta({ description: "市区町村名" }),
+          })
+          .meta({
+            $id: "WeatherMunicipality",
+            description: "地点の市区町村",
+          }),
       })
       .meta({
         $id: "WeatherPoint",
