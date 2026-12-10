@@ -38,6 +38,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  String text(WidgetTester tester) => tester
+      .widget<TextField>(
+        find.descendant(of: field(), matching: find.byType(TextField)),
+      )
+      .controller!
+      .text;
+
   FilledButton save(WidgetTester tester) =>
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
 
@@ -45,10 +52,7 @@ void main() {
     await app.pump(tester, page);
 
     expect(app.location, page);
-    expect(
-      tester.widget<DropdownMenu<String>>(field()).initialSelection,
-      'C0GENERAL',
-    );
+    expect(text(tester), 'general');
     expect(save(tester).onPressed, isNull);
   });
 

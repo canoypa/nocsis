@@ -25,7 +25,8 @@ class SlackChannelPage extends ConsumerStatefulWidget {
 }
 
 class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
-  String? _selected;
+  /// 欄に出ているチャンネル名。選んだチャンネルは、この文字から決める
+  final _channelName = TextEditingController();
   final _id = TextEditingController();
   bool _filled = false;
   bool _submitting = false;
@@ -33,6 +34,7 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
   @override
   void dispose() {
     _id.dispose();
+    _channelName.dispose();
     super.dispose();
   }
 
@@ -109,10 +111,9 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
             true => _ChannelList(
               groupId: groupId,
               saved: saved,
-              selected: _selected,
+              name: _channelName,
               submitting: _submitting,
-              onSelected: (id) => setState(() => _selected = id),
-              onSubmit: () => _save(groupId, _selected!),
+              onSubmit: (id) => _save(groupId, id),
             ),
             false when saved != null => _ChannelIdForm(
               id: _id,
@@ -147,72 +148,92 @@ class _Loading extends StatelessWidget {
 }
 
 /// 公開チャンネルの一覧から選んで保存する
-class _ChannelList extends ConsumerWidget {
+class _ChannelList extends ConsumerStatefulWidget {
   final String groupId;
 
   /// 今の送り先。読み込むまでは null
   final String? saved;
 
-  /// 選んだチャンネル。選ぶまでは null
-  final String? selected;
+  /// 欄に出ているチャンネル名
+  final TextEditingController name;
   final bool submitting;
-  final ValueChanged<String> onSelected;
-  final VoidCallback onSubmit;
+  final ValueChanged<String> onSubmit;
 
   const _ChannelList({
     required this.groupId,
     required this.saved,
-    required this.selected,
+    required this.name,
     required this.submitting,
-    required this.onSelected,
     required this.onSubmit,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final channels = ref.watch(slackChannelsProvider(groupId));
-    final saved = this.saved;
-    final current = selected ?? saved;
+  ConsumerState<_ChannelList> createState() => _ChannelListState();
+}
+
+class _ChannelListState extends ConsumerState<_ChannelList> {
+  bool _filled = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final channels = ref.watch(slackChannelsProvider(widget.groupId));
+    final saved = widget.saved;
+    final name = widget.name;
+    final submitting = widget.submitting;
     final items = channels.value?.items;
     if (channels case AsyncValue(hasError: true, hasValue: false)) {
       return const NoticeText('チャンネルの一覧を読み込めませんでした。');
     }
     if (items == null || saved == null) return const _Loading();
+    // 今の送り先を欄に出しておく。DropdownMenu の initialSelection に任せると、組み立ての途中で
+    // 欄の文字が変わり、それを聞いている下の組み立てと食い違う
+    if (!_filled) {
+      _filled = true;
+      name.text = items.where((c) => c.id == saved).firstOrNull?.name ?? '';
+    }
 
-    // chat:write だけでは、Slack app が入っていないチャンネルに送れない
-    final notJoined = items.any((c) => c.id == current && !c.isMember);
-    final canSubmit = !submitting && current != saved && !notJoined;
+    return ListenableBuilder(
+      listenable: name,
+      builder: (context, _) {
+        // 選んだ値を別に持つと、欄の文字を消したり書き換えたりしたときに、見えている欄と食い違う
+        final current = items
+            .where((c) => c.name == name.text.trim())
+            .firstOrNull;
+        // chat:write だけでは、Slack app が入っていないチャンネルに送れない
+        final notJoined = current != null && !current.isMember;
+        final canSubmit =
+            !submitting && current != null && current.id != saved && !notJoined;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: [
-        DropdownMenu<String>(
-          expandedInsets: EdgeInsets.zero,
-          label: const Text('チャンネル'),
-          leadingIcon: const Icon(Symbols.tag),
-          trailingIcon: const Icon(Symbols.arrow_drop_down),
-          selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-          enabled: !submitting,
-          enableFilter: true,
-          requestFocusOnTap: true,
-          initialSelection: saved,
-          errorText: notJoined ? 'チャンネルに Slack app の追加が必要です。' : null,
-          onSelected: (id) {
-            // 選び終えた欄にカーソルとつまみが残り、下のエラーに重なる
-            FocusScope.of(context).unfocus();
-            if (id != null) onSelected(id);
-          },
-          dropdownMenuEntries: [
-            for (final channel in items)
-              DropdownMenuEntry(value: channel.id, label: channel.name),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            DropdownMenu<String>(
+              controller: name,
+              expandedInsets: EdgeInsets.zero,
+              label: const Text('チャンネル'),
+              leadingIcon: const Icon(Symbols.tag),
+              trailingIcon: const Icon(Symbols.arrow_drop_down),
+              selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+              enabled: !submitting,
+              enableFilter: true,
+              errorText: notJoined ? 'チャンネルに Slack app の追加が必要です。' : null,
+              onSelected: (_) {
+                // 選び終えた欄にカーソルとつまみが残り、下のエラーに重なる
+                FocusScope.of(context).unfocus();
+              },
+              dropdownMenuEntries: [
+                for (final channel in items)
+                  DropdownMenuEntry(value: channel.id, label: channel.name),
+              ],
+            ),
+            FilledButton(
+              onPressed: canSubmit ? () => widget.onSubmit(current.id) : null,
+              child: const Text('保存'),
+            ),
           ],
-        ),
-        FilledButton(
-          onPressed: canSubmit ? onSubmit : null,
-          child: const Text('保存'),
-        ),
-      ],
+        );
+      },
     );
   }
 }
