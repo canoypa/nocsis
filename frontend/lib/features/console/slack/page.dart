@@ -51,7 +51,9 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
   Widget build(BuildContext context) {
     final groupId = ref.watch(currentGroupIdProvider);
     final integration = ref.watch(slackIntegrationProvider(groupId));
-    final group = ref.watch(groupProvider(groupId)).value;
+    final groupValue = ref.watch(groupProvider(groupId));
+    final group = groupValue.value;
+    final groupFailed = groupValue.hasError && !groupValue.hasValue;
     // スイッチや送り先が使えるかもトークンの登録で決まるので、両方そろうまでは読み込み中にする。
     // 登録を読めなければ、保存した値を出したまま変えさせない
     final registered = switch (integration) {
@@ -90,48 +92,55 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
           title: '日直の通知',
           children: [
             const Text('毎朝 7 時に、その日の日直が誰かを、日直本人と先生に Slack の DM で知らせます。'),
-            SegmentedList(
-              children: [
-                _NotificationSwitch(
-                  title: '日直を通知する',
-                  registered: registered,
-                  showSaved: integrationFailed,
-                  value: group?.daydutyNotificationEnabled,
-                  onChanged: (value) => updateSlackSettingsOrNotify(
-                    context,
-                    groupId,
-                    GroupPatchJson(daydutyNotificationEnabled: value),
+            if (groupFailed)
+              const NoticeText('通知の設定を読み込めませんでした。')
+            else
+              SegmentedList(
+                children: [
+                  _NotificationSwitch(
+                    title: '日直を通知する',
+                    registered: registered,
+                    showSaved: integrationFailed,
+                    value: group?.daydutyNotificationEnabled,
+                    onChanged: (value) => updateSlackSettingsOrNotify(
+                      context,
+                      groupId,
+                      GroupPatchJson(daydutyNotificationEnabled: value),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
         PageSection(
           title: 'イベントの通知',
           children: [
             const Text('毎朝 7 時に、その日のカレンダーのイベントを、選んだチャンネルに知らせます。'),
-            SegmentedList(
-              children: [
-                _NotificationSwitch(
-                  title: '当日のイベントを通知する',
-                  registered: registered,
-                  showSaved: integrationFailed,
-                  value: group?.eventNotificationEnabled,
-                  onChanged: (value) => updateSlackSettingsOrNotify(
-                    context,
-                    groupId,
-                    GroupPatchJson(eventNotificationEnabled: value),
+            if (groupFailed)
+              const NoticeText('通知の設定を読み込めませんでした。')
+            else
+              SegmentedList(
+                children: [
+                  _NotificationSwitch(
+                    title: '当日のイベントを通知する',
+                    registered: registered,
+                    showSaved: integrationFailed,
+                    value: group?.eventNotificationEnabled,
+                    onChanged: (value) => updateSlackSettingsOrNotify(
+                      context,
+                      groupId,
+                      GroupPatchJson(eventNotificationEnabled: value),
+                    ),
                   ),
-                ),
-                _EventChannel(
-                  groupId: groupId,
-                  registered: registered,
-                  channelsReadable: channelsReadable,
-                  group: group,
-                ),
-              ],
-            ),
+                  _EventChannel(
+                    groupId: groupId,
+                    registered: registered,
+                    showSaved: integrationFailed,
+                    channelsReadable: channelsReadable,
+                    group: group,
+                  ),
+                ],
+              ),
           ],
         ),
       ],
@@ -366,8 +375,8 @@ class _NotificationSwitch extends StatefulWidget {
   /// 読み込むまでは null
   final bool? value;
 
-  /// 保存できたかを返す
-  final Future<bool> Function(bool value) onChanged;
+  /// 保存して、読み直した設定が届くまで待つ
+  final Future<void> Function(bool value) onChanged;
 
   const _NotificationSwitch({
     required this.title,
@@ -386,17 +395,9 @@ class _NotificationSwitchState extends State<_NotificationSwitch> {
 
   Future<void> _change(bool value) async {
     setState(() => _pending = value);
-    final succeeded = await widget.onChanged(value);
-    // 保存できたら、読み直した設定が届くまで押した向きのまま待つ
-    if (mounted && (!succeeded || widget.value == value)) {
-      setState(() => _pending = null);
-    }
-  }
-
-  @override
-  void didUpdateWidget(_NotificationSwitch oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (_pending != null && widget.value == _pending) _pending = null;
+    // 読み直した設定が届くまで、押した向きのまま待つ
+    await widget.onChanged(value);
+    if (mounted) setState(() => _pending = null);
   }
 
   @override
@@ -425,12 +426,16 @@ class _NotificationSwitchState extends State<_NotificationSwitch> {
 class _EventChannel extends ConsumerWidget {
   final String groupId;
   final bool? registered;
+
+  /// 登録を読めなかったとき。保存した送り先を出す
+  final bool showSaved;
   final bool channelsReadable;
   final Group? group;
 
   const _EventChannel({
     required this.groupId,
     required this.registered,
+    required this.showSaved,
     required this.channelsReadable,
     required this.group,
   });
@@ -469,7 +474,7 @@ class _EventChannel extends ConsumerWidget {
                 child: SkeletonBlock(width: 96),
               ),
             )
-          : Text(registered ? name : '未設定'),
+          : Text(registered || showSaved ? name : '未設定'),
       trailing: TextButton(
         onPressed: enabled
             ? () => context.go(

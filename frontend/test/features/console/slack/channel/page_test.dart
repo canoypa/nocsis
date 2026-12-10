@@ -135,4 +135,27 @@ void main() {
     );
     expect(save.onPressed, isNull);
   });
+
+  testWidgets('トークンが無効でも、チャンネル ID を入れて保存できる', (tester) async {
+    app.answerIntegration(
+      const SlackIntegration(registered: true, check: unauthenticated),
+    );
+    await app.pump(tester, page);
+
+    await tester.enterText(find.byType(TextField), 'C0OTHER');
+    await tester.pump();
+
+    final save = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '保存'),
+    );
+    expect(save.onPressed, isNotNull);
+  });
+
+  testWidgets('一覧を読めないと分かれば、チャンネル ID を入れてもらう', (tester) async {
+    app.answerChannels(const SlackChannels(listable: false, items: []));
+    await app.pump(tester, page);
+
+    expect(find.text('送り先のチャンネル ID'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'C0GENERAL'), findsOneWidget);
+  });
 }

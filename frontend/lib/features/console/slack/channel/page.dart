@@ -86,7 +86,21 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
     final groupId = ref.watch(currentGroupIdProvider);
     final group = ref.watch(groupProvider(groupId));
     final integration = ref.watch(slackIntegrationProvider(groupId));
-    final readable = integration.value?.check?.scopes?.channelsRead;
+    // channels:read が無いか、あっても一覧を読めなければ、ID を入れてもらう
+    final channelsRead = switch (integration) {
+      AsyncValue(:final value?) => value.check?.scopes?.channelsRead ?? false,
+      _ => null,
+    };
+    final channels = channelsRead == true
+        ? ref.watch(slackChannelsProvider(groupId))
+        : null;
+    final readable = switch (channels) {
+      null => channelsRead,
+      // 一覧を読めなかったことは、一覧の場所で知らせる
+      AsyncValue(hasError: true, hasValue: false) => true,
+      AsyncValue(:final value?) => value.listable,
+      _ => null,
+    };
     final saved = group.value?.slackEventChannelId;
     if (saved != null && !_filled) {
       _id.text = saved;
@@ -96,10 +110,13 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
     return SubpageScaffold(
       onBack: () => _back(groupId),
       child: switch (readable) {
-        _ when group.hasError || integration.hasError => const PageBody(
-          title: '送り先のチャンネル',
-          children: [NoticeText('Slack の設定を読み込めませんでした。')],
-        ),
+        _
+            when (group.hasError && !group.hasValue) ||
+                (integration.hasError && !integration.hasValue) =>
+          const PageBody(
+            title: '送り先のチャンネル',
+            children: [NoticeText('Slack の設定を読み込めませんでした。')],
+          ),
         true => _ChannelList(
           groupId: groupId,
           saved: saved,

@@ -285,5 +285,38 @@ void main() {
       expect(app.location, '$page/channel');
       expect(find.text('チャンネルを検索'), findsOneWidget);
     });
+
+    testWidgets('グループを読み込めなければ、通知の設定を読み込めなかったと知らせる', (tester) async {
+      when(() => app.mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => response<Group>(500));
+      await app.pump(tester, page);
+
+      expect(find.text('通知の設定を読み込めませんでした。'), findsNWidgets(2));
+    });
+
+    testWidgets('連携を読み込めなくても、保存した送り先を出す', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationGet(groupId: 'g1'),
+      ).thenAnswer((_) async => response(502));
+      await app.pump(tester, page);
+
+      expect(find.text('C0GENERAL'), findsOneWidget);
+      expect(find.text('未設定'), findsNothing);
+    });
+
+    testWidgets('保存の後に読み直せなくても、スイッチはまた押せる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      answerPatch(200);
+      await app.pump(tester, page);
+      when(() => app.mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => response<Group>(500));
+
+      await tester.tap(find.text('日直を通知する'));
+      await tester.pumpAndSettle();
+
+      expect(switchOf(tester, '日直を通知する').onChanged, isNotNull);
+    });
   });
 }

@@ -19,6 +19,12 @@ Future<bool> updateSlackSettings(
     succeeded = false;
   }
   container.invalidate(groupProvider(groupId));
+  // 読み直した設定が届くまで待つ。待たないと、画面が保存の前の値に一度戻る
+  try {
+    await container.read(groupProvider(groupId).future);
+  } catch (_) {
+    // 読み直せなくても保存はできている。画面は前の値のまま、次に開いたときに読み直す
+  }
   return succeeded;
 }
 
