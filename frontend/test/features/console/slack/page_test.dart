@@ -300,7 +300,8 @@ void main() {
       app.answerGroup(slackGroup(slackEventChannelId: ''));
       await app.pump(tester, page);
 
-      expect(find.text('通知を送るには、送り先の設定が必要です。'), findsOneWidget);
+      expect(find.text('通知には送り先が必要です。'), findsOneWidget);
+      expect(find.text('未設定'), findsOneWidget);
     });
 
     testWidgets('イベントの通知が切れていれば、送り先が未設定でも知らせない', (tester) async {
@@ -312,7 +313,7 @@ void main() {
       );
       await app.pump(tester, page);
 
-      expect(find.text('通知を送るには、送り先の設定が必要です。'), findsNothing);
+      expect(find.text('通知には送り先が必要です。'), findsNothing);
       expect(find.text('未設定'), findsOneWidget);
     });
 
@@ -349,7 +350,7 @@ void main() {
       await app.pump(tester, page);
 
       expect(find.text('# random'), findsOneWidget);
-      expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsOneWidget);
+      expect(find.text('Slack app の追加が必要です。'), findsOneWidget);
     });
 
     testWidgets('タブに戻ってきたら、送り先に Slack app が入ったかを確かめ直す', (tester) async {
@@ -369,7 +370,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 
-      expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsNothing);
+      expect(find.text('Slack app の追加が必要です。'), findsNothing);
     });
   });
 }

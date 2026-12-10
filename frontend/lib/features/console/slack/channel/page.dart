@@ -197,7 +197,7 @@ class _ChannelList extends ConsumerWidget {
           enableFilter: true,
           requestFocusOnTap: true,
           initialSelection: saved,
-          errorText: notJoined ? 'このチャンネルに Slack app の追加が必要です。' : null,
+          errorText: notJoined ? 'Slack app の追加が必要です。' : null,
           onSelected: (id) {
             // 選び終えた欄にカーソルとつまみが残り、下のエラーに重なる
             FocusScope.of(context).unfocus();

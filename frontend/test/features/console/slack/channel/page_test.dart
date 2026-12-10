@@ -57,12 +57,12 @@ void main() {
 
     await choose(tester, 'random');
 
-    expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsOneWidget);
+    expect(find.text('Slack app の追加が必要です。'), findsOneWidget);
     expect(save(tester).onPressed, isNull);
 
     await choose(tester, '行事');
 
-    expect(find.text('このチャンネルに Slack app の追加が必要です。'), findsNothing);
+    expect(find.text('Slack app の追加が必要です。'), findsNothing);
     expect(save(tester).onPressed, isNotNull);
   });
 

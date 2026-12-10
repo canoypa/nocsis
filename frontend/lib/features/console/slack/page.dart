@@ -468,9 +468,17 @@ class _EventChannel extends ConsumerWidget {
     // 選んだ後に Slack app が外されることもあるので、選ぶときだけでなく、開くたびに今の送り先で確かめる。
     // 公開チャンネルでも、Slack app が入っていないと chat:write では送れない
     final botMissing = channel != null && !channel.isMember;
+    // 送れない理由は、補足の1行目の値に続けて2行目に出す。M3 の Lists は補足を3行までにする
+    final String? problem = switch (enabled) {
+      false => null,
+      _ when channelId.isEmpty => '通知には送り先が必要です。',
+      _ when botMissing => 'Slack app の追加が必要です。',
+      _ => null,
+    };
 
     return ListTile(
       enabled: enabled,
+      isThreeLine: problem != null,
       title: const Text('送り先のチャンネル'),
       subtitle: registered == null || group == null || name == null
           ? const Skeleton(
@@ -479,18 +487,13 @@ class _EventChannel extends ConsumerWidget {
                 child: SkeletonBlock(width: 96),
               ),
             )
-          : enabled && channelId.isEmpty
-          ? Text(
-              '通知を送るには、送り先の設定が必要です。',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(registered || showSaved ? name : '未設定'),
-                if (botMissing && enabled)
+                if (problem != null)
                   Text(
-                    'このチャンネルに Slack app の追加が必要です。',
+                    problem,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
