@@ -46,6 +46,21 @@ export const groups = define({
           .min(-180)
           .max(180)
           .register(fieldMeta, { description: "経度" }),
+        municipality: z
+          .object({
+            code: z.string().length(6).register(fieldMeta, {
+              description: "全国地方公共団体コード",
+            }),
+            prefecture: z.string().min(1).register(fieldMeta, {
+              description: "都道府県名",
+            }),
+            name: z.string().min(1).register(fieldMeta, {
+              description: "市区町村名",
+            }),
+          })
+          .register(fieldMeta, {
+            description: "地点の市区町村。lat・lon はその市区町村の点",
+          }),
       })
       .register(fieldMeta, { description: "天気を取る地点" }),
     dayduty_start_date: z
