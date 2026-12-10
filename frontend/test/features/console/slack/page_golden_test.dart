@@ -84,6 +84,17 @@ void main() {
       await expectGolden('channel_list_$name');
     });
 
+    testWidgets('送り先のチャンネルの一覧を開いたとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      await app.pump(tester, '$page/channel', size: size);
+      await tester.tap(find.byType(DropdownMenu<String>));
+      await tester.pumpAndSettle();
+
+      await expectGolden('channel_list_open_$name');
+    });
+
     testWidgets('送り先のチャンネル ID を入れるとき ($name)', (tester) async {
       app.answerIntegration(
         SlackIntegration(

@@ -350,10 +350,17 @@ void main() {
     );
     await tester.ensureVisible(change);
     await tester.tap(change);
-    await pumpUntilFound(tester, find.text('# e2e-行事'));
-    await tester.tap(find.text('# e2e-行事'));
+    final channel = find.byWidgetPredicate(
+      (w) => w is DropdownMenu<String> && w.enabled,
+    );
+    await pumpUntilFound(tester, channel);
+    await tester.tap(channel);
+    await pumpUntilFound(tester, find.text('e2e-行事'));
+    await tester.tap(find.text('e2e-行事').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
 
-    await pumpUntilGone(tester, find.text('チャンネルを検索'));
+    await pumpUntilGone(tester, find.widgetWithText(FilledButton, '保存'));
     await pumpUntilFound(tester, find.text('# e2e-行事'));
     expect(
       container.read(routerProvider).routeInformationProvider.value.uri.path,

@@ -3,8 +3,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
-import 'package:nocsis/components/segmented_list.dart';
-import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/slack/slack_channels_provider.dart';
@@ -26,7 +24,7 @@ class SlackChannelPage extends ConsumerStatefulWidget {
 }
 
 class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
-  final _query = TextEditingController();
+  String? _selected;
   final _id = TextEditingController();
   bool _filled = false;
   bool _submitting = false;
@@ -34,7 +32,6 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
 
   @override
   void dispose() {
-    _query.dispose();
     _id.dispose();
     super.dispose();
   }
@@ -120,10 +117,14 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
         true => _ChannelList(
           groupId: groupId,
           saved: saved,
-          query: _query,
+          selected: _selected,
           submitting: _submitting,
           error: _error,
-          onSelected: (id) => _save(groupId, id),
+          onSelected: (id) => setState(() {
+            _selected = id;
+            _error = null;
+          }),
+          onSubmit: () => _save(groupId, _selected!),
         ),
         _ => _ChannelIdForm(
           id: _id,
@@ -142,114 +143,77 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
   }
 }
 
-/// 公開チャンネルの一覧から選ぶ。選んだらすぐ保存して戻る
+/// 公開チャンネルの一覧から選んで保存する
 class _ChannelList extends ConsumerWidget {
   final String groupId;
 
   /// 今の送り先。読み込むまでは null
   final String? saved;
-  final TextEditingController query;
+
+  /// 選んだチャンネル。選ぶまでは null
+  final String? selected;
   final bool submitting;
   final String? error;
   final ValueChanged<String> onSelected;
+  final VoidCallback onSubmit;
 
   const _ChannelList({
     required this.groupId,
     required this.saved,
-    required this.query,
+    required this.selected,
     required this.submitting,
     required this.error,
     required this.onSelected,
+    required this.onSubmit,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final channels = ref.watch(slackChannelsProvider(groupId));
-    final error = this.error;
+    final saved = this.saved;
+    final current = selected ?? saved;
+    // ボットが参加していないチャンネルには chat:write で送れないので、選ばせない
+    final items = channels.value?.items.where((c) => c.isMember).toList();
+    final loaded = items != null && saved != null;
+    final canSubmit = loaded && !submitting && current != saved;
 
     return PageBody(
       title: '送り先のチャンネル',
-      description: 'イベントの通知を送るチャンネルを選んでください。',
+      description: 'イベントの通知を送るチャンネルを選んでください。選べるのは、Slack app を追加したチャンネルです。',
       children: [
-        ListenableBuilder(
-          listenable: query,
-          builder: (context, _) {
-            final keyword = query.text.trim().toLowerCase();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 16,
-              children: [
-                TextField(
-                  controller: query,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Symbols.search),
-                    hintText: 'チャンネルを検索',
-                  ),
-                ),
-                if (error != null)
-                  Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                switch (channels) {
-                  AsyncValue(hasError: true, hasValue: false) =>
-                    const NoticeText('チャンネルの一覧を読み込めませんでした。'),
-                  AsyncValue(:final value?) when saved != null => () {
-                    final matched = [
-                      for (final channel in value.items)
-                        if (channel.name.toLowerCase().contains(keyword))
-                          channel,
-                    ];
-                    if (matched.isEmpty) {
-                      return const NoticeText('一致するチャンネルはありません。');
-                    }
-                    return RadioGroup<String>(
-                      groupValue: saved,
-                      onChanged: (id) {
-                        if (id != null && id != saved && !submitting) {
-                          onSelected(id);
-                        }
-                      },
-                      child: SegmentedList(
-                        children: [
-                          for (final channel in matched)
-                            RadioListTile<String>(
-                              value: channel.id,
-                              enabled: !submitting,
-                              title: Text('# ${channel.name}'),
-                              // 公開チャンネルでも、ボットが参加していないと chat:write では送れない
-                              subtitle: channel.isMember
-                                  ? null
-                                  : const Text('ボットの追加が必要です。'),
-                            ),
-                        ],
-                      ),
-                    );
-                  }(),
-                  _ => Skeleton(
-                    child: SegmentedList(
-                      children: [
-                        for (final width in [96.0, 64.0, 120.0])
-                          ListTile(
-                            leading: SkeletonBlock(
-                              width: 20,
-                              height: 20,
-                              radius: 10,
-                            ),
-                            title: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: SkeletonBlock(width: width),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            if (channels case AsyncValue(hasError: true, hasValue: false))
+              const NoticeText('チャンネルの一覧を読み込めませんでした。')
+            else
+              DropdownMenu<String>(
+                // 一覧が届いてから作り直し、今の送り先を選んだ形で出す
+                key: ValueKey(loaded),
+                expandedInsets: EdgeInsets.zero,
+                label: const Text('チャンネル'),
+                leadingIcon: const Icon(Symbols.tag),
+                trailingIcon: const Icon(Symbols.arrow_drop_down),
+                selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+                enabled: loaded && !submitting,
+                enableFilter: true,
+                requestFocusOnTap: true,
+                initialSelection: saved,
+                errorText: error,
+                onSelected: (id) {
+                  if (id != null) onSelected(id);
                 },
-              ],
-            );
-          },
+                dropdownMenuEntries: [
+                  for (final channel in items ?? const <SlackChannel>[])
+                    DropdownMenuEntry(value: channel.id, label: channel.name),
+                ],
+              ),
+            FilledButton(
+              onPressed: canSubmit ? onSubmit : null,
+              child: const Text('保存'),
+            ),
+          ],
         ),
       ],
     );

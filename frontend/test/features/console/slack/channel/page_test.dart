@@ -26,52 +26,45 @@ void main() {
     ),
   ).thenAnswer((_) async => response<Group>(status));
 
-  testWidgets('公開チャンネルを一覧し、今の送り先を選んだ形で出す', (tester) async {
+  Finder field() => find.byType(DropdownMenu<String>);
+
+  Future<void> choose(WidgetTester tester, String name) async {
+    await tester.tap(field());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+  }
+
+  FilledButton save(WidgetTester tester) =>
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+
+  testWidgets('今の送り先を選んだ形で出し、変えるまでは保存できない', (tester) async {
     await app.pump(tester, page);
 
     expect(app.location, page);
-    expect(find.text('# general'), findsOneWidget);
-    expect(find.text('# 行事'), findsOneWidget);
-    final general = tester.widget<RadioListTile<String>>(
-      find.widgetWithText(RadioListTile<String>, '# general'),
-    );
-    expect(general.value, 'C0GENERAL');
     expect(
-      tester
-          .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
-          .groupValue,
+      tester.widget<DropdownMenu<String>>(field()).initialSelection,
       'C0GENERAL',
     );
+    expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('ボットが参加していないチャンネルには、追加が必要と出す', (tester) async {
+  testWidgets('ボットが参加していないチャンネルは、選ばせない', (tester) async {
     await app.pump(tester, page);
 
-    expect(
-      find.descendant(
-        of: find.widgetWithText(RadioListTile<String>, '# random'),
-        matching: find.text('ボットの追加が必要です。'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('ボットの追加が必要です。'), findsOneWidget);
+    await tester.tap(field());
+    await tester.pumpAndSettle();
+
+    expect(find.text('行事'), findsWidgets);
+    expect(find.text('random'), findsNothing);
   });
 
-  testWidgets('検索すると、名前に含むチャンネルだけを出す', (tester) async {
-    await app.pump(tester, page);
-
-    await tester.enterText(find.byType(TextField), 'RAN');
-    await tester.pump();
-
-    expect(find.text('# random'), findsOneWidget);
-    expect(find.text('# general'), findsNothing);
-  });
-
-  testWidgets('選ぶと保存して、Slack 連携の画面へ戻る', (tester) async {
+  testWidgets('選んで保存すると、Slack 連携の画面へ戻る', (tester) async {
     answerPatch(200);
     await app.pump(tester, page);
 
-    await tester.tap(find.text('# 行事'));
+    await choose(tester, '行事');
+    await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
     verify(
@@ -87,7 +80,8 @@ void main() {
     answerPatch(500);
     await app.pump(tester, page);
 
-    await tester.tap(find.text('# 行事'));
+    await choose(tester, '行事');
+    await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
     expect(app.location, page);

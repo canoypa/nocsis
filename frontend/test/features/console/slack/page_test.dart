@@ -283,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(app.location, '$page/channel');
-      expect(find.text('チャンネルを検索'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
     });
 
     testWidgets('グループを読み込めなければ、通知の設定を読み込めなかったと知らせる', (tester) async {
