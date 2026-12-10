@@ -31,7 +31,6 @@ describe("Events Controller", () => {
       name: "Test Group",
       events_calendar_id: "test-calendar-id",
       classes_calendar_id: "",
-      dayduty_start_date: "",
       slack_event_channel_id: "",
       weather_point: weatherPoint,
     });
@@ -94,7 +93,6 @@ describe("Events Controller", () => {
         name: "Test Group without Calendar",
         classes_calendar_id: "",
         events_calendar_id: "",
-        dayduty_start_date: "",
         slack_event_channel_id: "",
         weather_point: weatherPoint,
       });

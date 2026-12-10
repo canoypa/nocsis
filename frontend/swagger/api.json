@@ -68,11 +68,6 @@
             "type": "string",
             "description": "イベントカレンダーID"
           },
-          "dayduty_start_date": {
-            "deprecated": true,
-            "type": "string",
-            "description": "日直開始日。日直は開始日を使わずに数える"
-          },
           "slack_event_channel_id": {
             "type": "string",
             "description": "Slackイベント通知チャンネルID"

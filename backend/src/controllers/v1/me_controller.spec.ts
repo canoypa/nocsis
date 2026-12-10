@@ -15,7 +15,6 @@ const createGroup = (id: string, name: string) =>
     name,
     classes_calendar_id: "",
     events_calendar_id: "",
-    dayduty_start_date: "",
     slack_event_channel_id: "",
     weather_point: weatherPoint,
   });
