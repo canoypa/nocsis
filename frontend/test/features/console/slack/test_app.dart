@@ -66,7 +66,7 @@ const workspaceIcon = 'https://avatars.slack-edge.com/sakura_68.png';
 Future<void> cacheWorkspaceIcon(WidgetTester tester) =>
     tester.runAsync(() async {
       final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder)
+      Canvas(recorder)
         ..drawRect(
           const Rect.fromLTWH(0, 0, 68, 68),
           Paint()..color = const Color(0xFFF2B8C6),
