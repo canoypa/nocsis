@@ -86,8 +86,8 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
         : null;
     final readable = switch (channels) {
       null => channelsRead,
-      // 一覧を読めなかったことは、一覧の場所で知らせる
-      AsyncValue(hasError: true, hasValue: false) => true,
+      // 一覧を読めなくても、ID を入れれば送り先を変えられる
+      AsyncValue(hasError: true, hasValue: false) => false,
       AsyncValue(:final value?) => value.listable,
       _ => null,
     };
@@ -115,12 +115,21 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
               submitting: _submitting,
               onSubmit: (id) => _save(groupId, id),
             ),
-            false when saved != null => _ChannelIdForm(
-              id: _id,
-              submitting: _submitting,
-              canSubmit: _id.text.trim().isNotEmpty && _id.text.trim() != saved,
-              onChanged: () => setState(() {}),
-              onSubmit: () => _save(groupId, _id.text.trim()),
+            false when saved != null => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                if (channels case AsyncValue(hasError: true, hasValue: false))
+                  const NoticeText('チャンネルの一覧を読み込めませんでした。'),
+                _ChannelIdForm(
+                  id: _id,
+                  submitting: _submitting,
+                  canSubmit:
+                      _id.text.trim().isNotEmpty && _id.text.trim() != saved,
+                  onChanged: () => setState(() {}),
+                  onSubmit: () => _save(groupId, _id.text.trim()),
+                ),
+              ],
             ),
             _ => const _Loading(),
           },
@@ -182,9 +191,6 @@ class _ChannelListState extends ConsumerState<_ChannelList> {
     final name = widget.name;
     final submitting = widget.submitting;
     final items = channels.value?.items;
-    if (channels case AsyncValue(hasError: true, hasValue: false)) {
-      return const NoticeText('チャンネルの一覧を読み込めませんでした。');
-    }
     if (items == null || saved == null) return const _Loading();
     // 今の送り先を欄に出しておく。DropdownMenu の initialSelection に任せると、組み立ての途中で
     // 欄の文字が変わり、それを聞いている下の組み立てと食い違う

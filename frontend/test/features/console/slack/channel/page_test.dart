@@ -216,6 +216,26 @@ void main() {
     expect(save.onPressed, isNotNull);
   });
 
+  testWidgets('一覧を読み込めなくても、チャンネル ID を入れて保存できる', (tester) async {
+    when(() => app.mockApi.apiV1GroupsGroupIdSlackChannelsGet(groupId: 'g1'))
+        .thenAnswer((_) async => response<SlackChannels>(502));
+    answerPatch(200);
+    await app.pump(tester, page);
+
+    expect(find.text('チャンネルの一覧を読み込めませんでした。'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'C0NEW');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => app.mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: const GroupPatchJson(slackEventChannelId: 'C0NEW'),
+      ),
+    ).called(1);
+  });
+
   testWidgets('一覧を読めないと分かれば、チャンネル ID を入れてもらう', (tester) async {
     app.answerChannels(const SlackChannels(listable: false, items: []));
     await app.pump(tester, page);
