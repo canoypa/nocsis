@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -86,6 +87,46 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(text(tester), '行事');
+  });
+
+  bool focused(WidgetTester tester) => tester
+      .widget<EditableText>(
+        find.descendant(of: field(), matching: find.byType(EditableText)),
+      )
+      .focusNode
+      .hasFocus;
+
+  testWidgets('メニューが開いている間は、候補を押しても欄から入力が外れない', (tester) async {
+    await app.pump(tester, page);
+    await tester.tap(field());
+    await tester.pumpAndSettle();
+    expect(focused(tester), isTrue);
+
+    // 欄の外を押すと入力を外すのは、Web のタッチとマウス。テストの環境ではマウスで確かめる
+    final press = await tester.startGesture(
+      tester.getCenter(find.text('行事').last),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(focused(tester), isTrue);
+    await press.up();
+    await tester.pumpAndSettle();
+
+    expect(text(tester), '行事');
+  });
+
+  testWidgets('メニューが閉じていれば、欄の外を押すと欄から入力が外れる', (tester) async {
+    await app.pump(tester, page);
+    await choose(tester, 'random');
+    expect(focused(tester), isTrue);
+
+    await tester.tapAt(
+      tester.getCenter(find.text('送り先のチャンネル')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(focused(tester), isFalse);
   });
 
   testWidgets('選んで保存すると、Slack 連携の画面へ戻る', (tester) async {

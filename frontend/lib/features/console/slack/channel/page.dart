@@ -173,6 +173,7 @@ class _ChannelList extends ConsumerStatefulWidget {
 
 class _ChannelListState extends ConsumerState<_ChannelList> {
   bool _filled = false;
+  final _menu = MenuController();
 
   @override
   Widget build(BuildContext context) {
@@ -213,20 +214,28 @@ class _ChannelListState extends ConsumerState<_ChannelList> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 16,
           children: [
-            DropdownMenu<String>(
-              controller: name,
-              expandedInsets: EdgeInsets.zero,
-              label: const Text('チャンネル'),
-              leadingIcon: const Icon(Symbols.tag),
-              trailingIcon: const Icon(Symbols.arrow_drop_down),
-              selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-              enabled: !submitting,
-              enableFilter: true,
-              // 既定ではスマホで欄に入れず、打って絞り込めない
-              requestFocusOnTap: true,
-              errorText: notJoined ? 'チャンネルに Slack app の追加が必要です。' : null,
-              // 文字が変わるたびに作り直すと、候補のボタンが作り直され、押している途中のタップが消える
-              dropdownMenuEntries: entries,
+            // Web では欄の外を指で押すと欄から入力が外れる。候補も欄の外に数えられ、候補に触れた
+            // ところでキーボードが閉じて画面の高さが変わり、メニューが閉じて選べない
+            Actions(
+              actions: {
+                EditableTextTapOutsideIntent: _KeepFocusWhileMenuOpen(_menu),
+              },
+              child: DropdownMenu<String>(
+                menuController: _menu,
+                controller: name,
+                expandedInsets: EdgeInsets.zero,
+                label: const Text('チャンネル'),
+                leadingIcon: const Icon(Symbols.tag),
+                trailingIcon: const Icon(Symbols.arrow_drop_down),
+                selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+                enabled: !submitting,
+                enableFilter: true,
+                // 既定ではスマホで欄に入れず、打って絞り込めない
+                requestFocusOnTap: true,
+                errorText: notJoined ? 'チャンネルに Slack app の追加が必要です。' : null,
+                // 文字が変わるたびに作り直すと、候補のボタンが作り直され、押している途中のタップが消える
+                dropdownMenuEntries: entries,
+              ),
             ),
             FilledButton(
               onPressed: canSubmit ? () => widget.onSubmit(current.id) : null,
@@ -276,5 +285,19 @@ class _ChannelIdForm extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// メニューが開いている間は、欄の外を押しても欄から入力を外さない。閉じていれば Flutter の既定に任せる
+class _KeepFocusWhileMenuOpen
+    extends ContextAction<EditableTextTapOutsideIntent> {
+  final MenuController menu;
+
+  _KeepFocusWhileMenuOpen(this.menu);
+
+  @override
+  Object? invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) {
+    if (menu.isOpen) return null;
+    return callingAction?.invoke(intent);
   }
 }
