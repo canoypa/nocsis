@@ -13,15 +13,14 @@ terraform {
     }
   }
 
-  # 本番の tf-apply が書き、tf-plan が読めるバケットに相乗りする。
+  # tf-github が書き、tf-plan が読める専用のバケット。
   backend "gcs" {
-    bucket = "class-clock-40088-tfstate"
-    prefix = "github"
+    bucket = "class-clock-40088-github-tfstate"
   }
 }
 
-# トークンは GITHUB_TOKEN の環境変数で渡す。PR の plan は読むだけの、main の apply は書ける
-# fine-grained PAT を使う。どちらの secret も Terraform では持たない (自分を動かすトークンを消せないように)。
+# トークンは GITHUB_TOKEN の環境変数で渡す。PR の plan は読むだけの fine-grained PAT、develop の apply は
+# bot のトークンを使う。PAT と bot の鍵の secret は Terraform では持たない (自分を動かすトークンを消せないように)。
 provider "github" {
   owner = "canoypa"
 }
