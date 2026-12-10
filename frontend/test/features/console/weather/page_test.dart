@@ -141,6 +141,22 @@ void main() {
     expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
   });
 
+  for (final text in ['', '広嶋']) {
+    testWidgets('都道府県を「$text」にして Enter を押しても、選んでいる市区町村は残す', (tester) async {
+      await app.pump(tester);
+
+      await tester.tap(prefectureField());
+      await tester.pumpAndSettle();
+      await tester.enterText(prefectureField(), text);
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextField, '千代田区'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '東京都'), findsOneWidget);
+    });
+  }
+
   testWidgets('都道府県を消して離れると、市区町村を全国から選べるように戻す', (tester) async {
     await app.pump(tester);
 

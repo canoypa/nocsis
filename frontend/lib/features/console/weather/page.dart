@@ -144,9 +144,11 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   }
 
   void _selectPrefecture(String? prefecture) {
+    // 何にも合わない文字で Enter を押すと null が来る。離れたときと同じく、選んでいる市区町村は残す
+    if (prefecture == null) return _restorePrefecture();
     setState(() {
       _prefecture = prefecture;
-      _prefectureChosen = prefecture != null;
+      _prefectureChosen = true;
       _error = null;
       if (_selected != null && _selected!.prefecture != prefecture) {
         _selected = null;
