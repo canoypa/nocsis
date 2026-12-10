@@ -114,6 +114,35 @@ void main() {
     expect(options(), findsNothing);
   });
 
+  testWidgets('IME で変換を確定した後も、矢印キーと Enter で選べる', (tester) async {
+    await app.pump(tester);
+
+    await tester.tap(field('市区町村'));
+    await tester.pumpAndSettle();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '府中',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '府中',
+        selection: TextSelection.collapsed(offset: 2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, '府中市'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '広島県'), findsOneWidget);
+  });
+
   testWidgets('選んだ後に欄へ戻って Enter を押しても、選んでいる市区町村のまま', (tester) async {
     await app.pump(tester);
 

@@ -57,11 +57,13 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
   /// 選んだ・Esc で閉じたあと、打つか欄を押し直すまで候補を閉じておく
   bool _closed = false;
   late String _lastText;
+  late bool _lastComposing;
 
   @override
   void initState() {
     super.initState();
     _lastText = widget.controller.text;
+    _lastComposing = widget.controller.value.composing.isValid;
     _focusNode.addListener(_onFocusChange);
     widget.controller.addListener(_onTextChange);
     _overlay.show();
@@ -86,9 +88,17 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
   void _onFocusChange() => _reopen();
 
   void _onTextChange() {
+    final value = widget.controller.value;
     // カーソルや範囲選択の動きでは開き直さない
-    if (widget.controller.text == _lastText) return;
-    _lastText = widget.controller.text;
+    if (value.text == _lastText) {
+      // IME の確定は文字を変えずに変換中の範囲だけを外す。作り直して矢印キーと Enter を候補に戻す
+      if (value.composing.isValid != _lastComposing) {
+        setState(() => _lastComposing = value.composing.isValid);
+      }
+      return;
+    }
+    _lastText = value.text;
+    _lastComposing = value.composing.isValid;
     _reopen();
   }
 
@@ -109,6 +119,7 @@ class _MunicipalityFieldState extends State<MunicipalityField> {
 
   void _select(Municipality municipality) {
     _lastText = municipality.name;
+    _lastComposing = false;
     widget.controller.value = TextEditingValue(
       text: municipality.name,
       selection: TextSelection.collapsed(offset: municipality.name.length),
