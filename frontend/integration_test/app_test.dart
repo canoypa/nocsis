@@ -248,6 +248,8 @@ void main() {
       expect(restored.isSuccessful, isTrue);
     });
     await pumpApp(tester);
+    // 欄は開くとすぐにフォーカスを取るので、そのときの入力の接続が差し替え先に向くよう先に登録する
+    registerTextInput(tester);
     container.read(routerProvider).go('/groups/$_groupId/console/calendar');
 
     final change = find.widgetWithText(TextButton, '変更する');
@@ -260,7 +262,6 @@ void main() {
       tester,
       find.byWidgetPredicate((w) => w is TextField && w.enabled == true),
     );
-    registerTextInput(tester);
     await tester.enterText(find.byType(TextField), calendarId);
     await tester.pump();
     await tester.tap(find.text('保存'));
