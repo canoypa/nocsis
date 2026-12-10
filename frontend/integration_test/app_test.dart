@@ -326,15 +326,25 @@ void main() {
     bool switchValue() => tester.widget<SwitchListTile>(eventSwitch).value;
     expect(switchValue(), isTrue);
 
-    // 切ると保存し、読み直したグループの設定でも切れている。保存を待つ間は押せない
-    bool saved(bool value) =>
-        switchValue() == value &&
-        tester.widget<SwitchListTile>(eventSwitch).onChanged != null;
+    // 切ると保存し、グループの設定でも切れている。保存を待つ間も押せるので、画面ではなく設定で確かめる
+    final client = await container.read(apiClientProvider.future);
+    Future<void> saved(bool value, String description) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        final group = await client.apiV1GroupsIdGet(id: _groupId);
+        if (group.body?.eventNotificationEnabled == value) return;
+      }
+      throw TestFailure('30 秒以内に$descriptionになりませんでした');
+    }
+
     await tester.ensureVisible(eventSwitch);
     await tester.tap(eventSwitch);
-    await pumpUntil(tester, () => saved(false), 'イベントの通知を切って保存した状態');
+    await saved(false, 'イベントの通知を切って保存した状態');
+    expect(switchValue(), isFalse);
     await tester.tap(eventSwitch);
-    await pumpUntil(tester, () => saved(true), 'イベントの通知を入れて保存した状態');
+    await saved(true, 'イベントの通知を入れて保存した状態');
+    await pumpUntil(tester, () => switchValue(), 'イベントの通知が入った表示');
 
     // 送り先を選ぶと保存して戻り、選んだチャンネルが出る
     final change = find.widgetWithText(TextButton, '変更');
