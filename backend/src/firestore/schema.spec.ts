@@ -92,3 +92,60 @@ describe("classmates", () => {
     expect(parse(data).success).toBe(false);
   });
 });
+
+describe("dayduty_rules", () => {
+  const parse = (data: unknown) => schema.dayduty_rules.fields.safeParse(data);
+  const day = (date: string) => ({ date });
+
+  it.each([
+    [
+      "繰り返さない期間",
+      {
+        member: "m1",
+        summary: "冬休み",
+        start: day("2026-12-24"),
+        end: day("2027-01-08"),
+      },
+    ],
+    [
+      "開始日のない繰り返し",
+      { member: "m1", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" },
+    ],
+    [
+      "開始日と終わりのある繰り返し",
+      {
+        member: "m1",
+        start: day("2026-04-15"),
+        end: day("2026-04-16"),
+        recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270317",
+      },
+    ],
+  ])("%s を読める", (_, data) => {
+    expect(parse(data).success).toBe(true);
+  });
+
+  it.each([
+    ["生徒のない決まり", { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA" }],
+    ["日付も繰り返しもない決まり", { member: "m1" }],
+    ["終わりのない期間", { member: "m1", start: day("2026-12-24") }],
+    [
+      "始まりより前に終わる期間",
+      { member: "m1", start: day("2026-12-24"), end: day("2026-12-24") },
+    ],
+    [
+      "開始日だけある繰り返し",
+      {
+        member: "m1",
+        start: day("2026-12-24"),
+        recurrence: "RRULE:FREQ=WEEKLY",
+      },
+    ],
+    ["RRULE: のない繰り返し", { member: "m1", recurrence: "FREQ=WEEKLY" }],
+    [
+      "読めない繰り返し",
+      { member: "m1", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=XX" },
+    ],
+  ])("%s は定義に合わない", (_, data) => {
+    expect(parse(data).success).toBe(false);
+  });
+});

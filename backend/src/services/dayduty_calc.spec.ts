@@ -77,7 +77,9 @@ describe("computeDayduty", () => {
 
   it("選ばれない曜日に回ってきた番は、なくなること", () => {
     // 2026-11-25 は水曜
-    const rules: DaydutyRule[] = [{ member: "B", weekdays: [3] }];
+    const rules: DaydutyRule[] = [
+      { member: "B", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=WE" },
+    ];
     const result = computeDayduty({
       order,
       turns: start,
@@ -92,7 +94,11 @@ describe("computeDayduty", () => {
 
   it("選ばれない期間の間は回らず、明けたら順番どおりに戻ること", () => {
     const rules: DaydutyRule[] = [
-      { member: "B", from: "2026-12-02", to: "2026-12-07" },
+      {
+        member: "B",
+        start: { date: "2026-12-02" },
+        end: { date: "2026-12-08" },
+      },
     ];
     const result = computeDayduty({
       order,
@@ -120,7 +126,11 @@ describe("computeDayduty", () => {
 
   it("選ばれない日でも、番が回ってこなければ何も変わらないこと", () => {
     const rules: DaydutyRule[] = [
-      { member: "D", from: "2026-11-30", to: "2026-11-30" },
+      {
+        member: "D",
+        start: { date: "2026-11-30" },
+        end: { date: "2026-12-01" },
+      },
     ];
     const result = computeDayduty({
       order,
@@ -137,7 +147,7 @@ describe("computeDayduty", () => {
   it("全員が選ばれない日は、日直がいないこと", () => {
     const rules: DaydutyRule[] = order.map((member) => ({
       member,
-      weekdays: [1],
+      recurrence: "RRULE:FREQ=WEEKLY;BYDAY=MO",
     }));
     // 2026-11-30 は月曜
     const result = computeDayduty({
