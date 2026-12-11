@@ -32,7 +32,6 @@ describe("getDayduty", () => {
         role: "student",
         stuNo,
         name,
-        slackUserId: name,
       });
     }
     await firestore.collection("classmates").doc("T").set({
@@ -40,7 +39,6 @@ describe("getDayduty", () => {
       role: "teacher",
       stuNo: 99,
       name: "T",
-      slackUserId: "T",
     });
 
     return async () => {

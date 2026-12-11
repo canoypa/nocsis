@@ -24,7 +24,6 @@ const addStudent = (id: string, stuNo: number) =>
     role: "student",
     stuNo,
     name: id,
-    slackUserId: id,
   });
 
 const finalizedDays = async () =>
@@ -212,7 +211,6 @@ describe("finalizeDayduty", () => {
       group_id: GROUP_ID,
       role: "student",
       name: "E",
-      slackUserId: "E",
     });
 
     await finalizeDayduty(GROUP_ID, "2026-11-30");
@@ -252,7 +250,6 @@ describe("finalizeAllDayduty", () => {
       role: "student",
       stuNo: 1,
       name: "X",
-      slackUserId: "X",
     });
 
     return async () => {

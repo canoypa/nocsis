@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 
-import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,20 +30,25 @@ const OTHER_GROUP_ID = "test_group_notify_other";
 const group = firestore.collection("groups").doc(GROUP_ID);
 const otherGroup = firestore.collection("groups").doc(OTHER_GROUP_ID);
 
-const addClassmate = (
+const addClassmate = async (
   id: string,
   groupId: string,
   fields: { role: "student"; stuNo: number } | { role: "teacher" },
-) =>
-  firestore
+) => {
+  await firestore
     .collection("classmates")
     .doc(id)
+    .set({ group_id: groupId, name: id, ...fields });
+  await firestore
+    .collection("member_links")
+    .doc(`slack_${id}`)
     .set({
       group_id: groupId,
-      name: id,
-      slackUserId: `slack_${id}`,
-      ...fields,
+      member_id: id,
+      provider: "slack",
+      external_id: `slack_${id}`,
     });
+};
 
 const jst = (iso: string) => {
   const date = DateTime.fromISO(iso, { zone: "Asia/Tokyo" });
@@ -149,23 +153,6 @@ describe("日直の通知", () => {
       ]);
     });
 
-    it("member_links の結びつけを、classmates の Slack の ID より優先すること", async () => {
-      await firestore.collection("member_links").doc("slack_notify_B").set({
-        group_id: GROUP_ID,
-        member_id: "notify_B",
-        provider: "slack",
-        external_id: "linked_B",
-      });
-
-      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
-
-      const token = `token:group_${GROUP_ID}-slack_token`;
-      expect(postMessage.mock.calls).toEqual([
-        message(token, "linked_B", "今日の日直は、notify_Bさんです。"),
-        message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
-      ]);
-    });
-
     it("日直と先生が同じ Slack の人なら、1回だけ送ること", async () => {
       await firestore.collection("member_links").doc("slack_notify_B").set({
         group_id: GROUP_ID,
@@ -182,10 +169,7 @@ describe("日直の通知", () => {
     });
 
     it("同じ日に、送った Slack の人へ別のメンバーが結びついても、もう送らないこと", async () => {
-      await firestore
-        .collection("classmates")
-        .doc("notify_T")
-        .update({ slackUserId: "" });
+      await firestore.collection("member_links").doc("slack_notify_T").delete();
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
       // 先生に、日直と同じ Slack の人を結びつける
       await firestore.collection("member_links").doc("slack_notify_T").set({
@@ -219,10 +203,7 @@ describe("日直の通知", () => {
     });
 
     it("Slack の ID がない先生は、宛先から外すこと", async () => {
-      await firestore
-        .collection("classmates")
-        .doc("notify_T")
-        .update({ slackUserId: FieldValue.delete() });
+      await firestore.collection("member_links").doc("slack_notify_T").delete();
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 

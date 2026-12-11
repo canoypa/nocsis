@@ -65,7 +65,12 @@ describe("runScheduledJob", () => {
       role: "student",
       stuNo: 1,
       name: "A",
-      slackUserId: "slack_A",
+    });
+    await firestore.collection("member_links").doc("slack_scheduled_A").set({
+      group_id: GROUP_ID,
+      member_id: "scheduled_A",
+      provider: "slack",
+      external_id: "slack_A",
     });
   });
 
@@ -73,6 +78,10 @@ describe("runScheduledJob", () => {
     override.finalize = undefined;
     await group.delete();
     await firestore.collection("classmates").doc("scheduled_A").delete();
+    await firestore
+      .collection("member_links")
+      .doc("slack_scheduled_A")
+      .delete();
     // ほかのテストが残したグループにも書くので、すべてのグループから消す
     await deleteAll(firestore.collectionGroup("dayduty_days"));
     await deleteAll(firestore.collectionGroup("dayduty_members"));
