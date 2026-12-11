@@ -57,10 +57,11 @@ module "nocsis" {
     "testing.googleapis.com",
   ]
 
-  # 手で設定していたもの。要るかは別に決める。
   audit_log_configs = {
+    # 手で設定していたもの。要るかは別に決める。
     "storage.googleapis.com" = ["ADMIN_READ", "DATA_READ", "DATA_WRITE"]
-    # Slack のトークンを画面で貼り直したグループで、Job が Secret の版を読まなくなったかを確かめる
+    # TODO(#2116): Slack のトークンの Secret を読むコードを外したら、これも外す。
+    # 画面で貼り直したグループで、Secret の版を読まなくなったかを確かめるためのもの
     "secretmanager.googleapis.com" = ["DATA_READ"]
   }
 }
