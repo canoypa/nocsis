@@ -8,10 +8,12 @@ part 'schedule_provider.g.dart';
 /// 予定に出す日数
 const scheduleDays = 14;
 
-/// 予定の最初の日。端末の今日
+/// 予定の最初の日。日直を決める日本の今日
 @riverpod
 DateTime scheduleStart(Ref ref) {
-  final now = DateTime.now();
+  // 端末の時間帯で数えると、海外の端末で今日がずれる。日本は夏時間がないので
+  // 時間帯のライブラリを入れずに +9 時間で足りる
+  final now = DateTime.now().toUtc().add(const Duration(hours: 9));
   return DateTime(now.year, now.month, now.day);
 }
 

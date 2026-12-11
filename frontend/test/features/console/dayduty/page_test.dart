@@ -35,11 +35,21 @@ void main() {
   });
 
   testWidgets('生徒がいなければ、生徒の追加を頼む', (tester) async {
-    app.answer(response(200, schedule(members: (_) => [])));
+    app
+      ..answer(response(200, schedule(members: (_) => [])))
+      ..answerStudents([]);
     await app.pump(tester);
 
     expect(find.text('日直を決めるには、メンバーに生徒を追加してください。'), findsOneWidget);
     expect(find.text('12/11'), findsNothing);
+  });
+
+  testWidgets('生徒がいれば、日直のいない日ばかりでも日付を出す', (tester) async {
+    app.answer(response(200, schedule(members: (_) => [])));
+    await app.pump(tester);
+
+    expect(find.text('日直を決めるには、メンバーに生徒を追加してください。'), findsNothing);
+    expect(find.text('12/11'), findsOneWidget);
   });
 
   testWidgets('読み込めなければ、そう知らせる', (tester) async {

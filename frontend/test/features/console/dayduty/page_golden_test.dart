@@ -44,7 +44,9 @@ void main() {
     });
 
     testWidgets('生徒がいないとき ($name)', (tester) async {
-      app.answer(response(200, schedule(members: (_) => [])));
+      app
+        ..answer(response(200, schedule(members: (_) => [])))
+        ..answerStudents([]);
       await app.pump(tester, size: size);
 
       await expectLater(

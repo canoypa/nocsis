@@ -77,6 +77,7 @@ class DaydutyTestApp {
       ),
     );
     answer(response(200, schedule()));
+    answerStudents(students);
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
@@ -102,6 +103,20 @@ class DaydutyTestApp {
           to: '2026-12-24',
         ),
       ).thenAnswer((_) => result());
+
+  void answerStudents(List<String> names) =>
+      when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => response(
+              200,
+              Members(
+                items: [
+                  for (final (i, name) in names.indexed)
+                    Member(id: 's$i', number: i + 1, name: name),
+                ],
+              ),
+            ),
+          );
 
   Future<void> pump(
     WidgetTester tester, {

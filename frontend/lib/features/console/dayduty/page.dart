@@ -4,6 +4,7 @@ import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
@@ -17,6 +18,7 @@ class ConsoleDayDutyPage extends ConsumerWidget {
     final groupId = ref.watch(currentGroupIdProvider);
     final start = ref.watch(scheduleStartProvider);
     final schedule = ref.watch(scheduleProvider(groupId));
+    final students = ref.watch(membersProvider(groupId));
 
     return PageBody(
       title: '日直',
@@ -25,14 +27,16 @@ class ConsoleDayDutyPage extends ConsumerWidget {
         PageSection(
           title: '予定',
           children: [
-            switch (schedule) {
-              AsyncValue(hasError: true, hasValue: false) => const NoticeText(
-                '日直を読み込めませんでした。',
+            switch ((schedule, students)) {
+              (AsyncValue(hasError: true, hasValue: false), _) ||
+              (
+                _,
+                AsyncValue(hasError: true, hasValue: false),
+              ) => const NoticeText('日直を読み込めませんでした。'),
+              (_, AsyncValue(value: [])) => const NoticeText(
+                '日直を決めるには、メンバーに生徒を追加してください。',
               ),
-              AsyncValue(:final value?)
-                  when value.every((day) => day.members.isEmpty) =>
-                const NoticeText('日直を決めるには、メンバーに生徒を追加してください。'),
-              AsyncValue(:final value) => _Schedule(
+              (AsyncValue(:final value), _) => _Schedule(
                 today: start,
                 dates: scheduleDates(start),
                 days: value,
