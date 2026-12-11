@@ -118,10 +118,9 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
   @override
   Widget build(BuildContext context) {
-    // 文字数の表示が入力欄の下に場所をとるので、ボタンとの間は詰める
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
+      spacing: 16,
       children: [
         TextField(
           controller: _name,

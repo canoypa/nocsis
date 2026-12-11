@@ -24,110 +24,26 @@ jobs:
             exit 1
           fi
 
-  # ruleset の required check には任せない。admin が bypass できる。同じ中身を CI が通していれば
-  # その結果を使い、なければここでテストを流す。
-  verify_ci:
+  deploy:
     needs: check_branch
     permissions:
       actions: read
       checks: read
       contents: read
-    uses: ./.github/workflows/reusable-verify_ci.yml
-
-  build_backend:
-    needs: check_branch
-    permissions:
-      contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-build_backend.yml
+    uses: ./.github/workflows/reusable-deploy.yml
     with:
-      persist: true
+      environment: Production
       project_id: class-clock-40088
       project_number: "219141289630"
-
-  build_frontend:
-    needs: check_branch
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build_frontend.yml
-    with:
-      persist: true
       firebase_env: production
-
-  # アプリはインフラの上に乗るので、apply が通ってから出す。
-  infra:
-    needs: verify_ci
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/reusable-infra_apply.yml
-    with:
-      environment: Production
-
-  deploy_indexes:
-    needs: [verify_ci, infra]
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/reusable-deploy_firestore.yml
-    with:
-      environment: Production
-      target: indexes
-
-  migrate:
-    needs: [verify_ci, deploy_indexes, build_backend]
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/reusable-run_migration.yml
-    with:
-      environment: Production
-      apply: true
-      image: ${{ needs.build_backend.outputs.image }}
-
-  deploy_backend:
-    needs: [verify_ci, build_backend, migrate]
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/reusable-deploy_backend.yml
-    with:
-      environment: Production
-      image: ${{ needs.build_backend.outputs.image }}
-      promote: true
-
-  # ルールに頼るのは frontend だけ。古い画面が新しいルールで動く時間が短くなるよう、その直前に出す。
-  deploy_rules:
-    needs: [verify_ci, deploy_backend]
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/reusable-deploy_firestore.yml
-    with:
-      environment: Production
-      target: rules
-
-  deploy_frontend:
-    needs: [verify_ci, build_frontend, deploy_rules]
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/reusable-deploy_frontend.yml
-    with:
-      environment: Production
-      expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
-
-  # 古い関数は定期ジョブと同じ通知を送るので、Job が新しい版になってから消す。
-  delete_scheduled_function:
-    needs: deploy_backend
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/reusable-delete_scheduled_function.yml
-    with:
-      environment: Production
+      apply_infra: true
+      run_migration: true
 
   # Deployments の記録はリリース全体で1つにする。途中のジョブが落ちたときも、失敗の記録を残す。
   # ほかのジョブは deployment: false なので、environment にカスタムの保護ルールを置くと落ちる。
   record:
-    needs: [check_branch, verify_ci, infra, deploy_indexes, migrate, deploy_backend, deploy_rules, deploy_frontend, delete_scheduled_function]
+    needs: [check_branch, deploy]
     # main 以外から流したときは、Production の environment に触れない。
     if: ${{ !cancelled() && needs.check_branch.result == 'success' }}
     environment:
