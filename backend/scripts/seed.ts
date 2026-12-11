@@ -191,7 +191,6 @@ await Promise.all(
       role: "student",
       stuNo,
       name,
-      slackUserId: "",
     }),
   ),
 );
