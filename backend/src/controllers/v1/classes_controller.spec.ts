@@ -32,7 +32,6 @@ describe("ClassesController", () => {
         name: "Test Group",
         classes_calendar_id: "test-calendar-id",
         events_calendar_id: "events_calendar_id",
-        dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
         weather_point: weatherPoint,
       });
@@ -285,7 +284,6 @@ describe("ClassesController", () => {
         await groupRef.set({
           name: "Test Group Without Calendar",
           events_calendar_id: "events_calendar_id",
-          dayduty_start_date: "2000-01-01",
           slack_event_channel_id: "slack_event_channel_id",
           weather_point: weatherPoint,
         });

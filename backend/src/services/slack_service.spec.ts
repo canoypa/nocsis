@@ -208,7 +208,9 @@ describe("checkSlackToken", () => {
     );
 
   it("ワークスペースとボットと、Nocsis が使う権限のそれぞれを持つかを返す", async () => {
-    externalApiServer.use(authTest("chat:write,users:read,commands"));
+    externalApiServer.use(
+      authTest("chat:write,chat:write.customize,users:read,commands"),
+    );
 
     await expect(checkSlackToken("xoxb-test")).resolves.toEqual({
       authenticated: true,
@@ -220,6 +222,7 @@ describe("checkSlackToken", () => {
       botName: "nocsis",
       scopes: {
         chatWrite: true,
+        chatWriteCustomize: true,
         usersRead: true,
         channelsRead: false,
         teamRead: false,
@@ -267,6 +270,7 @@ describe("checkSlackToken", () => {
       botName: "nocsis",
       scopes: {
         chatWrite: true,
+        chatWriteCustomize: false,
         usersRead: false,
         channelsRead: false,
         teamRead: true,

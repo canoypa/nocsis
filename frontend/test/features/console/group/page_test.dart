@@ -27,7 +27,6 @@ Group _group(String name) => Group(
   name: name,
   classesCalendarId: 'classes',
   eventsCalendarId: 'events',
-  daydutyStartDate: '2026-04-06',
   slackEventChannelId: '',
   daydutyNotificationEnabled: true,
   eventNotificationEnabled: true,
