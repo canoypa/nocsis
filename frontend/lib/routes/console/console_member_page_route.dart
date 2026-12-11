@@ -4,6 +4,7 @@ const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   path: ConsoleMemberPageRoute.path,
   routes: [
     TypedGoRoute<AddMemberDialogRoute>(path: AddMemberDialogRoute.path),
+    TypedGoRoute<ImportMembersPageRoute>(path: ImportMembersPageRoute.path),
     TypedGoRoute<EditMemberDialogRoute>(path: EditMemberDialogRoute.path),
     TypedGoRoute<AddTeacherDialogRoute>(path: AddTeacherDialogRoute.path),
     TypedGoRoute<EditTeacherDialogRoute>(path: EditTeacherDialogRoute.path),
@@ -130,6 +131,37 @@ class EditMemberDialogRoute extends GoRouteData with $EditMemberDialogRoute {
         overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
         child: EditMemberDialog(memberId: memberId),
       ),
+    );
+  }
+}
+
+class ImportMembersPageRoute extends GoRouteData with $ImportMembersPageRoute {
+  static const path = 'students/import';
+
+  // コンソールのナビやグループの切り替えより上に重ねるので、グループの Navigator に出す
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+
+  const ImportMembersPageRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return CustomTransitionPage(
+      key: state.pageKey,
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: const ImportMembersPage(),
+      ),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return SharedAxisTransition(
+          animation: animation,
+          secondaryAnimation: secondaryAnimation,
+          transitionType: SharedAxisTransitionType.horizontal,
+          child: child,
+        );
+      },
     );
   }
 }
