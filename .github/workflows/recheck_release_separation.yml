@@ -1,0 +1,58 @@
+name: Recheck Release Separation
+
+# release-separation は、PR のほかに「本番に出ていない develop の変更」で決まる。
+# PR を動かさなくても、develop・main が進むと結果が変わる
+on:
+  push:
+    branches: [develop, main]
+
+permissions: {}
+
+concurrency:
+  group: recheck_release_separation
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      checks: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      EVENT: ${{ github.event_name }}
+      REF: ${{ github.ref_name }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Rerun report-release-separation
+        shell: bash
+        run: |
+          latest() {
+            gh api "repos/$REPO/commits/$1/check-runs?check_name=$2&filter=latest" \
+              --jq '[.check_runs[] | select(.app.slug == "github-actions")][0] // empty | "\(.id) \(.status) \(.conclusion)"'
+          }
+
+          prs=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | [.number, .head.sha, .base.ref] | @tsv')
+          while IFS=$'\t' read -r number sha base; do
+            [ -n "$number" ] || continue
+            read -r check status _ <<<"$(latest "$sha" release-separation || true)"
+            # まだ付いていなければ、その PR の CI がこれから今の状態を読む
+            [ -n "$check" ] || continue
+            # develop が進むと、通っていた develop 向けの PR も混ざるようになりうる。
+            # それ以外では、待っているものだけが変わりうる。落ちたものは PR を直さないと変わらない
+            if ! { [ "$EVENT" = push ] && [ "$REF" = "$DEFAULT_BRANCH" ] && [ "$base" = "$DEFAULT_BRANCH" ]; } &&
+              [ "$status" = completed ]; then
+              continue
+            fi
+            read -r job job_status _ <<<"$(latest "$sha" report-release-separation || true)"
+            # 実行中なら、その実行が今の状態を読む
+            [ -n "$job" ] && [ "$job_status" = completed ] || continue
+            if gh api -X POST "repos/$REPO/actions/jobs/$job/rerun" > /dev/null; then
+              echo "#$number の release-separation を流し直した"
+            else
+              # 同じ実行のほかのジョブが動いている間は流し直せない。終われば次の契機で流し直す
+              echo "::notice::#$number の release-separation は今は流し直せなかった"
+            fi
+          done <<<"$prs"

@@ -6,12 +6,6 @@ name: Verify CI
 # PR の CI は head ではなく base とのテスト用マージを流すので、ci-ok が残す tree と突き合わせる。
 on:
   workflow_call:
-    inputs:
-      match_files:
-        description: "CI が通した中身とこのファイルが一致していれば、テストを流さない (空白区切り)。空なら tree 全体で比べる"
-        required: false
-        type: string
-        default: ""
 
 permissions: {}
 
@@ -26,7 +20,6 @@ jobs:
       tested: ${{ steps.find.outputs.tested }}
     env:
       GH_TOKEN: ${{ github.token }}
-      MATCH_FILES: ${{ inputs.match_files }}
     steps:
       - name: Find ci-ok of the same content
         id: find
@@ -41,28 +34,8 @@ jobs:
             return 1
           }
 
-          # tree の中の path の sha。見つからなければ none。
-          sha_at() {
-            local sha=$1 part
-            local IFS=/
-            for part in $2; do
-              sha=$(api "repos/$GITHUB_REPOSITORY/git/trees/$sha" | jq -r --arg p "$part" '[.tree[] | select(.path == $p) | .sha][0] // "none"')
-              [ "$sha" != none ] || break
-            done
-            echo "$sha"
-          }
-
-          # 比べる中身。MATCH_FILES が空なら tree そのもの。
-          content_of() {
-            local path
-            [ -n "$MATCH_FILES" ] || { echo "$1"; return; }
-            for path in $MATCH_FILES; do
-              echo "$path=$(sha_at "$1" "$path")"
-            done
-          }
-
           commit=$(api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")
-          want=$(content_of "$(jq -r .commit.tree.sha <<<"$commit")")
+          want=$(jq -r .commit.tree.sha <<<"$commit")
           # 手動実行のブランチは先頭そのものが PR の head。マージで入ったコミットは、マージされた側 (2つ目の親) が head。
           heads=$(jq -r '.sha, (.parents[1].sha // empty)' <<<"$commit")
 
@@ -78,13 +51,13 @@ jobs:
             [ -n "$job" ] || continue
             tested=$(api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" \
               --jq '[.[] | select(.title == "tested-tree") | .message][0] // ""')
-            if [ -n "$tested" ] && [ "$(content_of "$tested")" = "$want" ]; then
+            if [ -n "$tested" ] && [ "$tested" = "$want" ]; then
               echo "::notice::同じ中身を CI (https://github.com/$GITHUB_REPOSITORY/actions/runs/$id) が通したので、テストを流さない"
               echo "tested=true" >>"$GITHUB_OUTPUT"
               exit 0
             fi
           done
-          echo "::notice::同じ中身 (${MATCH_FILES:-tree 全体}) を通した CI がないので、ここで lint と test を流す"
+          echo "::notice::同じ中身を通した CI がないので、ここで lint と test を流す"
           echo "tested=false" >>"$GITHUB_OUTPUT"
 
   lint:
