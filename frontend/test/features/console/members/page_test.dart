@@ -197,7 +197,7 @@ void main() {
     expect(find.text('名前'), findsNWidgets(2));
   });
 
-  testWidgets('追加のダイアログで、名前を送って閉じる', (tester) async {
+  testWidgets('追加のダイアログで、名前を送って一覧へ戻る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -212,6 +212,7 @@ void main() {
       ),
     );
     await openDialog(tester, find.text('追加').first);
+    expect(currentLocation(), '$_path/students/new');
 
     await tester.enterText(find.byType(TextField), ' 生徒 四郎 ');
     await tester.pump();
@@ -228,6 +229,7 @@ void main() {
             as MembersCreateJson;
     expect(body.names, ['生徒 四郎']);
     expect(find.text('生徒を追加'), findsNothing);
+    expect(currentLocation(), _path);
   });
 
   testWidgets('CSV で一括追加は、「名前」の列を上から順に送る', (tester) async {
@@ -692,7 +694,7 @@ void main() {
   Finder slackField() => find.widgetWithText(TextField, 'Slack アカウント');
   Finder saveButton() => find.widgetWithText(TextButton, '保存');
 
-  testWidgets('編集のダイアログで、名前を送る', (tester) async {
+  testWidgets('編集のダイアログで、名前を送って一覧へ戻る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
         groupId: 'g1',
@@ -708,6 +710,7 @@ void main() {
     await tester.tap(find.byTooltip('編集').at(1));
     await tester.pumpAndSettle();
     expect(find.text('生徒を編集'), findsOneWidget);
+    expect(currentLocation(), '$_path/students/m2/edit');
 
     await tester.enterText(nameField(), '生徒 二子');
     await tester.pump();
@@ -725,19 +728,120 @@ void main() {
             as MemberPatchJson;
     expect(body.name, '生徒 二子');
     expect(find.text('生徒を編集'), findsNothing);
+    expect(currentLocation(), _path);
   });
 
-  testWidgets('編集している人がほかの所で消されたら、ダイアログを閉じる', (tester) async {
+  testWidgets('編集している人がほかの所で消されたら、見つからないと出す', (tester) async {
     await openDialog(tester, editMember('m2'));
-    expect(find.text('生徒を編集'), findsOneWidget);
+    expect(nameField(), findsOneWidget);
 
     givenMembers(['生徒 一郎']);
     container.invalidate(membersProvider('g1'));
     await tester.pumpAndSettle();
 
-    expect(find.text('生徒を編集'), findsNothing);
-    expect(currentLocation(), _path);
+    expect(find.text('生徒が見つかりませんでした。'), findsOneWidget);
+    expect(nameField(), findsNothing);
   });
+
+  testWidgets('編集のダイアログを URL で開くと一覧の上に出し、キャンセルで一覧へ戻る', (tester) async {
+    await pumpApp(tester, '$_path/students/m2/edit');
+
+    expect(currentLocation(), '$_path/students/m2/edit');
+    expect(tester.widget<TextField>(nameField()).controller!.text, '生徒 二郎');
+
+    await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), _path);
+    expect(find.text('生徒を編集'), findsNothing);
+  });
+
+  testWidgets('生徒を読み込めなければ、編集のダイアログにそう出す', (tester) async {
+    when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response<Members>(500));
+    await pumpApp(tester, '$_path/students/m2/edit');
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('生徒を読み込めませんでした。'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('追加できなかったら、欄の下に出してダイアログに留まる', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response<Members>(500));
+    await pumpApp(tester, '$_path/students/new');
+
+    await tester.enterText(nameField(), '生徒 四郎');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('追加できませんでした。'), findsOneWidget);
+    expect(currentLocation(), '$_path/students/new');
+  });
+
+  for (final (screen, path, permission) in [
+    ('追加', 'students/new', Permission.memberCreate),
+    ('編集', 'students/m2/edit', Permission.memberUpdate),
+  ]) {
+    testWidgets('生徒を$screenできない相手には、$screenの URL で 404 を出す', (tester) async {
+      when(() => mockApi.apiV1MeGet()).thenAnswer(
+        (_) async => _response(
+          200,
+          Me(
+            memberships: [
+              Membership(
+                group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                permissions: Permission.values
+                    .where((p) => p != permission)
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await pumpApp(tester, '$_path/$path');
+
+      expect(find.text('404: Page not found'), findsOneWidget);
+    });
+  }
+
+  for (final (button, finder, permission) in [
+    ('追加', find.widgetWithText(FilledButton, '追加'), Permission.memberCreate),
+    ('編集', find.byTooltip('編集'), Permission.memberUpdate),
+  ]) {
+    testWidgets('生徒のダイアログの URL を開けない相手には「$button」を出さない', (tester) async {
+      when(() => mockApi.apiV1MeGet()).thenAnswer(
+        (_) async => _response(
+          200,
+          Me(
+            memberships: [
+              Membership(
+                group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                permissions: Permission.values
+                    .where((p) => p != permission)
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await pumpApp(tester, _path);
+
+      expect(find.text('生徒 一郎'), findsOneWidget);
+      expect(finder, findsNothing);
+    });
+  }
 
   testWidgets('Slack と連携していなければ、表にも編集にも Slack アカウントを出さない', (tester) async {
     await openDialog(tester, editMember('m2'));
@@ -1191,6 +1295,46 @@ void main() {
           memberId: 'm1',
         ),
       ).called(1);
+    });
+
+    testWidgets('保存の返事を待つ間にダイアログを閉じても、Slack アカウントまで保存する', (tester) async {
+      final patched = Completer<chopper.Response<Member>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
+          groupId: 'g1',
+          memberId: 'm1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => patched.future);
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdDelete(
+          groupId: 'g1',
+          memberId: 'm1',
+        ),
+      ).thenAnswer((_) async => _response<dynamic>(204));
+      await openDialog(tester, editMember('m1'));
+
+      await tester.enterText(nameField(), '生徒 一子');
+      await tester.tap(find.byTooltip('消す'));
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(saveButton(), findsNothing);
+
+      patched.complete(
+        _response(200, const Member(id: 'm1', number: 1, name: '生徒 一子')),
+      );
+      await tester.pumpAndSettle();
+
+      verify(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdDelete(
+          groupId: 'g1',
+          memberId: 'm1',
+        ),
+      ).called(1);
+      expect(find.text('保存できませんでした。'), findsNothing);
     });
 
     testWidgets('ほかの生徒に設定したアカウントは、選べない', (tester) async {
