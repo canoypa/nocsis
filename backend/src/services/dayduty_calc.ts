@@ -2,7 +2,7 @@ import assert from "node:assert";
 
 import { DateTime } from "luxon";
 
-import { type AllDaySchedule, datesOf } from "../utils/all_day_schedule.js";
+import { type Schedule, datesOf } from "../utils/schedule.js";
 
 /** 先生の操作。その人の `turn` 回目の番を使ったことにする */
 export type DaydutyOp = {
@@ -13,7 +13,7 @@ export type DaydutyOp = {
 };
 
 /** 人の決まり。当てはまる日は、その人を選ばない */
-export type DaydutyRule = AllDaySchedule & { member: string; summary?: string };
+export type DaydutyRule = Schedule & { member: string; summary?: string };
 
 export type DaydutyDay = {
   date: string;

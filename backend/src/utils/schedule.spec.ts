@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { datesOf, isExpandable } from "./all_day_schedule.js";
+import { datesOf, isExpandable } from "./schedule.js";
 
 const sorted = (dates: Set<string>) => [...dates].toSorted();
 

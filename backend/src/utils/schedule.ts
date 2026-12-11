@@ -2,15 +2,15 @@ import { DateTime } from "luxon";
 import { RRuleTemporal } from "rrule-temporal";
 
 /**
- * 終日の予定の日付と繰り返し。Google Calendar API の Event の start・end・recurrence と同じ意味
- * (iCalendar の DTSTART・DTEND・RRULE)
+ * 予定の日付と繰り返し (iCalendar の DTSTART・DTEND・RRULE)。日付の形は Google Calendar API の
+ * Event と同じで、時刻のある予定は `{dateTime}` で区別する。今は日付だけを扱う
  */
-export type AllDaySchedule = {
+export type Schedule = {
   /** 始まりの日。繰り返す予定では最初の回の日 */
   start?: { date: string };
   /** 終わりの日の翌日。その日を含まない */
   end?: { date: string };
-  /** `RRULE:...` の1行。繰り返しの終わりは UNTIL */
+  /** RRULE の1行 (`RRULE:...`)。繰り返しの終わりは UNTIL */
   recurrence?: string;
 };
 
@@ -52,10 +52,7 @@ const isUnanchored = (rule: ReturnType<RRuleTemporal["options"]>): boolean => {
  * 繰り返しを展開できる形か。日単位の繰り返しで、開始日があれば開始日が最初の回になり、
  * なければ数え始めの日によらない
  */
-export const isExpandable = ({
-  start,
-  recurrence,
-}: AllDaySchedule): boolean => {
+export const isExpandable = ({ start, recurrence }: Schedule): boolean => {
   if (!recurrence) return true;
   let rule: RRuleTemporal;
   try {
@@ -74,7 +71,7 @@ export const isExpandable = ({
  * from から to まで (両端を含む、YYYY-MM-DD) のうち、予定に当たる日を返す
  */
 export const datesOf = (
-  schedule: AllDaySchedule,
+  schedule: Schedule,
   from: string,
   to: string,
 ): Set<string> => {

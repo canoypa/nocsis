@@ -1,8 +1,8 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 
-import { isExpandable } from "../utils/all_day_schedule.js";
 import { countGraphemes } from "../utils/graphemes.js";
+import { isExpandable } from "../utils/schedule.js";
 import { define, fieldMeta } from "./collection.js";
 
 // const にして項目どうしで使い回さない。fieldMeta はスキーマ1つに説明を1つしか持てず、
@@ -145,8 +145,8 @@ export const dayduty_records = define({
   }),
 });
 
-// 予定の日付の形。Google Calendar API の Event と同じ項目名と意味にし、行事の予定と形を共有する
-const allDayDate = () =>
+// 予定の日付の形。Google Calendar API の Event と同じく、時刻のある予定は {dateTime} で区別する
+const eventDate = () =>
   z.object({
     date: isoDate().register(fieldMeta, { description: "日付 (YYYY-MM-DD)" }),
   });
@@ -165,17 +165,16 @@ export const dayduty_rules = define({
         .string()
         .optional()
         .register(fieldMeta, { description: "名前 (SUMMARY)" }),
-      start: allDayDate().optional().register(fieldMeta, {
+      start: eventDate().optional().register(fieldMeta, {
         description:
           "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
       }),
-      end: allDayDate().optional().register(fieldMeta, {
+      end: eventDate().optional().register(fieldMeta, {
         description:
           "終わりの日の翌日 (DTEND)。その日を含まない。繰り返すときは1回の終わり",
       }),
       recurrence: recurrence().optional().register(fieldMeta, {
-        description:
-          "繰り返し (`RRULE:...`)。Google Calendar API と同じ1行で、終わりは UNTIL",
+        description: "繰り返し。RRULE の1行 (`RRULE:...`) で、終わりは UNTIL",
       }),
     })
     .refine(({ start, end, recurrence }) =>
