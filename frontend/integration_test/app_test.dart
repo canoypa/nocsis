@@ -274,6 +274,56 @@ void main() {
     );
   });
 
+  // seed の地点は教室画面の天気が読むので、変えたら元に戻す
+  e2eTest('コンソールで天気の地点を市区町村から選んで保存できる', (tester) async {
+    final client = await container.read(apiClientProvider.future);
+    final original = (await client.apiV1GroupsIdGet(id: _groupId))
+        .body!
+        .weatherPoint
+        .municipality
+        .code;
+    addTearDown(() async {
+      final restored = await client.apiV1GroupsIdPatch(
+        id: _groupId,
+        body: GroupPatchJson(weatherMunicipalityCode: original),
+      );
+      expect(restored.isSuccessful, isTrue);
+    });
+    await pumpApp(tester);
+    registerTextInput(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/weather');
+
+    final municipality = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '市区町村',
+    );
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.decoration?.labelText == '市区町村' &&
+            w.enabled == true,
+      ),
+    );
+    await tester.tap(municipality);
+    await tester.pump();
+    await tester.enterText(municipality, '府中');
+    // seed の地点の東京都で絞られているので、都道府県は添えずに出る
+    final fuchu = find.widgetWithText(MenuItemButton, '府中市');
+    await pumpUntilFound(tester, fuchu);
+    await tester.tap(fuchu);
+    // MenuItemButton は押した次のフレームで onPressed を呼ぶ。候補が閉じるまでは保存の上に重なっている
+    await pumpUntilGone(tester, fuchu);
+    await tester.tap(find.text('保存'));
+
+    await pumpUntilFound(tester, find.text('天気の地点を保存しました。'));
+    final saved = (await client.apiV1GroupsIdGet(id: _groupId))
+        .body!
+        .weatherPoint
+        .municipality;
+    expect(saved.code, '132063');
+  });
+
   // seed のグループは Secret Manager のトークンで連携しているので、登録の解除は断られる。
   // 同じワークスペースのトークンへの変更だけを通す。偽の Slack はどのトークンも受け付ける
   e2eTest('Slack 連携の画面で、貼ったトークンを確かめて登録する', (tester) async {
@@ -299,6 +349,79 @@ void main() {
     // 登録すると Slack 連携の画面へ戻り、ワークスペースが出る
     await pumpUntilGone(tester, find.text('ボットトークンを変更'));
     await pumpUntilFound(tester, find.text('E2E 小学校'));
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/groups/$_groupId/console/slack',
+    );
+  });
+
+  e2eTest('Slack 連携の画面で、イベントの通知を切り替え、送り先のチャンネルを選ぶ', (tester) async {
+    // ほかのテストや次の実行が読む seed の設定に戻す
+    addTearDown(() async {
+      final client = await container.read(apiClientProvider.future);
+      final restored = await client.apiV1GroupsIdPatch(
+        id: _groupId,
+        body: const GroupPatchJson(
+          slackEventChannelId: 'slack',
+          eventNotificationEnabled: true,
+        ),
+      );
+      expect(restored.isSuccessful, isTrue);
+    });
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/slack');
+
+    await pumpUntilFound(tester, find.text('# e2e-お知らせ'));
+    final eventSwitch = find.widgetWithText(SwitchListTile, '当日のイベントを通知する');
+    bool switchValue() => tester.widget<SwitchListTile>(eventSwitch).value;
+    expect(switchValue(), isTrue);
+
+    // 切ると保存し、グループの設定でも切れている。保存を待つ間も押せるので、画面ではなく設定で確かめる
+    final client = await container.read(apiClientProvider.future);
+    Future<void> saved(bool value, String description) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 200));
+        final group = await client.apiV1GroupsIdGet(id: _groupId);
+        if (group.body?.eventNotificationEnabled == value) return;
+      }
+      throw TestFailure('30 秒以内に$descriptionになりませんでした');
+    }
+
+    await tester.ensureVisible(eventSwitch);
+    await tester.tap(eventSwitch);
+    await saved(false, 'イベントの通知を切って保存した状態');
+    expect(switchValue(), isFalse);
+    await tester.tap(eventSwitch);
+    await saved(true, 'イベントの通知を入れて保存した状態');
+    await pumpUntil(tester, () => switchValue(), 'イベントの通知が入った表示');
+
+    // 送り先を選ぶと保存して戻り、選んだチャンネルが出る
+    final change = find.widgetWithText(TextButton, '変更');
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextButton &&
+            w.onPressed != null &&
+            w.child is Text &&
+            (w.child! as Text).data == '変更',
+      ),
+    );
+    await tester.ensureVisible(change);
+    await tester.tap(change);
+    final channel = find.byWidgetPredicate(
+      (w) => w is DropdownMenu<String> && w.enabled,
+    );
+    await pumpUntilFound(tester, channel);
+    await tester.tap(channel);
+    await pumpUntilFound(tester, find.text('e2e-行事'));
+    await tester.tap(find.text('e2e-行事').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+
+    await pumpUntilGone(tester, find.widgetWithText(FilledButton, '保存'));
+    await pumpUntilFound(tester, find.text('# e2e-行事'));
     expect(
       container.read(routerProvider).routeInformationProvider.value.uri.path,
       '/groups/$_groupId/console/slack',

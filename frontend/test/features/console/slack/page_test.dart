@@ -170,4 +170,217 @@ void main() {
     expect(find.text('登録を解除できませんでした。'), findsOneWidget);
     expect(find.text('さくら小学校'), findsOneWidget);
   });
+
+  group('通知', () {
+    setUpAll(() => registerFallbackValue(const GroupPatchJson()));
+
+    void answerPatch(int status) => when(
+      () => app.mockApi.apiV1GroupsIdPatch(
+        id: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => response<Group>(status));
+
+    SwitchListTile switchOf(WidgetTester tester, String title) => tester
+        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
+
+    testWidgets('登録していなければ、スイッチは切れたまま変えられない', (tester) async {
+      await app.pump(tester, page);
+
+      expect(switchOf(tester, '日直を通知する').value, isFalse);
+      expect(switchOf(tester, '日直を通知する').onChanged, isNull);
+      expect(switchOf(tester, '当日のイベントを通知する').onChanged, isNull);
+      expect(find.text('未設定'), findsOneWidget);
+    });
+
+    testWidgets('登録していれば、グループの設定どおりにスイッチを出す', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(daydutyNotificationEnabled: false));
+      await app.pump(tester, page);
+
+      expect(switchOf(tester, '日直を通知する').value, isFalse);
+      expect(switchOf(tester, '当日のイベントを通知する').value, isTrue);
+    });
+
+    testWidgets('スイッチを切ると保存する', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      answerPatch(200);
+      await app.pump(tester, page);
+
+      await tester.tap(find.text('日直を通知する'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => app.mockApi.apiV1GroupsIdPatch(
+          id: 'g1',
+          body: const GroupPatchJson(daydutyNotificationEnabled: false),
+        ),
+      ).called(1);
+    });
+
+    testWidgets('保存を待つ間も、スイッチは押せ、送り先の行は押した向きに合わせる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      final saved = Completer<chopper.Response<Group>>();
+      when(
+        () => app.mockApi.apiV1GroupsIdPatch(
+          id: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => saved.future);
+      await app.pump(tester, page);
+      await tester.ensureVisible(find.text('送り先のチャンネル'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('当日のイベントを通知する'));
+      await tester.pump();
+
+      expect(switchOf(tester, '当日のイベントを通知する').value, isFalse);
+      expect(switchOf(tester, '当日のイベントを通知する').onChanged, isNotNull);
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, '送り先のチャンネル'))
+            .enabled,
+        isFalse,
+      );
+
+      saved.complete(response<Group>(200));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('保存できなければ、そう知らせて元に戻す', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      answerPatch(500);
+      await app.pump(tester, page);
+
+      await tester.tap(find.text('日直を通知する'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('設定を保存できませんでした。'), findsOneWidget);
+      expect(switchOf(tester, '日直を通知する').value, isTrue);
+    });
+
+    testWidgets('チャンネルの一覧を読めれば、送り先をチャンネル名で出す', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      await app.pump(tester, page);
+
+      expect(find.text('送り先のチャンネル'), findsOneWidget);
+      expect(find.text('# general'), findsOneWidget);
+    });
+
+    testWidgets('channels:read が無ければ、送り先を ID で出す', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(
+          registered: true,
+          check: slackCheck(channelsRead: false),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(find.text('C0GENERAL'), findsOneWidget);
+    });
+
+    testWidgets('イベントの通知を切っていれば、送り先は変えられない', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(eventNotificationEnabled: false));
+      await app.pump(tester, page);
+
+      final change = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, '変更'),
+      );
+      expect(change.onPressed, isNull);
+    });
+
+    testWidgets('送り先の「変更」で、チャンネルを選ぶ画面へ進む', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      await app.pump(tester, page);
+
+      await tester.ensureVisible(find.widgetWithText(TextButton, '変更'));
+      await tester.tap(find.widgetWithText(TextButton, '変更'));
+      await tester.pumpAndSettle();
+
+      expect(app.location, '$page/channel');
+      expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
+    });
+
+    testWidgets('グループを読み込めなければ、通知の設定を読み込めなかったと知らせる', (tester) async {
+      when(() => app.mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => response<Group>(500));
+      await app.pump(tester, page);
+
+      expect(find.text('通知の設定を読み込めませんでした。'), findsNWidgets(2));
+    });
+
+    testWidgets('イベントの通知が入っていて送り先が未設定なら、送られないことを知らせる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: ''));
+      await app.pump(tester, page);
+
+      expect(find.text('通知には送り先が必要です。'), findsOneWidget);
+      expect(find.text('未設定'), findsOneWidget);
+    });
+
+    testWidgets('イベントの通知が切れていれば、送り先が未設定でも知らせない', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(
+        slackGroup(slackEventChannelId: '', eventNotificationEnabled: false),
+      );
+      await app.pump(tester, page);
+
+      expect(find.text('通知には送り先が必要です。'), findsNothing);
+      expect(find.text('未設定'), findsOneWidget);
+    });
+
+    testWidgets('連携を読み込めなくても、保存した送り先を出す', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationGet(groupId: 'g1'),
+      ).thenAnswer((_) async => response(502));
+      await app.pump(tester, page);
+
+      expect(find.text('C0GENERAL'), findsOneWidget);
+      expect(find.text('未設定'), findsNothing);
+    });
+
+    testWidgets('保存の後に読み直せなくても、スイッチはまた押せる', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      answerPatch(200);
+      await app.pump(tester, page);
+      when(() => app.mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => response<Group>(500));
+
+      await tester.tap(find.text('日直を通知する'));
+      await tester.pumpAndSettle();
+
+      expect(switchOf(tester, '日直を通知する').onChanged, isNotNull);
+    });
+
+    testWidgets('送り先が一覧に無ければ、チャンネル ID を出す', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerGroup(slackGroup(slackEventChannelId: 'C0ARCHIVED'));
+      await app.pump(tester, page);
+
+      expect(find.text('C0ARCHIVED'), findsOneWidget);
+    });
+  });
 }
