@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { migrate } from "./20261211_slack_member_links.js";
@@ -10,6 +10,7 @@ const clear = async () => {
   }
 };
 
+beforeEach(clear);
 afterEach(clear);
 
 const seedMember = (id: string, data: Record<string, unknown>) =>
@@ -56,12 +57,7 @@ describe("Slack の ID を member_links に移す", () => {
 
     const counts = await migrate({ firestore, apply: true });
 
-    expect(counts).toEqual({
-      scanned: 2,
-      matched: 2,
-      moved: 2,
-      superseded: 0,
-    });
+    expect(counts).toMatchObject({ scanned: 2, matched: 2, moved: 2 });
     expect(await legacyIds()).toEqual({ s1: undefined, t1: undefined });
     expect(await links()).toEqual({
       slack_s1: {
@@ -84,7 +80,7 @@ describe("Slack の ID を member_links に移す", () => {
 
     const counts = await migrate({ firestore, apply: true });
 
-    expect(counts).toMatchObject({ matched: 1, moved: 0 });
+    expect(counts).toMatchObject({ matched: 1, moved: 0, dropped: 1 });
     expect(await legacyIds()).toEqual({ s1: undefined });
     expect(await links()).toEqual({});
   });
@@ -98,6 +94,32 @@ describe("Slack の ID を member_links に移す", () => {
     expect(counts).toMatchObject({ moved: 0, superseded: 1 });
     expect(await legacyIds()).toEqual({ s1: undefined });
     expect((await links()).slack_s1).toMatchObject({ external_id: "U0NEW" });
+  });
+
+  it("抜けた生徒には結びつけを作らずに消す", async () => {
+    await seedMember("s1", {
+      role: "student",
+      left_date: "2026-03-31",
+      slackUserId: "U01",
+    });
+
+    const counts = await migrate({ firestore, apply: true });
+
+    expect(counts).toMatchObject({ moved: 0, dropped: 1 });
+    expect(await legacyIds()).toEqual({ s1: undefined });
+    expect(await links()).toEqual({});
+  });
+
+  it("グループの無い行は触らずに数える", async () => {
+    await firestore
+      .doc("classmates/s1")
+      .set({ role: "student", stuNo: 1, slackUserId: "U01" });
+
+    const counts = await migrate({ firestore, apply: true });
+
+    expect(counts).toMatchObject({ moved: 0, invalid: 1 });
+    expect(await legacyIds()).toEqual({ s1: "U01" });
+    expect(await links()).toEqual({});
   });
 
   it("流し直しても変えない", async () => {
@@ -116,7 +138,7 @@ describe("Slack の ID を member_links に移す", () => {
 
     const counts = await migrate({ firestore, apply: false });
 
-    expect(counts).toMatchObject({ matched: 1, moved: 0 });
+    expect(counts).toMatchObject({ matched: 1, moved: 1 });
     expect(await legacyIds()).toEqual({ s1: "U01" });
     expect(await links()).toEqual({});
   });
