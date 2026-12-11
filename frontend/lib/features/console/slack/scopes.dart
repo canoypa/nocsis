@@ -2,7 +2,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
-/// Nocsis が使う権限のそれぞれと、あるかどうか。登録の画面と登録済みの画面で同じ一覧を出す
+/// Nocsis が使う権限のそれぞれと、あるかどうか。登録の画面と登録済みの画面で同じ一覧を出す。
+/// 必須を先に、必須と任意のそれぞれの中は scope の名前の順に並べる
 class SlackScopes extends StatelessWidget {
   final bool checking;
 
@@ -22,28 +23,35 @@ class SlackScopes extends StatelessWidget {
           granted: scopes?.chatWrite,
           required: true,
           scope: 'chat:write',
-          use: '日直とイベントの通知を送るのに必要です。',
-        ),
-        _Scope(
-          checking: checking,
-          granted: scopes?.usersRead,
-          required: false,
-          scope: 'users:read',
-          use: 'メンバーの画面で Slack アカウントを検索できるようになります。',
+          use: '日直とイベントの通知を送るのに使います。',
         ),
         _Scope(
           checking: checking,
           granted: scopes?.channelsRead,
           required: false,
           scope: 'channels:read',
-          use: '通知の送り先のチャンネルを一覧から選べるようになります。',
+          use: '通知の送り先のチャンネルを一覧から選ぶのに使います。',
+        ),
+        _Scope(
+          checking: checking,
+          granted: scopes?.chatWriteCustomize,
+          required: false,
+          scope: 'chat:write.customize',
+          use: '通知の送り主の名前とアイコンに使います。',
         ),
         _Scope(
           checking: checking,
           granted: scopes?.teamRead,
           required: false,
           scope: 'team:read',
-          use: 'ワークスペースのアイコンを表示できるようになります。',
+          use: 'ワークスペースのアイコンの表示に使います。',
+        ),
+        _Scope(
+          checking: checking,
+          granted: scopes?.usersRead,
+          required: false,
+          scope: 'users:read',
+          use: 'メンバーの画面で Slack アカウントを検索するのに使います。',
         ),
       ],
     );

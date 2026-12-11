@@ -725,6 +725,10 @@
                 "type": "boolean",
                 "description": "chat:write。通知を送るのに要る"
               },
+              "chatWriteCustomize": {
+                "type": "boolean",
+                "description": "chat:write.customize。通知の送り主の名前とアイコンを変えるのに使う"
+              },
               "usersRead": {
                 "type": "boolean",
                 "description": "users:read。メンバーに結びつける人を一覧するのに使う"
@@ -740,6 +744,7 @@
             },
             "required": [
               "chatWrite",
+              "chatWriteCustomize",
               "usersRead",
               "channelsRead",
               "teamRead"
@@ -797,14 +802,14 @@
             "description": "チャンネルの名前 (# を除く)"
           },
           "isMember": {
+            "deprecated": true,
             "type": "boolean",
-            "description": "ボットがチャンネルに入っているか。入っていないチャンネルには、chat:write だけでは送れない"
+            "description": "ボットがチャンネルに入っているか。画面は送り先を選ぶときに使わない"
           }
         },
         "required": [
           "id",
-          "name",
-          "isMember"
+          "name"
         ],
         "additionalProperties": false,
         "description": "Slack のワークスペースの公開チャンネル"

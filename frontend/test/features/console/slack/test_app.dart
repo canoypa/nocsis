@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -33,19 +36,23 @@ chopper.Response<T> failed<T>(int status, Object body) => chopper.Response(
 
 SlackTokenCheck slackCheck({
   bool chatWrite = true,
+  bool chatWriteCustomize = true,
   bool usersRead = true,
   bool channelsRead = true,
   bool teamRead = true,
 }) => SlackTokenCheck(
   authenticated: true,
-  workspace: const SlackTokenCheck$Workspace(
+  workspace: SlackTokenCheck$Workspace(
     id: 'T0SAKURA',
     name: 'さくら小学校',
     url: 'https://sakura-shogakko.slack.com/',
+    // backend は team:read があるときだけアイコンを返す
+    icon: teamRead ? workspaceIcon : null,
   ),
   botName: 'nocsis',
   scopes: SlackTokenCheck$Scopes(
     chatWrite: chatWrite,
+    chatWriteCustomize: chatWriteCustomize,
     usersRead: usersRead,
     channelsRead: channelsRead,
     teamRead: teamRead,
@@ -53,6 +60,61 @@ SlackTokenCheck slackCheck({
 );
 
 const unauthenticated = SlackTokenCheck(authenticated: false);
+
+const workspaceIcon = 'https://avatars.slack-edge.com/sakura_68.png';
+
+/// ワークスペースのアイコンを、読みに行かずに出せるよう画像のキャッシュに入れておく。
+/// テストでは外へ読みに行けず、頭文字の代わりの形になる
+Future<void> cacheWorkspaceIcon(WidgetTester tester) =>
+    tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..drawRect(
+          const Rect.fromLTWH(0, 0, 68, 68),
+          Paint()..color = const Color(0xFFF2B8C6),
+        )
+        ..drawCircle(const Offset(34, 34), 18, Paint()..color = Colors.white);
+      final image = await recorder.endRecording().toImage(68, 68);
+      tester.binding.imageCache.putIfAbsent(
+        const NetworkImage(workspaceIcon),
+        () => OneFrameImageStreamCompleter(
+          SynchronousFuture(ImageInfo(image: image)),
+        ),
+      );
+    });
+
+Group slackGroup({
+  String slackEventChannelId = 'C0GENERAL',
+  bool daydutyNotificationEnabled = true,
+  bool eventNotificationEnabled = true,
+}) => Group(
+  id: 'g1',
+  name: '3年1組',
+  classesCalendarId: 'classes',
+  eventsCalendarId: 'events',
+  daydutyStartDate: '2026-04-06',
+  slackEventChannelId: slackEventChannelId,
+  daydutyNotificationEnabled: daydutyNotificationEnabled,
+  eventNotificationEnabled: eventNotificationEnabled,
+  weatherPoint: const WeatherPoint(
+    lat: 0,
+    lon: 0,
+    municipality: WeatherMunicipality(
+      code: '131016',
+      prefecture: '東京都',
+      name: '千代田区',
+    ),
+  ),
+);
+
+const channels = SlackChannels(
+  listable: true,
+  items: [
+    SlackChannel(id: 'C0GENERAL', name: 'general'),
+    SlackChannel(id: 'C0EVENTS', name: '行事'),
+    SlackChannel(id: 'C0RANDOM', name: 'random'),
+  ],
+);
 
 /// 管理者として、Slack 連携の画面の URL を開くアプリ
 class SlackTestApp {
@@ -75,6 +137,8 @@ class SlackTestApp {
       ),
     );
     answerIntegration(const SlackIntegration(registered: false));
+    answerGroup(slackGroup());
+    answerChannels(channels);
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
@@ -91,6 +155,14 @@ class SlackTestApp {
   void answerIntegration(SlackIntegration integration) =>
       when(() => mockApi.apiV1GroupsGroupIdSlackIntegrationGet(groupId: 'g1'))
           .thenAnswer((_) async => response(200, integration));
+
+  void answerGroup(Group group) =>
+      when(() => mockApi.apiV1GroupsIdGet(id: 'g1'))
+          .thenAnswer((_) async => response(200, group));
+
+  void answerChannels(SlackChannels channels) =>
+      when(() => mockApi.apiV1GroupsGroupIdSlackChannelsGet(groupId: 'g1'))
+          .thenAnswer((_) async => response(200, channels));
 
   Future<void> pump(
     WidgetTester tester,
