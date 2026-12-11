@@ -27,11 +27,18 @@ Group _group(String name) => Group(
   name: name,
   classesCalendarId: 'classes',
   eventsCalendarId: 'events',
-  daydutyStartDate: '2026-04-06',
   slackEventChannelId: '',
   daydutyNotificationEnabled: true,
   eventNotificationEnabled: true,
-  weatherPoint: const WeatherPointOutput(lat: 0, lon: 0),
+  weatherPoint: const WeatherPoint(
+    lat: 0,
+    lon: 0,
+    municipality: WeatherMunicipality(
+      code: '131016',
+      prefecture: '東京都',
+      name: '千代田区',
+    ),
+  ),
 );
 
 void main() {

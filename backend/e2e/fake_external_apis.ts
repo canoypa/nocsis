@@ -36,6 +36,9 @@ process.on("exit", () => rmSync(credentialsPath, { force: true }));
 const secrets: Record<string, string> = {
   // scripts/seed.ts のグループを Slack と連携させ、メンバーの画面に Slack アカウントの欄を出す
   "group_test_group-slack_token": "xoxb-e2e",
+  // 画面で登録したトークンを暗号化する鍵。起動のたびに作らないのは、手元でエミュレータの
+  // データを残したまま流し直すと、前の鍵で暗号化したトークンを読めなくなるため
+  TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, "e2e").toString("base64"),
 };
 
 // Secret Manager は msw で差し替えない。クライアントが gRPC で fetch を通らない。
@@ -49,7 +52,13 @@ secretManagerClient.accessSecretVersion = (async ({
   const data = secrets[secretName];
   if (data === undefined)
     throw new Error(`E2E に偽のシークレットがありません: ${name}`);
-  return [{ payload: { data } }];
+  // バージョンを指して読む呼び出しは、返事の name から読んだバージョンを知る
+  return [
+    {
+      name: name.replace(/\/versions\/latest$/, "/versions/1"),
+      payload: { data: Buffer.from(data) },
+    },
+  ];
 }) as unknown as typeof secretManagerClient.accessSecretVersion;
 
 // frontend/integration_test/app_test.dart が個人の設定で連携する Google アカウント。
@@ -127,6 +136,37 @@ const handlers = [
       HttpResponse.json(
         calendarEvents(String(params.calendarId), new URL(request.url)),
       ),
+  ),
+  // frontend/integration_test/app_test.dart が Slack 連携の画面で登録するトークンも、
+  // 上の偽のシークレットのトークンも、同じワークスペースのものとして受け付ける
+  http.post("https://slack.com/api/auth.test", () =>
+    HttpResponse.json(
+      {
+        ok: true,
+        team: "E2E 小学校",
+        team_id: "TE2E0001",
+        url: "https://e2e-shogakko.slack.com/",
+        user: "nocsis",
+      },
+      {
+        headers: {
+          "x-oauth-scopes":
+            "chat:write,chat:write.customize,users:read,channels:read",
+        },
+      },
+    ),
+  ),
+  // scripts/seed.ts のグループの送り先 ("slack") と、frontend/integration_test/app_test.dart が
+  // 送り先を替える先
+  http.post("https://slack.com/api/conversations.list", () =>
+    HttpResponse.json({
+      ok: true,
+      channels: [
+        { id: "slack", name: "e2e-お知らせ", is_member: true },
+        { id: "CE2E0002", name: "e2e-行事", is_member: true },
+      ],
+      response_metadata: { next_cursor: "" },
+    }),
   ),
   http.post("https://slack.com/api/users.list", () =>
     HttpResponse.json({

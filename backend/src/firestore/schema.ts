@@ -1,5 +1,4 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { countGraphemes } from "../utils/graphemes.js";
@@ -58,21 +57,11 @@ export const groups = define({
               description: "市区町村名",
             }),
           })
-          // TODO(#2122): マイグレーションで全グループに入れた後、必須にする
-          .optional()
           .register(fieldMeta, {
             description: "地点の市区町村。lat・lon はその市区町村の点",
           }),
       })
       .register(fieldMeta, { description: "天気を取る地点" }),
-    dayduty_start_date: z
-      .string()
-      .refine((value) => DateTime.fromISO(value).isValid)
-      .optional()
-      .register(fieldMeta, {
-        description:
-          "使わない。日直は帳簿から数える。以前は日直を数え始める日だった",
-      }),
     dayduty_notification_enabled: z.boolean().optional().register(fieldMeta, {
       description: "日直を Slack で知らせるか。無ければ知らせる",
     }),

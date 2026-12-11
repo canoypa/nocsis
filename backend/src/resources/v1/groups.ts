@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { deprecated } from "../../openapi/deprecated.js";
 import { countGraphemes } from "../../utils/graphemes.js";
 
 export const groupName = z
@@ -17,11 +16,6 @@ export const groupSchema = z
     events_calendar_id: z
       .string()
       .meta({ description: "イベントカレンダーID" }),
-    dayduty_start_date: deprecated(
-      z
-        .string()
-        .meta({ description: "日直開始日。日直は開始日を使わずに数える" }),
-    ),
     slack_event_channel_id: z
       .string()
       .meta({ description: "Slackイベント通知チャンネルID" }),
@@ -38,6 +32,18 @@ export const groupSchema = z
       .object({
         lat: z.number().meta({ description: "緯度" }),
         lon: z.number().meta({ description: "経度" }),
+        municipality: z
+          .object({
+            code: z
+              .string()
+              .meta({ description: "全国地方公共団体コード (6桁)" }),
+            prefecture: z.string().meta({ description: "都道府県名" }),
+            name: z.string().meta({ description: "市区町村名" }),
+          })
+          .meta({
+            $id: "WeatherMunicipality",
+            description: "地点の市区町村",
+          }),
       })
       .meta({
         $id: "WeatherPoint",

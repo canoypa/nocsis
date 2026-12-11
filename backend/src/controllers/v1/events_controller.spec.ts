@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import type { LoginResult } from "../../../tests/helpers/users.js";
 import { login } from "../../../tests/helpers/users.js";
+import { weatherPoint } from "../../../tests/helpers/weather_point.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
 import { fetchGoogleCalendarEvents } from "../../services/google_calendar_service.js";
@@ -26,17 +27,13 @@ describe("Events Controller", () => {
     user = await auth.createUser({ uid: "test_user_1" });
     loginResult = await login(user);
 
-    await firestore
-      .collection("groups")
-      .doc("test_group_1")
-      .set({
-        name: "Test Group",
-        events_calendar_id: "test-calendar-id",
-        classes_calendar_id: "",
-        dayduty_start_date: "",
-        slack_event_channel_id: "",
-        weather_point: { lat: 0, lon: 0 },
-      });
+    await firestore.collection("groups").doc("test_group_1").set({
+      name: "Test Group",
+      events_calendar_id: "test-calendar-id",
+      classes_calendar_id: "",
+      slack_event_channel_id: "",
+      weather_point: weatherPoint,
+    });
 
     await grantGroup(user.uid, "test_group_1");
   });
@@ -92,17 +89,13 @@ describe("Events Controller", () => {
     });
 
     it("カレンダーIDが設定されていない場合は500が返されること", async () => {
-      await firestore
-        .collection("groups")
-        .doc("test_group_2")
-        .set({
-          name: "Test Group without Calendar",
-          classes_calendar_id: "",
-          events_calendar_id: "",
-          dayduty_start_date: "",
-          slack_event_channel_id: "",
-          weather_point: { lat: 0, lon: 0 },
-        });
+      await firestore.collection("groups").doc("test_group_2").set({
+        name: "Test Group without Calendar",
+        classes_calendar_id: "",
+        events_calendar_id: "",
+        slack_event_channel_id: "",
+        weather_point: weatherPoint,
+      });
 
       await grantGroup(user.uid, "test_group_2");
 

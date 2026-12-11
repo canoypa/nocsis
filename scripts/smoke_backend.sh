@@ -45,7 +45,6 @@ firestore_create 'groups?documentId=smoke_group' '{
     "name": {"stringValue": "Smoke Group"},
     "classes_calendar_id": {"stringValue": "classes"},
     "events_calendar_id": {"stringValue": "events"},
-    "dayduty_start_date": {"stringValue": "2000-01-01"},
     "slack_event_channel_id": {"stringValue": "slack"},
     "weather_point": {"mapValue": {"fields": {
       "lat": {"doubleValue": 35.0},

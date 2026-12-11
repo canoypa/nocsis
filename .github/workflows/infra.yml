@@ -1,8 +1,8 @@
 name: Infra
 
 # Terraform (infra/) を PR で plan する。GCP の apply はデプロイのワークフローが、アプリを出す前に流す
-# (reusable-infra_apply.yml)。GitHub の設定 (infra/github) はアプリのリリースとは別で、main への push で
-# apply する。
+# (reusable-infra_apply.yml)。GitHub の設定 (infra/github) は開発のための設定なので、アプリのリリースを
+# 待たずに develop への push で apply する。
 #
 # 公開リポジトリの Actions のログと artifact は誰でも読めるため、plan / apply の
 # 本文は出さない。出すのは「どのリソースをどう変えるか」の一覧だけ。
@@ -14,7 +14,7 @@ on:
       - ".github/workflows/infra.yml"
       - ".github/workflows/reusable-infra_apply.yml"
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - "infra/github/**"
       - "mise.toml"
@@ -38,7 +38,7 @@ jobs:
           - dir: production
             project_id: class-clock-40088
             project_number: "219141289630"
-          # state は本番のバケットにある。
+          # state は本番のプロジェクトの、GitHub の設定専用のバケットにある。
           - dir: github
             project_id: class-clock-40088
             project_number: "219141289630"
@@ -94,15 +94,13 @@ jobs:
         run: terraform init -input=false -lockfile=readonly
       - name: Plan
         env:
-          # 読むだけの fine-grained PAT。書けるトークンは Production の apply にだけ渡す。
+          # 読むだけの fine-grained PAT。書けるトークンは develop の apply で GitHub environment から作る。
           GITHUB_TOKEN: ${{ matrix.dir == 'github' && secrets.TF_GITHUB_PLAN_TOKEN || '' }}
         run: terraform plan -input=false -lock=false -out=tfplan > /dev/null
       - name: Summarize
         # Summary はログからも読めるように、同じものを出す。値は含まない。
         run: ../summarize.sh tfplan "${{ matrix.dir }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # GitHub の environment は Staging と Production の両方を持つので、main でだけ流す。
-  # develop で流せると、main を通らずに Production の保護を緩められる。
   apply_github:
     if: ${{ github.event_name == 'push' }}
     permissions:
@@ -110,8 +108,8 @@ jobs:
       id-token: write
     uses: ./.github/workflows/reusable-infra_apply.yml
     with:
-      environment: Production
+      environment: GitHub
       github: true
-    # TF_GITHUB_APPLY_TOKEN は Production environment の secret で、このジョブは environment を持たないので
-    # 名指しでは渡せない。inherit で渡し、呼ばれた側の Production のジョブで読む。
+    # bot の鍵は GitHub environment の secret で、このジョブは environment を持たないので名指しでは渡せない。
+    # inherit で渡し、呼ばれた側の GitHub のジョブで読む。
     secrets: inherit
