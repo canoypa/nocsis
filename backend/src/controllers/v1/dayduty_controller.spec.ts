@@ -34,7 +34,6 @@ describe("Dayduty Controller", () => {
       stuNo: 1,
       name: "Test Student",
       email: "student@example.com",
-      slackUserId: "student1",
     });
 
     return async () => {
