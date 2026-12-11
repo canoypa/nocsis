@@ -435,13 +435,6 @@ describe("グループの Slack のボットトークン", () => {
         dayduty_notification_enabled: true,
         event_notification_enabled: true,
       });
-      await firestore.doc("classmates/test_slack_student").set({
-        group_id: GROUP_ID,
-        role: "student",
-        stuNo: 1,
-        name: "青木 葵",
-        slackUserId: "U0LEGACY",
-      });
       await firestore.doc("member_links/slack_test_slack_teacher").set({
         group_id: GROUP_ID,
         member_id: "test_slack_teacher",
@@ -449,7 +442,6 @@ describe("グループの Slack のボットトークン", () => {
         external_id: "U0TEACHER",
       });
       onTestFinished(async () => {
-        await firestore.doc("classmates/test_slack_student").delete();
         await firestore.doc("member_links/slack_test_slack_teacher").delete();
       });
 
@@ -462,11 +454,6 @@ describe("グループの Slack のボットトークン", () => {
         dayduty_notification_enabled: false,
         event_notification_enabled: false,
       });
-      expect(
-        (await firestore.doc("classmates/test_slack_student").get()).get(
-          "slackUserId",
-        ),
-      ).toBeUndefined();
       expect(
         (await firestore.doc("member_links/slack_test_slack_teacher").get())
           .exists,

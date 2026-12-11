@@ -242,11 +242,6 @@ export const classmates = define({
       joined_date: isoDate().optional().register(fieldMeta, {
         description: "入った日 (YYYY-MM-DD)。無ければ最初からいた",
       }),
-      slackUserId: z.string().optional().register(fieldMeta, {
-        description:
-          "Slack のメンバー ID。member_links に移す前の置き場。空文字は結びついていない",
-        pii: true,
-      }),
     }),
     z.object({
       group_id: id().register(fieldMeta, { description: "グループの ID" }),
@@ -268,11 +263,6 @@ export const classmates = define({
         .register(fieldMeta, { description: "先生。日直の通知を受け取る" }),
       name: name().register(fieldMeta, {
         description: "名前。50文字まで",
-        pii: true,
-      }),
-      slackUserId: z.string().optional().register(fieldMeta, {
-        description:
-          "Slack のメンバー ID。member_links に移す前の置き場。空文字は結びついていない",
         pii: true,
       }),
     }),

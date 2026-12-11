@@ -69,23 +69,10 @@ describe("classmates", () => {
       },
     ],
     [
-      "Slack の ID を前の置き場に持つ生徒",
-      {
-        group_id: "g1",
-        role: "student",
-        stuNo: 2,
-        name: "生徒 二郎",
-        slackUserId: "",
-      },
-    ],
-    [
       "抜けた生徒",
       { group_id: "g1", role: "student", left_date: "2026-12-01" },
     ],
-    [
-      "Slack の ID を古い置き場に持つ先生",
-      { group_id: "g1", role: "teacher", name: "先生", slackUserId: "U1" },
-    ],
+    ["先生", { group_id: "g1", role: "teacher", name: "先生" }],
   ])("%s を読める", (_, data) => {
     expect(parse(data).success).toBe(true);
   });
@@ -100,7 +87,7 @@ describe("classmates", () => {
       "出席番号が 0 の生徒",
       { group_id: "g1", role: "student", stuNo: 0, name: "生徒" },
     ],
-    ["名前のない先生", { group_id: "g1", role: "teacher", slackUserId: "U1" }],
+    ["名前のない先生", { group_id: "g1", role: "teacher" }],
   ])("%s は定義に合わない", (_, data) => {
     expect(parse(data).success).toBe(false);
   });
