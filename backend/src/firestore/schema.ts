@@ -1,7 +1,7 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 
-import { parseRecurrence } from "../utils/all_day_schedule.js";
+import { isExpandable } from "../utils/all_day_schedule.js";
 import { countGraphemes } from "../utils/graphemes.js";
 import { define, fieldMeta } from "./collection.js";
 
@@ -151,18 +151,7 @@ const allDayDate = () =>
     date: isoDate().register(fieldMeta, { description: "日付 (YYYY-MM-DD)" }),
   });
 
-const recurrence = () =>
-  z
-    .string()
-    .startsWith("RRULE:")
-    .refine((value) => {
-      try {
-        parseRecurrence(value, "2000-01-01");
-        return true;
-      } catch {
-        return false;
-      }
-    });
+const recurrence = () => z.string().regex(/^RRULE:[^\r\n]+$/);
 
 export const dayduty_rules = define({
   path: "groups/{groupId}/dayduty_rules",
@@ -194,7 +183,8 @@ export const dayduty_rules = define({
     )
     .refine(({ start, end }) => !start || !end || start.date < end.date, {
       path: ["end"],
-    }),
+    })
+    .refine(isExpandable, { path: ["recurrence"] }),
 });
 
 export const notifications = define({

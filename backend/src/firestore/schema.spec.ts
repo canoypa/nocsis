@@ -145,6 +145,13 @@ describe("dayduty_rules", () => {
       "読めない繰り返し",
       { member: "m1", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=XX" },
     ],
+    [
+      "2行ある繰り返し",
+      {
+        member: "m1",
+        recurrence: "RRULE:FREQ=DAILY\nEXDATE;VALUE=DATE:20261202",
+      },
+    ],
   ])("%s は定義に合わない", (_, data) => {
     expect(parse(data).success).toBe(false);
   });

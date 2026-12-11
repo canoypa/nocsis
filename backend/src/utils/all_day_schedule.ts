@@ -22,11 +22,53 @@ const toDateTime = (date: string) => DateTime.fromISO(date, { zone: "utc" });
 
 const toIsoDate = (date: DateTime): string => date.toISODate() as string;
 
-/** 繰り返しの文字列を検証する。読めなければ例外 */
-export const parseRecurrence = (recurrence: string, start: string) =>
+const parseRecurrence = (recurrence: string, start: string) =>
   new RRuleTemporal({
     rruleString: `DTSTART;VALUE=DATE:${start.replaceAll("-", "")}\n${recurrence}`,
   });
+
+const DATE_FREQUENCIES = new Set(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
+
+/** どの日から数え始めても、当たる日が変わらない */
+const isUnanchored = (rule: ReturnType<RRuleTemporal["options"]>): boolean => {
+  if (rule.count !== undefined || rule.interval !== 1) return false;
+  switch (rule.freq) {
+    case "DAILY":
+      return true;
+    case "WEEKLY":
+      return Boolean(rule.byDay);
+    case "MONTHLY":
+      return Boolean(rule.byDay || rule.byMonthDay);
+    case "YEARLY":
+      return Boolean(
+        rule.byYearDay || (rule.byMonth && (rule.byDay || rule.byMonthDay)),
+      );
+    default:
+      return false;
+  }
+};
+
+/**
+ * 繰り返しを展開できる形か。日単位の繰り返しで、開始日があれば開始日が最初の回になり、
+ * なければ数え始めの日によらない
+ */
+export const isExpandable = ({
+  start,
+  recurrence,
+}: AllDaySchedule): boolean => {
+  if (!recurrence) return true;
+  let rule: RRuleTemporal;
+  try {
+    rule = parseRecurrence(recurrence, start?.date ?? UNANCHORED_START);
+  } catch {
+    return false;
+  }
+  const options = rule.options();
+  if (!DATE_FREQUENCIES.has(options.freq)) return false;
+  if (!start) return isUnanchored(options);
+  const first = toDateTime(start.date).toJSDate();
+  return rule.between(first, first, true).length === 1;
+};
 
 /**
  * from から to まで (両端を含む、YYYY-MM-DD) のうち、予定に当たる日を返す

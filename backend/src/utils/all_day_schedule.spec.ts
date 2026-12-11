@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { datesOf } from "./all_day_schedule.js";
+import { datesOf, isExpandable } from "./all_day_schedule.js";
 
 const sorted = (dates: Set<string>) => [...dates].toSorted();
 
@@ -65,21 +65,6 @@ describe("datesOf", () => {
     expect(sorted(dates)).toEqual(["2026-12-14", "2026-12-21", "2026-12-28"]);
   });
 
-  it("開始日が繰り返しに合わなくても、開始日には当たらないこと", () => {
-    // 2026-12-16 は水曜
-    const dates = datesOf(
-      {
-        start: { date: "2026-12-16" },
-        end: { date: "2026-12-17" },
-        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA",
-      },
-      "2026-12-14",
-      "2026-12-20",
-    );
-
-    expect(sorted(dates)).toEqual(["2026-12-19"]);
-  });
-
   it("UNTIL の日まで当たり、その後は当たらないこと", () => {
     const dates = datesOf(
       { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR;UNTIL=20261218" },
@@ -103,5 +88,63 @@ describe("datesOf", () => {
     );
 
     expect(sorted(dates)).toEqual(["2026-12-13", "2026-12-19"]);
+  });
+});
+
+describe("isExpandable", () => {
+  const day = (date: string) => ({ date });
+
+  it.each([
+    ["毎日", { recurrence: "RRULE:FREQ=DAILY" }],
+    ["毎週の曜日", { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" }],
+    ["毎月の第◯曜日", { recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3WE" }],
+    ["毎月の日", { recurrence: "RRULE:FREQ=MONTHLY;BYMONTHDAY=1" }],
+    [
+      "毎年の月と日",
+      { recurrence: "RRULE:FREQ=YEARLY;BYMONTH=5;BYMONTHDAY=3" },
+    ],
+  ])("開始日のない%sは展開できること", (_, schedule) => {
+    expect(isExpandable(schedule)).toBe(true);
+  });
+
+  it.each([
+    ["回数", "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5"],
+    ["間隔", "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"],
+    ["曜日のない毎週", "RRULE:FREQ=WEEKLY"],
+    ["日のない毎月", "RRULE:FREQ=MONTHLY"],
+    ["月のない毎年", "RRULE:FREQ=YEARLY;BYMONTHDAY=3"],
+  ])(
+    "開始日のない繰り返しは、%sで開始日によって当たる日が変わるので展開できないこと",
+    (_, recurrence) => {
+      expect(isExpandable({ recurrence })).toBe(false);
+    },
+  );
+
+  it("開始日のある繰り返しは、間隔や回数があっても展開できること", () => {
+    expect(
+      isExpandable({
+        start: day("2026-12-07"),
+        end: day("2026-12-08"),
+        recurrence: "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=5",
+      }),
+    ).toBe(true);
+  });
+
+  it("開始日が繰り返しの最初の回にならないものは展開できないこと", () => {
+    // 2026-12-16 は水曜
+    expect(
+      isExpandable({
+        start: day("2026-12-16"),
+        end: day("2026-12-17"),
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA",
+      }),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["分単位の繰り返し", "RRULE:FREQ=MINUTELY"],
+    ["読めない曜日", "RRULE:FREQ=WEEKLY;BYDAY=XX"],
+  ])("%sは展開できないこと", (_, recurrence) => {
+    expect(isExpandable({ recurrence })).toBe(false);
   });
 });
