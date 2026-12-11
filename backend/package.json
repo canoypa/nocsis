@@ -40,7 +40,7 @@
     "fflate": "^0.8.4",
     "firebase": "^13.4.0",
     "firebase-tools": "^15.38.1",
-    "msw": "^3.0.9",
+    "msw": "^3.0.10",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "oxlint-tsgolint": "^7.0.2009",
