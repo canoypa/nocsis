@@ -274,6 +274,56 @@ void main() {
     );
   });
 
+  // seed の地点は教室画面の天気が読むので、変えたら元に戻す
+  e2eTest('コンソールで天気の地点を市区町村から選んで保存できる', (tester) async {
+    final client = await container.read(apiClientProvider.future);
+    final original = (await client.apiV1GroupsIdGet(id: _groupId))
+        .body!
+        .weatherPoint
+        .municipality
+        .code;
+    addTearDown(() async {
+      final restored = await client.apiV1GroupsIdPatch(
+        id: _groupId,
+        body: GroupPatchJson(weatherMunicipalityCode: original),
+      );
+      expect(restored.isSuccessful, isTrue);
+    });
+    await pumpApp(tester);
+    registerTextInput(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/weather');
+
+    final municipality = find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.labelText == '市区町村',
+    );
+    await pumpUntilFound(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.decoration?.labelText == '市区町村' &&
+            w.enabled == true,
+      ),
+    );
+    await tester.tap(municipality);
+    await tester.pump();
+    await tester.enterText(municipality, '府中');
+    // seed の地点の東京都で絞られているので、都道府県は添えずに出る
+    final fuchu = find.widgetWithText(MenuItemButton, '府中市');
+    await pumpUntilFound(tester, fuchu);
+    await tester.tap(fuchu);
+    // MenuItemButton は押した次のフレームで onPressed を呼ぶ。候補が閉じるまでは保存の上に重なっている
+    await pumpUntilGone(tester, fuchu);
+    await tester.tap(find.text('保存'));
+
+    await pumpUntilFound(tester, find.text('天気の地点を保存しました。'));
+    final saved = (await client.apiV1GroupsIdGet(id: _groupId))
+        .body!
+        .weatherPoint
+        .municipality;
+    expect(saved.code, '132063');
+  });
+
   // seed のグループは Secret Manager のトークンで連携しているので、登録の解除は断られる。
   // 同じワークスペースのトークンへの変更だけを通す。偽の Slack はどのトークンも受け付ける
   e2eTest('Slack 連携の画面で、貼ったトークンを確かめて登録する', (tester) async {
