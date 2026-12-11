@@ -800,11 +800,6 @@
           "name": {
             "type": "string",
             "description": "チャンネルの名前 (# を除く)"
-          },
-          "isMember": {
-            "deprecated": true,
-            "type": "boolean",
-            "description": "ボットがチャンネルに入っているか。画面は送り先を選ぶときに使わない"
           }
         },
         "required": [

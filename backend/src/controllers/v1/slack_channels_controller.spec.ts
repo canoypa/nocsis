@@ -66,7 +66,7 @@ describe("Slack のチャンネルの一覧", () => {
 
   it("ワークスペースのチャンネルを返す", async () => {
     vi.mocked(listSlackChannels).mockResolvedValue([
-      { id: "C01", name: "general", isMember: true },
+      { id: "C01", name: "general" },
     ]);
 
     const response = await list();
@@ -75,7 +75,7 @@ describe("Slack のチャンネルの一覧", () => {
     expect(vi.mocked(listSlackChannels)).toHaveBeenCalledWith(GROUP_ID);
     expect(await response.json()).toEqual({
       listable: true,
-      items: [{ id: "C01", name: "general", isMember: true }],
+      items: [{ id: "C01", name: "general" }],
     });
   });
 
