@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
+import { weatherPoint } from "../../../tests/helpers/weather_point.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
 import { fetchGoogleCalendarEvents } from "../../services/google_calendar_service.js";
@@ -31,9 +32,8 @@ describe("ClassesController", () => {
         name: "Test Group",
         classes_calendar_id: "test-calendar-id",
         events_calendar_id: "events_calendar_id",
-        dayduty_start_date: "2000-01-01",
         slack_event_channel_id: "slack_event_channel_id",
-        weather_point: { lat: 0, lon: 0 },
+        weather_point: weatherPoint,
       });
 
       await grantGroup("test_user_1", "test_group_1");
@@ -284,9 +284,8 @@ describe("ClassesController", () => {
         await groupRef.set({
           name: "Test Group Without Calendar",
           events_calendar_id: "events_calendar_id",
-          dayduty_start_date: "2000-01-01",
           slack_event_channel_id: "slack_event_channel_id",
-          weather_point: { lat: 0, lon: 0 },
+          weather_point: weatherPoint,
         });
 
         await grantGroup("test_user_1", "test_group_without_calendar");

@@ -6,7 +6,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/group/group_name.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/features/console/group/group_provider.dart';
+import 'package:nocsis/providers/group.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
@@ -118,10 +118,9 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
 
   @override
   Widget build(BuildContext context) {
-    // 文字数の表示が入力欄の下に場所をとるので、ボタンとの間は詰める
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
+      spacing: 16,
       children: [
         TextField(
           controller: _name,
