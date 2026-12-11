@@ -16,6 +16,6 @@ paths:
 
 ## デプロイ経路自身が CI を通ったかを確かめる
 
-`deploy_prod.yml` / `deploy_stg.yml` の `needs` から `verify_ci` を外さない。ruleset の required status check は admin が bypass でき、`workflow_dispatch` は PR を経由しない。「CI を通ったものだけが出る」をリポジトリ内で保証できるのは、この `needs` だけ。`reusable-verify_ci.yml` は、`ci-ok` の残す tree (`tested-tree` の注記) と出すコミットを突き合わせ、同じ中身を CI が通していればそれを使い、なければその場で lint と test を流す。
+本番と Staging は同じ `reusable-deploy.yml` を呼ぶ。その中で、ほかのデプロイのジョブは `verify_ci` を祖先に持つ。この `needs` を外さない。ruleset の required status check は admin が bypass でき、`workflow_dispatch` は PR を経由しない。「CI を通ったものだけが出る」をリポジトリ内で保証できるのは、この `needs` だけ。`reusable-verify_ci.yml` は、`ci-ok` の残す tree (`tested-tree` の注記) と出すコミットの tree を突き合わせ、同じ中身を CI が通していればそれを使い、なければその場で lint と test を流す。
 
-本番は tree 全体を比べる。`deploy_stg.yml` は速さを優先して、backend と frontend のデプロイは `verify_ci` を待たず、Firestore のルールだけが待つ。比べるのもルール (`firestore.rules` と、それを指す `firebase.json`) だけにする。develop へのマージは CI の後に develop が動いていることが多く、tree 全体を比べると毎回テストを流すことになる。
+Staging だけの並びや例外を足さない。Staging は本番と同じ経路を確かめる場所なので、違いは呼び出し元の入力 (インフラとマイグレーションを develop のときだけ流す) と、PR の確認中に develop を出さない `gate` に限る。
