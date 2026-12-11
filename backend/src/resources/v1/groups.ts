@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { deprecated } from "../../openapi/deprecated.js";
 import { countGraphemes } from "../../utils/graphemes.js";
 
 export const groupName = z
@@ -17,11 +16,6 @@ export const groupSchema = z
     events_calendar_id: z
       .string()
       .meta({ description: "イベントカレンダーID" }),
-    dayduty_start_date: deprecated(
-      z
-        .string()
-        .meta({ description: "日直開始日。日直は開始日を使わずに数える" }),
-    ),
     slack_event_channel_id: z
       .string()
       .meta({ description: "Slackイベント通知チャンネルID" }),
