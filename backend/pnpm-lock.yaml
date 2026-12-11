@@ -193,16 +193,16 @@ importers:
         version: 20.2.0(supports-color@7.2.0)
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.24)
       '@hono/standard-validator':
         specifier: ^0.4.1
-        version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.23)
+        version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.24)
       '@jridgewell/trace-mapping':
         specifier: ^0.3.31
         version: 0.3.31
       '@scalar/hono-api-reference':
         specifier: ^0.12.30
-        version: 0.12.30(hono@4.13.23)
+        version: 0.12.30(hono@4.13.24)
       '@slack/web-api':
         specifier: ^8.5.0
         version: 8.5.0
@@ -213,11 +213,11 @@ importers:
         specifier: ^11.3.4
         version: 11.3.4(supports-color@7.2.0)
       hono:
-        specifier: ^4.13.23
-        version: 4.13.23
+        specifier: ^4.13.24
+        version: 4.13.24
       hono-openapi:
         specifier: ^1.6.0
-        version: 1.6.0(hono@4.13.23)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+        version: 1.6.0(hono@4.13.24)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       luxon:
         specifier: ^3.7.2
         version: 3.7.2
@@ -3045,8 +3045,8 @@ packages:
     peerDependencies:
       hono: ^4.11.2
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.24:
+    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
     engines: {node: '>=16.9.0'}
 
   html-entities@2.6.0:
@@ -5357,14 +5357,14 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/node-server@2.1.11(hono@4.13.23)':
+  '@hono/node-server@2.1.11(hono@4.13.24)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.24
 
-  '@hono/standard-validator@0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.23)':
+  '@hono/standard-validator@0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.24)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      hono: 4.13.23
+      hono: 4.13.24
 
   '@inquirer/ansi@1.0.2': {}
 
@@ -5552,7 +5552,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.23)
+      '@hono/node-server': 2.1.11(hono@4.13.24)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -5562,7 +5562,7 @@ snapshots:
       eventsource-parser: 3.1.1
       express: 5.3.0(supports-color@7.2.0)
       express-rate-limit: 8.7.5(express@5.3.0(supports-color@7.2.0))(supports-color@7.2.0)
-      hono: 4.13.23
+      hono: 4.13.24
       jose: 6.2.19
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.2
@@ -6060,10 +6060,10 @@ snapshots:
 
   '@scalar/helpers@0.21.2': {}
 
-  '@scalar/hono-api-reference@0.12.30(hono@4.13.23)':
+  '@scalar/hono-api-reference@0.12.30(hono@4.13.24)':
     dependencies:
       '@scalar/client-side-rendering': 0.4.29
-      hono: 4.13.23
+      hono: 4.13.24
 
   '@scalar/schemas@0.23.0':
     dependencies:
@@ -7521,14 +7521,14 @@ snapshots:
 
   highlight.js@10.7.3: {}
 
-  hono-openapi@1.6.0(hono@4.13.23)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7):
+  hono-openapi@1.6.0(hono@4.13.24)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7):
     dependencies:
-      '@hono/standard-validator': 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.23)
+      '@hono/standard-validator': 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.24)
       '@standard-community/standard-json': 0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       '@standard-community/standard-openapi': 0.2.12(@standard-community/standard-json@0.4.1(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7))(@standard-schema/spec@1.1.0)(openapi-types@12.1.3)(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
       '@types/json-schema': 7.0.15
-      hono: 4.13.23
+      hono: 4.13.24
       openapi-types: 12.1.3
     transitivePeerDependencies:
       - '@valibot/to-json-schema'
@@ -7541,7 +7541,7 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  hono@4.13.23: {}
+  hono@4.13.24: {}
 
   html-entities@2.6.0:
     optional: true
