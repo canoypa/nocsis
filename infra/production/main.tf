@@ -60,8 +60,7 @@ module "nocsis" {
   audit_log_configs = {
     # 手で設定していたもの。要るかは別に決める。
     "storage.googleapis.com" = ["ADMIN_READ", "DATA_READ", "DATA_WRITE"]
-    # TODO(#2116): Slack のトークンの Secret を読むコードを外したら、これも外す。
-    # 画面で貼り直したグループで、Secret の版を読まなくなったかを確かめるためのもの
+    # 誰がいつ Secret の値を読んだかを残す。利用者のトークンを復号する鍵も Secret にある
     "secretmanager.googleapis.com" = ["DATA_READ"]
   }
 }
