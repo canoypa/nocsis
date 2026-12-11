@@ -164,8 +164,8 @@ describe("listSlackChannels", () => {
     );
 
     await expect(listSlackChannels(GROUP_ID)).resolves.toEqual([
-      { id: "C01", name: "general", isMember: true },
-      { id: "C02", name: "random", isMember: false },
+      { id: "C01", name: "general" },
+      { id: "C02", name: "random" },
     ]);
     expect(requests.map((params) => params.get("cursor"))).toEqual([
       null,

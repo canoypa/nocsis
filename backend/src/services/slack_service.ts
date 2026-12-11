@@ -104,7 +104,7 @@ export const listSlackMembers = async (
   return members;
 };
 
-export type SlackChannel = { id: string; name: string; isMember: boolean };
+export type SlackChannel = { id: string; name: string };
 
 /** 1回で読むチャンネルの数。conversations.list のページ付けで Slack が勧める件数 */
 const CHANNEL_PAGE_SIZE = 200;
@@ -134,7 +134,6 @@ export const listSlackChannels = async (
         channels.push({
           id: channel.id,
           name: channel.name,
-          isMember: channel.is_member === true,
         });
       }
     }
