@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/features/console/members/member_form_dialog.dart';
@@ -27,10 +28,11 @@ class AddTeacherDialog extends ConsumerWidget {
             groupId: groupId,
             body: TeacherCreateJson(name: name),
           );
-          final added = response.isSuccessful ? response.body : null;
+          final added = succeededOrReport(response) ? response.body : null;
           if (added != null) container.invalidate(teachersProvider(groupId));
           return added?.id;
-        } catch (_) {
+        } catch (error, stack) {
+          reportUnexpected(error, stack);
           return null;
         }
       },

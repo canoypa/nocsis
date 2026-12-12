@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:animations/animations.dart';
@@ -185,11 +186,12 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
           groupId: groupId,
           body: MembersCreateJson(names: names),
         );
-        if (!response.isSuccessful) return false;
+        if (!succeededOrReport(response)) return false;
         // 加えた生徒は、送った順に返る
         final items = response.body?.items;
         if (items != null && items.length == names.length) added = items;
-      } catch (_) {
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         // 送れたかどうか分からないときも、失敗として送り直せるようにする
         return false;
       }

@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -24,7 +25,7 @@ Future<Me> me(Ref ref, String uid) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!;
   } else {
-    throw Exception('Me fetch failed: ${response.statusCode}');
+    throw UnexpectedResponse(response);
   }
 }
 

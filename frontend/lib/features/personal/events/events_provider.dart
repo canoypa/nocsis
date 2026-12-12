@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -39,6 +40,6 @@ final eventsProvider = FutureProvider.autoDispose
 
         return result;
       } else {
-        throw Exception('Events fetch failed: ${response.statusCode}');
+        throw UnexpectedResponse(response);
       }
     });

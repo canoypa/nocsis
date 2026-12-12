@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -16,5 +17,5 @@ Future<GroupCalendars> groupCalendars(Ref ref, String groupId) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!;
   }
-  throw Exception('Group calendars fetch failed: ${response.statusCode}');
+  throw UnexpectedResponse(response);
 }

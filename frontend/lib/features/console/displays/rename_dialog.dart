@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,8 +55,9 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
           displayId: widget.displayId,
           body: DisplayPatchJson(name: _name.text.trim()),
         );
-        return response.isSuccessful;
-      } catch (_) {
+        return succeededOrReport(response, expected: {404});
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return false;
       }
     });

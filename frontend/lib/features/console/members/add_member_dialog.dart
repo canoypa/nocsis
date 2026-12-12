@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/features/console/members/member_form_dialog.dart';
@@ -27,12 +28,13 @@ class AddMemberDialog extends ConsumerWidget {
             groupId: groupId,
             body: MembersCreateJson(names: [name]),
           );
-          final added = response.isSuccessful
+          final added = succeededOrReport(response)
               ? response.body?.items.firstOrNull
               : null;
           if (added != null) container.invalidate(membersProvider(groupId));
           return added?.id;
-        } catch (_) {
+        } catch (error, stack) {
+          reportUnexpected(error, stack);
           return null;
         }
       },

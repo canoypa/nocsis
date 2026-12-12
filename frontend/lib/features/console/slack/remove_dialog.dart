@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
@@ -36,8 +37,9 @@ class _RemoveSlackIntegrationDialogState
         final response = await client.apiV1GroupsGroupIdSlackIntegrationDelete(
           groupId: groupId,
         );
-        return response.isSuccessful;
-      } catch (_) {
+        return succeededOrReport(response);
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return false;
       }
     });

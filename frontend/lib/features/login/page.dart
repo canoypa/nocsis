@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
@@ -26,15 +27,15 @@ class _LoginPageState extends State<LoginPage> {
         email: email,
         password: password,
       );
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
       final message = passwordLoginFailureMessage(e.code);
       _showProblem(message ?? unexpectedProblemMessage);
-      // 想定していない失敗は、エラーとして集める
-      if (message == null) rethrow;
+      if (message == null) reportUnexpected(e, stack);
       return false;
-    } catch (_) {
+    } catch (error, stack) {
       _showProblem(unexpectedProblemMessage);
-      rethrow;
+      reportUnexpected(error, stack);
+      return false;
     }
     return true;
   }
@@ -43,15 +44,14 @@ class _LoginPageState extends State<LoginPage> {
     _showProblem(null);
     try {
       await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
       if (popupDismissedCodes.contains(e.code)) return;
       final message = googleLoginFailureMessage(e.code);
       _showProblem(message ?? unexpectedProblemMessage);
-      // 想定していない失敗は、エラーとして集める
-      if (message == null) rethrow;
-    } catch (_) {
+      if (message == null) reportUnexpected(e, stack);
+    } catch (error, stack) {
       _showProblem(unexpectedProblemMessage);
-      rethrow;
+      reportUnexpected(error, stack);
     }
   }
 
