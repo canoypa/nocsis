@@ -6,7 +6,9 @@ import 'package:nocsis/core/browser_history.dart';
 /// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL と状態を1つ積み、
 /// ブラウザの戻るでその履歴を戻ったら、下の画面は残したままダイアログだけを閉じる。
 /// 確認のように、それだけを URL で開くものでないダイアログに使う。フォームは URL を持つ DialogPage にする
-Future<void> showHistoryDialog(
+///
+/// 中身が自分で pop して閉じるダイアログ (DatePickerDialog など) も使える。pop で渡した値を返す
+Future<T?> showHistoryDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
 }) => _showWithHistory(
@@ -15,7 +17,7 @@ Future<void> showHistoryDialog(
   show: (builder) => Navigator.of(
     context,
     rootNavigator: true,
-  ).push(DialogRoute<void>(context: context, builder: builder)),
+  ).push(DialogRoute<T>(context: context, builder: builder)),
 );
 
 /// モーダルのボトムシートを開く。履歴と閉じ方は [showHistoryDialog] と同じで、ブラウザの戻るで
@@ -47,10 +49,10 @@ class _History {
 // showModalBottomSheet は作った route を返さないので、中身を作るときに受け取った route に結びつける
 final _histories = Expando<_History>();
 
-Future<void> _showWithHistory(
+Future<T?> _showWithHistory<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  required Future<void> Function(WidgetBuilder builder) show,
+  required Future<T?> Function(WidgetBuilder builder) show,
 }) async {
   final provider = GoRouter.of(context).routeInformationProvider;
   final opened = provider.value;
@@ -92,7 +94,7 @@ Future<void> _showWithHistory(
 
   provider.addListener(closeOnBrowserBack);
   try {
-    await show((context) {
+    return await show((context) {
       if (ModalRoute.of(context) case final opening? when route == null) {
         route = opening;
         _histories[opening] = history;
@@ -108,6 +110,11 @@ Future<void> _showWithHistory(
     });
   } finally {
     provider.removeListener(closeOnBrowserBack);
+    // 中身が自分で pop して閉じたときは、積んだ履歴が残る。残すと、ブラウザの戻るが1回空振りする。
+    // アプリが別の画面へ移ってダイアログが消えたときは、移った先の履歴なので戻らない
+    if (!history.closing && identical(provider.value, opened)) {
+      backInBrowserHistory();
+    }
   }
 }
 
