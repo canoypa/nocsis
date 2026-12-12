@@ -770,7 +770,7 @@ void main() {
     );
   });
 
-  testWidgets('追加できなかったら、欄の下に出してダイアログに留まる', (tester) async {
+  testWidgets('追加できなかったら、見出しの直下に出してダイアログに留まる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -784,7 +784,15 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, '追加'));
     await tester.pumpAndSettle();
 
-    expect(find.text('追加できませんでした。'), findsOneWidget);
+    final problem = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('問題が発生しました。'),
+    );
+    expect(problem, findsOneWidget);
+    expect(
+      tester.getBottomLeft(problem).dy,
+      lessThan(tester.getTopLeft(nameField()).dy),
+    );
     expect(currentLocation(), '$_path/students/new');
   });
 
@@ -1332,7 +1340,9 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('保存の返事を待つ間にダイアログを閉じても、Slack アカウントまで保存する', (tester) async {
+    testWidgets('保存を送っている間に Esc で閉じようとしても、Slack アカウントまで保存してから閉じる', (
+      tester,
+    ) async {
       final patched = Completer<chopper.Response<Member>>();
       when(
         () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
@@ -1356,7 +1366,8 @@ void main() {
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(saveButton(), findsNothing);
+      // 結果が出るまで閉じない
+      expect(saveButton(), findsOneWidget);
 
       patched.complete(
         _response(200, const Member(id: 'm1', number: 1, name: '生徒 一子')),
@@ -1369,7 +1380,8 @@ void main() {
           memberId: 'm1',
         ),
       ).called(1);
-      expect(find.text('保存できませんでした。'), findsNothing);
+      expect(saveButton(), findsNothing);
+      expect(find.text('問題が発生しました。'), findsNothing);
     });
 
     testWidgets('ほかの生徒に設定したアカウントは、選べない', (tester) async {
