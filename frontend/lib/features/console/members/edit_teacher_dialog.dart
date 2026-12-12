@@ -46,7 +46,6 @@ class EditTeacherDialog extends ConsumerWidget {
       },
       notFound: '先生が見つかりませんでした。',
       loadFailed: '先生を読み込めませんでした。',
-      saveFailed: '保存できませんでした。',
     );
   }
 }

@@ -34,7 +34,6 @@ class AddTeacherDialog extends ConsumerWidget {
           return null;
         }
       },
-      saveFailed: '追加できませんでした。',
     );
   }
 }

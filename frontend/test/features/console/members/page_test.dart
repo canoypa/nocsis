@@ -907,7 +907,7 @@ void main() {
       );
     });
 
-    testWidgets('追加できなかったら、欄の下に出してダイアログに留まる', (tester) async {
+    testWidgets('追加できなかったら、見出しの直下に出してそこへフォーカスを移し、ダイアログに留まる', (tester) async {
       when(
         () => mockApi.apiV1GroupsGroupIdTeachersPost(
           groupId: 'g1',
@@ -921,16 +921,51 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '追加'));
       await tester.pumpAndSettle();
 
-      expect(find.text('追加できませんでした。'), findsOneWidget);
-      expect(currentLocation(), '$_path/teachers/new');
-      // Enter で送り直せるよう、欄にフォーカスを戻す
-      final field = tester.widget<EditableText>(
-        find.descendant(
-          of: find.byType(TextField),
-          matching: find.byType(EditableText),
-        ),
+      final problem = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('問題が発生しました。'),
       );
-      expect(field.focusNode.hasFocus, isTrue);
+      expect(problem, findsOneWidget);
+      expect(currentLocation(), '$_path/teachers/new');
+      // どの欄のエラーにも読めないよう、欄より上に出す
+      expect(
+        tester.getBottomLeft(problem).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField).first).dy),
+      );
+      final focused = tester.binding.focusManager.primaryFocus!.context!;
+      expect(
+        find.descendant(
+          of: find.byWidget(focused.widget),
+          matching: find.text('問題が発生しました。'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('追加を送っている間に Esc で閉じようとしても、追加できなかったらダイアログに留まって知らせる', (
+      tester,
+    ) async {
+      final response = Completer<chopper.Response<Teacher>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpApp(tester, '$_path/teachers/new');
+
+      await tester.enterText(find.byType(TextField), '先生 健');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      response.complete(_response<Teacher>(500));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '$_path/teachers/new');
+      expect(find.text('問題が発生しました。'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('名前を変えるまでは、編集のダイアログで保存できない', (tester) async {
