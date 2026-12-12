@@ -430,6 +430,45 @@ void main() {
       );
     });
 
+    testWidgets('送っている間にブラウザで戻り、変えられたら、一覧に戻ってそこに留まる', (tester) async {
+      givenPermissions(Permission.values.toList());
+      final response = Completer<chopper.Response<Display>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: 'g1',
+          displayId: 'd1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpApp(tester, '/groups/g1/console/displays');
+      final provider = container.read(routerProvider).routeInformationProvider;
+      final beforeOpening = provider.value;
+      container.read(routerProvider).go(location, extra: openedInApp);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pump();
+      provider.didPushRouteInformation(beforeOpening);
+      await tester.pump();
+      response.complete(
+        chopper.Response(
+          http.Response('', 200),
+          Display(
+            id: 'd1',
+            name: '前方',
+            createdAt: DateTime(2026, 11, 1),
+            removedAt: null,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '/groups/g1/console/displays');
+      expect(find.text('登録済みの端末'), findsOneWidget);
+    });
+
     testWidgets('教室ディスプレイの名前を変えられない相手には 404 を出す', (tester) async {
       givenPermissions(
         Permission.values.where((p) => p != Permission.displayUpdate).toList(),
