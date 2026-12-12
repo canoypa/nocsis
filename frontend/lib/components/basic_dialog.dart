@@ -35,7 +35,7 @@ class BasicDialog extends StatelessWidget {
       content: SingleChildScrollView(
         child: SizedBox(
           width: width - 48,
-          // 失敗を出し入れしても木の形を変えず、欄に打ったものを残す
+          // 失敗を出すときも消すときも同じ Column に入れておく。入れ物が替わると、欄に入力した文字が消える
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,
