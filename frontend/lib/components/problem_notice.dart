@@ -1,41 +1,70 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 欄と関係ない、予期しない失敗の文。原因は見分けられないので言わない。どの画面でも同じ
+/// 欄と関係ない、予期しない失敗の文。原因も何の操作かも言わない。
+/// 原因は見分けられず、何をしていたかは利用者が分かっている
 const unexpectedProblemMessage = '問題が発生しました。';
 
-/// 欄と関係ない失敗の知らせ。面の見出しの直下に置く
-class ProblemNotice extends StatelessWidget {
+/// 欄と関係ない失敗の知らせ。面の見出しの直下に置く。
+/// 箱で囲まず、入力欄のエラーと同じアイコンとエラーの色の文で示す
+class ProblemNotice extends StatefulWidget {
   final FocusNode? focusNode;
 
-  const ProblemNotice({super.key, this.focusNode});
+  /// 出たときにフォーカスを移し、見えるところまでスクロールする
+  final bool autofocus;
+
+  const ProblemNotice({super.key, this.focusNode, this.autofocus = false});
+
+  @override
+  State<ProblemNotice> createState() => _ProblemNoticeState();
+}
+
+class _ProblemNoticeState extends State<ProblemNotice> {
+  FocusNode? _ownFocus;
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.autofocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      Scrollable.ensureVisible(
+        context,
+        duration: Durations.medium2,
+        curve: Easing.standard,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _ownFocus?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.error;
     return Focus(
-      focusNode: focusNode,
+      focusNode: _focus,
       child: Semantics(
         liveRegion: true,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colorScheme.errorContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            spacing: 12,
-            children: [
-              Icon(Symbols.error, color: colorScheme.onErrorContainer),
-              Expanded(
-                child: Text(
-                  unexpectedProblemMessage,
-                  style: TextStyle(color: colorScheme.onErrorContainer),
-                ),
+        child: Row(
+          spacing: 8,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Symbols.error, color: color, size: 20),
+            Expanded(
+              child: Text(
+                unexpectedProblemMessage,
+                style: theme.textTheme.bodyMedium?.copyWith(color: color),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
