@@ -233,10 +233,10 @@ void main() {
     await pumpApp(tester);
     container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
 
-    // 先頭の2つは設定の入口、次は今日の帯
-    final bands = find.byIcon(Symbols.chevron_right);
-    await pumpUntilFound(tester, bands.at(3));
-    await tester.tap(bands.at(3));
+    // seed の生徒は1人なので、毎日同じ人が務める。2つ目の帯が明日
+    final student = find.text('テスト 太郎');
+    await pumpUntilFound(tester, student);
+    await tester.tap(student.at(1));
     await pumpUntilFound(tester, find.text('今回の番を飛ばす'));
     await tester.tap(find.text('今回の番を飛ばす'));
     await pumpUntilFound(tester, find.widgetWithText(TextButton, '飛ばす'));
