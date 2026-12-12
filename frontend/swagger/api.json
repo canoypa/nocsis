@@ -270,6 +270,10 @@
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                   "description": "日付 (YYYY-MM-DD)"
                 },
+                "editable": {
+                  "type": "boolean",
+                  "description": "先生が日直を変えられる日か。今日より前と確定した日は変えられない"
+                },
                 "members": {
                   "type": "array",
                   "items": {
@@ -282,6 +286,19 @@
                       "name": {
                         "type": "string",
                         "description": "名前"
+                      },
+                      "next_date_if_skipped": {
+                        "description": "この日の番を飛ばしたときに、次に務める日 (YYYY-MM-DD)。変えられない日 (今日より前と確定した日) には無い。今日から 366 日後までに来なければ null",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -291,10 +308,48 @@
                     "additionalProperties": false
                   },
                   "description": "その日の日直。いない日は空"
+                },
+                "change": {
+                  "description": "この日に先生が加えた変更のうち、最後のもの。変えられない日と、後から同じ日かそれより先の日に変更を加えて取り消せないときは無い",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "変更の記録の ID。取り消すときに使う"
+                    },
+                    "previous_members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "この変更を取り消したときの、その日の日直"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "previous_members"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "date",
+                "editable",
                 "members"
               ],
               "additionalProperties": false
@@ -307,6 +362,20 @@
         ],
         "additionalProperties": false,
         "description": "日付の範囲の日直"
+      },
+      "DaydutyRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "変更の記録の ID"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "日直に加えた変更"
       },
       "Display": {
         "type": "object",
@@ -1842,6 +1911,147 @@
             },
             "required": true,
             "description": "範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から 100 日分まで。今日から 366 日後より先は指定できない"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/records": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdDaydutyRecords",
+        "description": "日直に変更を加える。今は、ある日の日直の今回の番を飛ばす",
+        "responses": {
+          "201": {
+            "description": "加えた変更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "指定した日が今日より前か、もう確定している"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "skip",
+                    "description": "飛ばす"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "description": "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+                    "example": "2026-12-14"
+                  },
+                  "member": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "その日の日直の、生徒の ID"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "date",
+                  "member"
+                ],
+                "description": "日直に加える変更"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/records/{recordId}": {
+      "delete": {
+        "operationId": "deleteApiV1GroupsByGroupIdDaydutyRecordsByRecordId",
+        "description": "日直に加えた変更を取り消す",
+        "responses": {
+          "204": {
+            "description": "取り消した"
+          },
+          "400": {
+            "description": "変更した日が今日より前か、もう確定している"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "後から、同じ日かそれより先の日に加えた変更がある"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "recordId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "変更の記録の ID"
           }
         ]
       }

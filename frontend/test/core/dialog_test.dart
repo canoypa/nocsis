@@ -29,6 +29,24 @@ void main() {
         GoRoute(
           path: '/page',
           builder: (context, state) => Scaffold(
+            appBar: AppBar(
+              actions: [
+                TextButton(
+                  onPressed: () => showHistoryBottomSheet(
+                    context,
+                    builder: (context) => TextButton(
+                      onPressed: () => showHistoryDialog(
+                        context,
+                        builder: (context) =>
+                            const AlertDialog(content: Text('重ねたダイアログ')),
+                      ),
+                      child: const Text('シート'),
+                    ),
+                  ),
+                  child: const Text('シートを開く'),
+                ),
+              ],
+            ),
             body: TextButton(
               onPressed: () => showHistoryDialog(
                 context,
@@ -135,5 +153,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ダイアログ'), findsNothing);
+  });
+
+  testWidgets('ブラウザの戻るで、下の画面は残したままボトムシートだけを閉じる', (tester) async {
+    await pumpApp(tester);
+    final before = router.routeInformationProvider.value;
+    await tester.tap(find.text('シートを開く'));
+    await tester.pumpAndSettle();
+
+    browserBackTo(before);
+    await tester.pumpAndSettle();
+
+    expect(find.text('シート'), findsNothing);
+    expect(find.text('開く'), findsOneWidget);
+  });
+
+  testWidgets('シートの上のダイアログは、ブラウザの戻るでダイアログ、シートの順に閉じる', (tester) async {
+    await pumpApp(tester);
+    final before = router.routeInformationProvider.value;
+    await tester.tap(find.text('シートを開く'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('シート'));
+    await tester.pumpAndSettle();
+
+    browserBackTo(before);
+    await tester.pumpAndSettle();
+
+    expect(find.text('重ねたダイアログ'), findsNothing);
+    expect(find.text('シート'), findsOneWidget);
+
+    browserBackTo(before);
+    await tester.pumpAndSettle();
+
+    expect(find.text('シート'), findsNothing);
   });
 }
