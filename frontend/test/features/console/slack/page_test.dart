@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 
 import 'test_app.dart';
 
@@ -384,6 +385,209 @@ void main() {
       await app.pump(tester, page);
 
       expect(find.text('C0ARCHIVED'), findsOneWidget);
+    });
+  });
+
+  group('送った結果', () {
+    final date = DateTime(DateTime.now().year, 12, 11);
+
+    SlackNotificationResults$Dayduty dayduty(
+      List<String?> names, {
+      SlackSendFailureReason reason = SlackSendFailureReason.cannotDm,
+    }) => SlackNotificationResults$Dayduty(
+      date: date,
+      failed: true,
+      reason: reason,
+      failedMembers: [
+        for (final (i, name) in names.indexed)
+          SlackNotificationResults$Dayduty$FailedMembers$Item(
+            id: 'm$i',
+            name: name,
+          ),
+      ],
+    );
+
+    SlackNotificationResults$Events events(
+      SlackSendFailureReason reason, {
+      String channelId = 'C0GENERAL',
+    }) => SlackNotificationResults$Events(
+      date: date,
+      failed: true,
+      reason: reason,
+      channelId: channelId,
+    );
+
+    setUp(
+      () => app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      ),
+    );
+
+    for (final (reason, message) in [
+      (
+        SlackSendFailureReason.notInChannel,
+        '12月11日の通知を送信できませんでした。Slack app がチャンネルに入っていません。',
+      ),
+      (
+        SlackSendFailureReason.archived,
+        '12月11日の通知を送信できませんでした。チャンネルがアーカイブされています。',
+      ),
+      (
+        SlackSendFailureReason.restricted,
+        '12月11日の通知を送信できませんでした。チャンネルに投稿できる人が限られています。',
+      ),
+      (SlackSendFailureReason.unknown, '12月11日の通知を送信できませんでした。'),
+    ]) {
+      testWidgets('イベントの通知を送れなかったら、知らせる (${reason.value})', (tester) async {
+        app.answerResults(SlackNotificationResults(events: events(reason)));
+        await app.pump(tester, page);
+
+        expect(find.widgetWithText(ProblemNotice, message), findsOneWidget);
+      });
+    }
+
+    for (final (names, message) in [
+      (['テスト 一郎'], '12月11日の通知を、テスト 一郎さんに送信できませんでした。DM を送れません。'),
+      (
+        ['テスト 一郎', 'テスト 二郎', 'テスト 三郎'],
+        '12月11日の通知を、テスト 一郎さんほか 2人に送信できませんでした。DM を送れません。',
+      ),
+      ([null, 'テスト 二郎'], '12月11日の通知を、テスト 二郎さんほか 1人に送信できませんでした。DM を送れません。'),
+      (<String?>[null, null], '12月11日の通知を、2人に送信できませんでした。DM を送れません。'),
+    ]) {
+      testWidgets('日直の通知を送れなかった相手を、1人の名前と人数で知らせる ($names)', (tester) async {
+        app.answerResults(SlackNotificationResults(dayduty: dayduty(names)));
+        await app.pump(tester, page);
+
+        expect(find.widgetWithText(ProblemNotice, message), findsOneWidget);
+      });
+    }
+
+    testWidgets('日直の通知で、相手ごとに理由が違えば理由を書かない', (tester) async {
+      app.answerResults(
+        SlackNotificationResults(
+          dayduty: dayduty([
+            'テスト 一郎',
+            'テスト 二郎',
+          ], reason: SlackSendFailureReason.unknown),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(
+        find.widgetWithText(
+          ProblemNotice,
+          '12月11日の通知を、テスト 一郎さんほか 1人に送信できませんでした。',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('前の年に送れなかった結果なら、年も書く', (tester) async {
+      final year = DateTime.now().year - 1;
+      app.answerResults(
+        SlackNotificationResults(
+          events: SlackNotificationResults$Events(
+            date: DateTime(year, 3, 5),
+            failed: true,
+            reason: SlackSendFailureReason.unknown,
+            channelId: 'C0GENERAL',
+          ),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(
+        find.widgetWithText(ProblemNotice, '$year年3月5日の通知を送信できませんでした。'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('送れていれば知らせない', (tester) async {
+      app.answerResults(
+        SlackNotificationResults(
+          dayduty: SlackNotificationResults$Dayduty(
+            date: date,
+            failed: false,
+            failedMembers: const [],
+          ),
+          events: SlackNotificationResults$Events(
+            date: date,
+            failed: false,
+            channelId: 'C0GENERAL',
+          ),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(find.byType(ProblemNotice), findsNothing);
+    });
+
+    testWidgets('通知を切っていれば知らせない', (tester) async {
+      app.answerGroup(
+        slackGroup(
+          daydutyNotificationEnabled: false,
+          eventNotificationEnabled: false,
+        ),
+      );
+      app.answerResults(
+        SlackNotificationResults(
+          dayduty: dayduty(['テスト 一郎']),
+          events: events(SlackSendFailureReason.archived),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(find.byType(ProblemNotice), findsNothing);
+    });
+
+    testWidgets('送り先を替えていれば、前の送り先で送れなかったことは知らせない', (tester) async {
+      app.answerResults(
+        SlackNotificationResults(
+          events: events(SlackSendFailureReason.archived, channelId: 'C0OLD'),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(find.byType(ProblemNotice), findsNothing);
+    });
+
+    testWidgets('登録していなければ、前に送れなかったことは知らせない', (tester) async {
+      app.answerIntegration(const SlackIntegration(registered: false));
+      app.answerResults(
+        SlackNotificationResults(
+          dayduty: dayduty(['テスト 一郎']),
+          events: events(SlackSendFailureReason.archived),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(find.byType(ProblemNotice), findsNothing);
+    });
+
+    testWidgets('タブに戻ってきたら、送った結果を読み直す', (tester) async {
+      app.answerResults(
+        SlackNotificationResults(
+          events: events(SlackSendFailureReason.notInChannel),
+        ),
+      );
+      await app.pump(tester, page);
+      // 管理者が Slack で Slack app をチャンネルに入れ、次の朝に送れた
+      app.answerResults(
+        SlackNotificationResults(
+          events: SlackNotificationResults$Events(
+            date: date,
+            failed: false,
+            channelId: 'C0GENERAL',
+          ),
+        ),
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProblemNotice), findsNothing);
     });
   });
 }

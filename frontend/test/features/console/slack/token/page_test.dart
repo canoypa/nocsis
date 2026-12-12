@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import '../test_app.dart';
@@ -156,6 +157,41 @@ void main() {
     ).called(1);
     expect(app.location, '/groups/g1/console/slack');
     expect(find.text('さくら小学校'), findsOneWidget);
+  });
+
+  testWidgets('トークンを替えると、前のトークンで送れなかった知らせを消す', (tester) async {
+    app.answerIntegration(
+      SlackIntegration(registered: true, check: slackCheck()),
+    );
+    app.answerResults(
+      SlackNotificationResults(
+        events: SlackNotificationResults$Events(
+          date: DateTime(DateTime.now().year, 12, 11),
+          failed: true,
+          reason: SlackSendFailureReason.notInChannel,
+          channelId: 'C0GENERAL',
+        ),
+      ),
+    );
+    answerCheck(() async => response(200, slackCheck()));
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationPut(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async {
+      // backend は登録し直すと、送った結果を消す
+      app.answerResults(const SlackNotificationResults());
+      return response(200, slackCheck());
+    });
+    await app.pump(tester, page);
+    await paste(tester, token);
+
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/groups/g1/console/slack');
+    expect(find.textContaining('送信できませんでした'), findsNothing);
   });
 
   testWidgets('保存のときに別のワークスペースと分かれば、欄に知らせて残る', (tester) async {

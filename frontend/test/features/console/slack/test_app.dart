@@ -138,6 +138,7 @@ class SlackTestApp {
     answerIntegration(const SlackIntegration(registered: false));
     answerGroup(slackGroup());
     answerChannels(channels);
+    answerResults(const SlackNotificationResults());
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
@@ -162,6 +163,10 @@ class SlackTestApp {
   void answerChannels(SlackChannels channels) =>
       when(() => mockApi.apiV1GroupsGroupIdSlackChannelsGet(groupId: 'g1'))
           .thenAnswer((_) async => response(200, channels));
+
+  void answerResults(SlackNotificationResults results) => when(
+    () => mockApi.apiV1GroupsGroupIdSlackNotificationResultsGet(groupId: 'g1'),
+  ).thenAnswer((_) async => response(200, results));
 
   Future<void> pump(
     WidgetTester tester,
