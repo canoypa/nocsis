@@ -120,16 +120,14 @@ class _PageBodyState extends State<PageBody> {
   Widget build(BuildContext context) {
     final title = widget.title;
     final description = widget.description;
-    final head = [
-      if (title != null) PageTitle(title),
-      if (_problem case final problem?)
-        ProblemNotice(message: problem, focusNode: _problemFocus),
+    final heading = [
       if (title != null) ...[
+        PageTitle(title),
         if (description != null) Text(description),
         ...widget.lead,
       ],
     ];
-
+    final problem = _problem;
     return Align(
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
@@ -138,12 +136,21 @@ class _PageBodyState extends State<PageBody> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 48,
           children: [
-            if (head.isNotEmpty)
+            if (heading.isNotEmpty || problem != null)
               Column(
                 key: _headKey,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 24,
-                children: head,
+                spacing: 16,
+                children: [
+                  if (heading.isNotEmpty)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 24,
+                      children: heading,
+                    ),
+                  if (problem != null)
+                    ProblemNotice(message: problem, focusNode: _problemFocus),
+                ],
               ),
             ...widget.children,
           ],

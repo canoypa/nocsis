@@ -47,7 +47,7 @@ void main() {
   Future<void> pump(WidgetTester tester, {int sections = 1}) =>
       tester.pumpWidget(MaterialApp(home: _Page(sections: sections)));
 
-  testWidgets('失敗を見出しと説明のあいだに出す', (tester) async {
+  testWidgets('失敗を見出しと説明のまとまりの下に出す', (tester) async {
     await pump(tester);
     expect(find.text(unexpectedProblemMessage), findsNothing);
 
@@ -57,7 +57,7 @@ void main() {
     final title = tester.getTopLeft(find.text('ページ')).dy;
     final problem = tester.getTopLeft(find.text(unexpectedProblemMessage)).dy;
     final description = tester.getTopLeft(find.text('説明')).dy;
-    expect(title < problem && problem < description, isTrue);
+    expect(title < description && description < problem, isTrue);
   });
 
   testWidgets('失敗を出したら、そこへフォーカスを移す', (tester) async {
