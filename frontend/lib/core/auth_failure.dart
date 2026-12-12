@@ -9,3 +9,6 @@ const wrongCredentialCodes = {
   'user-not-found',
   'invalid-email',
 };
+
+/// ログインの試行が続いて Firebase が断ったときの文。ログインと本人確認で同じにする
+const tooManyRequestsMessage = 'ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。';

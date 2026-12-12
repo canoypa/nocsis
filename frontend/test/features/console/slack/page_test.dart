@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -153,7 +154,7 @@ void main() {
     expect(find.text('未登録'), findsOneWidget);
   });
 
-  testWidgets('解除できなければ、そう知らせる', (tester) async {
+  testWidgets('解除できなければ、ダイアログを閉じずに見出しの直下に知らせる', (tester) async {
     app.answerIntegration(
       SlackIntegration(registered: true, check: slackCheck()),
     );
@@ -167,7 +168,9 @@ void main() {
     await tester.tap(find.text('解除する'));
     await tester.pumpAndSettle();
 
-    expect(find.text('登録を解除できませんでした。'), findsOneWidget);
+    expect(find.text('Slack app の登録を解除しますか？'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     expect(find.text('さくら小学校'), findsOneWidget);
   });
 
@@ -263,7 +266,7 @@ void main() {
       await tester.tap(find.text('日直を通知する'));
       await tester.pumpAndSettle();
 
-      expect(find.text('設定を保存できませんでした。'), findsOneWidget);
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
       expect(switchOf(tester, '日直を通知する').value, isTrue);
     });
 

@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/empty_list.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/api_client/member_move.dart';
 import 'package:nocsis/core/window_size_class.dart';
@@ -455,19 +456,16 @@ class _MemberListState extends ConsumerState<_MemberList> {
     );
 
     _pending++;
-    // 順番が来たときには画面を離れているかもしれないので、使うものは今のうちに取る
-    final messenger = ScaffoldMessenger.of(context);
     final client = ref.read(apiClientProvider.future);
-    _saving = _saving.then((_) => _save(move, messenger, client));
+    final saving = _saving.then((_) => _save(move, client));
+    _saving = saving;
+    runPageOperation(context, () => saving);
   }
 
-  Future<void> _save(
-    MemberMove move,
-    ScaffoldMessengerState messenger,
-    Future<Api> clientFuture,
-  ) async {
+  /// 保存できたかを返す。前の並べ替えが保存できなかったら、送らずに失敗とする
+  Future<bool> _save(MemberMove move, Future<Api> clientFuture) async {
+    var succeeded = false;
     if (!_failed) {
-      bool succeeded;
       try {
         final client = await clientFuture;
         final response = await client.apiV1GroupsGroupIdMembersOrderPatch(
@@ -478,21 +476,14 @@ class _MemberListState extends ConsumerState<_MemberList> {
       } catch (_) {
         succeeded = false;
       }
-      if (!succeeded) {
-        _failed = true;
-        if (messenger.mounted) {
-          messenger.showSnackBar(
-            const SnackBar(content: Text('並べ替えを保存できませんでした。')),
-          );
-        }
-      }
+      if (!succeeded) _failed = true;
     }
     _pending--;
-    if (_pending > 0) return;
+    if (_pending > 0) return succeeded;
     _failed = false;
-    if (!mounted) return;
     // 送り終えてから読み直す。途中で読み直すと、画面が前の順に戻る
-    ref.invalidate(membersProvider(widget.groupId));
+    if (mounted) ref.invalidate(membersProvider(widget.groupId));
+    return succeeded;
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -124,7 +125,7 @@ void main() {
 
     await paste(tester, token);
 
-    expect(find.text('Slack に問い合わせられませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     expect(save(tester).onPressed, isNull);
   });
 
@@ -180,7 +181,7 @@ void main() {
     );
   });
 
-  testWidgets('保存できなければ、欄に知らせて残る', (tester) async {
+  testWidgets('保存できなければ、見出しの直下に知らせ、画面に留まる', (tester) async {
     answerCheck(() async => response(200, slackCheck()));
     when(
       () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationPut(
@@ -195,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.location, page);
-    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 
   testWidgets('トークンは伏せて表示し、切り替えられる', (tester) async {

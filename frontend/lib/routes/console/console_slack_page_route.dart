@@ -16,6 +16,10 @@ class ConsoleSlackPageRoute extends GoRouteData with $ConsoleSlackPageRoute {
   const ConsoleSlackPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
@@ -49,6 +53,10 @@ class SlackTokenPageRoute extends GoRouteData with $SlackTokenPageRoute {
   const SlackTokenPageRoute(this.groupId, {this.change = false});
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
@@ -78,6 +86,10 @@ class SlackChannelPageRoute extends GoRouteData with $SlackChannelPageRoute {
   final String groupId;
 
   const SlackChannelPageRoute(this.groupId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {

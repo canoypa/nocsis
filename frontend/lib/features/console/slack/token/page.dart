@@ -9,6 +9,7 @@ import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/features/console/slack/scopes.dart';
 import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
@@ -68,7 +69,6 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
   bool _checking = false;
   bool _submitting = false;
   _Result? _result;
-  String? _saveError;
 
   @override
   void dispose() {
@@ -88,9 +88,9 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
     final asked = ++_asked;
     setState(() {
       _result = null;
-      _saveError = null;
       _checking = false;
     });
+    PageBody.clearProblem(context);
     if (token.isEmpty) return;
     _wait = Timer(_settle, () => _check(groupId, token, asked));
   }
@@ -118,6 +118,7 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
       _checking = false;
       _result = result;
     });
+    if (result is _Unavailable) PageBody.showProblem(context);
   }
 
   /// 問い合わせの結果。409 と 400 の本文はエラーとして生のまま届く
@@ -151,55 +152,40 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
   Future<void> _submit(String groupId) async {
     // Enter は前に描いたときのボタンの状態で呼ばれるので、今の状態で確かめ直す
     if (!_canSubmit) return;
-    setState(() {
-      _submitting = true;
-      _saveError = null;
-    });
+    setState(() => _submitting = true);
 
-    // 返事を待つ間に画面を離れても、設定は読み直し、失敗は SnackBar で知らせる
+    final token = _token.text.trim();
     final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    _Result? result;
-    try {
-      final client = await container.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdSlackIntegrationPut(
-        groupId: groupId,
-        body: SlackBotTokenJson(token: _token.text.trim()),
-      );
-      result = response.isSuccessful ? null : _resultOf(response);
-      if (response.isSuccessful) {
-        container
-          ..invalidate(slackIntegrationProvider(groupId))
-          ..invalidate(slackMembersProvider(groupId));
-      } else {
-        result ??= const _Unavailable();
-      }
-    } catch (_) {
-      result = const _Unavailable();
-    }
-    // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    if (!mounted ||
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
-        isLeavingToParent(context)) {
-      if (result != null) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('トークンを保存できませんでした。')),
+    _Result? rejected;
+    final outcome = await runPageOperationOutcome(context, () async {
+      try {
+        final client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdSlackIntegrationPut(
+          groupId: groupId,
+          body: SlackBotTokenJson(token: token),
         );
+        if (response.isSuccessful) return OperationOutcome.succeeded;
+        rejected = _resultOf(response);
+        return rejected == null
+            ? OperationOutcome.failed
+            : OperationOutcome.rejected;
+      } catch (_) {
+        return OperationOutcome.failed;
       }
-      return;
+    });
+    if (outcome != OperationOutcome.rejected) {
+      container
+        ..invalidate(slackIntegrationProvider(groupId))
+        ..invalidate(slackMembersProvider(groupId));
     }
-
-    if (result == null) {
-      _back(groupId);
+    if (!mounted) return;
+    if (outcome == OperationOutcome.succeeded) {
+      if (!isLeavingPage(context)) _back(groupId);
       return;
     }
     setState(() {
       _submitting = false;
-      if (result is _Unavailable) {
-        _saveError = '保存できませんでした。';
-      } else {
-        _result = result;
-      }
+      if (rejected case final rejected?) _result = rejected;
     });
   }
 
@@ -235,21 +221,17 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
                   _obscured ? Symbols.visibility : Symbols.visibility_off,
                 ),
               ),
-              errorText:
-                  _saveError ??
-                  switch (result) {
-                    _Malformed() ||
-                    _Checked(
-                      check: SlackTokenCheck(authenticated: false),
-                    ) => 'トークンが正しくありません。',
-                    _Checked(otherWorkspace: true) =>
-                      '別のワークスペースのトークンです。ワークスペースを変えるには、先に今のトークンの登録を解除してください。',
-                    _Checked(:final check)
-                        when check.scopes?.chatWrite == false =>
-                      '必要な権限が不足しています。',
-                    _Unavailable() => 'Slack に問い合わせられませんでした。',
-                    _ => null,
-                  },
+              errorText: switch (result) {
+                _Malformed() ||
+                _Checked(
+                  check: SlackTokenCheck(authenticated: false),
+                ) => 'トークンが正しくありません。',
+                _Checked(otherWorkspace: true) =>
+                  '別のワークスペースのトークンです。ワークスペースを変えるには、先に今のトークンの登録を解除してください。',
+                _Checked(:final check) when check.scopes?.chatWrite == false =>
+                  '必要な権限が不足しています。',
+                _ => null,
+              },
             ),
           ),
           SegmentedList(

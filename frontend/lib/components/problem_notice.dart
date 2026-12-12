@@ -8,12 +8,20 @@ const unexpectedProblemMessage = '問題が発生しました。';
 /// 入力欄と関係ない失敗の知らせ。画面やダイアログの見出しの直下に置く。
 /// 箱で囲まず、入力欄のエラーと同じアイコンとエラーの色の文で示す
 class ProblemNotice extends StatefulWidget {
+  /// サーバーが理由を返し、利用者が直せるときは、その理由と直し方
+  final String message;
+
   final FocusNode? focusNode;
 
   /// 出たときにフォーカスを移し、見えるところまでスクロールする
   final bool autofocus;
 
-  const ProblemNotice({super.key, this.focusNode, this.autofocus = false});
+  const ProblemNotice({
+    super.key,
+    this.message = unexpectedProblemMessage,
+    this.focusNode,
+    this.autofocus = false,
+  });
 
   @override
   State<ProblemNotice> createState() => _ProblemNoticeState();
@@ -60,7 +68,7 @@ class _ProblemNoticeState extends State<ProblemNotice> {
             Icon(Symbols.error, color: color, size: 20),
             Expanded(
               child: Text(
-                unexpectedProblemMessage,
+                widget.message,
                 style: theme.textTheme.bodyMedium?.copyWith(color: color),
               ),
             ),

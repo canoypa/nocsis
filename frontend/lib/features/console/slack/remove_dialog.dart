@@ -7,10 +7,53 @@ import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
 
 /// 登録の解除。通知が止まり、ワークスペースの中の ID を指す設定も消えるので、押す前に確かめる
-class RemoveSlackIntegrationDialog extends StatelessWidget {
+class RemoveSlackIntegrationDialog extends StatefulWidget {
   final String groupId;
 
   const RemoveSlackIntegrationDialog({super.key, required this.groupId});
+
+  @override
+  State<RemoveSlackIntegrationDialog> createState() =>
+      _RemoveSlackIntegrationDialogState();
+}
+
+class _RemoveSlackIntegrationDialogState
+    extends State<RemoveSlackIntegrationDialog> {
+  bool _submitting = false;
+  bool _failed = false;
+
+  Future<void> _submit() async {
+    setState(() {
+      _submitting = true;
+      _failed = false;
+    });
+    final groupId = widget.groupId;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final succeeded = await runDialogOperation(context, () async {
+      try {
+        final client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdSlackIntegrationDelete(
+          groupId: groupId,
+        );
+        return response.isSuccessful;
+      } catch (_) {
+        return false;
+      }
+    });
+    container
+      ..invalidate(slackIntegrationProvider(groupId))
+      ..invalidate(slackMembersProvider(groupId))
+      ..invalidate(slackLinksProvider(groupId));
+    if (!mounted) return;
+    if (succeeded) {
+      closeDialog(context);
+      return;
+    }
+    setState(() {
+      _submitting = false;
+      _failed = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,37 +62,14 @@ class RemoveSlackIntegrationDialog extends StatelessWidget {
       content: const Text(
         '日直とイベントの通知が止まり、送り先のチャンネルとメンバーの Slack アカウントの連携も解除されます。',
       ),
+      problem: _failed,
       actions: [
         const BasicDialogCancelButton(),
         TextButton(
-          onPressed: () {
-            _remove(context, groupId);
-            closeDialog(context);
-          },
+          onPressed: _submitting ? null : _submit,
           child: const Text('解除する'),
         ),
       ],
     );
   }
-}
-
-Future<void> _remove(BuildContext context, String groupId) async {
-  // 応答を待つあいだにダイアログが閉じるので、context は最初に読むだけにする
-  final container = ProviderScope.containerOf(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
-  const failure = SnackBar(content: Text('登録を解除できませんでした。'));
-
-  try {
-    final client = await container.read(apiClientProvider.future);
-    final response = await client.apiV1GroupsGroupIdSlackIntegrationDelete(
-      groupId: groupId,
-    );
-    if (!response.isSuccessful) messenger.showSnackBar(failure);
-  } catch (_) {
-    messenger.showSnackBar(failure);
-  }
-  container
-    ..invalidate(slackIntegrationProvider(groupId))
-    ..invalidate(slackMembersProvider(groupId))
-    ..invalidate(slackLinksProvider(groupId));
 }

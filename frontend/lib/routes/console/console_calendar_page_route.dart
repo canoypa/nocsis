@@ -50,6 +50,10 @@ class ConsoleCalendarIdPageRoute extends GoRouteData
   const ConsoleCalendarIdPageRoute(this.groupId, this.kind);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,

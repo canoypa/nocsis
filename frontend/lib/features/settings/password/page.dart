@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/settings/item_navigation.dart';
 import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/features/settings/user_provider.dart';
@@ -39,43 +40,56 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
     });
     final messenger = ScaffoldMessenger.of(context);
 
-    try {
-      await user.updatePassword(_password.text);
-    } on FirebaseAuthException catch (error) {
-      final requiresRecentLogin = error.code == 'requires-recent-login';
-      final weakPassword = error.code == 'weak-password';
-      if (requiresRecentLogin && mounted) {
-        // 入っている間にログインから時間がたった。入力はこの画面に残したまま確かめ、押し直してもらう
-        await reauthenticate(context);
+    final password = _password.text;
+    String? rejected;
+    Object? unexpected;
+    StackTrace? stackTrace;
+    final outcome = await runPageOperationOutcome(context, () async {
+      try {
+        await user.updatePassword(password);
+        return OperationOutcome.succeeded;
+      } on FirebaseAuthException catch (error, stack) {
+        if (error.code case 'requires-recent-login' || 'weak-password') {
+          rejected = error.code;
+          return OperationOutcome.rejected;
+        }
+        (unexpected, stackTrace) = (error, stack);
+        return OperationOutcome.failed;
+      } catch (error, stack) {
+        (unexpected, stackTrace) = (error, stack);
+        return OperationOutcome.failed;
       }
-      if (mounted) {
-        setState(() {
-          _submitting = false;
-          if (weakPassword) {
-            _error = 'パスワードが弱すぎます。';
-          } else if (!requiresRecentLogin) {
-            _error = _failed(hasPassword);
-          }
-        });
-      }
-      // 想定していない失敗は、エラーとして集める
-      if (!requiresRecentLogin && !weakPassword) rethrow;
+    });
+
+    if (outcome == OperationOutcome.succeeded) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          // 自動では消さない。戻った設定の画面には変わったところが見えず、読み終える前に消えると知るすべがない
+          SnackBar(
+            content: Text(hasPassword ? 'パスワードを変更しました。' : 'パスワードを設定しました。'),
+            showCloseIcon: true,
+            persist: true,
+          ),
+        );
+      if (mounted && !isLeavingPage(context)) leaveSettingsItem(context);
       return;
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _submitting = false;
-          _error = _failed(hasPassword);
-        });
-      }
-      rethrow;
     }
 
-    // 変えている間に画面を出ていても、変えられたことは伝える
-    messenger.showSnackBar(
-      SnackBar(content: Text(hasPassword ? 'パスワードを変更しました。' : 'パスワードを設定しました。')),
-    );
-    if (mounted) leaveSettingsItem(context);
+    if (rejected == 'requires-recent-login' && mounted) {
+      // 入っている間にログインから時間がたった。入力はこの画面に残したまま確かめ、押し直してもらう
+      await reauthenticate(context);
+    }
+    if (mounted) {
+      setState(() {
+        _submitting = false;
+        if (rejected == 'weak-password') _error = 'パスワードが弱すぎます。';
+      });
+    }
+    // 想定していない失敗は、エラーとして集める
+    if (unexpected case final error?) {
+      Error.throwWithStackTrace(error, stackTrace!);
+    }
   }
 
   @override
@@ -134,7 +148,3 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
     );
   }
 }
-
-String _failed(bool hasPassword) => hasPassword
-    ? 'パスワードを変更できませんでした。しばらくしてからもう一度お試しください。'
-    : 'パスワードを設定できませんでした。しばらくしてからもう一度お試しください。';
