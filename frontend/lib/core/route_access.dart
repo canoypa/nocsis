@@ -46,7 +46,11 @@ const routeAccess = <String, RouteAccess>{
   ConsoleTopPageRoute.path: GroupAccess({..._updateGroup, ..._manageMembers}),
   ConsoleMemberPageRoute.path: GroupAccess(_manageMembers),
   ConsoleCalendarPageRoute.path: GroupAccess(_updateGroup),
-  ConsoleDayDutyPageRoute.path: GroupAccess(_updateGroup),
+  // 日直の予定にメンバーの名前を出す
+  ConsoleDayDutyPageRoute.path: GroupAccess({
+    ..._updateGroup,
+    Permission.memberRead,
+  }),
   ConsoleWeatherPageRoute.path: GroupAccess(_updateGroup),
   ConsoleSlackPageRoute.path: GroupAccess(_updateGroup),
   ConsoleDisplaysPageRoute.path: GroupAccess({
@@ -57,7 +61,7 @@ const routeAccess = <String, RouteAccess>{
   }),
   '${ConsoleDisplaysPageRoute.path}/${RegisterDisplayPageRoute.path}':
       GroupAccess({Permission.roleBindingCreate}),
-  // 日直（メンバーの一覧）を出すのは教室の画面だけ
+  // 日直にメンバーの名前を出す
   ClassroomPageRoute.path: GroupAccess({Permission.memberRead}),
 };
 

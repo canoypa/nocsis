@@ -14,18 +14,20 @@ import {
   runScheduledJob,
   UnknownScheduledJobError,
 } from "./scheduled_jobs_service.js";
-import { fetchSecret } from "./secret_manager_service.js";
+import { readIntegrationToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
-// Slack と Secret Manager は外のサービス。Secret Manager を msw で返すと
-// Firestore エミュレータ (gRPC) が止まるので、ここでは結果だけを差し替える
+// Slack は外のサービス。トークンの復号に要る鍵も外 (Secret Manager) にあるので、
+// 画面で登録したトークンを読むところを差し替える
 vi.mock("@slack/web-api", () => ({
   WebClient: class {
     chat = { postMessage: (args: unknown) => postMessage(args) };
   },
 }));
-vi.mock("./secret_manager_service.js", () => ({ fetchSecret: vi.fn() }));
+vi.mock("./token_vault_service.js", () => ({
+  readIntegrationToken: vi.fn(),
+}));
 
 const { override } = vi.hoisted(() => ({
   override: { finalize: undefined as (() => Promise<string[]>) | undefined },
@@ -57,7 +59,7 @@ const deleteAll = async (query: FirebaseFirestore.Query) => {
 
 describe("runScheduledJob", () => {
   beforeEach(async () => {
-    vi.mocked(fetchSecret).mockResolvedValue("token");
+    vi.mocked(readIntegrationToken).mockResolvedValue("token");
     postMessage.mockResolvedValue({ ok: true });
     await group.set({ name: "Test Group" });
     await firestore.collection("classmates").doc("scheduled_A").set({

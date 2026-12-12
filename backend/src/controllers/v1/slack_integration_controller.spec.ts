@@ -15,10 +15,7 @@ import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
-import {
-  fetchSecret,
-  fetchSecretVersion,
-} from "../../services/secret_manager_service.js";
+import { fetchSecretVersion } from "../../services/secret_manager_service.js";
 import {
   checkSlackToken,
   type SlackTokenCheck,
@@ -34,7 +31,6 @@ vi.mock("../../services/slack_service.js", async (importOriginal) => ({
   checkSlackToken: vi.fn(),
 }));
 vi.mock("../../services/secret_manager_service.js", () => ({
-  fetchSecret: vi.fn(),
   fetchSecretVersion: vi.fn(),
 }));
 
@@ -95,10 +91,6 @@ describe("グループの Slack のボットトークン", () => {
       version: "1",
       value: Buffer.from(randomBytes(32).toString("base64")),
     });
-    // Secret Manager に手で入れたトークンは無い (gRPC の NOT_FOUND)
-    vi.mocked(fetchSecret).mockRejectedValue(
-      Object.assign(new Error("not found"), { code: 5 }),
-    );
 
     return async () => {
       await auth.deleteUser(admin.uid);
@@ -149,18 +141,6 @@ describe("グループの Slack のボットトークン", () => {
         check: usable,
       });
       expect(vi.mocked(checkSlackToken)).toHaveBeenCalledWith(TOKEN);
-    });
-
-    it("Secret Manager に手で入れたトークンも、登録しているとして返す", async () => {
-      vi.mocked(fetchSecret).mockResolvedValue(TOKEN);
-      vi.mocked(checkSlackToken).mockResolvedValue(usable);
-
-      const response = await request("GET");
-
-      expect(await response.json()).toEqual({
-        registered: true,
-        check: usable,
-      });
     });
 
     it("Slack に問い合わせられなければ 502 を返す", async () => {
@@ -313,34 +293,6 @@ describe("グループの Slack のボットトークン", () => {
       );
     });
 
-    it("Secret Manager に手で入れたトークンと別のワークスペースのトークンなら、登録せず 409 を返す", async () => {
-      vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
-      vi.mocked(checkSlackToken).mockImplementation(async (token) =>
-        token === "xoxb-legacy" ? usable : otherWorkspace,
-      );
-
-      const response = await request("PUT", { body: { token: TOKEN } });
-
-      expect(response.status).toBe(409);
-      await expect(
-        readIntegrationToken(GROUP_ID, "slack"),
-      ).resolves.toBeUndefined();
-    });
-
-    it("Secret Manager に手で入れたトークンが Slack に受け付けられなければ、ワークスペースを比べずに登録する", async () => {
-      vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
-      vi.mocked(checkSlackToken).mockImplementation(async (token) =>
-        token === "xoxb-legacy" ? { authenticated: false } : otherWorkspace,
-      );
-
-      const response = await request("PUT", { body: { token: TOKEN } });
-
-      expect(response.status).toBe(200);
-      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
-        TOKEN,
-      );
-    });
-
     it("chat:write が無ければ登録せず、問い合わせた結果を 400 で返す", async () => {
       await storeIntegrationToken(GROUP_ID, "slack", {
         token: "xoxb-old",
@@ -458,30 +410,6 @@ describe("グループの Slack のボットトークン", () => {
         (await firestore.doc("member_links/slack_test_slack_teacher").get())
           .exists,
       ).toBe(false);
-    });
-
-    it("Secret Manager に手で入れたトークンがあれば、解除せず 409 を返す", async () => {
-      await storeIntegrationToken(GROUP_ID, "slack", {
-        token: TOKEN,
-        account: "T0SAKURA",
-      });
-      vi.mocked(fetchSecret).mockResolvedValue("xoxb-legacy");
-
-      await firestore
-        .doc(`groups/${GROUP_ID}`)
-        .update({ slack_event_channel_id: "C0GENERAL" });
-
-      const response = await request("DELETE");
-
-      expect(response.status).toBe(409);
-      expect(
-        (await firestore.doc(`groups/${GROUP_ID}`).get()).get(
-          "slack_event_channel_id",
-        ),
-      ).toBe("C0GENERAL");
-      await expect(readIntegrationToken(GROUP_ID, "slack")).resolves.toBe(
-        TOKEN,
-      );
     });
 
     it("登録していなくても 204 を返す", async () => {

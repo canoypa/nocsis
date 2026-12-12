@@ -1,0 +1,155 @@
+import 'package:chopper/chopper.dart' as chopper;
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/providers/auth.dart';
+import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/routes/router.dart';
+import 'package:nocsis/themes/app.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/mock_api_client.dart';
+
+const location = '/groups/g1/console/day_duty';
+
+/// 予定の最初の日。金曜日
+final today = DateTime(2026, 12, 11);
+
+/// 実在の人と取り違えないよう、ありえない名前にする
+const students = [
+  'テスト 一郎',
+  'テスト 二郎',
+  'テスト 三郎',
+  'テスト 四郎',
+  'テスト 五郎',
+  'テスト 六郎',
+  'テスト 七郎',
+  'テスト 八郎',
+  'テスト 九郎',
+  'テスト 十郎',
+  'テスト 十一郎',
+  'テスト 十二郎',
+  'テスト 十三郎',
+  'テスト 十四郎',
+];
+
+chopper.Response<T> response<T>(int status, [T? body]) =>
+    chopper.Response(http.Response('', status), body);
+
+/// 今日から14日分、1日1人ずつ。[members] を渡すと、その日の日直を差し替える
+DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
+  days: [
+    for (var i = 0; i < 14; i++)
+      DaydutyDays$Days$Item(
+        date: DateTime(today.year, today.month, today.day + i),
+        members: [
+          for (final (j, name) in (members?.call(i) ?? [students[i]]).indexed)
+            DaydutyDays$Days$Item$Members$Item(id: 's$i-$j', name: name),
+        ],
+      ),
+  ],
+);
+
+/// 管理者として、日直の画面の URL を開くアプリ
+class DaydutyTestApp {
+  final mockApi = MockApi();
+  late final ProviderContainer container;
+
+  DaydutyTestApp() {
+    SharedPreferences.setMockInitialValues({});
+    when(() => mockApi.apiV1MeGet()).thenAnswer(
+      (_) async => response(
+        200,
+        Me(
+          memberships: [
+            Membership(
+              group: const MembershipGroup(id: 'g1', name: '3年1組'),
+              permissions: Permission.values.skip(1).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+    answer(response(200, schedule()));
+    answerStudents(students);
+    container = ProviderContainer(
+      overrides: [
+        firebaseAuthProvider.overrideWithValue(
+          MockFirebaseAuth(signedIn: true),
+        ),
+        // モックユーザーのアバターは外部の画像で、テストでは読み込めずに失敗する
+        authProvider.overrideWith((ref) => const Stream.empty()),
+        apiClientProvider.overrideWith((ref) async => mockApi),
+        scheduleStartProvider.overrideWithValue(today),
+      ],
+      retry: (_, _) => null,
+    );
+  }
+
+  void answer(chopper.Response<DaydutyDays> result) =>
+      answerWith(() async => result);
+
+  void answerWith(Future<chopper.Response<DaydutyDays>> Function() result) =>
+      when(
+        () => mockApi.apiV1GroupsGroupIdDaydutyDaysGet(
+          groupId: 'g1',
+          from: '2026-12-11',
+          to: '2026-12-24',
+        ),
+      ).thenAnswer((_) => result());
+
+  void answerStudents(List<String> names) =>
+      when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => response(
+              200,
+              Members(
+                items: [
+                  for (final (i, name) in names.indexed)
+                    Member(id: 's$i', number: i + 1, name: name),
+                ],
+              ),
+            ),
+          );
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Size? size,
+    bool settle = true,
+  }) async {
+    tester.view.physicalSize = size ?? const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
+    addTearDown(
+      tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Consumer(
+          builder: (context, ref, child) => MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: lightTheme,
+            routerConfig: ref.watch(routerProvider),
+          ),
+        ),
+      ),
+    );
+    // 読み込み中の skeleton は明滅し続けるので、待ち終わらない
+    settle ? await tester.pumpAndSettle() : await tester.pump();
+  }
+
+  String get currentLocation =>
+      container.read(routerProvider).routeInformationProvider.value.uri.path;
+
+  void dispose() => container.dispose();
+}

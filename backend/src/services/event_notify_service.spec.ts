@@ -4,12 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { firestore } from "../clients/firebase.js";
 import { notifyAllEvents, notifyEvents } from "./event_notify_service.js";
 import { fetchGoogleCalendarEvents } from "./google_calendar_service.js";
-import { fetchSecret } from "./secret_manager_service.js";
+import { readIntegrationToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
-// Slack・Secret Manager・Google カレンダーは外のサービス。Secret Manager を msw で返すと
-// Firestore エミュレータ (gRPC) が止まるので、ここでは結果だけを差し替える
+// Slack・Google カレンダーは外のサービス。トークンの復号に要る鍵も外 (Secret Manager) にあるので、
+// 画面で登録したトークンを読むところを差し替える
 vi.mock("@slack/web-api", () => ({
   WebClient: class {
     chat: { postMessage: (args: unknown) => unknown };
@@ -18,7 +18,9 @@ vi.mock("@slack/web-api", () => ({
     }
   },
 }));
-vi.mock("./secret_manager_service.js", () => ({ fetchSecret: vi.fn() }));
+vi.mock("./token_vault_service.js", () => ({
+  readIntegrationToken: vi.fn(),
+}));
 vi.mock("./google_calendar_service.js", () => ({
   fetchGoogleCalendarEvents: vi.fn(),
 }));
@@ -69,11 +71,11 @@ const putCalendar = ({
       items: params.q === "countdown" ? countdown : today,
     }));
 
-const NOT_FOUND = Object.assign(new Error("not found"), { code: 5 });
-
 describe("行事の通知", () => {
   beforeEach(() => {
-    vi.mocked(fetchSecret).mockImplementation(async (name) => `token:${name}`);
+    vi.mocked(readIntegrationToken).mockImplementation(
+      async (groupId) => `token:${groupId}`,
+    );
     postMessage.mockResolvedValue({ ok: true });
   });
 
@@ -88,7 +90,7 @@ describe("行事の通知", () => {
 
     expect(postMessage).toHaveBeenCalledTimes(1);
     const [token, message] = postMessage.mock.calls[0];
-    expect(token).toBe(`token:group_${GROUP_ID}-slack_token`);
+    expect(token).toBe(`token:${GROUP_ID}`);
     expect(message).toMatchObject({
       channel: "channel_events",
       username: "イベントBot",
@@ -152,7 +154,9 @@ describe("すべてのグループへの行事の通知", () => {
   const groups = firestore.collection("groups");
 
   beforeEach(async () => {
-    vi.mocked(fetchSecret).mockImplementation(async (name) => `token:${name}`);
+    vi.mocked(readIntegrationToken).mockImplementation(
+      async (groupId) => `token:${groupId}`,
+    );
     postMessage.mockResolvedValue({ ok: true });
     putCalendar({ today: [sportsDay] });
 
@@ -200,10 +204,9 @@ describe("すべてのグループへの行事の通知", () => {
   });
 
   it("Slack と連携していないグループは、失敗にせず飛ばすこと", async () => {
-    vi.mocked(fetchSecret).mockImplementation(async (name) => {
-      if (name === `group_${OTHER_GROUP_ID}-slack_token`) throw NOT_FOUND;
-      return `token:${name}`;
-    });
+    vi.mocked(readIntegrationToken).mockImplementation(async (groupId) =>
+      groupId === OTHER_GROUP_ID ? undefined : `token:${groupId}`,
+    );
 
     const failed = await notifyAllEvents(NOW);
 
