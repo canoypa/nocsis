@@ -74,6 +74,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     if (googleEmail != null) {
       provider.setCustomParameters({'login_hint': googleEmail});
     }
+    _showError();
     try {
       await user.reauthenticateWithPopup(provider);
     } on FirebaseAuthException catch (e) {
@@ -87,6 +88,9 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       // 想定していない失敗は、エラーとして集める
       if (message == null) rethrow;
       return;
+    } catch (_) {
+      _showError(problem: unexpectedProblemMessage);
+      rethrow;
     }
     _onReauthenticated(reauthentication);
   }
@@ -97,6 +101,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       email: email,
       password: password,
     );
+    _showError();
     try {
       await user.reauthenticateWithCredential(credential);
     } on FirebaseAuthException catch (e) {
@@ -111,6 +116,9 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       // 想定していない失敗は、エラーとして集める
       if (!tooMany) rethrow;
       return false;
+    } catch (_) {
+      _showError(problem: unexpectedProblemMessage);
+      rethrow;
     }
     _onReauthenticated(reauthentication);
     return true;

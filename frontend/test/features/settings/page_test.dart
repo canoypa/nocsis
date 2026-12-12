@@ -818,6 +818,20 @@ void main() {
       expect(find.text('パスワードが正しくありません。'), findsNothing);
     });
 
+    testWidgets('やり直すときは、前の失敗を消す', (tester) async {
+      final user = _PopupFailingUser('popup-closed-by-user');
+      whenCalling(Invocation.method(#reauthenticateWithCredential, [anything]))
+          .on(user)
+          .thenThrow(FirebaseAuthException(code: 'too-many-requests'));
+      await openReauthentication(tester, user);
+      await passwordLogin(tester);
+      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsOneWidget);
+
+      await tapCollectingErrors(tester, find.text('Google で続行'));
+
+      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsNothing);
+    });
+
     testWidgets('Google のポップアップを閉じたときは、何も伝えない', (tester) async {
       await openReauthentication(
         tester,

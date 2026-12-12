@@ -15,11 +15,12 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   String? _problem;
 
-  void _showProblem(String problem) {
+  void _showProblem(String? problem) {
     if (mounted) setState(() => _problem = problem);
   }
 
   Future<bool> _passwordLogin(String email, String password) async {
+    _showProblem(null);
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
@@ -39,6 +40,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _googleLogin() async {
+    _showProblem(null);
     try {
       await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
     } on FirebaseAuthException catch (e) {
