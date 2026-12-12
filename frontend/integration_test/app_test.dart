@@ -290,6 +290,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('保存'));
 
+    // 一覧は閉じていく追加の画面の下に先に見えるので、追加の画面が消えてから押す
+    await pumpUntilGone(tester, find.text('保存'));
     final saved = find.text('毎週 水曜日');
     await pumpUntilFound(tester, saved);
     await tester.tap(saved);
