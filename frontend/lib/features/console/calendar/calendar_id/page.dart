@@ -7,6 +7,7 @@ import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/console/calendar/calendar_id/reader_account.dart';
 import 'package:nocsis/features/console/calendar/calendar_kind.dart';
 import 'package:nocsis/features/console/calendar/group_calendars_provider.dart';
@@ -50,47 +51,40 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
       _error = null;
     });
 
-    // 返事を待つ間に画面を離れても、一覧は読み直し、失敗は SnackBar で知らせる
-    final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    String? error;
-    try {
-      final client = await container.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdCalendarsKindPut(
-        groupId: groupId,
-        kind: switch (widget.kind) {
-          CalendarKind.classes =>
-            ApiV1GroupsGroupIdCalendarsKindPutKind.classes,
-          CalendarKind.events => ApiV1GroupsGroupIdCalendarsKindPutKind.events,
-        },
-        body: GroupCalendarPutJson(calendarId: _id.text.trim()),
-      );
-      error = switch (response) {
-        Response(isSuccessful: true) => null,
+    final calendarId = _id.text.trim();
+    var notShared = false;
+    final outcome = await runPageOperationOutcome(context, () async {
+      try {
+        final client = await ref.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdCalendarsKindPut(
+          groupId: groupId,
+          kind: switch (widget.kind) {
+            CalendarKind.classes =>
+              ApiV1GroupsGroupIdCalendarsKindPutKind.classes,
+            CalendarKind.events =>
+              ApiV1GroupsGroupIdCalendarsKindPutKind.events,
+          },
+          body: GroupCalendarPutJson(calendarId: calendarId),
+        );
+        if (response.isSuccessful) return OperationOutcome.succeeded;
         // 長すぎる ID などの検証の 400 は、本文が GroupCalendar ではない
-        Response(statusCode: 400) when _unreadable(response) =>
-          'サービスアカウントに共有されていません。',
-        _ => '保存できませんでした。',
-      };
-    } catch (_) {
-      error = '保存できませんでした。';
+        notShared = response.statusCode == 400 && _unreadable(response);
+        return notShared ? OperationOutcome.rejected : OperationOutcome.failed;
+      } catch (_) {
+        return OperationOutcome.failed;
+      }
+    });
+    if (!mounted) return;
+    if (outcome != OperationOutcome.rejected) {
+      ref.invalidate(groupCalendarsProvider(groupId));
     }
-    if (error == null) container.invalidate(groupCalendarsProvider(groupId));
-    // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    if (!mounted ||
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
-        isLeavingToParent(context)) {
-      if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
-
-    if (error == null) {
-      _back(groupId);
+    if (outcome == OperationOutcome.succeeded) {
+      if (!isLeavingPage(context)) _back(groupId);
       return;
     }
     setState(() {
       _submitting = false;
-      _error = error;
+      if (notShared) _error = 'サービスアカウントに共有されていません。';
     });
   }
 

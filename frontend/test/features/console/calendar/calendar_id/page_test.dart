@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
@@ -166,7 +167,7 @@ void main() {
     expect(find.text('サービスアカウントに共有されていません。'), findsNothing);
   });
 
-  testWidgets('ほかの理由で保存できないときは、保存できなかったと出す', (tester) async {
+  testWidgets('ほかの理由で保存できないときは、見出しの直下に知らせる', (tester) async {
     answerSave(500);
     await app.pump(tester, '/groups/g1/console/calendar/events');
 
@@ -175,7 +176,7 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 
   testWidgets('URL で開いても、← で一覧へ戻る', (tester) async {
@@ -214,11 +215,11 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     expect(find.text('サービスアカウントに共有されていません。'), findsNothing);
   });
 
-  testWidgets('保存の返事を待つ間に戻っても、失敗は知らせる', (tester) async {
+  testWidgets('保存の返事を待つ間に戻っても、受け付けられなければ画面に留まって欄に出し、もう一度戻れる', (tester) async {
     final saved = Completer<chopper.Response<GroupCalendar>>();
     when(
       () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
@@ -240,8 +241,12 @@ void main() {
     saved.complete(unshared('other@example.com'));
     await tester.pumpAndSettle();
 
-    expect(app.location, '/groups/g1/console/calendar');
+    expect(app.location, '/groups/g1/console/calendar/events');
     expect(find.text('サービスアカウントに共有されていません。'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/groups/g1/console/calendar');
   });
 
   testWidgets('保存の返事を待つ間に戻っても、保存できれば一覧に新しい ID を出す', (tester) async {

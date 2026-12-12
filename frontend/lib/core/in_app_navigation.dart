@@ -14,6 +14,13 @@ bool isLeavingToParent(BuildContext context) {
   return route != null && (_leaving[route] ?? false);
 }
 
+/// [leaveToParent] で離れ始めたのをやめ、もう一度戻れるようにする。
+/// 送っている途中の操作が失敗し、画面に留まったときに呼ぶ
+void cancelLeavingToParent(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route != null) _leaving[route] = false;
+}
+
 /// URL の親の画面へ戻る。アプリの中から開いたなら、開いたときに積んだ履歴を戻る。
 /// pop で閉じると閉じた形が新しい履歴に積まれ、ブラウザの戻るで閉じた画面が開き直す。
 /// URL を直接開いたなら、戻る先はこのアプリの外かもしれないので、親へ移る

@@ -16,10 +16,20 @@ class PendingOperations {
     return future;
   }
 
+  int _settling = 0;
+
+  /// 画面から離れようとして、[settle] で結果を待っているか
+  bool get settling => _settling > 0;
+
   /// 送っている途中の操作の結果を待つ。どれも成功したかを返す
   Future<bool> settle() async {
-    final results = await Future.wait(_running.toList());
-    return results.every((succeeded) => succeeded);
+    _settling++;
+    try {
+      final results = await Future.wait(_running.toList());
+      return results.every((succeeded) => succeeded);
+    } finally {
+      _settling--;
+    }
   }
 }
 

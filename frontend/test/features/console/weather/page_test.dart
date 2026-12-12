@@ -373,9 +373,7 @@ void main() {
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('保存できなかったら、見出しの直下に知らせ、選んだまま元のボタンで送り直せる', (
-    tester,
-  ) async {
+  testWidgets('保存できなかったら、見出しの直下に知らせ、選んだまま元のボタンで送り直せる', (tester) async {
     when(
       () => app.mockApi.apiV1GroupsIdPatch(
         id: 'g1',
