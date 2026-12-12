@@ -7,14 +7,14 @@ import 'package:nocsis/providers/pending_operations.dart';
 enum OperationOutcome {
   succeeded,
 
-  /// 入力の誤りで受け付けられなかった。画面が欄のエラーに出す
+  /// 入力の誤りで受け付けられなかった。画面が入力欄のエラーに出す
   rejected,
 
   /// 予期しない失敗。見出しの直下に知らせる
   failed,
 }
 
-/// 画面での操作 [operation] を送る。結果が出るまで画面から離れるのを待たせ、
+/// 画面での操作 [operation] を行う。結果が出るまで画面から離れるのを待たせ、
 /// 予期しない失敗なら見出しの直下に知らせる
 Future<OperationOutcome> runPageOperationOutcome(
   BuildContext context,
@@ -41,14 +41,14 @@ Future<OperationOutcome> runPageOperationOutcome(
 
 final _leaving = Expando<bool>();
 
-/// 直前の操作を送っている間に、← やブラウザの戻るで画面から離れようとしたか。
-/// 成功したら、画面から移る先はその行き先に任せる
+/// 直前の操作の処理中に、← やブラウザの戻るで画面から離れようとしたか。
+/// そのときは、成功しても画面から自分で移らない。結果を待っていた戻る操作のほうで移る
 bool isLeavingPage(BuildContext context) {
   final route = ModalRoute.of(context);
   return route != null && (_leaving[route] ?? false);
 }
 
-/// 受け付けられないことの無い操作を、[runPageOperationOutcome] で送る。成功したかを返す
+/// 入力の誤りで断られることのない操作を、[runPageOperationOutcome] で行う。成功したかを返す
 Future<bool> runPageOperation(
   BuildContext context,
   Future<bool> Function() operation,

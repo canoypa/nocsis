@@ -48,7 +48,7 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
     if (_submitting) return;
     setState(() => _submitting = true);
 
-    // 選んだ値が悪いのではないので、失敗は欄のエラーにしない
+    // 選んだ値が悪いのではないので、失敗は入力欄のエラーにしない
     final succeeded = await updateSlackSettingsOrNotify(
       context,
       groupId,

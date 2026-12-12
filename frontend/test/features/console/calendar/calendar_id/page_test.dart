@@ -221,7 +221,7 @@ void main() {
     expect(find.text('サービスアカウントに共有されていません。'), findsNothing);
   });
 
-  testWidgets('保存の返事を待つ間に戻っても、受け付けられなければ画面に留まって欄に出し、もう一度戻れる', (tester) async {
+  testWidgets('保存の返事を待つ間に戻っても、共有されていなければ画面に留まって入力欄に出し、もう一度戻れる', (tester) async {
     final saved = Completer<chopper.Response<GroupCalendar>>();
     when(
       () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
