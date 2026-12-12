@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
@@ -207,6 +208,51 @@ void main() {
     await pumpUntilFound(tester, find.text(_student));
     await pumpUntilFound(tester, find.text(_className));
     await pumpUntilFound(tester, find.text('℃'));
+  });
+
+  // seed の生徒の今日の日直は教室画面のテストが読むので、明日を飛ばし、最後に取り消す
+  e2eTest('日直の画面で、明日の日直の今回の番を飛ばして取り消せる', (tester) async {
+    addTearDown(() async {
+      // 途中で落ちても、加えた変更を残さない
+      final client = await container.read(apiClientProvider.future);
+      final now = DateTime.now().toUtc().add(const Duration(hours: 9));
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+      final day = DateFormat('yyyy-MM-dd').format(tomorrow);
+      final days = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
+        groupId: _groupId,
+        from: day,
+        to: day,
+      )).body?.days;
+      for (final change in [?days?.single.change]) {
+        await client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+          groupId: _groupId,
+          recordId: change.id,
+        );
+      }
+    });
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
+
+    final bands = find.byIcon(Symbols.chevron_right);
+    await pumpUntilFound(tester, bands.at(1));
+    await tester.tap(bands.at(1));
+    await pumpUntilFound(tester, find.text('今回の番を飛ばす'));
+    await tester.tap(find.text('今回の番を飛ばす'));
+    await pumpUntilFound(tester, find.widgetWithText(TextButton, '飛ばす'));
+    await tester.tap(find.widgetWithText(TextButton, '飛ばす'));
+
+    final changed = find.textContaining('から変更しました');
+    await pumpUntilFound(tester, changed);
+    await tester.tap(find.widgetWithText(TextButton, '取り消す'));
+    await pumpUntilFound(tester, find.byType(AlertDialog));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, '取り消す'),
+      ),
+    );
+
+    await pumpUntilGone(tester, changed);
   });
 
   // 送る JSON の形は生成コードが作るので、本物の backend の検証まで通して確かめる

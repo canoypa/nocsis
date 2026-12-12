@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import '../../../helpers/app_fonts.dart';
@@ -15,7 +16,16 @@ import 'test_app.dart';
 void main() {
   late DaydutyTestApp app;
 
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    registerFallbackValue(
+      ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
+        kind: 'skip',
+        date: DateTime(2000),
+        member: '',
+      ),
+    );
+  });
   setUp(() => app = DaydutyTestApp());
   tearDown(() => app.dispose());
 
@@ -62,6 +72,50 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/schedule_error_$name.png'),
+      );
+    });
+
+    testWidgets('日を押したとき ($name)', (tester) async {
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('テスト 四郎'));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/day_sheet_$name.png'),
+      );
+    });
+
+    testWidgets('変更を加えた日を押したとき ($name)', (tester) async {
+      app.answer(response(200, skipped()));
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('テスト 五郎').first);
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/day_sheet_changed_$name.png'),
+      );
+    });
+
+    testWidgets('飛ばせなかったとき ($name)', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => response(409));
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('テスト 四郎'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('今回の番を飛ばす'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('飛ばす'));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/skip_failed_$name.png'),
       );
     });
   }
