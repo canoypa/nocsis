@@ -78,27 +78,30 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
 
     final container = ProviderScope.containerOf(context, listen: false);
     final name = _name.text.trim();
-    final succeeded = await container.read(pendingOperationsProvider).run(
-      () async {
-        final memberId = name == savedName
-            ? widget.memberId
-            : await widget.saveName(container, name);
-        if (memberId == null) return false;
-        final slackSaved = await _saveSlack(
-          container,
-          await container.read(apiClientProvider.future),
-          groupId,
-          memberId,
-        );
-        // 追加した人は加わったので、Slack アカウントを保存できなくても閉じる。表や編集で、設定していないと分かる。
-        // ここで失敗にすると、送り直して同じ人を2回加えてしまう
-        return slackSaved || widget.memberId == null;
-      },
-    );
+    final operations = container.read(pendingOperationsProvider);
+    final exitRequests = operations.exitRequests;
+    final succeeded = await operations.run(() async {
+      final Api client;
+      try {
+        client = await container.read(apiClientProvider.future);
+      } catch (_) {
+        return false;
+      }
+      final memberId = name == savedName
+          ? widget.memberId
+          : await widget.saveName(container, name);
+      if (memberId == null) return false;
+      final slackSaved = await _saveSlack(container, client, groupId, memberId);
+      // 追加した人は加わったので、Slack アカウントを保存できなくても閉じる。表や編集で、設定していないと分かる。
+      // ここで失敗にすると、送り直して同じ人を2回加えてしまう
+      return slackSaved || widget.memberId == null;
+    });
     if (!mounted) return;
 
     if (succeeded) {
-      closeDialog(context);
+      // 送っている間に閉じようとしていたら (キャンセル・Esc・ブラウザの戻る)、結果を待っていたそちらが閉じる。
+      // ここでも閉じると、履歴を2つ戻る
+      if (operations.exitRequests == exitRequests) closeDialog(context);
       return;
     }
     // フォーカスは ProblemNotice が自分へ移す

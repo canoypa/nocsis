@@ -17,6 +17,7 @@ import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1052,6 +1053,35 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('追加を送っている間にブラウザで戻り、追加できたら、一覧に戻ってそこに留まる', (tester) async {
+      final response = Completer<chopper.Response<Teacher>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpApp(tester, _path);
+      final provider = container.read(routerProvider).routeInformationProvider;
+      final beforeOpening = provider.value;
+      container
+          .read(routerProvider)
+          .go('$_path/teachers/new', extra: openedInApp);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '先生 健');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pump();
+      provider.didPushRouteInformation(beforeOpening);
+      await tester.pump();
+      response.complete(_response(200, const Teacher(id: 't9', name: '先生 健')));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), _path);
+      expect(find.text('生徒'), findsWidgets);
     });
 
     testWidgets('追加を送っている間に Esc で閉じようとしても、追加できなかったらダイアログに留まって知らせる', (
