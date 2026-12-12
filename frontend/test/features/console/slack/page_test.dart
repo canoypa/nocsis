@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -263,7 +264,7 @@ void main() {
       await tester.tap(find.text('日直を通知する'));
       await tester.pumpAndSettle();
 
-      expect(find.text('設定を保存できませんでした。'), findsOneWidget);
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
       expect(switchOf(tester, '日直を通知する').value, isTrue);
     });
 

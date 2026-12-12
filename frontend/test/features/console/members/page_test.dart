@@ -5,6 +5,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -672,7 +673,7 @@ void main() {
     first.complete(_response<Members>(409));
     await tester.pumpAndSettle();
     expect(sent, hasLength(1));
-    expect(find.text('並べ替えを保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     // 読み直した一覧の順に戻る
     expect(
       tester.getTopLeft(find.text('生徒 一郎')).dy,

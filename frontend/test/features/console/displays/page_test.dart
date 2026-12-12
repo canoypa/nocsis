@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/core/pending_operations_exit.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/page.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
@@ -39,6 +41,7 @@ GoRouter displaysRouter(String initialLocation) {
         routes: [
           GoRoute(
             path: RegisterDisplayPageRoute.path,
+            onExit: (context, state) => settleBeforeExit(context),
             builder: (context, state) => ProviderScope(
               overrides: [currentGroupIdProvider.overrideWithValue('g1')],
               child: const RegisterDisplayPage(),
@@ -120,6 +123,24 @@ void main() {
     expect(find.text('登録が解除されています。使うときは端末で登録し直してください。'), findsOneWidget);
     expect(find.byTooltip('登録を解除'), findsOneWidget);
     expect(find.byTooltip('閉じる'), findsOneWidget);
+  });
+
+  testWidgets('登録が解除された端末を一覧から除けなかったら、見出しの直下に知らせ、一覧を読み直す', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+        groupId: 'g1',
+        displayId: 'd2',
+      ),
+    ).thenAnswer((_) async => _response(500));
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('閉じる'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
   });
 
   testWidgets('読み込み中は一覧の形のスケルトンを出し、読み込んだら端末に替える', (tester) async {
@@ -366,7 +387,7 @@ void main() {
     expect(find.text('1年1組 黒板横'), findsNothing);
   });
 
-  testWidgets('登録の返事を待つ間に画面を離れても、登録できたら一覧を読み直す', (tester) async {
+  testWidgets('登録の返事を待つ間に戻ろうとしたら、登録できてから一覧へ戻って読み直す', (tester) async {
     final response = Completer<chopper.Response<Display>>();
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
@@ -384,11 +405,12 @@ void main() {
     await tester.pump();
     router.pop();
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, '登録'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '登録'), findsOneWidget);
 
     response.complete(_response(201));
     await tester.pumpAndSettle();
 
+    expect(find.widgetWithText(FilledButton, '登録'), findsNothing);
     verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
         .called(2);
   });
@@ -420,8 +442,13 @@ void main() {
         .called(2);
   });
 
-  for (final (moment, settle) in [('離れきってから', true), ('離れる途中で', false)]) {
-    testWidgets('登録の返事を待つ間に画面を$moment登録できなかったら、SnackBar で知らせる', (tester) async {
+  for (final (status, message) in [
+    (404, 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'),
+    (500, unexpectedProblemMessage),
+  ]) {
+    testWidgets('登録の返事を待つ間に戻ろうとしても、登録できなかったら ($status) 画面に留まって知らせ、もう一度戻れる', (
+      tester,
+    ) async {
       final response = Completer<chopper.Response<Display>>();
       when(
         () => mockApi.apiV1GroupsGroupIdDisplaysPost(
@@ -429,7 +456,7 @@ void main() {
           body: any(named: 'body'),
         ),
       ).thenAnswer((_) => response.future);
-      final router = await pumpPage(tester);
+      await pumpPage(tester);
 
       await tester.tap(find.text('ディスプレイを登録'));
       await tester.pumpAndSettle();
@@ -437,19 +464,18 @@ void main() {
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '登録'));
       await tester.pump();
-      router.pop();
-      await (settle ? tester.pumpAndSettle() : tester.pump());
+      await tester.tap(find.byTooltip('戻る'));
+      await tester.pump();
 
-      response.complete(_response(404));
+      response.complete(_response(status));
       await tester.pumpAndSettle();
 
-      expect(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.text('コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(message), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.tap(find.byTooltip('戻る'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, '登録'), findsNothing);
     });
   }
 

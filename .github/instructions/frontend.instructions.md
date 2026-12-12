@@ -86,7 +86,7 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 - 入力欄と関係ない予期しない失敗は、画面なら `PageBody.showProblem`、ダイアログなら `BasicDialog` の `problem` で、見出しの直下に出す。フォーカスが移り、見えなければスクロールする (`lib/components/problem_notice.dart`)
 - 文は `unexpectedProblemMessage` の1つだけ。原因は見分けられず、何の操作かは利用者が分かっているので書かない
 - 失敗を SnackBar に出さず、上にダイアログを重ねない。「再試行」も付けない。二重の実行や古い入力の送り直しになる。やり直しは利用者が元のボタンで行い、失敗したら読み直す
-- 結果が出るまでその場所に留まる。画面の送信は `pendingOperationsProvider` の `run` で包み、ルートの `onExit` で `settleBeforeExit` を呼ぶ。ダイアログは結果が出るまで閉じない
+- 結果が出るまでその場所に留まる。画面の操作は `runPageOperation` (入力の誤りで断られることがあれば `runPageOperationOutcome`) で行い、ルートの `onExit` で `settleBeforeExit` を呼ぶ。成功したあとに画面から移るときは、`isLeavingPage` で離れ始めていないかを見る。ダイアログは結果が出るまで閉じない (`lib/core/page_operation.dart`)
 
 ## 見た目はゴールデンテストで比べる
 

@@ -7,6 +7,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -445,7 +446,7 @@ void main() {
       expect(errors, isEmpty);
     });
 
-    testWidgets('想定していない失敗では、変更できなかったと伝え、エラーとして集める', (tester) async {
+    testWidgets('想定していない失敗では、見出しの直下に知らせ、エラーとして集める', (tester) async {
       await submit(
         tester,
         userFailingEmailUpdate('network-request-failed'),
@@ -454,10 +455,7 @@ void main() {
 
       final errors = await tapCollectingErrors(tester, find.text('送信'));
 
-      expect(
-        find.text('確認メールを送信できませんでした。しばらくしてからもう一度お試しください。'),
-        findsOneWidget,
-      );
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
       expect(errors, [isA<FirebaseAuthException>()]);
     });
   });
@@ -514,7 +512,7 @@ void main() {
       expect(find.text('本人確認'), findsOneWidget);
     });
 
-    testWidgets('想定していない失敗では、設定できなかったと伝え、エラーとして集める', (tester) async {
+    testWidgets('想定していない失敗では、見出しの直下に知らせ、エラーとして集める', (tester) async {
       await openPage(
         tester,
         userFailingPasswordUpdate('network-request-failed'),
@@ -525,27 +523,8 @@ void main() {
       await tester.pump();
       final errors = await tapCollectingErrors(tester, submit());
 
-      expect(
-        find.text('パスワードを設定できませんでした。しばらくしてからもう一度お試しください。'),
-        findsOneWidget,
-      );
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
       expect(errors, [isA<FirebaseAuthException>()]);
-    });
-
-    testWidgets('設定できなかったと伝えたあと、入力を変えたら、その知らせを消す', (tester) async {
-      await openPage(
-        tester,
-        userFailingPasswordUpdate('network-request-failed'),
-      );
-      await tester.enterText(find.byType(TextField), 'a-strong-password');
-      await tester.pump();
-      await tapCollectingErrors(tester, submit());
-
-      await tester.enterText(find.byType(TextField), 'another-password');
-      // 補足の文に替わる動きを待つ
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('パスワードを設定できませんでした。'), findsNothing);
     });
 
     testWidgets('入力したパスワードを設定できたら、設定したと伝えて設定の画面に戻る', (tester) async {
