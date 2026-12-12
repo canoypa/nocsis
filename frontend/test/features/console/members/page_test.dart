@@ -329,6 +329,40 @@ void main() {
     expect(currentLocation(), _path);
   });
 
+  testWidgets('CSV で追加を送っている間にブラウザで戻り、追加できたら、一覧に戻ってそこに留まる', (tester) async {
+    final posted = Completer<chopper.Response<Members>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => posted.future);
+    await pumpApp(tester, _path);
+    final provider = container.read(routerProvider).routeInformationProvider;
+    final beforeOpening = provider.value;
+    container
+        .read(routerProvider)
+        .go('$_path/students/import', extra: openedInApp);
+    await tester.pumpAndSettle();
+    await loadSheet(tester, '名前\n生徒 四郎');
+
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
+    await tester.pump();
+    provider.didPushRouteInformation(beforeOpening);
+    await tester.pump();
+    posted.complete(
+      _response(
+        201,
+        const Members(
+          items: [Member(id: 'm4', number: 4, name: '生徒 四郎')],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), _path);
+  });
+
   testWidgets('CSV で一括追加は、返った一覧が読めなくても、加わったとして一覧へ戻る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(

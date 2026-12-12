@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/features/console/members/file_slot.dart';
 import 'package:nocsis/features/console/members/slack_account_cell.dart';
 import 'package:nocsis/features/console/members/slack_link.dart';
@@ -172,46 +172,49 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
     });
     final container = ProviderScope.containerOf(context, listen: false);
 
-    final succeeded = await container.read(pendingOperationsProvider).run(
-      () async {
-        final client = await container.read(apiClientProvider.future);
-        List<Member>? added;
-        try {
-          final response = await client.apiV1GroupsGroupIdMembersPost(
-            groupId: groupId,
-            body: MembersCreateJson(names: names),
-          );
-          if (!response.isSuccessful) return false;
-          // 加えた生徒は、送った順に返る
-          final items = response.body?.items;
-          if (items != null && items.length == names.length) added = items;
-        } catch (_) {
-          // 送れたかどうか分からないときも、失敗として送り直せるようにする
-          return false;
-        }
-        container.invalidate(membersProvider(groupId));
-        // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
-        // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
-        if (added != null && slack != null) {
-          for (final (index, value) in slack.imports.indexed) {
-            if (value.slackUserId case final slackUserId?) {
-              await saveSlackLink(
-                client,
-                groupId: groupId,
-                memberId: added[index].id,
-                slackUserId: slackUserId,
-              );
-            }
+    final operations = container.read(pendingOperationsProvider);
+    final exitRequests = operations.exitRequests;
+    final succeeded = await operations.run(() async {
+      final Api client;
+      List<Member>? added;
+      try {
+        client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdMembersPost(
+          groupId: groupId,
+          body: MembersCreateJson(names: names),
+        );
+        if (!response.isSuccessful) return false;
+        // 加えた生徒は、送った順に返る
+        final items = response.body?.items;
+        if (items != null && items.length == names.length) added = items;
+      } catch (_) {
+        // 送れたかどうか分からないときも、失敗として送り直せるようにする
+        return false;
+      }
+      container.invalidate(membersProvider(groupId));
+      // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+      // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+      if (added != null && slack != null) {
+        for (final (index, value) in slack.imports.indexed) {
+          if (value.slackUserId case final slackUserId?) {
+            await saveSlackLink(
+              client,
+              groupId: groupId,
+              memberId: added[index].id,
+              slackUserId: slackUserId,
+            );
           }
-          container.invalidate(slackLinksProvider(groupId));
         }
-        return true;
-      },
-    );
+        container.invalidate(slackLinksProvider(groupId));
+      }
+      return true;
+    });
     if (!mounted) return;
 
     if (succeeded) {
-      unawaited(_back(groupId));
+      // 送っている間に ← やブラウザの戻るを押していたら、結果を待っていたそちらが戻る。
+      // ここでも戻ると、履歴を2つ戻る
+      if (operations.exitRequests == exitRequests) unawaited(_back(groupId));
       return;
     }
     setState(() {
