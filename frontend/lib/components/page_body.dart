@@ -14,8 +14,12 @@ class PageBody extends StatefulWidget {
   /// 区画。ふつうは [PageSection]
   final List<Widget> children;
 
+  /// 画面の外で続く操作の失敗。ふつうは [showProblem] で出す
+  final String? problem;
+
   const PageBody({
     super.key,
+    this.problem,
     this.title,
     this.description,
     this.lead = const [],
@@ -23,8 +27,11 @@ class PageBody extends StatefulWidget {
   }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
   /// 入力欄と関係ない失敗を、[context] のページの見出しの直下に出し、そこへフォーカスを移す
-  static void showProblem(BuildContext context) {
-    if (context.mounted) _of(context)?._show();
+  static void showProblem(
+    BuildContext context, {
+    String message = unexpectedProblemMessage,
+  }) {
+    if (context.mounted) _of(context)?._show(message);
   }
 
   /// 出している失敗を消す。操作をやり直すときに呼ぶ
@@ -59,10 +66,14 @@ class _PageBodyState extends State<PageBody> {
 
   /// 失敗を出したら、見出しも一緒に見えるところまでスクロールする
   final _headKey = GlobalKey();
-  bool _problem = false;
+  String? _problem;
 
-  void _show() {
-    setState(() => _problem = true);
+  void _show(String message) {
+    setState(() => _problem = message);
+    _reveal();
+  }
+
+  void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _problemFocus.requestFocus();
@@ -77,8 +88,26 @@ class _PageBodyState extends State<PageBody> {
     });
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _problem = widget.problem;
+    if (_problem != null) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(PageBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.problem == oldWidget.problem) return;
+    if (widget.problem case final problem?) {
+      _show(problem);
+    } else {
+      _clear();
+    }
+  }
+
   void _clear() {
-    if (_problem) setState(() => _problem = false);
+    if (_problem != null) setState(() => _problem = null);
   }
 
   @override
@@ -93,7 +122,8 @@ class _PageBodyState extends State<PageBody> {
     final description = widget.description;
     final head = [
       if (title != null) PageTitle(title),
-      if (_problem) ProblemNotice(focusNode: _problemFocus),
+      if (_problem case final problem?)
+        ProblemNotice(message: problem, focusNode: _problemFocus),
       if (title != null) ...[
         if (description != null) Text(description),
         ...widget.lead,
