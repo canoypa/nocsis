@@ -191,6 +191,7 @@ export const daydutyRuleJsonSchema = z
       "日単位で展開できる繰り返しにし、start があるときは start を最初の回にしてください",
   })
   .meta({
+    $id: "DaydutyRuleInput",
     description:
       "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   });

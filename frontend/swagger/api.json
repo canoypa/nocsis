@@ -472,6 +472,62 @@
         "additionalProperties": false,
         "description": "生徒ごとの除外日の一覧"
       },
+      "DaydutyRuleInput": {
+        "type": "object",
+        "properties": {
+          "member": {
+            "type": "string",
+            "minLength": 1,
+            "description": "選ばない生徒の ID"
+          },
+          "summary": {
+            "description": "名前 (iCalendar の SUMMARY)。50文字まで",
+            "example": "冬休み",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "description": "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "日付 (YYYY-MM-DD)"
+              }
+            },
+            "required": [
+              "date"
+            ]
+          },
+          "end": {
+            "description": "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "日付 (YYYY-MM-DD)"
+              }
+            },
+            "required": [
+              "date"
+            ]
+          },
+          "recurrence": {
+            "description": "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
+            "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
+            "type": "string",
+            "pattern": "^RRULE:[^\\r\\n]+$"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "description": "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+      },
       "Display": {
         "type": "object",
         "properties": {
@@ -2275,60 +2331,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "member": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "選ばない生徒の ID"
-                  },
-                  "summary": {
-                    "description": "名前 (iCalendar の SUMMARY)。50文字まで",
-                    "example": "冬休み",
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "start": {
-                    "description": "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "format": "date",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                        "description": "日付 (YYYY-MM-DD)"
-                      }
-                    },
-                    "required": [
-                      "date"
-                    ]
-                  },
-                  "end": {
-                    "description": "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "format": "date",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                        "description": "日付 (YYYY-MM-DD)"
-                      }
-                    },
-                    "required": [
-                      "date"
-                    ]
-                  },
-                  "recurrence": {
-                    "description": "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
-                    "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
-                    "type": "string",
-                    "pattern": "^RRULE:[^\\r\\n]+$"
-                  }
-                },
-                "required": [
-                  "member"
-                ],
-                "description": "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+                "$ref": "#/components/schemas/DaydutyRuleInput"
               }
             }
           }
@@ -2396,60 +2399,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "member": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "選ばない生徒の ID"
-                  },
-                  "summary": {
-                    "description": "名前 (iCalendar の SUMMARY)。50文字まで",
-                    "example": "冬休み",
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "start": {
-                    "description": "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "format": "date",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                        "description": "日付 (YYYY-MM-DD)"
-                      }
-                    },
-                    "required": [
-                      "date"
-                    ]
-                  },
-                  "end": {
-                    "description": "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "format": "date",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                        "description": "日付 (YYYY-MM-DD)"
-                      }
-                    },
-                    "required": [
-                      "date"
-                    ]
-                  },
-                  "recurrence": {
-                    "description": "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
-                    "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
-                    "type": "string",
-                    "pattern": "^RRULE:[^\\r\\n]+$"
-                  }
-                },
-                "required": [
-                  "member"
-                ],
-                "description": "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+                "$ref": "#/components/schemas/DaydutyRuleInput"
               }
             }
           }

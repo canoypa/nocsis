@@ -713,6 +713,36 @@ describe("Dayduty Controller", () => {
     });
 
     it.each([
+      [
+        "毎週の曜日を、終わりの日まで",
+        "RRULE:FREQ=WEEKLY;BYDAY=WE,FR;UNTIL=20270317",
+      ],
+      ["毎月の最後の金曜日", "RRULE:FREQ=MONTHLY;BYDAY=-1FR"],
+      [
+        "毎月の第3水曜日を、終わりの日まで",
+        "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270317",
+      ],
+    ])("画面が作る繰り返し (%s) を受け付けること", async (_, recurrence) => {
+      const created = await send("POST", rules, {
+        member: "student_1",
+        recurrence,
+      });
+
+      expect(created.status).toBe(201);
+    });
+
+    it("繰り返しの始まりを最初の回にすれば受け付けること", async () => {
+      const created = await send("POST", rules, {
+        member: "student_1",
+        start: { date: "2026-12-16" },
+        end: { date: "2026-12-17" },
+        recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270317",
+      });
+
+      expect(created.status).toBe(201);
+    });
+
+    it.each([
       ["日付も繰り返しもない", { member: "student_1" }],
       [
         "繰り返さないのに終わりがない",
