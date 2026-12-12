@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
 import 'package:nocsis/components/problem_notice.dart';
@@ -66,6 +68,9 @@ class _PageBodyState extends State<PageBody> {
 
   /// 失敗を出したら、見出しも一緒に見えるところまでスクロールする
   final _headKey = GlobalKey();
+
+  /// 見出しが高くて知らせまで見えないときは、知らせを優先して見せる
+  final _noticeKey = GlobalKey();
   String? _problem;
 
   void _show(String message) {
@@ -79,11 +84,22 @@ class _PageBodyState extends State<PageBody> {
       _problemFocus.requestFocus();
       final head = _headKey.currentContext;
       if (head == null) return;
-      Scrollable.ensureVisible(
-        head,
-        duration: Durations.medium2,
-        curve: Easing.standard,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      unawaited(
+        Scrollable.ensureVisible(
+          head,
+          duration: Durations.medium2,
+          curve: Easing.standard,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ).then((_) async {
+          final notice = _noticeKey.currentContext;
+          if (notice == null || !notice.mounted) return;
+          await Scrollable.ensureVisible(
+            notice,
+            duration: Durations.medium2,
+            curve: Easing.standard,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        }),
       );
     });
   }
@@ -124,10 +140,32 @@ class _PageBodyState extends State<PageBody> {
       if (title != null) ...[
         PageTitle(title),
         if (description != null) Text(description),
-        ...widget.lead,
       ],
     ];
+    final lead = [if (title != null) ...widget.lead];
     final problem = _problem;
+    final top = [
+      if (heading.isNotEmpty || problem != null)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            if (heading.isNotEmpty)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 24,
+                children: heading,
+              ),
+            if (problem != null)
+              ProblemNotice(
+                key: _noticeKey,
+                message: problem,
+                focusNode: _problemFocus,
+              ),
+          ],
+        ),
+      ...lead,
+    ];
     return Align(
       alignment: Alignment.topLeft,
       child: ConstrainedBox(
@@ -136,21 +174,12 @@ class _PageBodyState extends State<PageBody> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 48,
           children: [
-            if (heading.isNotEmpty || problem != null)
+            if (top.isNotEmpty)
               Column(
                 key: _headKey,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 16,
-                children: [
-                  if (heading.isNotEmpty)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 24,
-                      children: heading,
-                    ),
-                  if (problem != null)
-                    ProblemNotice(message: problem, focusNode: _problemFocus),
-                ],
+                spacing: 24,
+                children: top,
               ),
             ...widget.children,
           ],

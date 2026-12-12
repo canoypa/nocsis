@@ -6,8 +6,14 @@ import 'package:nocsis/components/problem_notice.dart';
 /// 画面と同じく、PageBody を組む State から失敗を出す
 class _Page extends StatefulWidget {
   final int sections;
+  final String description;
+  final List<Widget> lead;
 
-  const _Page({this.sections = 1});
+  const _Page({
+    this.sections = 1,
+    this.description = '説明',
+    this.lead = const [],
+  });
 
   @override
   State<_Page> createState() => _PageState();
@@ -22,7 +28,8 @@ class _PageState extends State<_Page> {
           children: [
             PageBody(
               title: 'ページ',
-              description: '説明',
+              description: widget.description,
+              lead: widget.lead,
               children: [
                 for (var i = 0; i < widget.sections; i++)
                   SizedBox(height: 400, child: Text('区画 $i')),
@@ -44,8 +51,16 @@ class _PageState extends State<_Page> {
 }
 
 void main() {
-  Future<void> pump(WidgetTester tester, {int sections = 1}) =>
-      tester.pumpWidget(MaterialApp(home: _Page(sections: sections)));
+  Future<void> pump(
+    WidgetTester tester, {
+    int sections = 1,
+    String description = '説明',
+    List<Widget> lead = const [],
+  }) => tester.pumpWidget(
+    MaterialApp(
+      home: _Page(sections: sections, description: description, lead: lead),
+    ),
+  );
 
   testWidgets('失敗を見出しと説明のまとまりの下に出す', (tester) async {
     await pump(tester);
@@ -98,5 +113,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(unexpectedProblemMessage), findsNothing);
+  });
+
+  testWidgets('説明の下の URL やボタンより上に出す', (tester) async {
+    await pump(tester, lead: const [Text('URL')]);
+    await tester.ensureVisible(find.text('失敗させる'));
+
+    await tester.tap(find.text('失敗させる'));
+    await tester.pumpAndSettle();
+
+    final problem = tester.getTopLeft(find.text(unexpectedProblemMessage)).dy;
+    expect(problem, lessThan(tester.getTopLeft(find.text('URL')).dy));
+  });
+
+  testWidgets('見出しが画面より高くても、知らせが見えるところまでスクロールする', (tester) async {
+    tester.view.physicalSize = const Size(800, 300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, sections: 5, description: '長い説明\n' * 20);
+    await tester.scrollUntilVisible(find.text('失敗させる'), 200);
+
+    await tester.tap(find.text('失敗させる'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(unexpectedProblemMessage).hitTestable(), findsOneWidget);
   });
 }
