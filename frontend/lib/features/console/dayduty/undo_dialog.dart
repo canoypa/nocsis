@@ -26,14 +26,10 @@ class UndoChangeDialog extends StatelessWidget {
       title: '変更を取り消す',
       description: '${monthDay(date)}の日直を $previousNames に戻します。',
       confirmLabel: '取り消す',
-      change: (client) async {
-        final response = await client
-            .apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
-              groupId: groupId,
-              recordId: recordId,
-            );
-        return response.isSuccessful;
-      },
+      change: (client) => client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+        groupId: groupId,
+        recordId: recordId,
+      ),
     );
   }
 }

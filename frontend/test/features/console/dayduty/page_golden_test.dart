@@ -104,7 +104,7 @@ void main() {
           groupId: 'g1',
           body: any(named: 'body'),
         ),
-      ).thenAnswer((_) async => response(409));
+      ).thenAnswer((_) async => response(500));
       await app.pump(tester, size: size);
       await tester.tap(find.text('テスト 四郎'));
       await tester.pumpAndSettle();

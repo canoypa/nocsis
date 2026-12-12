@@ -1,3 +1,4 @@
+import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
@@ -14,8 +15,8 @@ class DaydutyChangeDialog extends StatefulWidget {
   final String description;
   final String confirmLabel;
 
-  /// 変更を送る。送れたかを返す
-  final Future<bool> Function(Api client) change;
+  /// 変更を送る
+  final Future<chopper.Response<Object?>> Function(Api client) change;
 
   const DaydutyChangeDialog({
     super.key,
@@ -34,6 +35,9 @@ class _DaydutyChangeDialogState extends State<DaydutyChangeDialog> {
   bool _submitting = false;
   bool _failed = false;
 
+  /// 開いた後に日直が変わっていて断られた。同じ中身で送り直しても通らないので、確定を押せなくする
+  bool _stale = false;
+
   Future<void> _submit() async {
     setState(() {
       _submitting = true;
@@ -41,10 +45,15 @@ class _DaydutyChangeDialogState extends State<DaydutyChangeDialog> {
     });
     final container = ProviderScope.containerOf(context, listen: false);
     final schedule = scheduleProvider(widget.groupId);
+    var stale = false;
     final succeeded = await runDialogOperation(context, () async {
       try {
         final client = await container.read(apiClientProvider.future);
-        if (!await widget.change(client)) return false;
+        final response = await widget.change(client);
+        if (!response.isSuccessful) {
+          stale = const {404, 409}.contains(response.statusCode);
+          return false;
+        }
       } catch (_) {
         return false;
       }
@@ -63,6 +72,7 @@ class _DaydutyChangeDialogState extends State<DaydutyChangeDialog> {
     setState(() {
       _submitting = false;
       _failed = true;
+      _stale = stale;
     });
   }
 
@@ -75,7 +85,7 @@ class _DaydutyChangeDialogState extends State<DaydutyChangeDialog> {
       actions: [
         const BasicDialogCancelButton(),
         TextButton(
-          onPressed: _submitting ? null : _submit,
+          onPressed: _submitting || _stale ? null : _submit,
           child: Text(widget.confirmLabel),
         ),
       ],
