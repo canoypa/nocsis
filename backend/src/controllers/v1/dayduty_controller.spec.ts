@@ -361,17 +361,17 @@ describe("Dayduty Controller", () => {
         "日付の形が違う",
         () => `from=${today.toFormat("yyyy/MM/dd")}&to=${day(3)}`,
       ],
-      ["最後の日がない", () => `from=${day(1)}`],
-      ["最後の日が最初の日より前", () => range(3, 1)],
+      ["to がない", () => `from=${day(1)}`],
+      ["to が from より前", () => range(3, 1)],
       ["101日分", () => range(1, 101)],
-      ["最後の日が今日から367日先", () => range(300, 367)],
+      ["to が今日から367日先", () => range(300, 367)],
     ])("%sと400が返されること", async (_, query) => {
       const response = await get(query(), loginResult.idToken);
 
       expect(response.status).toBe(400);
     });
 
-    it("最初の日から最後の日まで、1日ずつ日直が返されること", async () => {
+    it("from から to まで、日ごとに日直が返されること", async () => {
       await firestore.collection("classmates").doc("student_2").set({
         group_id: "test_group_1",
         role: "student",

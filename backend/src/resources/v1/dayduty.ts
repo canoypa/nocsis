@@ -24,31 +24,31 @@ export const daydutyResponseSchema = z
     description: "日直",
   });
 
-/** 一度に返す日数の上限。長い休みをはさんでも、休み明けまで1回で読める */
+/** from から to までに指定できる日数 */
 export const DAYDUTY_DAYS_MAX = 100;
 
-/** 読める最後の日の、今日からの日数。先の日ほど、今日から1日ずつ数える計算が長くなる */
+/** to に指定できる、今日から先の日数。先の日ほど計算が長くなる */
 export const DAYDUTY_DAYS_AHEAD_MAX = 366;
 
 export const daydutyDaysQuerySchema = z
   .object({
     from: z.iso.date().meta({
-      description: "最初の日 (YYYY-MM-DD)",
+      description: "範囲の始まりの日 (YYYY-MM-DD)",
       example: "2026-12-11",
     }),
     to: z.iso.date().meta({
-      description: `最後の日 (YYYY-MM-DD)。最初の日から ${DAYDUTY_DAYS_MAX} 日分まで、今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日先まで`,
+      description: `範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から ${DAYDUTY_DAYS_MAX} 日分、今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日先まで`,
       example: "2026-12-24",
     }),
   })
   .refine(({ from, to }) => from <= to, {
     path: ["to"],
-    message: "最後の日は最初の日より前にできません。",
+    message: "to は from 以降の日付にしてください",
   })
   .refine(
     ({ from, to }) =>
       (Date.parse(to) - Date.parse(from)) / 86_400_000 < DAYDUTY_DAYS_MAX,
-    { path: ["to"], message: `${DAYDUTY_DAYS_MAX} 日分までです。` },
+    { path: ["to"], message: `from から to までは ${DAYDUTY_DAYS_MAX} 日分までにしてください` },
   );
 
 export const daydutyDaysResponseSchema = z
