@@ -60,13 +60,3 @@ Future<bool> runPageOperation(
           : OperationOutcome.failed,
     ) ==
     OperationOutcome.succeeded;
-
-/// ダイアログでの操作 [operation] を行う。結果が出るまでダイアログを閉じさせない。
-/// 失敗はダイアログが `BasicDialog` の `problem` で出す
-Future<bool> runDialogOperation(
-  BuildContext context,
-  Future<bool> Function() operation,
-) => ProviderScope.containerOf(
-  context,
-  listen: false,
-).read(pendingOperationsProvider).run(operation);

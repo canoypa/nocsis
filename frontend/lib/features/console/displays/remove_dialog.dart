@@ -5,7 +5,6 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/core/dialog.dart';
-import 'package:nocsis/core/page_operation.dart';
 
 class RemoveDisplayDialog extends StatefulWidget {
   final String groupId;
@@ -84,7 +83,9 @@ Future<bool> deleteDisplay(
   return succeeded;
 }
 
-class ActiveDisplayBuilder extends ConsumerWidget {
+/// 登録されている端末を開いている間だけ [builder] で描く。
+/// ほかの端末などで解除されたら、中身の無いダイアログを残さないよう閉じる
+class ActiveDisplayBuilder extends ConsumerStatefulWidget {
   final String groupId;
   final String displayId;
   final Widget Function(Display display) builder;
@@ -97,12 +98,27 @@ class ActiveDisplayBuilder extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final display = ref
-        .watch(displaysProvider(groupId))
-        .value
-        ?.where((d) => d.id == displayId && d.removedAt == null)
+  ConsumerState<ActiveDisplayBuilder> createState() =>
+      _ActiveDisplayBuilderState();
+}
+
+class _ActiveDisplayBuilderState extends ConsumerState<ActiveDisplayBuilder> {
+  /// 閉じるのは1回だけ。closeDialog は履歴を戻すので、2回呼ぶと後ろの画面まで戻る
+  var _closing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final displays = ref.watch(displaysProvider(widget.groupId));
+    final display = displays.value
+        ?.where((d) => d.id == widget.displayId && d.removedAt == null)
         .firstOrNull;
-    return display == null ? const SizedBox.shrink() : builder(display);
+    if (display != null) return widget.builder(display);
+    if (!displays.isLoading && !_closing) {
+      _closing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) closeDialog(context);
+      });
+    }
+    return const SizedBox.shrink();
   }
 }
