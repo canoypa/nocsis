@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/pending_operations_exit.dart';
 
 /// URL を持つダイアログのページ。下には URL の親の画面が残る。
 /// キャンセル、バリア、Esc、保存の後のどれで閉じても、画面の ← と同じく URL の親へ戻る。
@@ -19,10 +20,11 @@ class DialogPage<T> extends Page<T> {
       settings: this,
       builder: (context) => PopScope(
         canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) {
-            leaveToParent(context, goParent: () => goParent(context));
-          }
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          // 送っている途中なら結果を待ち、失敗していたら、失敗を見せるために留まる
+          if (!await settleBeforeExit(context) || !context.mounted) return;
+          leaveToParent(context, goParent: () => goParent(context));
         },
         child: _TakeBackFocus(child: child),
       ),

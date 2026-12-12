@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/core/dialog.dart';
 
@@ -12,11 +13,15 @@ class BasicDialog extends StatelessWidget {
   final Widget content;
   final List<Widget> actions;
 
+  /// 入力欄と関係ない失敗を、見出しの直下に出す
+  final bool problem;
+
   const BasicDialog({
     super.key,
     required this.title,
     required this.content,
     required this.actions,
+    this.problem = false,
   });
 
   @override
@@ -28,7 +33,18 @@ class BasicDialog extends StatelessWidget {
       title: Text(title),
       // 見出しとボタンは動かさず、中身だけをスクロールする
       content: SingleChildScrollView(
-        child: SizedBox(width: width - 48, child: content),
+        child: SizedBox(
+          width: width - 48,
+          // 失敗を出すときも消すときも同じ Column に入れておく。入れ物が替わると、TextField に入力中の文字が消える
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              if (problem) const ProblemNotice(autofocus: true),
+              content,
+            ],
+          ),
+        ),
       ),
       actions: actions,
     );
