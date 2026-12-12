@@ -5,6 +5,7 @@ import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -125,7 +126,7 @@ void main() {
 
     TextField field() => tester.widget<TextField>(find.byType(TextField));
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     expect(field().decoration?.labelText, 'グループ名');
     expect(field().enabled, isFalse);
     expect(save().onPressed, isNull);
@@ -141,7 +142,7 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     expect(save().onPressed, isNull);
 
     await tester.enterText(find.byType(TextField), '3年2組');
@@ -182,8 +183,9 @@ void main() {
     expect(sentJson, {'name': '3年2組'});
     expect(find.text('グループ名を保存しました。'), findsOneWidget);
     expect(find.widgetWithText(TextField, '3年2組'), findsOneWidget);
+    // SnackBar が消えても分かるよう、押したボタンでも知らせる
     final save = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '保存'),
+      find.widgetWithText(FilledButton, '保存しました'),
     );
     expect(save.onPressed, isNull);
   });
@@ -203,7 +205,7 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     await tester.enterText(find.byType(TextField), '3年2組');
     await tester.pump();
     await tester.tap(find.text('保存'));
@@ -216,6 +218,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '3年3組');
     await tester.pump();
     expect(save().onPressed, isNotNull);
+    expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '3年2組');
     await tester.pump();
@@ -272,7 +275,7 @@ void main() {
     await tester.pump();
 
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     expect(refetched.isCompleted, isFalse);
     expect(save().onPressed, isNull);
 
@@ -281,7 +284,7 @@ void main() {
     expect(save().onPressed, isNull);
   });
 
-  testWidgets('保存できなかったら、入力欄にそう出す', (tester) async {
+  testWidgets('保存できなかったら、見出しの直下に知らせ、入力は残す', (tester) async {
     when(
       () => mockApi.apiV1GroupsIdPatch(
         id: 'g1',
@@ -295,7 +298,7 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('グループ名を保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     expect(find.widgetWithText(TextField, '3年2組'), findsOneWidget);
   });
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/group/group_name.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -45,7 +46,9 @@ class _GroupNameForm extends ConsumerStatefulWidget {
 class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   late final _name = TextEditingController(text: widget.group?.name);
   bool _submitting = false;
-  String? _error;
+
+  /// 保存してから、まだ入力を変えていない
+  bool _justSaved = false;
 
   /// いま保存されているとわかっている名前。保存したら、取り直すのを待たずにその名前にする
   late String? _savedName = widget.group?.name;
@@ -66,6 +69,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     final group = widget.group;
     if (group != null && !identical(group, oldWidget.group)) {
       _savedName = group.name;
+      if (_name.text != _savedName) _justSaved = false;
     }
     // 保存のあとに取り直したときは、入力中の文字を上書きしない
     if (oldWidget.group == null && group != null) {
@@ -80,39 +84,33 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   }
 
   Future<void> _submit() async {
-    final group = widget.group!;
+    final groupId = widget.group!.id;
     final name = _name.text.trim();
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
 
-    bool succeeded;
-    try {
-      final client = await ref.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsIdPatch(
-        id: group.id,
-        body: GroupPatchJson(name: name),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
+    final succeeded = await runPageOperation(
+      context,
+      () => _saveGroupName(ref, groupId, name),
+    );
+    container.invalidate(groupProvider(groupId));
+    if (succeeded) {
+      // グループの切り替えメニューにも名前が出る
+      container.invalidate(meProvider);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('グループ名を保存しました。')));
     }
     if (!mounted) return;
-
-    if (succeeded) {
-      _name.text = _name.text.trim();
-      _savedName = name;
-      ref.invalidate(groupProvider(group.id));
-      // グループの切り替えメニューにも名前が出る
-      ref.invalidate(meProvider);
-      messenger.showSnackBar(const SnackBar(content: Text('グループ名を保存しました。')));
-    }
-
     setState(() {
       _submitting = false;
-      _error = succeeded ? null : 'グループ名を保存できませんでした。';
+      if (succeeded) {
+        _name.text = _name.text.trim();
+        _savedName = name;
+        // 保存している間に書き換えていたら、その名前はまだ保存していない
+        _justSaved = _name.text == name;
+      }
     });
   }
 
@@ -126,15 +124,30 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
           controller: _name,
           enabled: widget.group != null,
           maxLength: 50,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _justSaved = false),
           onSubmitted: (_) => _canSubmit ? _submit() : null,
-          decoration: InputDecoration(labelText: 'グループ名', errorText: _error),
+          decoration: const InputDecoration(labelText: 'グループ名'),
         ),
         FilledButton(
           onPressed: _canSubmit ? _submit : null,
-          child: const Text('保存'),
+          // 自動で消える SnackBar だけでは見えにくい人にも届くよう、押した所でも知らせる
+          child: Text(_justSaved ? '保存しました' : '保存'),
         ),
       ],
     );
+  }
+}
+
+/// グループ名を保存する。保存できたかを返す
+Future<bool> _saveGroupName(WidgetRef ref, String groupId, String name) async {
+  try {
+    final client = await ref.read(apiClientProvider.future);
+    final response = await client.apiV1GroupsIdPatch(
+      id: groupId,
+      body: GroupPatchJson(name: name),
+    );
+    return response.isSuccessful;
+  } catch (_) {
+    return false;
   }
 }

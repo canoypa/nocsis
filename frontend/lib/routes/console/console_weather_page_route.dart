@@ -13,6 +13,10 @@ class ConsoleWeatherPageRoute extends GoRouteData
   const ConsoleWeatherPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,

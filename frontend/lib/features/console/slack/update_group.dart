@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/group.dart';
@@ -28,17 +29,15 @@ Future<bool> updateSlackSettings(
   return succeeded;
 }
 
-/// [updateSlackSettings] を、失敗を SnackBar で知らせて呼ぶ
+/// [updateSlackSettings] を画面での操作として呼ぶ。失敗は見出しの直下に知らせる
 Future<bool> updateSlackSettingsOrNotify(
   BuildContext context,
   String groupId,
   GroupPatchJson body,
-) async {
+) {
   final container = ProviderScope.containerOf(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
-  final succeeded = await updateSlackSettings(container, groupId, body);
-  if (!succeeded) {
-    messenger.showSnackBar(const SnackBar(content: Text('設定を保存できませんでした。')));
-  }
-  return succeeded;
+  return runPageOperation(
+    context,
+    () => updateSlackSettings(container, groupId, body),
+  );
 }

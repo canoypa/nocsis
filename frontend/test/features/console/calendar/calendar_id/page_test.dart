@@ -8,8 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+
+import 'package:nocsis/routes/router.dart';
 
 import '../../../../helpers/fake_backend.dart';
 import '../test_app.dart';
@@ -166,7 +169,7 @@ void main() {
     expect(find.text('サービスアカウントに共有されていません。'), findsNothing);
   });
 
-  testWidgets('ほかの理由で保存できないときは、保存できなかったと出す', (tester) async {
+  testWidgets('ほかの理由で保存できないときは、見出しの直下に知らせる', (tester) async {
     answerSave(500);
     await app.pump(tester, '/groups/g1/console/calendar/events');
 
@@ -175,7 +178,7 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 
   testWidgets('URL で開いても、← で一覧へ戻る', (tester) async {
@@ -214,11 +217,11 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     expect(find.text('サービスアカウントに共有されていません。'), findsNothing);
   });
 
-  testWidgets('保存の返事を待つ間に戻っても、失敗は知らせる', (tester) async {
+  testWidgets('保存の返事を待つ間に戻っても、共有されていなければ画面に留まって入力欄に出し、もう一度戻れる', (tester) async {
     final saved = Completer<chopper.Response<GroupCalendar>>();
     when(
       () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
@@ -240,8 +243,12 @@ void main() {
     saved.complete(unshared('other@example.com'));
     await tester.pumpAndSettle();
 
-    expect(app.location, '/groups/g1/console/calendar');
+    expect(app.location, '/groups/g1/console/calendar/events');
     expect(find.text('サービスアカウントに共有されていません。'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/groups/g1/console/calendar');
   });
 
   testWidgets('保存の返事を待つ間に戻っても、保存できれば一覧に新しい ID を出す', (tester) async {
@@ -279,6 +286,55 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('new@example.com'), findsOneWidget);
+  });
+
+  testWidgets('保存の返事を待つ間にブラウザで戻ったら、保存できてから一覧へ1つだけ戻る', (tester) async {
+    final saved = Completer<chopper.Response<GroupCalendar>>();
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
+        groupId: 'g1',
+        kind: any(named: 'kind'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => saved.future);
+    await app.pump(tester, '/groups/g1/console/calendar');
+    await tester.tap(find.widgetWithText(TextButton, '変更する').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'new@example.com');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+
+    unawaited(
+      app.container
+          .read(routerProvider)
+          .routeInformationProvider
+          .didPushRouteInformation(
+            RouteInformation(uri: Uri.parse('/groups/g1/console/calendar')),
+          ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+
+    app.answerCalendars(
+      groupCalendars().copyWith(
+        events: const GroupCalendar(
+          calendarId: 'new@example.com',
+          readable: true,
+        ),
+      ),
+    );
+    saved.complete(
+      response(
+        200,
+        const GroupCalendar(calendarId: 'new@example.com', readable: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/groups/g1/console/calendar');
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('new@example.com'), findsOneWidget);
   });
 
