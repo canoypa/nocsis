@@ -746,7 +746,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text('教室ディスプレイを読み込めませんでした。'),
+          matching: find.text(unexpectedProblemMessage),
         ),
         findsOneWidget,
       );

@@ -905,7 +905,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('生徒を読み込めませんでした。'),
+        matching: find.text(unexpectedProblemMessage),
       ),
       findsOneWidget,
     );
@@ -1154,7 +1154,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text('先生を読み込めませんでした。'),
+          matching: find.text(unexpectedProblemMessage),
         ),
         findsOneWidget,
       );
