@@ -11,6 +11,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/themes/app.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -127,6 +128,7 @@ class DaydutyTestApp {
         // モックユーザーのアバターは外部の画像で、テストでは読み込めずに失敗する
         authProvider.overrideWith((ref) => const Stream.empty()),
         apiClientProvider.overrideWith((ref) async => mockApi),
+        currentUidProvider.overrideWithValue('u1'),
         scheduleStartProvider.overrideWithValue(today),
       ],
       retry: (_, _) => null,
@@ -163,11 +165,12 @@ class DaydutyTestApp {
     WidgetTester tester, {
     Size? size,
     bool settle = true,
+    String path = location,
   }) async {
     tester.view.physicalSize = size ?? const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
+    tester.binding.platformDispatcher.defaultRouteNameTestValue = path;
     addTearDown(
       tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
     );
@@ -179,6 +182,9 @@ class DaydutyTestApp {
           builder: (context, ref, child) => MaterialApp.router(
             debugShowCheckedModeBanner: false,
             theme: lightTheme,
+            locale: const Locale('ja'),
+            supportedLocales: const [Locale('ja')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             routerConfig: ref.watch(routerProvider),
           ),
         ),
