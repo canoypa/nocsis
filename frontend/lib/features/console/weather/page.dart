@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/providers/group.dart';
 import 'package:nocsis/features/console/weather/municipalities_provider.dart';
@@ -31,7 +32,7 @@ class ConsoleWeatherPage extends ConsumerWidget {
           children: [
             if (group.hasError && !group.hasValue ||
                 municipalities.hasError && !municipalities.hasValue)
-              const NoticeText('天気の地点を読み込めませんでした。')
+              const NoticeText(unexpectedProblemMessage)
             else
               // グループを切り替えたら、前のグループの入力を残さない
               _WeatherPointForm(

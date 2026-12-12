@@ -156,7 +156,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
             const Text('Slack app のボットトークンを登録すると、日直やイベントの知らせを Slack で受け取れます。'),
             switch (integration) {
               AsyncValue(hasError: true, hasValue: false) => const NoticeText(
-                'Slack の設定を読み込めませんでした。',
+                unexpectedProblemMessage,
               ),
               AsyncValue(:final value?) => _Integration(
                 groupId: groupId,
@@ -176,7 +176,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
               failure: daydutyFailure,
             ),
             if (groupFailed)
-              const NoticeText('通知の設定を読み込めませんでした。')
+              const NoticeText(unexpectedProblemMessage)
             else
               SegmentedList(
                 children: [
@@ -199,7 +199,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
               failure: eventFailure,
             ),
             if (groupFailed)
-              const NoticeText('通知の設定を読み込めませんでした。')
+              const NoticeText(unexpectedProblemMessage)
             else
               SegmentedList(
                 children: [

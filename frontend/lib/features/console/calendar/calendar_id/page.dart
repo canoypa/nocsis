@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/core/page_operation.dart';
@@ -121,7 +122,7 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
         description: widget.kind.use,
         children: [
           if (calendars case AsyncValue(hasError: true, hasValue: false))
-            const NoticeText('カレンダーの設定を読み込めませんでした。')
+            const NoticeText(unexpectedProblemMessage)
           else ...[
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

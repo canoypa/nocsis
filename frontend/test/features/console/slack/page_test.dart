@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,7 +99,10 @@ void main() {
         .thenAnswer((_) async => response(502));
     await app.pump(tester, page);
 
-    expect(find.text('Slack の設定を読み込めませんでした。'), findsOneWidget);
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsOneWidget,
+    );
   });
 
   testWidgets('タブに戻ってきたら、権限を確かめ直す', (tester) async {
@@ -325,7 +329,10 @@ void main() {
           .thenAnswer((_) async => response<Group>(500));
       await app.pump(tester, page);
 
-      expect(find.text('通知の設定を読み込めませんでした。'), findsNWidgets(2));
+      expect(
+        find.widgetWithText(NoticeText, unexpectedProblemMessage),
+        findsNWidgets(2),
+      );
     });
 
     testWidgets('イベントの通知が入っていて送り先が未設定なら、送られないことを知らせる', (tester) async {

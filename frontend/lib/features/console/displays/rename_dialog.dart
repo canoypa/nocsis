@@ -1,3 +1,4 @@
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
@@ -113,7 +114,7 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
         const BasicDialogNotice(title: '名前を変更', text: '教室ディスプレイが見つかりませんでした。'),
       AsyncValue(hasError: true, hasValue: false) => const BasicDialogNotice(
         title: '名前を変更',
-        text: '教室ディスプレイを読み込めませんでした。',
+        text: unexpectedProblemMessage,
       ),
       _ => BasicDialog(
         title: '名前を変更',

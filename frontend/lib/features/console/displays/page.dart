@@ -1,3 +1,4 @@
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -71,7 +72,7 @@ class ConsoleDisplaysPage extends ConsumerWidget {
                 canRename: granted.contains(Permission.displayUpdate),
                 displays: value,
               ),
-              AsyncError() => const NoticeText('教室ディスプレイを読み込めませんでした。'),
+              AsyncError() => const NoticeText(unexpectedProblemMessage),
               _ => const DisplayListSkeleton(),
             },
           ],

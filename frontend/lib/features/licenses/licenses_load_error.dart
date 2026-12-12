@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
+import 'package:nocsis/components/problem_notice.dart';
 
 /// ライセンスを読み込めなかったことを出す
 class LicensesLoadError extends StatelessWidget {
@@ -11,7 +12,7 @@ class LicensesLoadError extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: const NoticeText('ライセンスを読み込めませんでした。'),
+      child: const NoticeText(unexpectedProblemMessage),
     );
   }
 }

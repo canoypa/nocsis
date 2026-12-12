@@ -45,7 +45,6 @@ class EditTeacherDialog extends ConsumerWidget {
         return succeeded ? teacherId : null;
       },
       notFound: '先生が見つかりませんでした。',
-      loadFailed: '先生を読み込めませんでした。',
     );
   }
 }
