@@ -6,6 +6,7 @@ import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/console/slack/slack_channels_provider.dart';
 import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
 import 'package:nocsis/features/console/slack/update_group.dart';
@@ -47,28 +48,18 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
     if (_submitting) return;
     setState(() => _submitting = true);
 
-    // 返事を待つ間に画面を離れても、設定は読み直し、失敗は SnackBar で知らせる。
-    // 選んだ値が悪いのではないので、欄のエラーにはしない
-    final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    final succeeded = await updateSlackSettings(
-      container,
+    // 選んだ値が悪いのではないので、失敗は欄のエラーにしない
+    final succeeded = await updateSlackSettingsOrNotify(
+      context,
       groupId,
       GroupPatchJson(slackEventChannelId: channelId),
     );
-    // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    final here =
-        mounted &&
-        (ModalRoute.of(context)?.isCurrent ?? false) &&
-        !isLeavingToParent(context);
-    if (!succeeded) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('送り先のチャンネルを保存できませんでした。')),
-      );
-      if (here) setState(() => _submitting = false);
+    if (!mounted) return;
+    if (succeeded) {
+      if (!isLeavingPage(context)) _back(groupId);
       return;
     }
-    if (here) _back(groupId);
+    setState(() => _submitting = false);
   }
 
   @override
