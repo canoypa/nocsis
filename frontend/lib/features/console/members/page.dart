@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
@@ -477,8 +478,9 @@ class _MemberListState extends ConsumerState<_MemberList> {
           groupId: widget.groupId,
           body: MembersOrderJson(moves: [move]),
         );
-        succeeded = response.isSuccessful;
-      } catch (_) {
+        succeeded = succeededOrReport(response, expected: {409});
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         succeeded = false;
       }
       if (!succeeded) _failed = true;

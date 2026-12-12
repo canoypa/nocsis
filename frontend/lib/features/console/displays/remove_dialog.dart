@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
@@ -76,8 +77,9 @@ Future<bool> deleteDisplay(
       groupId: groupId,
       displayId: displayId,
     );
-    succeeded = response.isSuccessful || response.statusCode == 404;
-  } catch (_) {
+    succeeded = response.statusCode == 404 || succeededOrReport(response);
+  } catch (error, stack) {
+    reportUnexpected(error, stack);
     succeeded = false;
   }
   return succeeded;

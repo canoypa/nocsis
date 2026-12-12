@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,6 +14,6 @@ Future<List<Municipality>> municipalities(Ref ref) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!.items;
   } else {
-    throw Exception('Municipalities fetch failed: ${response.statusCode}');
+    throw UnexpectedResponse(response);
   }
 }

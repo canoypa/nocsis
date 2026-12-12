@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,8 +99,10 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
           rejected = response.statusCode;
           return OperationOutcome.rejected;
         }
+        reportUnexpectedResponse(response);
         return OperationOutcome.failed;
-      } catch (_) {
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return OperationOutcome.failed;
       }
     });

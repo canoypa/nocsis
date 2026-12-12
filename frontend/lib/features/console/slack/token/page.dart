@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chopper/chopper.dart' show Response;
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -110,8 +111,9 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
         groupId: groupId,
         body: SlackBotTokenJson(token: token),
       );
-      result = _resultOf(response) ?? const _Unavailable();
-    } catch (_) {
+      result = _resultOf(response) ?? _unavailable(response);
+    } catch (error, stack) {
+      reportUnexpected(error, stack);
       result = const _Unavailable();
     }
     if (!mounted || asked != _asked) return;
@@ -120,6 +122,11 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
       _result = result;
     });
     if (result is _Unavailable) PageBody.showProblem(context);
+  }
+
+  _Unavailable _unavailable(Response<SlackTokenCheck> response) {
+    reportUnexpectedResponse(response);
+    return const _Unavailable();
   }
 
   /// 問い合わせの結果。409 と 400 の本文はエラーとして生のまま届く
@@ -167,10 +174,11 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
         );
         if (response.isSuccessful) return OperationOutcome.succeeded;
         rejected = _resultOf(response);
-        return rejected == null
-            ? OperationOutcome.failed
-            : OperationOutcome.rejected;
-      } catch (_) {
+        if (rejected != null) return OperationOutcome.rejected;
+        reportUnexpectedResponse(response);
+        return OperationOutcome.failed;
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return OperationOutcome.failed;
       }
     });

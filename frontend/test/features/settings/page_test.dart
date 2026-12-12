@@ -7,6 +7,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -135,16 +136,20 @@ class _SlowTokenUser extends MockUser {
       forceRefresh ? token.future : super.getIdTokenResult();
 }
 
-/// 想定していない失敗はエラーとして集めるために投げ直されるので、押したときに出たエラーを返す
+/// 押したときに、開発者に送られた想定していない失敗を返す
 Future<List<Object>> tapCollectingErrors(
   WidgetTester tester,
   Finder finder,
 ) async {
   final errors = <Object>[];
-  await runZonedGuarded(() async {
+  final send = sendUnexpectedFailure;
+  sendUnexpectedFailure = (error, _) => errors.add(error);
+  try {
     await tester.tap(finder);
     await tester.pumpAndSettle();
-  }, (error, _) => errors.add(error));
+  } finally {
+    sendUnexpectedFailure = send;
+  }
   return errors;
 }
 
@@ -449,7 +454,7 @@ void main() {
     testWidgets('想定していない失敗では、見出しの直下に知らせ、エラーとして集める', (tester) async {
       await submit(
         tester,
-        userFailingEmailUpdate('network-request-failed'),
+        userFailingEmailUpdate('internal-error'),
         'hanako@example.com',
       );
 
@@ -457,6 +462,19 @@ void main() {
 
       expect(find.text(unexpectedProblemMessage), findsOneWidget);
       expect(errors, [isA<FirebaseAuthException>()]);
+    });
+
+    testWidgets('通信の失敗では、見出しの直下に知らせるが、エラーとしては集めない', (tester) async {
+      await submit(
+        tester,
+        userFailingEmailUpdate('network-request-failed'),
+        'hanako@example.com',
+      );
+
+      final errors = await tapCollectingErrors(tester, find.text('送信'));
+
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
+      expect(errors, isEmpty);
     });
   });
 
@@ -513,10 +531,7 @@ void main() {
     });
 
     testWidgets('想定していない失敗では、見出しの直下に知らせ、エラーとして集める', (tester) async {
-      await openPage(
-        tester,
-        userFailingPasswordUpdate('network-request-failed'),
-      );
+      await openPage(tester, userFailingPasswordUpdate('internal-error'));
 
       await tester.enterText(find.byType(TextField), 'a-strong-password');
 
@@ -608,7 +623,7 @@ void main() {
     expect(picked, 0);
   });
 
-  testWidgets('別アカウントとの連携で通信に失敗すると、見出しの直下に問題が発生したと出し、エラーとして集める', (
+  testWidgets('別アカウントとの連携に想定せず失敗すると、見出しの直下に問題が発生したと出し、エラーとして集める', (
     tester,
   ) async {
     final user = MockUser(
@@ -764,7 +779,7 @@ void main() {
     ) async {
       await openReauthentication(
         tester,
-        userFailingReauthentication('network-request-failed'),
+        userFailingReauthentication('internal-error'),
       );
 
       final errors = await passwordLogin(tester);
@@ -785,10 +800,7 @@ void main() {
     testWidgets('Google での想定していない失敗では、見出しの直下に問題が発生したと出し、エラーとして集める', (
       tester,
     ) async {
-      await openReauthentication(
-        tester,
-        _PopupFailingUser('network-request-failed'),
-      );
+      await openReauthentication(tester, _PopupFailingUser('internal-error'));
 
       final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
 

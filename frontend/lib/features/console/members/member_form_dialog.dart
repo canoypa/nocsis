@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,7 +84,8 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
       final Api client;
       try {
         client = await container.read(apiClientProvider.future);
-      } catch (_) {
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return false;
       }
       final memberId = name == savedName

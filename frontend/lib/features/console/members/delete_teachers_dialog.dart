@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
@@ -41,8 +42,9 @@ class _DeleteTeachersDialogState extends ConsumerState<DeleteTeachersDialog> {
           groupId: widget.groupId,
           body: TeachersDeleteJson(ids: [for (final t in _targets) t.id]),
         );
-        return response.isSuccessful;
-      } catch (_) {
+        return succeededOrReport(response, expected: {404});
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return false;
       }
     });

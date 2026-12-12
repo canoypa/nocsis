@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,10 +90,7 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
         if (rejected == 'invalid-email') _error = 'メールアドレスの形式が正しくありません。';
       });
     }
-    // 想定していない失敗は、エラーとして集める
-    if (unexpected case final error?) {
-      Error.throwWithStackTrace(error, stackTrace!);
-    }
+    if (unexpected case final error?) reportUnexpected(error, stackTrace!);
   }
 
   @override

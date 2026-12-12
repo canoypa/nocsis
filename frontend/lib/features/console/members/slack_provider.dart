@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,7 +18,7 @@ Future<SlackMembers?> slackMembers(Ref ref, String groupId) async {
   if (response.isSuccessful && response.body != null) {
     return response.body;
   }
-  throw Exception('Slack members fetch failed: ${response.statusCode}');
+  throw UnexpectedResponse(response);
 }
 
 /// メンバーと Slack の人との結びつけ
@@ -31,7 +32,7 @@ Future<List<SlackLink>> slackLinks(Ref ref, String groupId) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!.items;
   }
-  throw Exception('Slack links fetch failed: ${response.statusCode}');
+  throw UnexpectedResponse(response);
 }
 
 /// メンバーの画面に出す、連携しているワークスペースの人。連携していないときと、まだ分からないときは null。

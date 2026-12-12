@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -324,8 +325,9 @@ Future<bool> _saveWeatherPoint(
       id: groupId,
       body: GroupPatchJson(weatherMunicipalityCode: code),
     );
-    return response.isSuccessful;
-  } catch (_) {
+    return succeededOrReport(response);
+  } catch (error, stack) {
+    reportUnexpected(error, stack);
     return false;
   }
 }
