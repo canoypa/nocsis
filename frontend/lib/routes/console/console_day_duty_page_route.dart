@@ -3,6 +3,17 @@ part of 'package:nocsis/routes/router.dart';
 const consoleDayDutyPageRoute = TypedGoRoute<ConsoleDayDutyPageRoute>(
   path: ConsoleDayDutyPageRoute.path,
   routes: [
+    TypedGoRoute<DaydutyNoDutyDaysPageRoute>(
+      path: DaydutyNoDutyDaysPageRoute.path,
+      routes: [
+        TypedGoRoute<NewDaydutyNoDutyDayPageRoute>(
+          path: NewDaydutyNoDutyDayPageRoute.path,
+        ),
+        TypedGoRoute<EditDaydutyNoDutyDayPageRoute>(
+          path: EditDaydutyNoDutyDayPageRoute.path,
+        ),
+      ],
+    ),
     TypedGoRoute<DaydutyExclusionsPageRoute>(
       path: DaydutyExclusionsPageRoute.path,
       routes: [
@@ -76,7 +87,7 @@ class DaydutyExclusionsPageRoute extends GoRouteData
         state,
         ProviderScope(
           overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
-          child: const DaydutyExclusionsPage(),
+          child: const DaydutyRulesPage(kind: RuleKind.exclusion),
         ),
       );
 }
@@ -102,7 +113,7 @@ class NewDaydutyExclusionPageRoute extends GoRouteData
         state,
         ProviderScope(
           overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
-          child: const DaydutyExclusionFormPage(),
+          child: const DaydutyRuleFormPage(kind: RuleKind.exclusion),
         ),
       );
 }
@@ -129,7 +140,82 @@ class EditDaydutyExclusionPageRoute extends GoRouteData
         state,
         ProviderScope(
           overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
-          child: DaydutyExclusionFormPage(ruleId: ruleId),
+          child: DaydutyRuleFormPage(kind: RuleKind.exclusion, ruleId: ruleId),
+        ),
+      );
+}
+
+class DaydutyNoDutyDaysPageRoute extends GoRouteData
+    with $DaydutyNoDutyDaysPageRoute {
+  static const path = 'no_duty_days';
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+
+  const DaydutyNoDutyDaysPageRoute(this.groupId);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _daydutySubpage(
+        state,
+        ProviderScope(
+          overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+          child: const DaydutyRulesPage(kind: RuleKind.noDuty),
+        ),
+      );
+}
+
+class NewDaydutyNoDutyDayPageRoute extends GoRouteData
+    with $NewDaydutyNoDutyDayPageRoute {
+  static const path = 'new';
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+
+  const NewDaydutyNoDutyDayPageRoute(this.groupId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _daydutySubpage(
+        state,
+        ProviderScope(
+          overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+          child: const DaydutyRuleFormPage(kind: RuleKind.noDuty),
+        ),
+      );
+}
+
+class EditDaydutyNoDutyDayPageRoute extends GoRouteData
+    with $EditDaydutyNoDutyDayPageRoute {
+  static const path = ':ruleId/edit';
+
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+  final String ruleId;
+
+  const EditDaydutyNoDutyDayPageRoute(this.groupId, this.ruleId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      _daydutySubpage(
+        state,
+        ProviderScope(
+          overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+          child: DaydutyRuleFormPage(kind: RuleKind.noDuty, ruleId: ruleId),
         ),
       );
 }

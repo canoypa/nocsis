@@ -12,6 +12,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import '../../../helpers/app_fonts.dart';
 import 'exclusions_test.dart' show answerRules, exclusions, rules;
+import 'no_duty_days_test.dart' show noDutyDays, noDutyRules;
 import 'test_app.dart';
 
 void main() {
@@ -24,6 +25,7 @@ void main() {
   setUp(() {
     app = DaydutyTestApp();
     answerRules(app, [
+      ...noDutyRules,
       ...rules,
       DaydutyRule(
         id: 'r3',
@@ -115,5 +117,33 @@ void main() {
     await tester.pumpAndSettle();
 
     await expectGolden('exclusion_delete');
+  });
+
+  testWidgets('日直のない日の一覧', (tester) async {
+    await app.pump(tester, size: const Size(412, 915), path: noDutyDays);
+
+    await expectGolden('no_duty_days');
+  });
+
+  testWidgets('日直のない日の変更', (tester) async {
+    await app.pump(
+      tester,
+      size: const Size(412, 915),
+      path: '$noDutyDays/n2/edit',
+    );
+
+    await expectGolden('no_duty_day_edit');
+  });
+
+  testWidgets('日直のない日の削除の確認', (tester) async {
+    await app.pump(
+      tester,
+      size: const Size(412, 915),
+      path: '$noDutyDays/n2/edit',
+    );
+    await tester.tap(find.text('削除'));
+    await tester.pumpAndSettle();
+
+    await expectGolden('no_duty_day_delete');
   });
 }
