@@ -74,6 +74,10 @@ class MyApp extends ConsumerWidget {
       theme: lightTheme,
       darkTheme: darkTheme,
       routerConfig: router,
+      // 日付の選択など、Flutter が出す文言と日付の形を日本語にする
+      locale: const Locale('ja'),
+      supportedLocales: const [Locale('ja')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => SnackBarWidthLimit(child: child!),
     );
   }
