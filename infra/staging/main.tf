@@ -29,7 +29,6 @@ module "nocsis" {
   seed_environment         = "Staging"
 
   secrets = {
-    "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime"]
     # 利用者が登録したトークンを暗号化する鍵
     "TOKEN_ENCRYPTION_KEY" = ["backend-runtime"]
   }
