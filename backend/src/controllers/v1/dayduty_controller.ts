@@ -25,6 +25,7 @@ import {
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
+  DaydutyRecordNotUndoableError,
   deleteDaydutyRecord,
   getDaydutyDetails,
   getDaydutyOfDay,
@@ -246,6 +247,10 @@ daydutRoutes.delete(
     responses: {
       204: { description: "取り消した" },
       400: { description: "Bad Request。今日より前や確定した日の変更" },
+      409: {
+        description:
+          "後から同じ日かそれより先の日に変更を加えている。先にそちらを取り消す",
+      },
       401: { description: "Unauthorized" },
       403: { description: "Forbidden" },
       404: { description: "Not Found" },
@@ -262,6 +267,11 @@ daydutRoutes.delete(
     await deleteDaydutyRecord(groupId, recordId).catch((err: unknown) => {
       if (err instanceof DaydutyRecordNotFoundError) {
         throw new HTTPException(404, { message: "変更がありません。" });
+      }
+      if (err instanceof DaydutyRecordNotUndoableError) {
+        throw new HTTPException(409, {
+          message: "後から加えた変更があるため、取り消せません。",
+        });
       }
       return notEditable(err);
     });

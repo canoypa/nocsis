@@ -125,10 +125,13 @@ class _Day extends StatelessWidget {
             ),
             (true, []) => const SizedBox(height: _Band.minHeight),
             _ => _Band(
-              onTap: () => showHistoryBottomSheet(
-                context,
-                builder: (_) => DaySheet(groupId: groupId, date: date),
-              ),
+              // 開いたまま日付が変わると、先頭の日はもう変えられない
+              onTap: day?.editable == true
+                  ? () => showHistoryBottomSheet(
+                      context,
+                      builder: (_) => DaySheet(groupId: groupId, date: date),
+                    )
+                  : null,
               child: Text(members.map((m) => m.name).join('、')),
             ),
           },

@@ -60,6 +60,10 @@ export const daydutyDaysResponseSchema = z
       .array(
         z.object({
           date: z.iso.date().meta({ description: "日付 (YYYY-MM-DD)" }),
+          editable: z.boolean().meta({
+            description:
+              "先生が日直を変えられる日か。今日より前と確定した日は変えられない",
+          }),
           members: z
             .array(
               z.object({
@@ -94,7 +98,7 @@ export const daydutyDaysResponseSchema = z
             .optional()
             .meta({
               description:
-                "この日に先生が加えた変更のうち、最後のもの。変えられない日には無い",
+                "この日に先生が加えた変更のうち、最後のもの。変えられない日と、後から同じ日かそれより先の日に変更を加えて取り消せないときは無い",
             }),
         }),
       )

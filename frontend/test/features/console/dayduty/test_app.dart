@@ -49,6 +49,7 @@ DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
     for (var i = 0; i < 14; i++)
       DaydutyDays$Days$Item(
         date: DateTime(today.year, today.month, today.day + i),
+        editable: true,
         members: [
           for (final (j, name) in (members?.call(i) ?? [students[i]]).indexed)
             DaydutyDays$Days$Item$Members$Item(

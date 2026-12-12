@@ -270,6 +270,10 @@
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
                   "description": "日付 (YYYY-MM-DD)"
                 },
+                "editable": {
+                  "type": "boolean",
+                  "description": "先生が日直を変えられる日か。今日より前と確定した日は変えられない"
+                },
                 "members": {
                   "type": "array",
                   "items": {
@@ -306,7 +310,7 @@
                   "description": "その日の日直。いない日は空"
                 },
                 "change": {
-                  "description": "この日に先生が加えた変更のうち、最後のもの。変えられない日には無い",
+                  "description": "この日に先生が加えた変更のうち、最後のもの。変えられない日と、後から同じ日かそれより先の日に変更を加えて取り消せないときは無い",
                   "type": "object",
                   "properties": {
                     "id": {
@@ -345,6 +349,7 @@
               },
               "required": [
                 "date",
+                "editable",
                 "members"
               ],
               "additionalProperties": false
@@ -2016,6 +2021,9 @@
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "後から同じ日かそれより先の日に変更を加えている。先にそちらを取り消す"
           },
           "500": {
             "description": "Internal Server Error"

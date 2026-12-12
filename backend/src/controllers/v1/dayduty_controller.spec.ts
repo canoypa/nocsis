@@ -410,8 +410,9 @@ describe("Dayduty Controller", () => {
   });
 
   describe("日直の変更", () => {
-    const today = DateTime.now().setZone("Asia/Tokyo");
-    const day = (days: number) => today.plus({ days }).toISODate();
+    // 日付の境目をまたいで流れても、backend が読む今日とそろうよう、使うたびに読む
+    const day = (days: number) =>
+      DateTime.now().setZone("Asia/Tokyo").plus({ days }).toISODate();
 
     const post = (body: unknown, idToken?: string) =>
       app.request("/api/v1/groups/test_group_1/dayduty/records", {
@@ -559,6 +560,24 @@ describe("Dayduty Controller", () => {
       const response = await remove(ref.id, loginResult.idToken);
 
       expect(response.status).toBe(400);
+    });
+
+    it("後から先の日に変更を加えた変更を取り消そうとすると409が返されること", async () => {
+      const [first] = await getDays(1, 1);
+      const created = await post(
+        { kind: "skip", date: day(1), member: first.members[0].id },
+        loginResult.idToken,
+      );
+      const { id } = (await created.json()) as { id: string };
+      const [second] = await getDays(2, 2);
+      await post(
+        { kind: "skip", date: day(2), member: second.members[0].id },
+        loginResult.idToken,
+      );
+
+      const response = await remove(id, loginResult.idToken);
+
+      expect(response.status).toBe(409);
     });
 
     it("ない変更を取り消そうとすると404が返されること", async () => {

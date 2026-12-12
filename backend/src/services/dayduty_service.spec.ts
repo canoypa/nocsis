@@ -5,6 +5,7 @@ import {
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
+  DaydutyRecordNotUndoableError,
   deleteDaydutyRecord,
   getDayduty,
   getDaydutyDetails,
@@ -242,6 +243,7 @@ describe("getDayduty", () => {
       // 飛ばさなければ B の次は 1/6。飛ばすと C、D、A が1日ずつ早まり、B は 1/5
       expect(day).toEqual({
         date: "2025-01-02",
+        editable: true,
         members: [{ id: "B", name: "B", next_date_if_skipped: "2025-01-05" }],
       });
     });
@@ -253,7 +255,7 @@ describe("getDayduty", () => {
         "2024-12-31",
       );
 
-      expect(day).toEqual({ date: "2024-12-31", members: [] });
+      expect(day).toEqual({ date: "2024-12-31", editable: false, members: [] });
     });
 
     it("飛ばすと、その日の日直が次の人になり、変更と元の日直が付くこと", async () => {
@@ -293,6 +295,42 @@ describe("getDayduty", () => {
         id,
         previous_members: [{ id: "C", name: "C" }],
       });
+    });
+
+    it("後から先の日に変更を加えた変更は、取り消せないこと", async () => {
+      const first = await skip("2025-01-02", "B");
+      // 1/2 を飛ばした後の 1/3 は D
+      await skip("2025-01-03", "D");
+
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-02",
+      );
+
+      expect(day.change).toBeUndefined();
+      await expect(deleteDaydutyRecord(GROUP_ID, first)).rejects.toThrow(
+        DaydutyRecordNotUndoableError,
+      );
+    });
+
+    it("ほかに入れる人がいない日に続けて飛ばすと、そのたびに次の番を使うこと", async () => {
+      // 2025-01-02 は木曜。B のほかは選べない
+      for (const member of ["A", "C", "D"]) {
+        await group
+          .collection("dayduty_rules")
+          .add({ member, recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH" });
+      }
+      const first = await skip("2025-01-02", "B");
+      const second = await skip("2025-01-02", "B");
+
+      const turnOf = async (id: string) =>
+        (
+          (await group.collection("dayduty_records").doc(id).get()).get(
+            "ops",
+          ) as { turn: number }[]
+        )[0].turn;
+      expect(await turnOf(second)).toBe((await turnOf(first)) + 1);
     });
 
     it("その日の日直でない人は飛ばせないこと", async () => {

@@ -71,7 +71,8 @@ export const loadOrder = async (
 
 type DaydutyRecord = {
   id: string;
-  createdAt: number;
+  /** 作った順に並べる値。Timestamp の valueOf は、文字列の大小が時刻の前後になる */
+  createdAt: string;
   ops: DaydutyOp[];
 };
 
@@ -112,7 +113,7 @@ const loadInputs = async (
     records: records.docs.map((doc): DaydutyRecord => ({
       id: doc.id,
       createdAt:
-        (doc.get("created_at") as Timestamp | undefined)?.toMillis() ?? 0,
+        (doc.get("created_at") as Timestamp | undefined)?.valueOf() ?? "",
       ops: (doc.get("ops") ?? []) as DaydutyOp[],
     })),
     rules: rules.docs.map((doc) => doc.data() as DaydutyRule),
@@ -222,16 +223,24 @@ const membersOfRange = (
   return members;
 };
 
-/** その日を飛ばす操作。turn は、その人がその日に使う番 */
+/**
+ * その日を飛ばす操作。turn は、その人がその日に使う番。同じ日にもう飛ばしていれば、その次の番
+ */
 const skipOp = (
   date: string,
   member: string,
   turnsBefore: Turns,
+  ops: readonly DaydutyOp[],
 ): DaydutyOp => ({
   date,
   kind: "skip",
   member,
-  turn: turnsBefore[member],
+  turn: Math.max(
+    turnsBefore[member],
+    ...ops
+      .filter((op) => op.date === date && op.member === member)
+      .map((op) => op.turn + 1),
+  ),
 });
 
 /** date にその人の番を飛ばしたら、次に務める日。今日から上限の日までに来なければ null */
@@ -246,10 +255,8 @@ const nextDateIfSkipped = (
       days: DAYDUTY_DAYS_AHEAD_MAX,
     }),
   );
-  const ops = [
-    ...opsOf(plan.inputs.records),
-    skipOp(date, member, turnsBefore),
-  ];
+  const recorded = opsOf(plan.inputs.records);
+  const ops = [...recorded, skipOp(date, member, turnsBefore, recorded)];
   // ふつうは1周 (生徒の数の日数) ほどで来るので、短く数えて見つからなければ延ばす
   for (let days = 64; ; days *= 2) {
     const until = daysAfter(date, days) < last ? daysAfter(date, days) : last;
@@ -260,6 +267,17 @@ const nextDateIfSkipped = (
   }
 };
 
+const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
+  a.createdAt < b.createdAt
+    ? -1
+    : a.createdAt > b.createdAt
+      ? 1
+      : a.id < b.id
+        ? -1
+        : a.id > b.id
+          ? 1
+          : 0;
+
 /** その日に加えた変更のうち、最後のもの */
 const lastChangeOn = (
   records: readonly DaydutyRecord[],
@@ -267,8 +285,24 @@ const lastChangeOn = (
 ): DaydutyRecord | undefined =>
   records
     .filter((record) => record.ops.some((op) => op.date === date))
-    .toSorted((a, b) => a.createdAt - b.createdAt)
+    .toSorted(createdOrder)
     .at(-1);
+
+/**
+ * 取り消せる変更か。後から、同じ日かそれより先の日に変更を加えていれば取り消せない。
+ * 後の変更は、この変更の後の日直を見て加えたので、この変更だけを外すと、務めない日の番を使ったことになる
+ */
+const isUndoable = (
+  record: DaydutyRecord,
+  records: readonly DaydutyRecord[],
+): boolean => {
+  const first = record.ops.map((op) => op.date).toSorted()[0];
+  return records.every(
+    (other) =>
+      createdOrder(other, record) <= 0 ||
+      other.ops.every((op) => op.date < first),
+  );
+};
 
 /**
  * from から to まで (YYYY-MM-DD、どちらも含む) の日直
@@ -306,6 +340,7 @@ const named = (
 
 export type DaydutyDayDetail = {
   date: string;
+  editable: boolean;
   members: (DaydutyMember & { next_date_if_skipped?: string | null })[];
   change?: { id: string; previous_members: DaydutyMember[] };
 };
@@ -331,7 +366,7 @@ export const getDaydutyDetails = async (
         ([date, ids]): DaydutyDayDetail => {
           const day = computed.get(date);
           if (date < plan.editableFrom || day === undefined) {
-            return { date, members: named(ids, names) };
+            return { date, editable: false, members: named(ids, names) };
           }
 
           const members = named(ids, names).map((member) => ({
@@ -344,7 +379,9 @@ export const getDaydutyDetails = async (
             ),
           }));
           const change = lastChangeOn(records, date);
-          if (change === undefined) return { date, members };
+          if (change === undefined || !isUndoable(change, records)) {
+            return { date, editable: true, members };
+          }
 
           const without = computeFrom(
             plan,
@@ -353,6 +390,7 @@ export const getDaydutyDetails = async (
           );
           return {
             date,
+            editable: true,
             members,
             change: {
               id: change.id,
@@ -370,6 +408,8 @@ export class DaydutyNotEditableError extends Error {}
 /** その日の日直でない人を飛ばそうとした。読んだ後に日直が変わった */
 export class DaydutyMemberMismatchError extends Error {}
 export class DaydutyRecordNotFoundError extends Error {}
+/** 後から加えた変更があり、取り消せない */
+export class DaydutyRecordNotUndoableError extends Error {}
 
 /**
  * date の日直のうち member の番を飛ばす。記録の ID を返す
@@ -400,7 +440,7 @@ export const skipDayduty = async (
     tx.create(ref, {
       created_by: input.createdBy,
       created_at: FieldValue.serverTimestamp(),
-      ops: [skipOp(date, member, day.turnsBefore)],
+      ops: [skipOp(date, member, day.turnsBefore, opsOf(plan.inputs.records))],
     });
     return ref.id;
   });
@@ -413,34 +453,22 @@ export const deleteDaydutyRecord = async (
   recordId: string,
 ): Promise<void> =>
   firestore.runTransaction(async (tx) => {
-    const read = transactionReader(tx);
-    const group = groupRef(groupId);
-    const [groupSnapshot, record, last] = await Promise.all([
-      read.doc(group),
-      read.doc(group.collection("dayduty_records").doc(recordId)),
-      read.query(
-        group.collection("dayduty_days").orderBy("date", "desc").limit(1),
-      ),
-    ]);
-    if (!groupSnapshot.exists) {
-      throw new GroupNotFoundError(`group ${groupId} does not exist`);
-    }
-    if (!record.exists) {
+    const today = todayOf();
+    const plan = await loadPlan(groupId, today, today, transactionReader(tx));
+    const { records } = plan.inputs;
+    const record = records.find((r) => r.id === recordId);
+    if (record === undefined) {
       throw new DaydutyRecordNotFoundError(`record ${recordId} does not exist`);
     }
-    const lastFinalized = last.docs[0]?.get("date") as string | undefined;
-    const ops = (record.get("ops") ?? []) as DaydutyOp[];
-    const today = todayOf();
-    if (
-      ops.some(
-        (op) =>
-          op.date < today ||
-          (lastFinalized !== undefined && op.date <= lastFinalized),
-      )
-    ) {
+    if (record.ops.some((op) => op.date < plan.editableFrom)) {
       throw new DaydutyNotEditableError(`record ${recordId} は取り消せません`);
     }
-    tx.delete(record.ref);
+    if (!isUndoable(record, records)) {
+      throw new DaydutyRecordNotUndoableError(
+        `record ${recordId} の後に変更があります`,
+      );
+    }
+    tx.delete(groupRef(groupId).collection("dayduty_records").doc(recordId));
   });
 
 /**
