@@ -24,10 +24,10 @@ export const daydutyResponseSchema = z
     description: "日直",
   });
 
-/** from から to までに指定できる日数 */
+/** 1回で取得できる日数の上限 */
 export const DAYDUTY_DAYS_MAX = 100;
 
-/** to に指定できる、今日から先の日数。先の日ほど計算が長くなる */
+/** 取得できる日付の上限が、今日から何日後か。先の日ほど計算が長くなる */
 export const DAYDUTY_DAYS_AHEAD_MAX = 366;
 
 export const daydutyDaysQuerySchema = z
@@ -37,7 +37,7 @@ export const daydutyDaysQuerySchema = z
       example: "2026-12-11",
     }),
     to: z.iso.date().meta({
-      description: `範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から ${DAYDUTY_DAYS_MAX} 日分、今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日先まで`,
+      description: `範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から ${DAYDUTY_DAYS_MAX} 日分まで。今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後より先は指定できない`,
       example: "2026-12-24",
     }),
   })
