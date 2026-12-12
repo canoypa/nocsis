@@ -109,13 +109,10 @@ export const replaceDaydutyRule = (
 ): Promise<DaydutyRuleView> =>
   firestore.runTransaction(async (tx) => {
     const ref = rulesOf(groupId).doc(ruleId);
-    const [snapshot, member] = await Promise.all([
-      tx.get(ref),
-      enrolledStudent(groupId, rule.member, tx),
-    ]);
-    if (!snapshot.exists) {
+    if (!(await tx.get(ref)).exists) {
       throw new DaydutyRuleNotFoundError(`rule ${ruleId} does not exist`);
     }
+    const member = await enrolledStudent(groupId, rule.member, tx);
     const fields = fieldsOf(rule);
     tx.set(ref, fields);
     return { ...fields, id: ruleId, member };
