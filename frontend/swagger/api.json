@@ -2810,9 +2810,6 @@
           "404": {
             "description": "Not Found"
           },
-          "409": {
-            "description": "Secret Manager に手で入れたトークンがあり、画面からは解除できない"
-          },
           "500": {
             "description": "Internal Server Error"
           }

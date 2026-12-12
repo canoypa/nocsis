@@ -34,8 +34,6 @@ process.env.GOOGLE_APPLICATION_CREDENTIALS = credentialsPath;
 process.on("exit", () => rmSync(credentialsPath, { force: true }));
 
 const secrets: Record<string, string> = {
-  // scripts/seed.ts のグループを Slack と連携させ、メンバーの画面に Slack アカウントの欄を出す
-  "group_test_group-slack_token": "xoxb-e2e",
   // 画面で登録したトークンを暗号化する鍵。起動のたびに作らないのは、手元でエミュレータの
   // データを残したまま流し直すと、前の鍵で暗号化したトークンを読めなくなるため
   TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, "e2e").toString("base64"),
@@ -138,7 +136,7 @@ const handlers = [
       ),
   ),
   // frontend/integration_test/app_test.dart が Slack 連携の画面で登録するトークンも、
-  // 上の偽のシークレットのトークンも、同じワークスペースのものとして受け付ける
+  // e2e/register_slack.ts が登録するトークンも、同じワークスペースのものとして受け付ける
   http.post("https://slack.com/api/auth.test", () =>
     HttpResponse.json(
       {
