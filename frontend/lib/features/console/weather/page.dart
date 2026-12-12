@@ -187,21 +187,21 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     final code = _selected!.code;
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
 
     final succeeded = await runPageOperation(
       context,
       () => _saveWeatherPoint(ref, groupId, code),
     );
+    container.invalidate(groupProvider(groupId));
+    if (succeeded) {
+      messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
+    }
     if (!mounted) return;
-
-    ref.invalidate(groupProvider(groupId));
     setState(() {
       _submitting = false;
       if (succeeded) _savedCode = code;
     });
-    if (succeeded) {
-      messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
-    }
   }
 
   @override

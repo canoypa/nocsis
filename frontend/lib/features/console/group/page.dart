@@ -84,22 +84,26 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     final name = _name.text.trim();
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
 
     final succeeded = await runPageOperation(
       context,
       () => _saveGroupName(ref, groupId, name),
     );
-    if (!mounted) return;
-
-    ref.invalidate(groupProvider(groupId));
+    container.invalidate(groupProvider(groupId));
     if (succeeded) {
-      _name.text = _name.text.trim();
-      _savedName = name;
       // グループの切り替えメニューにも名前が出る
-      ref.invalidate(meProvider);
+      container.invalidate(meProvider);
       messenger.showSnackBar(const SnackBar(content: Text('グループ名を保存しました。')));
     }
-    setState(() => _submitting = false);
+    if (!mounted) return;
+    setState(() {
+      _submitting = false;
+      if (succeeded) {
+        _name.text = _name.text.trim();
+        _savedName = name;
+      }
+    });
   }
 
   @override

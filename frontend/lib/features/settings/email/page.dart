@@ -63,7 +63,6 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
         return OperationOutcome.failed;
       }
     });
-    if (!mounted) return;
 
     if (outcome == OperationOutcome.succeeded) {
       // 変更はメールのリンクを開くまで終わらない。Web では自動で消えると読み終える前に消えることがあるので、閉じるまで出しておく
@@ -74,19 +73,20 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
           persist: true,
         ),
       );
-      if (!isLeavingPage(context)) leaveSettingsItem(context);
+      if (mounted && !isLeavingPage(context)) leaveSettingsItem(context);
       return;
     }
 
-    if (rejected == 'requires-recent-login') {
+    if (rejected == 'requires-recent-login' && mounted) {
       // 入っている間にログインから時間がたった。入力はこの画面に残したまま確かめ、押し直してもらう
       await reauthenticate(context);
-      if (!mounted) return;
     }
-    setState(() {
-      _sending = false;
-      if (rejected == 'invalid-email') _error = 'メールアドレスの形式が正しくありません。';
-    });
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        if (rejected == 'invalid-email') _error = 'メールアドレスの形式が正しくありません。';
+      });
+    }
     // 想定していない失敗は、エラーとして集める
     if (unexpected case final error?) {
       Error.throwWithStackTrace(error, stackTrace!);

@@ -52,10 +52,11 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
     });
 
     final calendarId = _id.text.trim();
+    final container = ProviderScope.containerOf(context, listen: false);
     var notShared = false;
     final outcome = await runPageOperationOutcome(context, () async {
       try {
-        final client = await ref.read(apiClientProvider.future);
+        final client = await container.read(apiClientProvider.future);
         final response = await client.apiV1GroupsGroupIdCalendarsKindPut(
           groupId: groupId,
           kind: switch (widget.kind) {
@@ -74,10 +75,10 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
         return OperationOutcome.failed;
       }
     });
-    if (!mounted) return;
     if (outcome != OperationOutcome.rejected) {
-      ref.invalidate(groupCalendarsProvider(groupId));
+      container.invalidate(groupCalendarsProvider(groupId));
     }
+    if (!mounted) return;
     if (outcome == OperationOutcome.succeeded) {
       if (!isLeavingPage(context)) _back(groupId);
       return;

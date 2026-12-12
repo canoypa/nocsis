@@ -16,20 +16,18 @@ class PendingOperations {
     return future;
   }
 
-  int _settling = 0;
+  /// 送っている途中の操作があるか
+  bool get busy => _running.isNotEmpty;
 
-  /// 画面から離れようとして、[settle] で結果を待っているか
-  bool get settling => _settling > 0;
+  /// [settle] で結果を待ち始めた回数。操作の間に画面から離れようとしたかを、前後で比べて見分ける
+  int get exitRequests => _exitRequests;
+  int _exitRequests = 0;
 
   /// 送っている途中の操作の結果を待つ。どれも成功したかを返す
   Future<bool> settle() async {
-    _settling++;
-    try {
-      final results = await Future.wait(_running.toList());
-      return results.every((succeeded) => succeeded);
-    } finally {
-      _settling--;
-    }
+    _exitRequests++;
+    final results = await Future.wait(_running.toList());
+    return results.every((succeeded) => succeeded);
   }
 }
 

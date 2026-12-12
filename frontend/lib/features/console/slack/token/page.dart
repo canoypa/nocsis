@@ -155,10 +155,11 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
     setState(() => _submitting = true);
 
     final token = _token.text.trim();
+    final container = ProviderScope.containerOf(context, listen: false);
     _Result? rejected;
     final outcome = await runPageOperationOutcome(context, () async {
       try {
-        final client = await ref.read(apiClientProvider.future);
+        final client = await container.read(apiClientProvider.future);
         final response = await client.apiV1GroupsGroupIdSlackIntegrationPut(
           groupId: groupId,
           body: SlackBotTokenJson(token: token),
@@ -172,12 +173,12 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
         return OperationOutcome.failed;
       }
     });
-    if (!mounted) return;
     if (outcome != OperationOutcome.rejected) {
-      ref
+      container
         ..invalidate(slackIntegrationProvider(groupId))
         ..invalidate(slackMembersProvider(groupId));
     }
+    if (!mounted) return;
     if (outcome == OperationOutcome.succeeded) {
       if (!isLeavingPage(context)) _back(groupId);
       return;

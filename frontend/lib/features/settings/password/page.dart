@@ -60,7 +60,6 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
         return OperationOutcome.failed;
       }
     });
-    if (!mounted) return;
 
     if (outcome == OperationOutcome.succeeded) {
       messenger.showSnackBar(
@@ -68,19 +67,20 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
           content: Text(hasPassword ? 'パスワードを変更しました。' : 'パスワードを設定しました。'),
         ),
       );
-      if (!isLeavingPage(context)) leaveSettingsItem(context);
+      if (mounted && !isLeavingPage(context)) leaveSettingsItem(context);
       return;
     }
 
-    if (rejected == 'requires-recent-login') {
+    if (rejected == 'requires-recent-login' && mounted) {
       // 入っている間にログインから時間がたった。入力はこの画面に残したまま確かめ、押し直してもらう
       await reauthenticate(context);
-      if (!mounted) return;
     }
-    setState(() {
-      _submitting = false;
-      if (rejected == 'weak-password') _error = 'パスワードが弱すぎます。';
-    });
+    if (mounted) {
+      setState(() {
+        _submitting = false;
+        if (rejected == 'weak-password') _error = 'パスワードが弱すぎます。';
+      });
+    }
     // 想定していない失敗は、エラーとして集める
     if (unexpected case final error?) {
       Error.throwWithStackTrace(error, stackTrace!);

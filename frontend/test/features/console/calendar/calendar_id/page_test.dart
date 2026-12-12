@@ -12,6 +12,8 @@ import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
+import 'package:nocsis/routes/router.dart';
+
 import '../../../../helpers/fake_backend.dart';
 import '../test_app.dart';
 
@@ -284,6 +286,55 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('new@example.com'), findsOneWidget);
+  });
+
+  testWidgets('保存の返事を待つ間にブラウザで戻ったら、保存できてから一覧へ1つだけ戻る', (tester) async {
+    final saved = Completer<chopper.Response<GroupCalendar>>();
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdCalendarsKindPut(
+        groupId: 'g1',
+        kind: any(named: 'kind'),
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => saved.future);
+    await app.pump(tester, '/groups/g1/console/calendar');
+    await tester.tap(find.widgetWithText(TextButton, '変更する').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'new@example.com');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+
+    unawaited(
+      app.container
+          .read(routerProvider)
+          .routeInformationProvider
+          .didPushRouteInformation(
+            RouteInformation(uri: Uri.parse('/groups/g1/console/calendar')),
+          ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+
+    app.answerCalendars(
+      groupCalendars().copyWith(
+        events: const GroupCalendar(
+          calendarId: 'new@example.com',
+          readable: true,
+        ),
+      ),
+    );
+    saved.complete(
+      response(
+        200,
+        const GroupCalendar(calendarId: 'new@example.com', readable: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/groups/g1/console/calendar');
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('new@example.com'), findsOneWidget);
   });
 

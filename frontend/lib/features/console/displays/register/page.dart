@@ -84,10 +84,11 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
 
     final code = _code.text;
     final name = _name.text.trim();
+    final container = ProviderScope.containerOf(context, listen: false);
     int? rejected;
     final outcome = await runPageOperationOutcome(context, () async {
       try {
-        final client = await ref.read(apiClientProvider.future);
+        final client = await container.read(apiClientProvider.future);
         final response = await client.apiV1GroupsGroupIdDisplaysPost(
           groupId: groupId,
           body: DisplayCreateJson(code: code, name: name),
@@ -102,10 +103,10 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
         return OperationOutcome.failed;
       }
     });
-    if (!mounted) return;
     if (outcome != OperationOutcome.rejected) {
-      ref.invalidate(displaysProvider(groupId));
+      container.invalidate(displaysProvider(groupId));
     }
+    if (!mounted) return;
     if (outcome == OperationOutcome.succeeded) {
       if (!isLeavingPage(context)) _back(groupId);
       return;
