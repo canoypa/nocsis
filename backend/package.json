@@ -23,7 +23,7 @@
     "@hono/standard-validator": "^0.4.1",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@scalar/hono-api-reference": "^0.12.30",
-    "@slack/web-api": "^8.6.0",
+    "@slack/web-api": "^8.7.0",
     "firebase-admin": "^14.6.0",
     "google-auth-library": "^11.4.0",
     "hono": "^4.13.24",
