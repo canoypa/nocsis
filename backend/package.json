@@ -17,15 +17,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@google-cloud/secret-manager": "^8.0.0",
+    "@google-cloud/secret-manager": "^8.1.0",
     "@googleapis/calendar": "^20.2.0",
     "@hono/node-server": "^2.1.11",
     "@hono/standard-validator": "^0.4.1",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@scalar/hono-api-reference": "^0.12.30",
-    "@slack/web-api": "^8.5.0",
-    "firebase-admin": "^14.5.1",
-    "google-auth-library": "^11.3.4",
+    "@slack/web-api": "^8.7.0",
+    "firebase-admin": "^14.6.0",
+    "google-auth-library": "^11.4.0",
     "hono": "^4.13.24",
     "hono-openapi": "^1.6.0",
     "luxon": "^3.7.2",
@@ -42,8 +42,8 @@
     "firebase": "^13.4.0",
     "firebase-tools": "^15.38.1",
     "msw": "^3.0.10",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "polylabel": "^2.1.0",
     "read-excel-file": "^9.3.25",
@@ -52,5 +52,5 @@
     "typescript": "^7.0.0",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.25.1"
+  "packageManager": "pnpm@12.28.0"
 }

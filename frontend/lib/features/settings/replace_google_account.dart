@@ -4,6 +4,7 @@ import 'package:chopper/chopper.dart' show Response;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/settings/reauthentication_redirect.dart';
 import 'package:nocsis/features/settings/replace_google_account_dialog.dart';
@@ -28,8 +29,12 @@ class GoogleAccountReplacement {
   GoogleAccountSwapStateNotifier get _swapState =>
       _container.read(googleAccountSwapStateProvider.notifier);
 
+  GoogleAccountSwapProblemNotifier get _problem =>
+      _container.read(googleAccountSwapProblemProvider.notifier);
+
   /// アカウントを選ぶところから始める。最近ログインしていなければ、連携のダイアログで先にログインし直してもらう
   Future<void> start() async {
+    _problem.set(null);
     _swapState.set(GoogleAccountSwapState.choosing);
     try {
       if (!loggedInRecently(_container.read(authTimeProvider).value)) {
@@ -59,6 +64,7 @@ class GoogleAccountReplacement {
   }
 
   Future<void> _submit(String accessToken) async {
+    _problem.set(null);
     _swapState.set(GoogleAccountSwapState.replacing);
     try {
       final Response response;
@@ -68,7 +74,7 @@ class GoogleAccountReplacement {
           body: GoogleAccountPutJson(accessToken: accessToken),
         );
       } catch (_) {
-        _showFailure('連携を変更できませんでした。');
+        _problem.set(unexpectedProblemMessage);
         rethrow;
       }
 
@@ -80,11 +86,13 @@ class GoogleAccountReplacement {
       }
       if (response.statusCode == 409 &&
           response.bodyString.contains('linked-to-another-user')) {
-        _showFailure('この Google アカウントはすでに別のユーザーと連携されています。');
+        _problem.set(
+          '選択した Google アカウントは、すでに別のユーザーと連携されています。別の Google アカウントを選択してください。',
+        );
         return;
       }
       if (!response.isSuccessful) {
-        _showFailure('連携を変更できませんでした。');
+        _problem.set(unexpectedProblemMessage);
         throw Exception(
           'Google account replace failed: ${response.statusCode}',
         );
@@ -92,7 +100,9 @@ class GoogleAccountReplacement {
 
       await _container.read(authenticatedUserProvider).reload();
       _container.invalidate(currentUserProvider);
-      _show(const SnackBar(content: Text('Google の連携を変更しました。')));
+      _messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Google の連携を変更しました。')));
     } finally {
       _swapState.set(GoogleAccountSwapState.choosing);
     }
@@ -108,25 +118,5 @@ class GoogleAccountReplacement {
       context,
       builder: (_) => const ReplaceGoogleAccountDialog(),
     );
-  }
-
-  /// Web では自動で消えると読み終える前に消えることがあるので、操作を付けて、押すか閉じるまで出しておく。
-  /// 成功は Google の行に新しいアカウントが出るので、自動で消してよい
-  void _showFailure(String message) {
-    _show(
-      SnackBar(
-        content: Text(message),
-        action: SnackBarAction(label: 'もう一度', onPressed: start),
-        showCloseIcon: true,
-        persist: true,
-      ),
-    );
-  }
-
-  /// 失敗は閉じるまで残るので、次に伝えることが後ろに並んで見えなくならないよう、先に閉じる
-  void _show(SnackBar snackBar) {
-    _messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(snackBar);
   }
 }

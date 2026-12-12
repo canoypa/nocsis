@@ -34,7 +34,6 @@ module "nocsis" {
   wlif_deploy_environments = ["Production"]
 
   secrets = {
-    "CALENDAR_ACCOUNT_KEY" = ["backend-runtime", "functions-runtime", "jobs-runtime"]
     # 利用者が登録したトークンを暗号化する鍵
     "TOKEN_ENCRYPTION_KEY" = ["backend-runtime", "jobs-runtime"]
   }

@@ -21,7 +21,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
       - name: Setup Tools
-        uses: jdx/mise-action@v5.5.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install_args: node pnpm java
       - name: Get pnpm store directory
@@ -63,7 +63,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
       - name: Setup Tools
-        uses: jdx/mise-action@v5.5.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install_args: node pnpm java
       - name: Get pnpm store directory
@@ -107,7 +107,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
       - name: Setup Tools
-        uses: jdx/mise-action@v5.5.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install_args: flutter
       # mise が展開した SDK では、flutter_tools の pubspec.yaml の更新時刻が pubspec.lock より新しくなる。
@@ -175,7 +175,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
       - name: Setup Tools
-        uses: jdx/mise-action@v5.5.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install_args: node pnpm java flutter
       # mise が展開した SDK では、flutter_tools の pubspec.yaml の更新時刻が pubspec.lock より新しくなる。
