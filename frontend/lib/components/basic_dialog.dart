@@ -106,3 +106,26 @@ class BasicDialogError extends StatelessWidget {
     );
   }
 }
+
+/// 中身を出せないときの知らせ。欄が無くても Esc で閉じられるよう、閉じるボタンにフォーカスを入れる
+class BasicDialogNotice extends StatelessWidget {
+  final String title;
+  final String text;
+
+  const BasicDialogNotice({super.key, required this.title, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return BasicDialog(
+      title: title,
+      content: BasicDialogSupportingText(text),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => closeDialog(context),
+          child: const Text('閉じる'),
+        ),
+      ],
+    );
+  }
+}

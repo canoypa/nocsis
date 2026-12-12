@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -476,6 +477,36 @@ void main() {
       await pumpApp(tester, location);
 
       expect(find.text('404: Page not found'), findsOneWidget);
+    });
+  });
+  group('先生の追加のダイアログ', () {
+    const location = '/groups/g1/console/member/teachers/new';
+
+    setUp(() {
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersGet(groupId: 'g1'),
+      ).thenAnswer(
+        (_) async =>
+            chopper.Response(http.Response('', 200), const Teachers(items: [])),
+      );
+    });
+
+    // 下の画面も同じ最初のフレームで作られ、その中の Navigator がフォーカスを取りに来る
+    testWidgets('URL で開くと名前の欄にフォーカスがあり、Esc で一覧へ戻る', (tester) async {
+      givenPermissions(Permission.values.toList());
+
+      await pumpApp(tester, location);
+      final name = find.descendant(
+        of: find.widgetWithText(TextField, '名前'),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.widget<EditableText>(name).focusNode.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '/groups/g1/console/member');
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 }

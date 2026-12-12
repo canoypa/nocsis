@@ -109,11 +109,11 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
         isValidDisplayName(_name.text);
 
     return switch (displays) {
-      AsyncValue(hasValue: true) when display == null => const _Notice(
-        '教室ディスプレイが見つかりませんでした。',
-      ),
-      AsyncValue(hasError: true, hasValue: false) => const _Notice(
-        '教室ディスプレイを読み込めませんでした。',
+      AsyncValue(hasValue: true) when display == null =>
+        const BasicDialogNotice(title: '名前を変更', text: '教室ディスプレイが見つかりませんでした。'),
+      AsyncValue(hasError: true, hasValue: false) => const BasicDialogNotice(
+        title: '名前を変更',
+        text: '教室ディスプレイを読み込めませんでした。',
       ),
       _ => BasicDialog(
         title: '名前を変更',
@@ -136,28 +136,5 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
         ],
       ),
     };
-  }
-}
-
-/// 名前を変えられないときの知らせ
-class _Notice extends StatelessWidget {
-  final String text;
-
-  const _Notice(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return BasicDialog(
-      title: '名前を変更',
-      content: BasicDialogSupportingText(text),
-      actions: [
-        // 欄が無いので、Esc で閉じられるようフォーカスを入れておく
-        TextButton(
-          autofocus: true,
-          onPressed: () => closeDialog(context),
-          child: const Text('閉じる'),
-        ),
-      ],
-    );
   }
 }
