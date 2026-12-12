@@ -47,6 +47,17 @@ class FirebaseAuthInterceptor implements Interceptor {
   }
 }
 
+/// 返事を待つ上限を越えたら、[TimeoutException] で失敗にする
+class TimeoutInterceptor implements Interceptor {
+  TimeoutInterceptor([this.limit = const Duration(seconds: 60)]);
+
+  final Duration limit;
+
+  @override
+  FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) =>
+      Future.value(chain.proceed(chain.request)).timeout(limit);
+}
+
 @riverpod
 Future<Api> apiClient(Ref ref) async {
   final auth = ref.watch(firebaseAuthProvider);
@@ -54,6 +65,8 @@ Future<Api> apiClient(Ref ref) async {
   return Api.create(
     baseUrl: Uri.parse(apiBaseUrl),
     interceptors: [
+      // 先頭に置き、トークンを取る間も上限に含める
+      TimeoutInterceptor(),
       FirebaseAuthInterceptor(auth),
       clientCommitInterceptor(buildCommit),
     ],
