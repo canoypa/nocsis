@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/providers/group.dart';
 import 'package:nocsis/features/console/weather/municipalities_provider.dart';
 import 'package:nocsis/features/console/weather/municipality_field.dart';
@@ -182,36 +183,24 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   }
 
   Future<void> _submit() async {
-    final group = widget.group!;
-    final selected = _selected!;
+    final groupId = widget.group!.id;
+    final code = _selected!.code;
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
 
-    bool succeeded;
-    try {
-      final client = await ref.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsIdPatch(
-        id: group.id,
-        body: GroupPatchJson(weatherMunicipalityCode: selected.code),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
-    }
+    final succeeded = await runPageOperation(
+      context,
+      () => _saveWeatherPoint(ref, groupId, code),
+    );
     if (!mounted) return;
 
-    setState(() => _submitting = false);
+    ref.invalidate(groupProvider(groupId));
+    setState(() {
+      _submitting = false;
+      if (succeeded) _savedCode = code;
+    });
     if (succeeded) {
-      _savedCode = selected.code;
-      ref.invalidate(groupProvider(group.id));
       messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
-    } else {
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text('天気の地点は反映されていません。'),
-          action: SnackBarAction(label: '再試行', onPressed: _submit),
-        ),
-      );
     }
   }
 
@@ -307,5 +296,23 @@ class _KeepFocusWhileMenuOpen
   Object? invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) {
     if (menu.isOpen) return null;
     return callingAction?.invoke(intent);
+  }
+}
+
+/// 天気の地点を保存する。保存できたかを返す
+Future<bool> _saveWeatherPoint(
+  WidgetRef ref,
+  String groupId,
+  String code,
+) async {
+  try {
+    final client = await ref.read(apiClientProvider.future);
+    final response = await client.apiV1GroupsIdPatch(
+      id: groupId,
+      body: GroupPatchJson(weatherMunicipalityCode: code),
+    );
+    return response.isSuccessful;
+  } catch (_) {
+    return false;
   }
 }

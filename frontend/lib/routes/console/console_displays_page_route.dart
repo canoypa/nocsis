@@ -16,6 +16,10 @@ class ConsoleDisplaysPageRoute extends GoRouteData
   const ConsoleDisplaysPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
@@ -48,6 +52,10 @@ class RegisterDisplayPageRoute extends GoRouteData
   final String? code;
 
   const RegisterDisplayPageRoute(this.groupId, {this.code});
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
