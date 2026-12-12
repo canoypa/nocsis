@@ -123,6 +123,27 @@ void main() {
       );
     });
 
+    testWidgets('グループ名を保存したとき ($name)', (tester) async {
+      final mockApi = await pumpPage(tester, size: size);
+      when(
+        () => mockApi.apiV1GroupsIdPatch(
+          id: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => _response<Group>(200));
+      await tester.enterText(find.byType(TextField), '3年2組');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/${name}_saved.png'),
+      );
+    });
+
     testWidgets('グループを読み込んでいるとき ($name)', (tester) async {
       await pumpPage(
         tester,

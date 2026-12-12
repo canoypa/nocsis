@@ -541,6 +541,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('パスワードを設定しました。'), findsOneWidget);
+      // 戻った画面には変わったところが見えないので、閉じるまで出しておく
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('パスワードを設定しました。'), findsOneWidget);
       expect(find.text('パスワードの設定'), findsNothing);
       expect(find.text('アカウント'), findsOneWidget);
     });

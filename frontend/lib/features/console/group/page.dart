@@ -47,6 +47,9 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
   late final _name = TextEditingController(text: widget.group?.name);
   bool _submitting = false;
 
+  /// 保存してから、まだ入力を変えていない
+  bool _justSaved = false;
+
   /// いま保存されているとわかっている名前。保存したら、取り直すのを待たずにその名前にする
   late String? _savedName = widget.group?.name;
 
@@ -102,6 +105,8 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
       if (succeeded) {
         _name.text = _name.text.trim();
         _savedName = name;
+        // 保存している間に書き換えていたら、その名前はまだ保存していない
+        _justSaved = _name.text == name;
       }
     });
   }
@@ -116,13 +121,14 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
           controller: _name,
           enabled: widget.group != null,
           maxLength: 50,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _justSaved = false),
           onSubmitted: (_) => _canSubmit ? _submit() : null,
           decoration: const InputDecoration(labelText: 'グループ名'),
         ),
         FilledButton(
           onPressed: _canSubmit ? _submit : null,
-          child: const Text('保存'),
+          // 自動で消える SnackBar だけでは見えにくい人にも届くよう、押した所でも知らせる
+          child: Text(_justSaved ? '保存しました' : '保存'),
         ),
       ],
     );
