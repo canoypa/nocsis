@@ -389,7 +389,7 @@ void main() {
   });
 
   group('送った結果', () {
-    final date = DateTime(2026, 12, 11);
+    final date = DateTime(DateTime.now().year, 12, 11);
 
     SlackNotificationResults$Dayduty dayduty(
       List<String?> names, {
@@ -479,6 +479,26 @@ void main() {
           ProblemNotice,
           '12月11日の通知を、テスト 一郎さんほか 1人に送信できませんでした。',
         ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('前の年に送れなかった結果なら、年も書く', (tester) async {
+      final year = DateTime.now().year - 1;
+      app.answerResults(
+        SlackNotificationResults(
+          events: SlackNotificationResults$Events(
+            date: DateTime(year, 3, 5),
+            failed: true,
+            reason: SlackSendFailureReason.unknown,
+            channelId: 'C0GENERAL',
+          ),
+        ),
+      );
+      await app.pump(tester, page);
+
+      expect(
+        find.widgetWithText(ProblemNotice, '$year年3月5日の通知を送信できませんでした。'),
         findsOneWidget,
       );
     });

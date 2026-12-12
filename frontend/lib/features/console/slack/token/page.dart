@@ -13,6 +13,7 @@ import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/features/console/slack/scopes.dart';
 import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
+import 'package:nocsis/features/console/slack/slack_notification_results_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -176,7 +177,8 @@ class _SlackTokenPageState extends ConsumerState<SlackTokenPage> {
     if (outcome != OperationOutcome.rejected) {
       container
         ..invalidate(slackIntegrationProvider(groupId))
-        ..invalidate(slackMembersProvider(groupId));
+        ..invalidate(slackMembersProvider(groupId))
+        ..invalidate(slackNotificationResultsProvider(groupId));
     }
     if (!mounted) return;
     if (outcome == OperationOutcome.succeeded) {

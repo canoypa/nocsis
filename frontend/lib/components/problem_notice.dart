@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 /// 原因は見分けられず、何をしていたかは利用者が分かっている
 const unexpectedProblemMessage = '問題が発生しました。';
 
-/// 入力欄と関係ない失敗の知らせ。画面やダイアログの見出しの直下に置く。
+/// 入力欄と関係ない失敗の知らせ。画面やダイアログの見出しの直下か、失敗した物事の節の説明の下に置く。
 /// 箱で囲まず、入力欄のエラーと同じアイコンとエラーの色の文で示す
 class ProblemNotice extends StatefulWidget {
   /// サーバーが理由を返し、利用者が直せるときは、その理由と直し方

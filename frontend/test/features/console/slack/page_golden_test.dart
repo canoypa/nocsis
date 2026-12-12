@@ -126,7 +126,7 @@ void main() {
       app.answerResults(
         SlackNotificationResults(
           dayduty: SlackNotificationResults$Dayduty(
-            date: DateTime(2026, 12, 11),
+            date: DateTime(DateTime.now().year, 12, 11),
             failed: true,
             reason: SlackSendFailureReason.cannotDm,
             failedMembers: [
@@ -138,7 +138,7 @@ void main() {
             ],
           ),
           events: SlackNotificationResults$Events(
-            date: DateTime(2026, 12, 11),
+            date: DateTime(DateTime.now().year, 12, 11),
             failed: true,
             reason: SlackSendFailureReason.notInChannel,
             channelId: 'C0GENERAL',

@@ -31,7 +31,7 @@ class ConsoleSlackPage extends ConsumerStatefulWidget {
 }
 
 class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
-  // 権限は Slack のタブで足し、送れなかった原因も Slack で直すので、このタブへ戻ってきたら確かめ直す
+  // 権限は Slack のタブで足すので、このタブへ戻ってきたら確かめ直す。開いたまま翌朝の通知を送ることもあるので、送った結果も読み直す
   late final _lifecycle = AppLifecycleListener(
     onResume: () {
       final groupId = ref.read(currentGroupIdProvider);
@@ -593,7 +593,10 @@ class _Description extends StatelessWidget {
   }
 }
 
-String _day(DateTime date) => '${date.month}月${date.day}日';
+// 通知を切っている間は送らないので、入れ直したときの結果は前の年のこともある
+String _day(DateTime date) => date.year == DateTime.now().year
+    ? '${date.month}月${date.day}日'
+    : '${date.year}年${date.month}月${date.day}日';
 
 /// イベントの通知を送れなかった知らせ。管理者が直せる理由だけを書く
 String _eventFailureMessage(SlackNotificationResults$Events result) {
