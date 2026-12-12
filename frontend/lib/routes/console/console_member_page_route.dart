@@ -3,6 +3,8 @@ part of 'package:nocsis/routes/router.dart';
 const consoleMemberPageRoute = TypedGoRoute<ConsoleMemberPageRoute>(
   path: ConsoleMemberPageRoute.path,
   routes: [
+    TypedGoRoute<AddMemberDialogRoute>(path: AddMemberDialogRoute.path),
+    TypedGoRoute<EditMemberDialogRoute>(path: EditMemberDialogRoute.path),
     TypedGoRoute<AddTeacherDialogRoute>(path: AddTeacherDialogRoute.path),
     TypedGoRoute<EditTeacherDialogRoute>(path: EditTeacherDialogRoute.path),
   ],
@@ -90,6 +92,63 @@ class EditTeacherDialogRoute extends GoRouteData with $EditTeacherDialogRoute {
       child: ProviderScope(
         overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
         child: EditTeacherDialog(teacherId: teacherId),
+      ),
+    );
+  }
+}
+
+class AddMemberDialogRoute extends GoRouteData with $AddMemberDialogRoute {
+  static const path = 'students/new';
+
+  // コンソールのナビやグループの切り替えにも幕を掛けるので、グループの Navigator に出す
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+
+  const AddMemberDialogRoute(this.groupId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      goParent: ConsoleMemberPageRoute(groupId).go,
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: const AddMemberDialog(),
+      ),
+    );
+  }
+}
+
+class EditMemberDialogRoute extends GoRouteData with $EditMemberDialogRoute {
+  static const path = 'students/:memberId/edit';
+
+  // コンソールのナビやグループの切り替えにも幕を掛けるので、グループの Navigator に出す
+  static final GlobalKey<NavigatorState> $parentNavigatorKey =
+      groupNavigatorKey;
+
+  final String groupId;
+  final String memberId;
+
+  const EditMemberDialogRoute(this.groupId, this.memberId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    return DialogPage(
+      key: state.pageKey,
+      goParent: ConsoleMemberPageRoute(groupId).go,
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: EditMemberDialog(memberId: memberId),
       ),
     );
   }

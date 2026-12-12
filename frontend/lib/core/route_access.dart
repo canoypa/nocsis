@@ -45,6 +45,12 @@ const routeAccess = <String, RouteAccess>{
   PersonalHomePageRoute.path: GroupAccess({Permission.groupRead}),
   ConsoleTopPageRoute.path: GroupAccess({..._updateGroup, ..._manageMembers}),
   ConsoleMemberPageRoute.path: GroupAccess(_manageMembers),
+  '${ConsoleMemberPageRoute.path}/${AddMemberDialogRoute.path}': GroupAccess({
+    Permission.memberCreate,
+  }),
+  '${ConsoleMemberPageRoute.path}/${EditMemberDialogRoute.path}': GroupAccess({
+    Permission.memberUpdate,
+  }),
   '${ConsoleMemberPageRoute.path}/${AddTeacherDialogRoute.path}': GroupAccess({
     Permission.memberCreate,
   }),
