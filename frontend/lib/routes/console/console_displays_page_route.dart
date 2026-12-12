@@ -84,6 +84,10 @@ class RenameDisplayDialogRoute extends GoRouteData
   const RenameDisplayDialogRoute(this.groupId, this.displayId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return DialogPage(
       key: state.pageKey,

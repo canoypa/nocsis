@@ -49,6 +49,10 @@ class AddTeacherDialogRoute extends GoRouteData with $AddTeacherDialogRoute {
   const AddTeacherDialogRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return DialogPage(
       key: state.pageKey,
@@ -72,6 +76,10 @@ class EditTeacherDialogRoute extends GoRouteData with $EditTeacherDialogRoute {
   final String teacherId;
 
   const EditTeacherDialogRoute(this.groupId, this.teacherId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
@@ -98,6 +106,10 @@ class AddMemberDialogRoute extends GoRouteData with $AddMemberDialogRoute {
   const AddMemberDialogRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return DialogPage(
       key: state.pageKey,
@@ -121,6 +133,10 @@ class EditMemberDialogRoute extends GoRouteData with $EditMemberDialogRoute {
   final String memberId;
 
   const EditMemberDialogRoute(this.groupId, this.memberId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {

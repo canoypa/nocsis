@@ -33,7 +33,7 @@ resource "google_service_account" "jobs_runtime" {
 
   account_id   = "jobs-runtime"
   display_name = "jobs runtime"
-  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログ、グループごとの Slack トークン、行事を読むカレンダーの鍵、匿名アカウントの削除のみ。"
+  description  = "backend の定期ジョブの Cloud Run Job が実行時に使う。Firestore とログ、トークンを暗号化する鍵、events-reader へのなりすまし、匿名アカウントの削除のみ。"
 }
 
 resource "google_project_iam_member" "jobs_runtime" {

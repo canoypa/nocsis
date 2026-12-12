@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
-import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/displays.dart';
+import 'package:nocsis/providers/pending_operations.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 /// 教室ディスプレイの名前を変える
@@ -27,7 +27,7 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
   final _focus = FocusNode();
   bool _filled = false;
   bool _submitting = false;
-  String? _error;
+  bool _problem = false;
 
   @override
   void dispose() {
@@ -39,47 +39,37 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
   Future<void> _submit(String groupId) async {
     setState(() {
       _submitting = true;
-      _error = null;
+      _problem = false;
     });
 
-    // 返事を待つ間に閉じられても、一覧は読み直し、失敗は SnackBar で知らせる
     final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    bool succeeded;
-    try {
-      final client = await container.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
-        groupId: groupId,
-        displayId: widget.displayId,
-        body: DisplayPatchJson(name: _name.text.trim()),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
-    }
+    final succeeded = await container.read(pendingOperationsProvider).run(
+      () async {
+        try {
+          final client = await container.read(apiClientProvider.future);
+          final response = await client
+              .apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+                groupId: groupId,
+                displayId: widget.displayId,
+                body: DisplayPatchJson(name: _name.text.trim()),
+              );
+          return response.isSuccessful;
+        } catch (_) {
+          return false;
+        }
+      },
+    );
     if (succeeded) container.invalidate(displaysProvider(groupId));
-    // 閉じ始めたダイアログもしばらく mounted のままなので、mounted では見分けない
-    const message = '名前を変更できませんでした。';
-    if (!mounted ||
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
-        isLeavingToParent(context)) {
-      if (!succeeded) {
-        messenger.showSnackBar(const SnackBar(content: Text(message)));
-      }
-      return;
-    }
+    if (!mounted) return;
 
     if (succeeded) {
       closeDialog(context);
       return;
     }
+    // フォーカスは ProblemNotice が自分へ移す
     setState(() {
       _submitting = false;
-      _error = message;
-    });
-    // 送る間は欄を押せなくしてフォーカスが外れるので、Enter で送り直せるよう戻す
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusAtEnd();
+      _problem = true;
     });
   }
 
@@ -126,21 +116,15 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
       ),
       _ => BasicDialog(
         title: '名前を変更',
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            TextField(
-              controller: _name,
-              focusNode: _focus,
-              enabled: display != null && !_submitting,
-              maxLength: 50,
-              onChanged: (_) => setState(() => _error = null),
-              onSubmitted: (_) => canSubmit ? _submit(groupId) : null,
-              decoration: const InputDecoration(labelText: '名前'),
-            ),
-            if (_error case final error?) BasicDialogError(error),
-          ],
+        problem: _problem,
+        content: TextField(
+          controller: _name,
+          focusNode: _focus,
+          enabled: display != null && !_submitting,
+          maxLength: 50,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => canSubmit ? _submit(groupId) : null,
+          decoration: const InputDecoration(labelText: '名前'),
         ),
         actions: [
           const BasicDialogCancelButton(),

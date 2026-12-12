@@ -44,7 +44,6 @@ class EditMemberDialog extends ConsumerWidget {
       },
       notFound: '生徒が見つかりませんでした。',
       loadFailed: '生徒を読み込めませんでした。',
-      saveFailed: '保存できませんでした。',
     );
   }
 }
