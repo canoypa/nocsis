@@ -69,6 +69,7 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     final group = widget.group;
     if (group != null && !identical(group, oldWidget.group)) {
       _savedName = group.name;
+      if (_name.text != _savedName) _justSaved = false;
     }
     // 保存のあとに取り直したときは、入力中の文字を上書きしない
     if (oldWidget.group == null && group != null) {
@@ -97,7 +98,9 @@ class _GroupNameFormState extends ConsumerState<_GroupNameForm> {
     if (succeeded) {
       // グループの切り替えメニューにも名前が出る
       container.invalidate(meProvider);
-      messenger.showSnackBar(const SnackBar(content: Text('グループ名を保存しました。')));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('グループ名を保存しました。')));
     }
     if (!mounted) return;
     setState(() {

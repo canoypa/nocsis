@@ -66,13 +66,15 @@ class _SettingsEmailPageState extends ConsumerState<SettingsEmailPage> {
 
     if (outcome == OperationOutcome.succeeded) {
       // 変更はメールのリンクを開くまで終わらない。Web では自動で消えると読み終える前に消えることがあるので、閉じるまで出しておく
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('$email に確認メールを送信しました。'),
-          showCloseIcon: true,
-          persist: true,
-        ),
-      );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('$email に確認メールを送信しました。'),
+            showCloseIcon: true,
+            persist: true,
+          ),
+        );
       if (mounted && !isLeavingPage(context)) leaveSettingsItem(context);
       return;
     }

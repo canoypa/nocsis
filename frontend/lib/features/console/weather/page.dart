@@ -96,6 +96,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     final group = widget.group;
     if (group != null && !identical(group, oldWidget.group)) {
       _savedCode = group.weatherPoint.municipality.code;
+      if (_selected?.code != _savedCode) _justSaved = false;
     }
     _fill();
   }
@@ -200,7 +201,9 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     );
     container.invalidate(groupProvider(groupId));
     if (succeeded) {
-      messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
     }
     if (!mounted) return;
     setState(() {
