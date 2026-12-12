@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_title.dart';
+import 'package:nocsis/components/problem_notice.dart';
 
 /// ページの見出しと説明、その下に並ぶ区画。区画どうしの間はここで決める
-class PageBody extends StatelessWidget {
+class PageBody extends StatefulWidget {
   /// アプリバーが画面の題を出しているときは null
   final String? title;
   final String? description;
@@ -21,10 +22,79 @@ class PageBody extends StatelessWidget {
     required this.children,
   }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
+  /// 欄と関係ない失敗を、[context] のページの見出しの直下に出し、そこへフォーカスを移す
+  static void showProblem(BuildContext context) => _of(context)?._show();
+
+  /// 出している失敗を消す。操作をやり直すときに呼ぶ
+  static void clearProblem(BuildContext context) => _of(context)?._clear();
+
+  /// [context] の上か下にあるページ。画面の State は、自分が組む PageBody より上にいる
+  static _PageBodyState? _of(BuildContext context) {
+    final above = context.findAncestorStateOfType<_PageBodyState>();
+    if (above != null) return above;
+    _PageBodyState? below;
+    void visit(Element element) {
+      if (below != null) return;
+      if (element is StatefulElement && element.state is _PageBodyState) {
+        below = element.state as _PageBodyState;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    context.visitChildElements(visit);
+    return below;
+  }
+
+  @override
+  State<PageBody> createState() => _PageBodyState();
+}
+
+class _PageBodyState extends State<PageBody> {
+  final _problemFocus = FocusNode();
+
+  /// 失敗を出したら、見出しも一緒に見えるところまでスクロールする
+  final _headKey = GlobalKey();
+  bool _problem = false;
+
+  void _show() {
+    setState(() => _problem = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _problemFocus.requestFocus();
+      final head = _headKey.currentContext;
+      if (head == null) return;
+      Scrollable.ensureVisible(
+        head,
+        duration: Durations.medium2,
+        curve: Easing.standard,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+  }
+
+  void _clear() {
+    if (_problem) setState(() => _problem = false);
+  }
+
+  @override
+  void dispose() {
+    _problemFocus.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final title = this.title;
-    final description = this.description;
+    final title = widget.title;
+    final description = widget.description;
+    final head = [
+      if (title != null) PageTitle(title),
+      if (_problem) ProblemNotice(focusNode: _problemFocus),
+      if (title != null) ...[
+        if (description != null) Text(description),
+        ...widget.lead,
+      ],
+    ];
 
     return Align(
       alignment: Alignment.topLeft,
@@ -34,17 +104,14 @@ class PageBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 48,
           children: [
-            if (title != null)
+            if (head.isNotEmpty)
               Column(
+                key: _headKey,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 24,
-                children: [
-                  PageTitle(title),
-                  if (description != null) Text(description),
-                  ...lead,
-                ],
+                children: head,
               ),
-            ...children,
+            ...widget.children,
           ],
         ),
       ),
