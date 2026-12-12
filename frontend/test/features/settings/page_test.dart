@@ -673,6 +673,46 @@ void main() {
     expect(find.text('Google の連携を変更しました。'), findsOneWidget);
   });
 
+  testWidgets('連携の変更の途中でほかの画面へ移って失敗したら、戻ったときに見出しの直下に出す', (tester) async {
+    final user = MockUser(
+      email: 'taro@example.com',
+      providerData: [_Provider('google.com', email: 'taro.google@example.com')],
+      idTokenResult: _IdToken(DateTime.now()),
+    );
+    final api = MockApi();
+    final answer = Completer<chopper.Response<dynamic>>();
+    when(() => api.apiV1MeGoogleAccountPut(body: any(named: 'body')))
+        .thenAnswer((_) => answer.future);
+    await pumpSettings(
+      tester,
+      user,
+      pickGoogleAccountToken: () async => 'access-token',
+      overrides: [apiClientProvider.overrideWith((ref) async => api)],
+    );
+    await tester.tap(find.text('別アカウントと連携する'));
+    await tester.pump();
+    await tester.tap(find.text('変更する'));
+    await tester.pumpAndSettle();
+    expect(find.text('別アカウントと連携する'), findsNothing);
+
+    answer.complete(
+      chopper.Response(
+        http.Response('{"code":"linked-to-another-user"}', 409),
+        null,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        '選択した Google アカウントは、すでに別のユーザーと連携されています。別の Google アカウントを選択してください。',
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('もう一度ログインする', () {
     Future<void> openReauthentication(
       WidgetTester tester,

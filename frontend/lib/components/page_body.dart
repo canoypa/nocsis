@@ -14,8 +14,12 @@ class PageBody extends StatefulWidget {
   /// 区画。ふつうは [PageSection]
   final List<Widget> children;
 
+  /// 画面の外で続く操作の失敗。ふつうは [showProblem] で出す
+  final String? problem;
+
   const PageBody({
     super.key,
+    this.problem,
     this.title,
     this.description,
     this.lead = const [],
@@ -66,6 +70,10 @@ class _PageBodyState extends State<PageBody> {
 
   void _show(String message) {
     setState(() => _problem = message);
+    _reveal();
+  }
+
+  void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _problemFocus.requestFocus();
@@ -78,6 +86,24 @@ class _PageBodyState extends State<PageBody> {
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _problem = widget.problem;
+    if (_problem != null) _reveal();
+  }
+
+  @override
+  void didUpdateWidget(PageBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.problem == oldWidget.problem) return;
+    if (widget.problem case final problem?) {
+      _show(problem);
+    } else {
+      _clear();
+    }
   }
 
   void _clear() {
