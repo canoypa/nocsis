@@ -84,15 +84,13 @@ class _LoginPageState extends State<LoginPage> {
 String? passwordLoginFailureMessage(String code) => switch (code) {
   // アカウントがあるかを分からせないため、無いときとパスワードが違うときを同じ文にする
   _ when wrongCredentialCodes.contains(code) => 'メールアドレスまたはパスワードが正しくありません。',
-  'too-many-requests' => _tooManyRequestsMessage,
+  'too-many-requests' => tooManyRequestsMessage,
   _ => null,
 };
 
 /// Google でのログインの失敗に出す文。想定していない失敗は null
 @visibleForTesting
 String? googleLoginFailureMessage(String code) => switch (code) {
-  'too-many-requests' => _tooManyRequestsMessage,
+  'too-many-requests' => tooManyRequestsMessage,
   _ => null,
 };
-
-const _tooManyRequestsMessage = 'ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。';
