@@ -45,22 +45,19 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
     final container = ProviderScope.containerOf(context, listen: false);
     final operations = container.read(pendingOperationsProvider);
     final exitRequests = operations.exitRequests;
-    final succeeded = await operations.run(
-      () async {
-        try {
-          final client = await container.read(apiClientProvider.future);
-          final response = await client
-              .apiV1GroupsGroupIdDisplaysDisplayIdPatch(
-                groupId: groupId,
-                displayId: widget.displayId,
-                body: DisplayPatchJson(name: _name.text.trim()),
-              );
-          return response.isSuccessful;
-        } catch (_) {
-          return false;
-        }
-      },
-    );
+    final succeeded = await operations.run(() async {
+      try {
+        final client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: groupId,
+          displayId: widget.displayId,
+          body: DisplayPatchJson(name: _name.text.trim()),
+        );
+        return response.isSuccessful;
+      } catch (_) {
+        return false;
+      }
+    });
     if (succeeded) container.invalidate(displaysProvider(groupId));
     if (!mounted) return;
 
