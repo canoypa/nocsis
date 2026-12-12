@@ -1,9 +1,8 @@
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   externalApiServer,
-  secretManagerHandler,
   useExternalApiServer,
 } from "../../tests/helpers/external_apis.js";
 import {
@@ -12,11 +11,16 @@ import {
   listSlackMembers,
   SlackNotConfiguredError,
 } from "./slack_service.js";
+import { readIntegrationToken } from "./token_vault_service.js";
 
-// msw と Firestore エミュレータは一緒に使えないので、画面で登録したトークンは無いことにする
+// msw と Firestore エミュレータは一緒に使えないので、画面で登録したトークンを読むところを差し替える
 vi.mock("./token_vault_service.js", () => ({
-  readIntegrationToken: vi.fn(async () => undefined),
+  readIntegrationToken: vi.fn(),
 }));
+
+beforeEach(() => {
+  vi.mocked(readIntegrationToken).mockResolvedValue(undefined);
+});
 
 useExternalApiServer();
 
@@ -24,11 +28,7 @@ const USERS_LIST_URL = "https://slack.com/api/users.list";
 const GROUP_ID = "g1";
 
 const withToken = () =>
-  externalApiServer.use(
-    secretManagerHandler({
-      [`group_${GROUP_ID}-slack_token`]: "xoxb-test",
-    }),
-  );
+  vi.mocked(readIntegrationToken).mockResolvedValue("xoxb-test");
 
 describe("listSlackMembers", () => {
   it("ページをまたいで読み、通知を受け取れない無効の人とボットを除く", async () => {

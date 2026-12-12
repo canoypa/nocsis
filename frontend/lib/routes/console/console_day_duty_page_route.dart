@@ -16,7 +16,10 @@ class ConsoleDayDutyPageRoute extends GoRouteData
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
-      child: const ConsoleDayDutyPage(),
+      child: ProviderScope(
+        overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
+        child: const ConsoleDayDutyPage(),
+      ),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeThroughTransition(
           animation: animation,

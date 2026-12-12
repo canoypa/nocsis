@@ -1,0 +1,42 @@
+import 'package:intl/intl.dart';
+import 'package:nocsis/generated/api_client/api.swagger.dart';
+import 'package:nocsis/providers/api_client.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'schedule_provider.g.dart';
+
+/// 予定に出す日数
+const scheduleDays = 14;
+
+/// 予定の最初の日。日直を決める日本の今日
+@riverpod
+DateTime scheduleStart(Ref ref) {
+  // 端末の時間帯で数えると、海外の端末で今日がずれる。日本は夏時間がないので
+  // 時間帯のライブラリを入れずに +9 時間で足りる
+  final now = DateTime.now().toUtc().add(const Duration(hours: 9));
+  return DateTime(now.year, now.month, now.day);
+}
+
+/// 予定の日付。読み込む前から出せる
+List<DateTime> scheduleDates(DateTime start) => [
+  for (var i = 0; i < scheduleDays; i++)
+    DateTime(start.year, start.month, start.day + i),
+];
+
+/// 今日から [scheduleDays] 日分の日直
+@riverpod
+Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
+  final dates = scheduleDates(ref.watch(scheduleStartProvider));
+  final format = DateFormat('yyyy-MM-dd');
+  final client = await ref.watch(apiClientProvider.future);
+  final response = await client.apiV1GroupsGroupIdDaydutyDaysGet(
+    groupId: groupId,
+    from: format.format(dates.first),
+    to: format.format(dates.last),
+  );
+
+  if (response.isSuccessful && response.body != null) {
+    return response.body!.days;
+  }
+  throw Exception('Dayduty schedule fetch failed: ${response.statusCode}');
+}

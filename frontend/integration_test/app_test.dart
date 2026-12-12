@@ -22,7 +22,7 @@ import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/routes/router.dart';
 
 // backend/scripts/seed.ts がエミュレータに作るデータと、backend/e2e/fake_external_apis.ts が
-// 返す偽の予定。
+// 返す偽の予定。seed のグループの Slack の連携は backend/e2e/register_slack.ts が登録する。
 const _email = 'member@example.com';
 const _password = 'e2e-password';
 const _groupId = 'test_group';
@@ -324,7 +324,7 @@ void main() {
     expect(saved.code, '132063');
   });
 
-  // seed のグループは Secret Manager のトークンで連携しているので、登録の解除は断られる。
+  // 登録の解除はしない。解除すると Slack の設定がすべて消え、ほかのテストが読む連携がなくなる。
   // 同じワークスペースのトークンへの変更だけを通す。偽の Slack はどのトークンも受け付ける
   e2eTest('Slack 連携の画面で、貼ったトークンを確かめて登録する', (tester) async {
     await pumpApp(tester);
