@@ -48,7 +48,10 @@ export const daydutyDaysQuerySchema = z
   .refine(
     ({ from, to }) =>
       (Date.parse(to) - Date.parse(from)) / 86_400_000 < DAYDUTY_DAYS_MAX,
-    { path: ["to"], message: `from から to までは ${DAYDUTY_DAYS_MAX} 日分までにしてください` },
+    {
+      path: ["to"],
+      message: `from から to までは ${DAYDUTY_DAYS_MAX} 日分までにしてください`,
+    },
   );
 
 export const daydutyDaysResponseSchema = z
