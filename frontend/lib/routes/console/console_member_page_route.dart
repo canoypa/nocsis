@@ -163,6 +163,10 @@ class ImportMembersPageRoute extends GoRouteData with $ImportMembersPageRoute {
   const ImportMembersPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,

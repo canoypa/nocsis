@@ -274,7 +274,7 @@ void main() {
     expect(body.names, ['生徒 四郎', '生徒 五郎']);
   });
 
-  testWidgets('CSV で一括追加に失敗しても、同じ表で送り直せる', (tester) async {
+  testWidgets('CSV で一括追加に失敗したら、見出しの直下に出し、同じ表で送り直せる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -287,11 +287,45 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '追加'));
     await tester.pumpAndSettle();
 
-    expect(find.text('追加できませんでした。'), findsOneWidget);
+    final problem = find.text('問題が発生しました。');
+    expect(problem, findsOneWidget);
+    expect(
+      tester.getBottomLeft(problem).dy,
+      lessThan(tester.getTopLeft(find.text('生徒 四郎')).dy),
+    );
     final add = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, '追加'),
     );
     expect(add.onPressed, isNotNull);
+  });
+
+  testWidgets('CSV で追加を送っている間に ← を押しても、失敗したら画面に留まって知らせ、また ← で戻れる', (
+    tester,
+  ) async {
+    final posted = Completer<chopper.Response<Members>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => posted.future);
+    await openDialog(tester, find.text('CSV で一括追加'));
+    await loadSheet(tester, '名前\n生徒 四郎');
+
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pump();
+    posted.complete(_response<Members>(500));
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), '$_path/students/import');
+    expect(find.text('問題が発生しました。'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    expect(currentLocation(), _path);
   });
 
   testWidgets('CSV で一括追加は、返った一覧が読めなくても、加わったとして一覧へ戻る', (tester) async {
@@ -1597,7 +1631,9 @@ void main() {
       );
     });
 
-    testWidgets('CSV で追加の返事を待つ間に画面を離れても、Slack アカウントまで設定する', (tester) async {
+    testWidgets('CSV で追加を送っている間に ← を押しても、Slack アカウントまで設定してから一覧へ戻る', (
+      tester,
+    ) async {
       final posted = Completer<chopper.Response<Members>>();
       when(
         () => mockApi.apiV1GroupsGroupIdMembersPost(
@@ -1613,7 +1649,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('戻る'));
       await tester.pumpAndSettle();
-      expect(currentLocation(), _path);
+      // 結果が出るまで離れない
+      expect(currentLocation(), '$_path/students/import');
 
       posted.complete(
         _response(
@@ -1626,6 +1663,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(putSlackUserId('m4'), 'U3');
+      expect(currentLocation(), _path);
     });
 
     testWidgets('CSV に @表示名で書いた Slack アカウントも、その人に設定する', (tester) async {

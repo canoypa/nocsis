@@ -51,6 +51,12 @@ void main() {
         .thenAnswer((_) async => _response<SlackMembers>(409));
     when(() => mockApi.apiV1GroupsGroupIdSlackLinksGet(groupId: 'g1'))
         .thenAnswer((_) async => _response(200, const SlackLinks(items: [])));
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response<Members>(500));
 
     await tester.pumpWidget(
       ProviderScope(
@@ -112,6 +118,21 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/${name}_problem.png'),
+      );
+    });
+
+    testWidgets('追加できなかったとき ($name)', (tester) async {
+      await pumpPage(
+        tester,
+        size: size,
+        file: (name: 'メンバー.csv', text: '名前\n生徒 三郎\n生徒 四郎\n生徒 五郎'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/${name}_failed.png'),
       );
     });
   }

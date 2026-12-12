@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,7 +20,9 @@ import 'package:nocsis/features/console/members/slack_member_label.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/pending_operations_exit.dart';
 import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/pending_operations.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
@@ -64,7 +68,6 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
   Sheet? _sheet;
 
   bool _submitting = false;
-  String? _error;
 
   /// 送ったときの、最初に加わる人の番号と Slack アカウントの列。
   /// 加えた後にメンバーや Slack アカウントを読み直しても、離れるまで番号もエラーも変えない
@@ -128,13 +131,13 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
       file.text,
       delimiter: _delimiterOf(file, pasted: pasted),
     );
+    // 送り直す前の失敗より、今の表の問題を見せる
+    PageBody.clearProblem(context);
     setState(() {
       _loads++;
       _file = file;
       _pasted = pasted;
       _sheet = sheet;
-      // 送り直す前の失敗より、今の表の問題を見せる
-      _error = null;
     });
   }
 
@@ -147,10 +150,14 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
     ));
   }
 
-  void _back(String groupId) => leaveToParent(
-    context,
-    goParent: () => ConsoleMemberPageRoute(groupId).go(context),
-  );
+  Future<void> _back(String groupId) async {
+    // 送っている途中なら結果を待ち、失敗していたら、失敗を見せるために留まる
+    if (!await settleBeforeExit(context) || !mounted) return;
+    leaveToParent(
+      context,
+      goParent: () => ConsoleMemberPageRoute(groupId).go(context),
+    );
+  }
 
   Future<void> _submit(
     String groupId,
@@ -158,72 +165,60 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
     _SlackColumn? slack, {
     required int start,
   }) async {
+    PageBody.clearProblem(context);
     setState(() {
       _submitting = true;
       _submitted = (start: start, slack: slack);
-      _error = null;
     });
-    // 返事を待つ間に画面を離れても、一覧は読み直し、失敗は SnackBar で知らせる
     final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    // 離れるとルートの ProviderScope ごと捨てられ、それからは read できないので、待つ前に読んでおく
-    final apiClient = container.read(apiClientProvider.future);
 
-    var succeeded = false;
-    List<Member>? added;
-    try {
-      final client = await apiClient;
-      final response = await client.apiV1GroupsGroupIdMembersPost(
-        groupId: groupId,
-        body: MembersCreateJson(names: names),
-      );
-      succeeded = response.isSuccessful;
-      // 加えた生徒は、送った順に返る
-      final items = response.body?.items;
-      if (items != null && items.length == names.length) added = items;
-    } catch (_) {
-      // 送れたかどうか分からないときも、失敗として送り直せるようにする
-    }
-    if (succeeded) {
-      container.invalidate(membersProvider(groupId));
-    }
-    // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
-    // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
-    if (succeeded && added != null && slack != null) {
-      final client = await apiClient;
-      for (final (index, value) in slack.imports.indexed) {
-        if (value.slackUserId case final slackUserId?) {
-          await saveSlackLink(
-            client,
+    final succeeded = await container.read(pendingOperationsProvider).run(
+      () async {
+        final client = await container.read(apiClientProvider.future);
+        List<Member>? added;
+        try {
+          final response = await client.apiV1GroupsGroupIdMembersPost(
             groupId: groupId,
-            memberId: added[index].id,
-            slackUserId: slackUserId,
+            body: MembersCreateJson(names: names),
           );
+          if (!response.isSuccessful) return false;
+          // 加えた生徒は、送った順に返る
+          final items = response.body?.items;
+          if (items != null && items.length == names.length) added = items;
+        } catch (_) {
+          // 送れたかどうか分からないときも、失敗として送り直せるようにする
+          return false;
         }
-      }
-      container.invalidate(slackLinksProvider(groupId));
-    }
-    const failure = '追加できませんでした。';
-    // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    if (!mounted ||
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
-        isLeavingToParent(context)) {
-      if (!succeeded) {
-        messenger.showSnackBar(const SnackBar(content: Text(failure)));
-      }
-      return;
-    }
+        container.invalidate(membersProvider(groupId));
+        // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+        // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+        if (added != null && slack != null) {
+          for (final (index, value) in slack.imports.indexed) {
+            if (value.slackUserId case final slackUserId?) {
+              await saveSlackLink(
+                client,
+                groupId: groupId,
+                memberId: added[index].id,
+                slackUserId: slackUserId,
+              );
+            }
+          }
+          container.invalidate(slackLinksProvider(groupId));
+        }
+        return true;
+      },
+    );
+    if (!mounted) return;
 
     if (succeeded) {
-      _back(groupId);
+      unawaited(_back(groupId));
       return;
     }
-
     setState(() {
       _submitting = false;
       _submitted = null;
-      _error = failure;
     });
+    PageBody.showProblem(context);
   }
 
   @override
@@ -303,8 +298,7 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
     } else {
       sheetProblem = null;
     }
-    // 送れなかったことは出すが、同じ表で送り直せる
-    final problem = sheetProblem ?? _error;
+    final problem = sheetProblem;
 
     final canSubmit =
         !_submitting &&
