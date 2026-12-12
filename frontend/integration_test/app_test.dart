@@ -254,6 +254,11 @@ void main() {
     );
 
     await pumpUntilGone(tester, changed);
+
+    // シートは開いたときにブラウザの履歴を積む。開いたまま終えると、積んだ履歴が次のテストに残り、
+    // 次のテストで画面を閉じて履歴を戻っても親の画面へ戻らなくなる
+    await tester.tapAt(const Offset(8, 8));
+    await pumpUntilGone(tester, find.text('今回の番を飛ばす'));
   });
 
   // 送る JSON の形は生成コードが作るので、本物の backend の検証まで通して確かめる
