@@ -125,6 +125,24 @@ void main() {
     expect(find.byTooltip('閉じる'), findsOneWidget);
   });
 
+  testWidgets('登録が解除された端末を一覧から除けなかったら、見出しの直下に知らせ、一覧を読み直す', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+        groupId: 'g1',
+        displayId: 'd2',
+      ),
+    ).thenAnswer((_) async => _response(500));
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('閉じる'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .called(2);
+  });
+
   testWidgets('読み込み中は一覧の形のスケルトンを出し、読み込んだら端末に替える', (tester) async {
     final response = Completer<chopper.Response<Displays>>();
     when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))

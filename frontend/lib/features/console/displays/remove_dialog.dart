@@ -49,20 +49,30 @@ Future<void> removeDisplay(
   // 応答を待つあいだに行やダイアログが消えるので、context は最初に読むだけにする
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
+  if (!await deleteDisplay(container, groupId, displayId)) {
+    messenger.showSnackBar(SnackBar(content: Text(failure)));
+  }
+  container.invalidate(displaysProvider(groupId));
+}
 
+/// 端末の登録を解除する。解除できたかを返す。もう無い端末は解除できたとする
+Future<bool> deleteDisplay(
+  ProviderContainer container,
+  String groupId,
+  String displayId,
+) async {
+  bool succeeded;
   try {
     final client = await container.read(apiClientProvider.future);
     final response = await client.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
       groupId: groupId,
       displayId: displayId,
     );
-    if (!response.isSuccessful && response.statusCode != 404) {
-      messenger.showSnackBar(SnackBar(content: Text(failure)));
-    }
+    succeeded = response.isSuccessful || response.statusCode == 404;
   } catch (_) {
-    messenger.showSnackBar(SnackBar(content: Text(failure)));
+    succeeded = false;
   }
-  container.invalidate(displaysProvider(groupId));
+  return succeeded;
 }
 
 class ActiveDisplayBuilder extends ConsumerWidget {

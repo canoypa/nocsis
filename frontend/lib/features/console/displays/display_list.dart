@@ -1,7 +1,10 @@
+import 'package:nocsis/providers/displays.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/features/console/displays/rename_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -115,12 +118,15 @@ class _RemovedTile extends StatelessWidget {
       subtitle: const Text('登録が解除されています。使うときは端末で登録し直してください。'),
       trailing: IconButton(
         tooltip: '閉じる',
-        onPressed: () => removeDisplay(
-          context,
-          groupId,
-          display.id,
-          failure: '一覧から除けませんでした。',
-        ),
+        onPressed: () async {
+          final container = ProviderScope.containerOf(context, listen: false);
+          // 読み直すと行が消えるので、失敗を知らせてから読み直す
+          await runPageOperation(
+            context,
+            () => deleteDisplay(container, groupId, display.id),
+          );
+          container.invalidate(displaysProvider(groupId));
+        },
         icon: const Icon(Symbols.close),
       ),
     );
