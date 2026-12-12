@@ -7,6 +7,7 @@ import 'package:nocsis/core/dialog.dart';
 void main() {
   late GoRouter router;
   late List<MethodCall> reported;
+  String? returned;
 
   Future<void> pumpApp(WidgetTester tester) async {
     reported = [];
@@ -31,6 +32,18 @@ void main() {
           builder: (context, state) => Scaffold(
             appBar: AppBar(
               actions: [
+                TextButton(
+                  onPressed: () async {
+                    returned = await showHistoryDialog<String>(
+                      context,
+                      builder: (context) => TextButton(
+                        onPressed: () => Navigator.pop(context, '選んだ値'),
+                        child: const Text('選ぶ'),
+                      ),
+                    );
+                  },
+                  child: const Text('選ぶダイアログを開く'),
+                ),
                 TextButton(
                   onPressed: () => showHistoryBottomSheet(
                     context,
@@ -153,6 +166,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ダイアログ'), findsNothing);
+  });
+
+  testWidgets('中身が自分で pop して閉じると、渡した値を返す', (tester) async {
+    await pumpApp(tester);
+    returned = null;
+    await tester.tap(find.text('選ぶダイアログを開く'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('選ぶ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('選ぶ'), findsNothing);
+    expect(returned, '選んだ値');
   });
 
   testWidgets('ブラウザの戻るで、下の画面は残したままボトムシートだけを閉じる', (tester) async {
