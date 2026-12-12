@@ -825,11 +825,17 @@ void main() {
           .thenThrow(FirebaseAuthException(code: 'too-many-requests'));
       await openReauthentication(tester, user);
       await passwordLogin(tester);
-      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsOneWidget);
+      expect(
+        find.text('ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。'),
+        findsOneWidget,
+      );
 
       await tapCollectingErrors(tester, find.text('Google で続行'));
 
-      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsNothing);
+      expect(
+        find.text('ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。'),
+        findsNothing,
+      );
     });
 
     testWidgets('Google のポップアップを閉じたときは、何も伝えない', (tester) async {
@@ -872,9 +878,15 @@ void main() {
       final errors = await passwordLogin(tester);
 
       // パスワードの誤りではないので、入力欄には出さない
-      expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsOneWidget);
       expect(
-        find.widgetWithText(TextField, '試行回数が多すぎます。しばらくしてからもう一度お試しください。'),
+        find.text('ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(
+          TextField,
+          'ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。',
+        ),
         findsNothing,
       );
       expect(errors, isEmpty);

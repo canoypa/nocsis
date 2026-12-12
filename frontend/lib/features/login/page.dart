@@ -95,4 +95,5 @@ String? googleLoginFailureMessage(String code) => switch (code) {
   _ => null,
 };
 
-const _tooManyRequestsMessage = '試行回数が多すぎます。しばらくしてからもう一度お試しください。';
+const _tooManyRequestsMessage =
+    'ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。';

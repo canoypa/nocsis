@@ -125,29 +125,35 @@ class _LoginFormState extends State<LoginForm> {
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
+          spacing: 16,
           children: [
-            // M3 の既定の字間は欧文向けで、和文では間延びする
-            Text(
-              widget.title,
-              style:
-                  (sizeClass >= .expanded
-                          ? textTheme.displaySmall
-                          : textTheme.headlineSmall)
-                      ?.copyWith(letterSpacing: 0),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                // M3 の既定の字間は欧文向けで、和文では間延びする
+                Text(
+                  widget.title,
+                  style:
+                      (sizeClass >= .expanded
+                              ? textTheme.displaySmall
+                              : textTheme.headlineSmall)
+                          ?.copyWith(letterSpacing: 0),
+                ),
+                if (description != null)
+                  Text(
+                    description,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
             ),
             if (problem != null)
               ProblemNotice(
                 key: ValueKey(problem),
                 message: problem,
                 autofocus: true,
-              ),
-            if (description != null)
-              Text(
-                description,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
               ),
           ],
         ),
