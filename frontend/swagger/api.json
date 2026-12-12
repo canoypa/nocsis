@@ -2295,7 +2295,7 @@
             }
           },
           "400": {
-            "description": "Bad Request。生徒がグループにいない"
+            "description": "指定した生徒がグループにいない"
           },
           "401": {
             "description": "Unauthorized"
@@ -2354,7 +2354,7 @@
             }
           },
           "400": {
-            "description": "Bad Request。生徒がグループにいない"
+            "description": "指定した生徒がグループにいない"
           },
           "401": {
             "description": "Unauthorized"
