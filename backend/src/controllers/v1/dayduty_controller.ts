@@ -16,13 +16,20 @@ import {
   daydutyDaysQuerySchema,
   daydutyDaysResponseSchema,
   daydutyQuerySchema,
+  daydutyRecordCreateJsonSchema,
+  daydutyRecordSchema,
   daydutyResponseSchema,
 } from "../../resources/v1/dayduty.js";
 import { isoDate } from "../../services/dayduty_calc.js";
 import {
-  getDayduty,
+  DaydutyMemberMismatchError,
+  DaydutyNotEditableError,
+  DaydutyRecordNotFoundError,
+  deleteDaydutyRecord,
+  getDaydutyDetails,
   getDaydutyOfDay,
   GroupNotFoundError,
+  skipDayduty,
 } from "../../services/dayduty_service.js";
 
 export const daydutRoutes = new Hono<AuthorizedEnv>();
@@ -159,11 +166,106 @@ daydutRoutes.get(
       });
     }
 
-    const days = await getDayduty(groupId, from, to).catch(groupNotFound);
+    const days = await getDaydutyDetails(groupId, from, to).catch(
+      groupNotFound,
+    );
 
     return c.json<DaydutyDaysResponse>(
       daydutyDaysResponseSchema.parse({ days }),
       200,
     );
+  },
+);
+
+const recordParamSchema = paramSchema.extend({
+  recordId: z.string().meta({ description: "変更の記録の ID" }),
+});
+
+const notEditable = (err: unknown): never => {
+  if (err instanceof DaydutyNotEditableError) {
+    throw new HTTPException(400, {
+      message: "今日より前や確定した日の日直は変えられません。",
+    });
+  }
+  return groupNotFound(err);
+};
+
+daydutRoutes.post(
+  "/:groupId/dayduty/records",
+  describeRoute({
+    description: "日直に変更を加える。今は、ある日の日直の今回の番を飛ばす",
+    responses: {
+      201: {
+        description: "加えた変更",
+        content: {
+          "application/json": { schema: resolver(daydutyRecordSchema) },
+        },
+      },
+      400: { description: "Bad Request。変えられない日" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      409: {
+        description:
+          "その人はその日の日直ではない。読んだ後に日直が変わった。何も変えない",
+      },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", daydutyRecordCreateJsonSchema),
+  async (c) => {
+    const groupId = c.req.param("groupId");
+    const { date, member } = c.req.valid("json");
+
+    const id = await skipDayduty(groupId, {
+      date,
+      member,
+      createdBy: c.get("currentUserId"),
+    }).catch((err: unknown) => {
+      if (err instanceof DaydutyMemberMismatchError) {
+        throw new HTTPException(409, {
+          message: "日直が変わっています。読み込み直してください。",
+        });
+      }
+      return notEditable(err);
+    });
+
+    return c.json<z.infer<typeof daydutyRecordSchema>>({ id }, 201);
+  },
+);
+
+daydutRoutes.delete(
+  "/:groupId/dayduty/records/:recordId",
+  describeRoute({
+    description: "日直に加えた変更を取り消す",
+    responses: {
+      204: { description: "取り消した" },
+      400: { description: "Bad Request。今日より前や確定した日の変更" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", recordParamSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  async (c) => {
+    const { groupId, recordId } = c.req.param();
+
+    await deleteDaydutyRecord(groupId, recordId).catch((err: unknown) => {
+      if (err instanceof DaydutyRecordNotFoundError) {
+        throw new HTTPException(404, { message: "変更がありません。" });
+      }
+      return notEditable(err);
+    });
+
+    return c.body(null, 204);
   },
 );

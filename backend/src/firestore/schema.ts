@@ -126,6 +126,12 @@ export const dayduty_records = define({
   description: "先生が日直に加えた操作。取り消しはドキュメントを消す",
   id: id().register(fieldMeta, { description: "Firestore が振る ID" }),
   fields: z.object({
+    created_by: id().register(fieldMeta, {
+      description: "操作した人の Firebase Auth の uid",
+    }),
+    created_at: timestamp().register(fieldMeta, {
+      description: "操作した日時。同じ日の変更のうち最後のものを選ぶのに使う",
+    }),
     ops: z
       .array(
         z.object({

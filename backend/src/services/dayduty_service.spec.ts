@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
-import { getDayduty, GroupNotFoundError } from "./dayduty_service.js";
+import {
+  DaydutyMemberMismatchError,
+  DaydutyNotEditableError,
+  DaydutyRecordNotFoundError,
+  deleteDaydutyRecord,
+  getDayduty,
+  getDaydutyDetails,
+  GroupNotFoundError,
+  skipDayduty,
+} from "./dayduty_service.js";
 
 const GROUP_ID = "test_group_1";
 const group = firestore.collection("groups").doc(GROUP_ID);
@@ -207,6 +216,122 @@ describe("getDayduty", () => {
       await getDayduty(GROUP_ID, "2026-12-01", "2026-12-10");
 
       expect(await snapshot()).toEqual(before);
+    });
+  });
+
+  describe("先生が変える場合", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // 日本時間では 2025-01-01 の 8:00。帳簿がないので、今日から A、B、C、D の順
+      vi.setSystemTime(new Date("2024-12-31T23:00:00Z"));
+      return () => {
+        vi.useRealTimers();
+      };
+    });
+
+    const skip = (date: string, member: string) =>
+      skipDayduty(GROUP_ID, { date, member, createdBy: "teacher" });
+
+    it("変えられる日の人には、飛ばしたときの次の番の日が付くこと", async () => {
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-02",
+      );
+
+      // 飛ばさなければ B の次は 1/6。飛ばすと C、D、A が1日ずつ早まり、B は 1/5
+      expect(day).toEqual({
+        date: "2025-01-02",
+        members: [{ id: "B", name: "B", next_date_if_skipped: "2025-01-05" }],
+      });
+    });
+
+    it("今日より前の日には、変えるための情報が付かないこと", async () => {
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2024-12-31",
+        "2024-12-31",
+      );
+
+      expect(day).toEqual({ date: "2024-12-31", members: [] });
+    });
+
+    it("飛ばすと、その日の日直が次の人になり、変更と元の日直が付くこと", async () => {
+      const id = await skip("2025-01-02", "B");
+
+      const days = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-05",
+      );
+
+      expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
+        "C",
+        "D",
+        "A",
+        "B",
+      ]);
+      expect(days[0].change).toEqual({
+        id,
+        previous_members: [{ id: "B", name: "B" }],
+      });
+      expect(days[1].change).toBeUndefined();
+    });
+
+    it("同じ日に続けて飛ばすと、最後の変更と、その前の日直が付くこと", async () => {
+      await skip("2025-01-02", "B");
+      const id = await skip("2025-01-02", "C");
+
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-02",
+      );
+
+      expect(day.members.map((m) => m.id)).toEqual(["D"]);
+      expect(day.change).toEqual({
+        id,
+        previous_members: [{ id: "C", name: "C" }],
+      });
+    });
+
+    it("その日の日直でない人は飛ばせないこと", async () => {
+      await expect(skip("2025-01-02", "C")).rejects.toThrow(
+        DaydutyMemberMismatchError,
+      );
+    });
+
+    it("今日より前の日は飛ばせないこと", async () => {
+      await expect(skip("2024-12-31", "A")).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+    });
+
+    it("取り消すと、元の日直に戻ること", async () => {
+      const id = await skip("2025-01-02", "B");
+
+      await deleteDaydutyRecord(GROUP_ID, id);
+
+      const days = await getDayduty(GROUP_ID, "2025-01-02", "2025-01-03");
+      expect(namesOf(days)).toEqual(["B", "C"]);
+    });
+
+    it("過ぎた日の変更は取り消せないこと", async () => {
+      const ref = await group.collection("dayduty_records").add({
+        created_by: "teacher",
+        created_at: new Date(),
+        ops: [{ date: "2024-12-31", kind: "skip", member: "A", turn: 0 }],
+      });
+
+      await expect(deleteDaydutyRecord(GROUP_ID, ref.id)).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+    });
+
+    it("ない変更は取り消せないこと", async () => {
+      await expect(deleteDaydutyRecord(GROUP_ID, "missing")).rejects.toThrow(
+        DaydutyRecordNotFoundError,
+      );
     });
   });
 });

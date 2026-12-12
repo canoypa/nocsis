@@ -1,9 +1,11 @@
+import { FieldValue } from "firebase-admin/firestore";
 import type {
   DocumentData,
   DocumentReference,
   DocumentSnapshot,
   Query,
   QuerySnapshot,
+  Timestamp,
   Transaction,
 } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
@@ -12,10 +14,12 @@ import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
 import { collection } from "../firestore/collection.js";
 import { classmates } from "../firestore/schema.js";
+import { DAYDUTY_DAYS_AHEAD_MAX } from "../resources/v1/dayduty.js";
 import {
   computeDayduty,
   type DaydutyOp,
   type DaydutyRule,
+  fillTurns,
   isoDate,
 } from "./dayduty_calc.js";
 import { isEnrolled } from "./member_service.js";
@@ -65,6 +69,12 @@ export const loadOrder = async (
   });
 };
 
+type DaydutyRecord = {
+  id: string;
+  createdAt: number;
+  ops: DaydutyOp[];
+};
+
 /**
  * 計算に使うものをまとめて読む
  */
@@ -99,7 +109,12 @@ const loadInputs = async (
   return {
     order,
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
-    ops: records.docs.flatMap((doc) => (doc.get("ops") ?? []) as DaydutyOp[]),
+    records: records.docs.map((doc): DaydutyRecord => ({
+      id: doc.id,
+      createdAt:
+        (doc.get("created_at") as Timestamp | undefined)?.toMillis() ?? 0,
+      ops: (doc.get("ops") ?? []) as DaydutyOp[],
+    })),
     rules: rules.docs.map((doc) => doc.data() as DaydutyRule),
     finalized: finalized.docs.map((doc) => ({
       date: doc.get("date") as string,
@@ -107,6 +122,8 @@ const loadInputs = async (
     })),
   };
 };
+
+type Inputs = Awaited<ReturnType<typeof loadInputs>>;
 
 const loadTurns = async (groupId: string, read: Reader): Promise<Turns> => {
   const snapshot = await read.query(
@@ -116,6 +133,142 @@ const loadTurns = async (groupId: string, read: Reader): Promise<Turns> => {
     snapshot.docs.map((doc) => [doc.id, doc.get("turns") as number]),
   );
 };
+
+const todayOf = () => isoDate(DateTime.now().setZone(AppConfig.TIMEZONE));
+
+/**
+ * 帳簿の続きから数え始める日と、その前日を終えた時点の使った番の数。帳簿がまだないグループは、
+ * 今日から全員 0 回で数える。from から数えると、同じ日でも読む範囲によって日直が変わる
+ */
+const loadStart = async (
+  groupId: string,
+  lastFinalized: string | undefined,
+  read: Reader,
+): Promise<{ from: string; turns: Turns }> =>
+  lastFinalized === undefined
+    ? { from: todayOf(), turns: {} }
+    : {
+        from: daysAfter(lastFinalized, 1),
+        turns: await loadTurns(groupId, read),
+      };
+
+/** 帳簿の続きを数える。帳簿に書いた日は変えられない */
+type Plan = {
+  inputs: Inputs;
+  start: { from: string; turns: Turns };
+  /** 変えられる最初の日。今日より前と、帳簿に書いた日は変えられない */
+  editableFrom: string;
+};
+
+const loadPlan = async (
+  groupId: string,
+  from: string,
+  to: string,
+  read: Reader,
+): Promise<Plan> => {
+  const inputs = await loadInputs(groupId, from, to, read);
+  const start = await loadStart(groupId, inputs.lastFinalized, read);
+  const today = todayOf();
+  return {
+    inputs,
+    start,
+    editableFrom: start.from > today ? start.from : today,
+  };
+};
+
+const opsOf = (records: readonly DaydutyRecord[]) =>
+  records.flatMap((record) => record.ops);
+
+/** 数え始めの日から until までを数える。日ごとの日直と、その日を始める時点の使った番の数を返す */
+const computeFrom = (
+  plan: Plan,
+  until: string,
+  ops: readonly DaydutyOp[],
+): Map<string, { members: string[]; turnsBefore: Turns }> => {
+  const order = plan.inputs.order.map((m) => m.id);
+  const result = new Map<string, { members: string[]; turnsBefore: Turns }>();
+  if (until < plan.start.from) return result;
+
+  const { days } = computeDayduty({
+    order,
+    turns: plan.start.turns,
+    from: plan.start.from,
+    to: until,
+    ops,
+    rules: plan.inputs.rules,
+  });
+  const turns = fillTurns(order, plan.start.turns);
+  for (const day of days) {
+    result.set(day.date, { members: day.members, turnsBefore: { ...turns } });
+    Object.assign(turns, day.turns);
+  }
+  return result;
+};
+
+/** 帳簿に書いた日は書いたとおりに、その先は数えた日直を、from から to まで1日ずつ並べる */
+const membersOfRange = (
+  plan: Plan,
+  from: string,
+  to: string,
+  computed: ReadonlyMap<string, { members: string[] }>,
+): Map<string, string[]> => {
+  const finalized = new Map(
+    plan.inputs.finalized.map((day) => [day.date, day.members]),
+  );
+  const members = new Map<string, string[]>();
+  for (let date = from; date <= to; date = daysAfter(date, 1)) {
+    members.set(date, finalized.get(date) ?? computed.get(date)?.members ?? []);
+  }
+  return members;
+};
+
+/** その日を飛ばす操作。turn は、その人がその日に使う番 */
+const skipOp = (
+  date: string,
+  member: string,
+  turnsBefore: Turns,
+): DaydutyOp => ({
+  date,
+  kind: "skip",
+  member,
+  turn: turnsBefore[member],
+});
+
+/** date にその人の番を飛ばしたら、次に務める日。今日から上限の日までに来なければ null */
+const nextDateIfSkipped = (
+  plan: Plan,
+  date: string,
+  member: string,
+  turnsBefore: Turns,
+): string | null => {
+  const last = isoDate(
+    DateTime.fromISO(todayOf(), { zone: "utc" }).plus({
+      days: DAYDUTY_DAYS_AHEAD_MAX,
+    }),
+  );
+  const ops = [
+    ...opsOf(plan.inputs.records),
+    skipOp(date, member, turnsBefore),
+  ];
+  // ふつうは1周 (生徒の数の日数) ほどで来るので、短く数えて見つからなければ延ばす
+  for (let days = 64; ; days *= 2) {
+    const until = daysAfter(date, days) < last ? daysAfter(date, days) : last;
+    for (const [day, { members }] of computeFrom(plan, until, ops)) {
+      if (day > date && members.includes(member)) return day;
+    }
+    if (until === last) return null;
+  }
+};
+
+/** その日に加えた変更のうち、最後のもの */
+const lastChangeOn = (
+  records: readonly DaydutyRecord[],
+  date: string,
+): DaydutyRecord | undefined =>
+  records
+    .filter((record) => record.ops.some((op) => op.date === date))
+    .toSorted((a, b) => a.createdAt - b.createdAt)
+    .at(-1);
 
 /**
  * from から to まで (YYYY-MM-DD、どちらも含む) の日直
@@ -131,70 +284,164 @@ export const getDayduty = async (
 ): Promise<DaydutyOfDay[]> =>
   // 確定ジョブが最後の確定日と使った番の数を一緒に書き換えるので、同じ時点のものを読む
   firestore.runTransaction(
-    (tx) => readDayduty(groupId, from, to, transactionReader(tx)),
+    async (tx) => {
+      const plan = await loadPlan(groupId, from, to, transactionReader(tx));
+      const computed = computeFrom(plan, to, opsOf(plan.inputs.records));
+      const names = new Map(plan.inputs.order.map((m) => [m.id, m.name]));
+      return [...membersOfRange(plan, from, to, computed)].map(
+        ([date, ids]) => ({ date, members: named(ids, names) }),
+      );
+    },
     { readOnly: true },
   );
 
-const readDayduty = async (
+const named = (
+  ids: readonly string[],
+  names: ReadonlyMap<string, string>,
+): DaydutyMember[] =>
+  ids.flatMap((id) => {
+    const name = names.get(id);
+    return name === undefined ? [] : [{ id, name }];
+  });
+
+export type DaydutyDayDetail = {
+  date: string;
+  members: (DaydutyMember & { next_date_if_skipped?: string | null })[];
+  change?: { id: string; previous_members: DaydutyMember[] };
+};
+
+/**
+ * from から to までの日直に、先生が変えられる日には変えるための情報を足したもの。
+ * 変えられる日の人には、その番を飛ばしたときの次の番の日を、変更を加えた日には最後の変更と
+ * それを取り消したときの日直を付ける
+ */
+export const getDaydutyDetails = async (
   groupId: string,
   from: string,
   to: string,
-  read: Reader,
-): Promise<DaydutyOfDay[]> => {
-  const { order, lastFinalized, ops, rules, finalized } = await loadInputs(
-    groupId,
-    from,
-    to,
-    read,
+): Promise<DaydutyDayDetail[]> =>
+  firestore.runTransaction(
+    async (tx) => {
+      const plan = await loadPlan(groupId, from, to, transactionReader(tx));
+      const { records } = plan.inputs;
+      const computed = computeFrom(plan, to, opsOf(records));
+      const names = new Map(plan.inputs.order.map((m) => [m.id, m.name]));
+
+      return [...membersOfRange(plan, from, to, computed)].map(
+        ([date, ids]): DaydutyDayDetail => {
+          const day = computed.get(date);
+          if (date < plan.editableFrom || day === undefined) {
+            return { date, members: named(ids, names) };
+          }
+
+          const members = named(ids, names).map((member) => ({
+            ...member,
+            next_date_if_skipped: nextDateIfSkipped(
+              plan,
+              date,
+              member.id,
+              day.turnsBefore,
+            ),
+          }));
+          const change = lastChangeOn(records, date);
+          if (change === undefined) return { date, members };
+
+          const without = computeFrom(
+            plan,
+            date,
+            opsOf(records.filter((record) => record !== change)),
+          );
+          return {
+            date,
+            members,
+            change: {
+              id: change.id,
+              previous_members: named(without.get(date)?.members ?? [], names),
+            },
+          };
+        },
+      );
+    },
+    { readOnly: true },
   );
-  const orderIds = order.map((m) => m.id);
 
-  const members = new Map<string, string[]>();
-  const compute = (start: { from: string; turns: Turns }, until: string) => {
-    const { days } = computeDayduty({
-      order: orderIds,
-      turns: start.turns,
-      from: start.from,
-      to: until,
-      ops,
-      rules,
-    });
-    for (const day of days) {
-      if (!members.has(day.date)) members.set(day.date, day.members);
-    }
-  };
+/** 変えられない日の日直を変えようとした */
+export class DaydutyNotEditableError extends Error {}
+/** その日の日直でない人を飛ばそうとした。読んだ後に日直が変わった */
+export class DaydutyMemberMismatchError extends Error {}
+export class DaydutyRecordNotFoundError extends Error {}
 
-  for (const day of finalized) {
-    members.set(day.date, day.members);
-  }
-
-  if (lastFinalized === undefined) {
-    // from から数えると、同じ日でも読む範囲によって日直が変わる
-    const today = isoDate(DateTime.now().setZone(AppConfig.TIMEZONE));
-    if (today <= to) compute({ from: today, turns: {} }, to);
-  } else if (lastFinalized < to) {
-    compute(
-      {
-        from: daysAfter(lastFinalized, 1),
-        turns: await loadTurns(groupId, read),
-      },
-      to,
-    );
-  }
-
-  const names = new Map(order.map((m) => [m.id, m.name]));
-  const result: DaydutyOfDay[] = [];
-  for (let date = from; date <= to; date = daysAfter(date, 1)) {
-    result.push({
-      date,
-      members: (members.get(date) ?? []).flatMap((id) => {
-        const name = names.get(id);
-        return name === undefined ? [] : [{ id, name }];
+/**
+ * date の日直のうち member の番を飛ばす。記録の ID を返す
+ */
+export const skipDayduty = async (
+  groupId: string,
+  input: { date: string; member: string; createdBy: string },
+): Promise<string> =>
+  firestore.runTransaction(async (tx) => {
+    const { date, member } = input;
+    const plan = await loadPlan(groupId, date, date, transactionReader(tx));
+    const last = isoDate(
+      DateTime.fromISO(todayOf(), { zone: "utc" }).plus({
+        days: DAYDUTY_DAYS_AHEAD_MAX,
       }),
+    );
+    if (date < plan.editableFrom || date > last) {
+      throw new DaydutyNotEditableError(`${date} は変えられません`);
+    }
+    const day = computeFrom(plan, date, opsOf(plan.inputs.records)).get(date);
+    if (day === undefined || !day.members.includes(member)) {
+      throw new DaydutyMemberMismatchError(
+        `${member} は ${date} の日直ではありません`,
+      );
+    }
+
+    const ref = groupRef(groupId).collection("dayduty_records").doc();
+    tx.create(ref, {
+      created_by: input.createdBy,
+      created_at: FieldValue.serverTimestamp(),
+      ops: [skipOp(date, member, day.turnsBefore)],
     });
-  }
-  return result;
-};
+    return ref.id;
+  });
+
+/**
+ * 先生が加えた変更を取り消す。過ぎた日や確定した日の変更は取り消せない
+ */
+export const deleteDaydutyRecord = async (
+  groupId: string,
+  recordId: string,
+): Promise<void> =>
+  firestore.runTransaction(async (tx) => {
+    const read = transactionReader(tx);
+    const group = groupRef(groupId);
+    const [groupSnapshot, record, last] = await Promise.all([
+      read.doc(group),
+      read.doc(group.collection("dayduty_records").doc(recordId)),
+      read.query(
+        group.collection("dayduty_days").orderBy("date", "desc").limit(1),
+      ),
+    ]);
+    if (!groupSnapshot.exists) {
+      throw new GroupNotFoundError(`group ${groupId} does not exist`);
+    }
+    if (!record.exists) {
+      throw new DaydutyRecordNotFoundError(`record ${recordId} does not exist`);
+    }
+    const lastFinalized = last.docs[0]?.get("date") as string | undefined;
+    const ops = (record.get("ops") ?? []) as DaydutyOp[];
+    const today = todayOf();
+    if (
+      ops.some(
+        (op) =>
+          op.date < today ||
+          (lastFinalized !== undefined && op.date <= lastFinalized),
+      )
+    ) {
+      throw new DaydutyNotEditableError(`record ${recordId} は取り消せません`);
+    }
+    tx.delete(record.ref);
+  });
 
 /**
  * その日の日直。画面と通知はこれだけを読む。日直がいなければ空

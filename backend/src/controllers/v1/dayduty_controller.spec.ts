@@ -408,4 +408,163 @@ describe("Dayduty Controller", () => {
       expect(json.days).toHaveLength(100);
     });
   });
+
+  describe("日直の変更", () => {
+    const today = DateTime.now().setZone("Asia/Tokyo");
+    const day = (days: number) => today.plus({ days }).toISODate();
+
+    const post = (body: unknown, idToken?: string) =>
+      app.request("/api/v1/groups/test_group_1/dayduty/records", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+    const remove = (id: string, idToken?: string) =>
+      app.request(`/api/v1/groups/test_group_1/dayduty/records/${id}`, {
+        method: "DELETE",
+        headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
+      });
+    const getDays = async (from: number, to: number) => {
+      const response = await app.request(
+        `/api/v1/groups/test_group_1/dayduty/days?from=${day(from)}&to=${day(to)}`,
+        { headers: { Authorization: `Bearer ${loginResult.idToken}` } },
+      );
+      return (
+        (await response.json()) as {
+          days: {
+            date: string;
+            members: {
+              id: string;
+              next_date_if_skipped?: string | null;
+            }[];
+            change?: { id: string; previous_members: { id: string }[] };
+          }[];
+        }
+      ).days;
+    };
+
+    beforeEach(async () => {
+      await firestore.collection("classmates").doc("student_2").set({
+        group_id: "test_group_1",
+        role: "student",
+        stuNo: 2,
+        name: "Second Student",
+        email: "second@example.com",
+      });
+      return async () => {
+        const records = await firestore
+          .collection("groups/test_group_1/dayduty_records")
+          .get();
+        await Promise.all(records.docs.map((doc) => doc.ref.delete()));
+      };
+    });
+
+    it("飛ばすと201が返され、その日の日直が替わり、取り消せること", async () => {
+      const [before] = await getDays(1, 1);
+      const skipped = before.members[0].id;
+
+      const response = await post(
+        { kind: "skip", date: day(1), member: skipped },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(201);
+      const { id } = (await response.json()) as { id: string };
+      const [after] = await getDays(1, 1);
+      expect(after.members[0].id).not.toBe(skipped);
+      expect(after.change).toEqual({
+        id,
+        previous_members: [expect.objectContaining({ id: skipped })],
+      });
+
+      const removed = await remove(id, loginResult.idToken);
+
+      expect(removed.status).toBe(204);
+      const [restored] = await getDays(1, 1);
+      expect(restored.members[0].id).toBe(skipped);
+      expect(restored.change).toBeUndefined();
+    });
+
+    it("変えられる日の人には、飛ばしたときの次の番の日が返されること", async () => {
+      const [first] = await getDays(1, 1);
+
+      // 2人なので、1日目を飛ばすと次の番は2日後から1日後に早まる。2日目に務める
+      expect(first.members[0].next_date_if_skipped).toBe(day(2));
+    });
+
+    it("認証なしでは401が返されること", async () => {
+      const response = await post({
+        kind: "skip",
+        date: day(1),
+        member: "student_1",
+      });
+
+      expect(response.status).toBe(401);
+    });
+
+    it("グループを変える権限が無いロールでは403が返されること", async () => {
+      const display = await auth.createUser({
+        uid: `test_display_${Date.now()}`,
+      });
+      onTestFinished(() => auth.deleteUser(display.uid));
+      const displayLogin = await login(display);
+      await grantGroup(display.uid, "test_group_1", "roles/group.display");
+
+      const [created, removed] = await Promise.all([
+        post(
+          { kind: "skip", date: day(1), member: "student_1" },
+          displayLogin.idToken,
+        ),
+        remove("any", displayLogin.idToken),
+      ]);
+
+      expect(created.status).toBe(403);
+      expect(removed.status).toBe(403);
+    });
+
+    it("その日の日直でない人を飛ばそうとすると409が返されること", async () => {
+      const [first] = await getDays(1, 1);
+      const other =
+        first.members[0].id === "student_1" ? "student_2" : "student_1";
+
+      const response = await post(
+        { kind: "skip", date: day(1), member: other },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(409);
+    });
+
+    it("今日より前の日を飛ばそうとすると400が返されること", async () => {
+      const response = await post(
+        { kind: "skip", date: day(-1), member: "student_1" },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(400);
+    });
+
+    it("過ぎた日の変更を取り消そうとすると400が返されること", async () => {
+      const ref = await firestore
+        .collection("groups/test_group_1/dayduty_records")
+        .add({
+          created_by: "test_user_1",
+          created_at: new Date(),
+          ops: [{ date: day(-1), kind: "skip", member: "student_1", turn: 0 }],
+        });
+
+      const response = await remove(ref.id, loginResult.idToken);
+
+      expect(response.status).toBe(400);
+    });
+
+    it("ない変更を取り消そうとすると404が返されること", async () => {
+      const response = await remove("missing", loginResult.idToken);
+
+      expect(response.status).toBe(404);
+    });
+  });
 });
