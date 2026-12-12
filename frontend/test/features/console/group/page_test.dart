@@ -5,6 +5,7 @@ import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -307,6 +308,9 @@ void main() {
         .thenAnswer((_) async => _response(500));
     await pumpApp(tester, '/groups/g1/console');
 
-    expect(find.text('グループを読み込めませんでした。'), findsOneWidget);
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsOneWidget,
+    );
   });
 }

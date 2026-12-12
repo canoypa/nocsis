@@ -4,6 +4,7 @@ import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/features/personal/home/class_list.dart';
 import 'package:nocsis/features/personal/home/event_list.dart';
@@ -56,7 +57,7 @@ class DaySchedule extends ConsumerWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: paneMargin(context)),
             child: const NoticeText(
-              '予定を読み込めませんでした。',
+              unexpectedProblemMessage,
               textAlign: TextAlign.center,
             ),
           ),

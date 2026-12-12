@@ -1,9 +1,8 @@
 # Secret の入れ物と、誰が読めるかだけを持つ。値 (version) は Terraform に置かない。
 locals {
   secret_accessor_members = {
-    "backend-runtime"   = google_service_account.this["backend-runtime"].member
-    "functions-runtime" = google_service_account.this["functions-runtime"].member
-    "jobs-runtime"      = one(google_service_account.jobs_runtime[*].member)
+    "backend-runtime" = google_service_account.this["backend-runtime"].member
+    "jobs-runtime"    = one(google_service_account.jobs_runtime[*].member)
   }
 }
 

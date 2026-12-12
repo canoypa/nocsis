@@ -1,3 +1,4 @@
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
@@ -33,9 +34,8 @@ class MemberFormDialog extends ConsumerStatefulWidget {
   /// 名前が変わったときに呼ぶ
   final SaveMemberName saveName;
 
-  /// 編集する人が見つからないときと、読み込めなかったときの知らせ。追加のときは出ない
+  /// 編集する人が見つからないときの知らせ。追加のときは出ない
   final String notFound;
-  final String loadFailed;
 
   const MemberFormDialog({
     super.key,
@@ -45,7 +45,6 @@ class MemberFormDialog extends ConsumerStatefulWidget {
     required this.savedName,
     required this.saveName,
     this.notFound = '',
-    this.loadFailed = '',
   });
 
   @override
@@ -169,7 +168,7 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
       ),
       AsyncValue(hasError: true, hasValue: false) => BasicDialogNotice(
         title: widget.title,
-        text: widget.loadFailed,
+        text: unexpectedProblemMessage,
       ),
       _ => BasicDialog(
         title: widget.title,

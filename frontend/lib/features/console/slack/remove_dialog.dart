@@ -4,6 +4,7 @@ import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
 import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
+import 'package:nocsis/features/console/slack/slack_notification_results_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
 
 /// 登録の解除。通知が止まり、ワークスペースの中の ID を指す設定も消えるので、押す前に確かめる
@@ -43,7 +44,8 @@ class _RemoveSlackIntegrationDialogState
     container
       ..invalidate(slackIntegrationProvider(groupId))
       ..invalidate(slackMembersProvider(groupId))
-      ..invalidate(slackLinksProvider(groupId));
+      ..invalidate(slackLinksProvider(groupId))
+      ..invalidate(slackNotificationResultsProvider(groupId));
     if (!mounted) return;
     if (succeeded) {
       closeDialog(context);

@@ -43,7 +43,6 @@ class EditMemberDialog extends ConsumerWidget {
         return succeeded ? memberId : null;
       },
       notFound: '生徒が見つかりませんでした。',
-      loadFailed: '生徒を読み込めませんでした。',
     );
   }
 }

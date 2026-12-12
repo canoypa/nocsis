@@ -6,24 +6,17 @@ locals {
     }
     "wlif-deploy" = {
       display_name = "WLIF: GitHub Actions deploy"
-      description  = "GitHub Actions の deploy ジョブが Workload Identity Federation で借りる。Cloud Run / Functions / Hosting / Firestore ルール、ソースマップの読み書き (上書きと削除は除く)。"
+      description  = "GitHub Actions の deploy ジョブが Workload Identity Federation で借りる。Cloud Run / Hosting / Firestore ルール、ソースマップの読み書き (上書きと削除は除く)。"
     }
     "backend-runtime" = {
       display_name = "backend runtime"
       description  = "Cloud Run の backend が実行時に使う。Firestore とログ、Auth のユーザーの読み取り・更新・削除、ソースマップの読み取り、トークンを暗号化する鍵、events-reader へのなりすましのみ。"
-    }
-    "functions-runtime" = {
-      display_name = "functions runtime"
-      description  = "Cloud Functions が実行時に使う。Firestore とログのみ。"
     }
     "events-reader" = {
       display_name = "Events Reader"
       description  = "Google カレンダーから Class Clock のイベントを取得する"
     }
   }, var.extra_service_accounts)
-
-  compute_default_sa   = "${data.google_project.this.number}-compute@developer.gserviceaccount.com"
-  appengine_default_sa = "${var.project_id}@appspot.gserviceaccount.com"
 }
 
 resource "google_service_account" "this" {
@@ -34,15 +27,10 @@ resource "google_service_account" "this" {
   description  = each.value.description
 }
 
-# deploy がサービスや関数をこれらの SA で動かすために要る。compute の既定 SA は関数のビルドに使われる。
-# App Engine の既定 SA で動くものは無いが、外さない。firebase-tools が関数の deploy の前に、
-# この SA への actAs を確かめて、無ければ止まる。
+# deploy が backend をこの SA で動かすために要る。
 locals {
   wlif_deploy_acts_as = {
-    "backend-runtime"   = "projects/${var.project_id}/serviceAccounts/backend-runtime@${var.project_id}.iam.gserviceaccount.com"
-    "functions-runtime" = "projects/${var.project_id}/serviceAccounts/functions-runtime@${var.project_id}.iam.gserviceaccount.com"
-    "compute-default"   = "projects/${var.project_id}/serviceAccounts/${local.compute_default_sa}"
-    "appengine-default" = "projects/${var.project_id}/serviceAccounts/${local.appengine_default_sa}"
+    "backend-runtime" = "projects/${var.project_id}/serviceAccounts/backend-runtime@${var.project_id}.iam.gserviceaccount.com"
   }
 }
 

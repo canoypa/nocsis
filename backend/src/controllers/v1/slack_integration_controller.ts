@@ -15,6 +15,7 @@ import {
   slackBotTokenJsonSchema,
   slackIntegrationSchema,
 } from "../../resources/v1/slack_integration.js";
+import { clearNotificationResults } from "../../services/notification_result_service.js";
 import {
   checkSlackToken,
   SlackNotConfiguredError,
@@ -175,7 +176,7 @@ slackIntegrationRoutes
     "/:groupId/slack/integration",
     describeRoute({
       description:
-        "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
+        "Slack のボットトークンを登録する。登録していれば置き換え、前のトークンで通知を送った結果を消す。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
       responses: {
         200: checkResponse("登録した。Slack に問い合わせた結果を返す"),
         400: checkResponse(
@@ -209,6 +210,7 @@ slackIntegrationRoutes
         token,
         account: check.workspace.id,
       });
+      await clearNotificationResults(groupId);
 
       return c.json<z.infer<typeof slackTokenCheckSchema>>(check);
     },
@@ -217,7 +219,7 @@ slackIntegrationRoutes
     "/:groupId/slack/integration",
     describeRoute({
       description:
-        "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す",
+        "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) と、通知を送った結果をすべて消す",
       responses: {
         204: { description: "解除した。登録していなかったときも同じ" },
         ...errors,

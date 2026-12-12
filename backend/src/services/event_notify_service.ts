@@ -10,6 +10,10 @@ import { isoDate } from "./dayduty_calc.js";
 import { getDisplayTitle } from "./event_display_title.js";
 import { eventsToSlackBlock } from "./event_slack_blocks.js";
 import { fetchGoogleCalendarEvents } from "./google_calendar_service.js";
+import {
+  channelFailureReason,
+  recordNotificationResult,
+} from "./notification_result_service.js";
 import { SlackNotConfiguredError, slackToken } from "./slack_service.js";
 
 type Group = {
@@ -71,8 +75,10 @@ export const notifyEvents = async (
   });
 
   const ref = notificationRef(group.id);
-  if (!(await claim(ref, isoDate(from)))) return;
+  const date = isoDate(from);
+  if (!(await claim(ref, date))) return;
 
+  const result = { date, channel_id: group.slack_event_channel_id };
   try {
     await slack.chat.postMessage({
       channel: group.slack_event_channel_id,
@@ -86,8 +92,17 @@ export const notifyEvents = async (
     });
   } catch (err) {
     await ref.delete();
+    await recordNotificationResult(group.id, "events", {
+      ...result,
+      failed: true,
+      reason: channelFailureReason(err),
+    });
     throw err;
   }
+  await recordNotificationResult(group.id, "events", {
+    ...result,
+    failed: false,
+  });
 };
 
 /**

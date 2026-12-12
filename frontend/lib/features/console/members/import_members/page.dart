@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:nocsis/components/problem_notice.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -296,8 +298,6 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
       sheetProblem = '「$_nameHeading」が入った行がありません。';
     } else if (names.length > _limit) {
       sheetProblem = '一度に追加できるのは$_limit人までです。';
-    } else if (slackPending && slackLinks.hasError) {
-      sheetProblem = '$slackAccountLabelの設定を読み込めませんでした。';
     } else {
       sheetProblem = null;
     }
@@ -322,16 +322,18 @@ class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
       showTemplate: _file == null || names.isEmpty,
     );
     // 読み込むたびに、行を新しいファイルの中身に入れ替える
-    final body = names.isNotEmpty && names.length <= _limit
-        ? _Rows(
+    final Widget? body = names.isEmpty || names.length > _limit
+        ? null
+        : slackPending && slackLinks.hasError
+        ? NoticeText(unexpectedProblemMessage, key: ValueKey(_loads))
+        : _Rows(
             key: ValueKey(_loads),
             start: start,
             rows: rows,
             names: names,
             slack: slack,
             problems: rowProblems,
-          )
-        : null;
+          );
 
     return SubpageScaffold(
       onBack: () => _back(groupId),

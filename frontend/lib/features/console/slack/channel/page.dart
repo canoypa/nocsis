@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
@@ -98,7 +99,7 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
             _
                 when (group.hasError && !group.hasValue) ||
                     (integration.hasError && !integration.hasValue) =>
-              const NoticeText('Slack の設定を読み込めませんでした。'),
+              const NoticeText(unexpectedProblemMessage),
             true => _ChannelList(
               groupId: groupId,
               saved: saved,
@@ -111,7 +112,7 @@ class _SlackChannelPageState extends ConsumerState<SlackChannelPage> {
               spacing: 16,
               children: [
                 if (channels case AsyncValue(hasError: true, hasValue: false))
-                  const NoticeText('チャンネルの一覧を読み込めませんでした。'),
+                  const NoticeText(unexpectedProblemMessage),
                 _ChannelIdForm(
                   id: _id,
                   submitting: _submitting,

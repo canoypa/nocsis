@@ -8,7 +8,7 @@ output "import_ids" {
     images           = "projects/${var.project_id}/locations/${var.region}/repositories/cloud-run-source-deploy"
     service_accounts = { for id, _ in local.service_accounts : id => "projects/${var.project_id}/serviceAccounts/${id}@${var.project_id}.iam.gserviceaccount.com" }
     # 取り込みの時点で GCP にあったロールだけ。
-    custom_roles = { for id in ["authConfigDeployer", "runIamSetter", "claudeConfigReader"] : id => "projects/${var.project_id}/roles/${id}" }
+    custom_roles = { for id in ["authConfigDeployer", "claudeConfigReader"] : id => "projects/${var.project_id}/roles/${id}" }
     # 取り込みの後に新しく足した権限は除く。
     project_iam = {
       for k, v in local.project_iam_members : k => "${var.project_id} ${v.role} ${v.member}"
@@ -16,7 +16,6 @@ output "import_ids" {
         "roles/errorreporting.viewer serviceAccount:${var.claude_readonly_email}",
         "roles/iam.workloadIdentityPoolViewer serviceAccount:${var.claude_readonly_email}",
         "projects/${var.project_id}/roles/authUserRemover serviceAccount:backend-runtime@${var.project_id}.iam.gserviceaccount.com",
-        "projects/${var.project_id}/roles/authUserRemover serviceAccount:functions-runtime@${var.project_id}.iam.gserviceaccount.com",
         "projects/${var.project_id}/roles/authUserUpdater serviceAccount:backend-runtime@${var.project_id}.iam.gserviceaccount.com",
         "projects/${var.project_id}/roles/imageTagMover serviceAccount:wlif-deploy@${var.project_id}.iam.gserviceaccount.com",
       ], k)

@@ -124,13 +124,3 @@ jobs:
     with:
       environment: ${{ inputs.environment }}
       expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
-
-  # 古い関数は定期ジョブと同じ通知を送るので、Job が新しい版になってから消す。
-  delete_scheduled_function:
-    needs: deploy_backend
-    if: ${{ !cancelled() && needs.deploy_backend.result == 'success' }}
-    permissions:
-      id-token: write
-    uses: ./.github/workflows/reusable-delete_scheduled_function.yml
-    with:
-      environment: ${{ inputs.environment }}

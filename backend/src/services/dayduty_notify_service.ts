@@ -5,12 +5,17 @@ import type { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
+import type { SendFailureReason } from "../firestore/schema.js";
 import { isoDate } from "./dayduty_calc.js";
 import {
   DaydutyNotConfiguredError,
   GroupNotFoundError,
   getDaydutyOfDay,
 } from "./dayduty_service.js";
+import {
+  dmFailureReason,
+  recordDaydutyResult,
+} from "./notification_result_service.js";
 import { slackUserIdsOf } from "./slack_link_service.js";
 import { SlackNotConfiguredError, slackToken } from "./slack_service.js";
 
@@ -92,8 +97,10 @@ export const notifyDayduty = async (
   );
   const pending = await claimRecipients(ref, date, [...classmatesOf.values()]);
 
+  if (pending.length === 0) return;
+
   const names = members.map((m) => `${m.name}さん`).join("、");
-  const failed: string[] = [];
+  const failed = new Map<string, SendFailureReason>();
   await Promise.all(
     pending.map(async (recipient) => {
       try {
@@ -109,12 +116,15 @@ export const notifyDayduty = async (
           classmate: recipient,
           err,
         });
-        failed.push(recipient);
+        failed.set(recipient, dmFailureReason(err));
       }
     }),
   );
-  if (failed.length > 0) {
-    await ref.update({ sent: FieldValue.arrayRemove(...failed) });
+  if (failed.size > 0) {
+    await ref.update({ sent: FieldValue.arrayRemove(...failed.keys()) });
+  }
+  await recordDaydutyResult(groupId, date, { sent: pending, failed });
+  if (failed.size > 0) {
     throw new Error("日直の通知を送れなかった相手がいます");
   }
 };

@@ -15,6 +15,10 @@ import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import { type LoginResult, login } from "../../../tests/helpers/users.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
+import {
+  notificationResultsOf,
+  recordNotificationResult,
+} from "../../services/notification_result_service.js";
 import { fetchSecretVersion } from "../../services/secret_manager_service.js";
 import {
   checkSlackToken,
@@ -95,6 +99,9 @@ describe("グループの Slack のボットトークン", () => {
     return async () => {
       await auth.deleteUser(admin.uid);
       await firestore.doc(`groups/${GROUP_ID}/tokens/slack`).delete();
+      await firestore
+        .doc(`groups/${GROUP_ID}/notification_results/events`)
+        .delete();
       await firestore.doc(`groups/${GROUP_ID}`).delete();
     };
   });
@@ -278,6 +285,24 @@ describe("グループの Slack のボットトークン", () => {
       );
     });
 
+    it("前のトークンで通知を送った結果を消す", async () => {
+      await storeIntegrationToken(GROUP_ID, "slack", {
+        token: "xoxb-old",
+        account: "T0SAKURA",
+      });
+      await recordNotificationResult(GROUP_ID, "events", {
+        date: "2026-12-11",
+        failed: true,
+        reason: "not_in_channel",
+        channel_id: "C0GENERAL",
+      });
+      vi.mocked(checkSlackToken).mockResolvedValue(usable);
+
+      await request("PUT", { body: { token: TOKEN } });
+
+      await expect(notificationResultsOf(GROUP_ID)).resolves.toEqual({});
+    });
+
     it("登録しているものと別のワークスペースのトークンなら、置き換えず 409 を返す", async () => {
       await storeIntegrationToken(GROUP_ID, "slack", {
         token: "xoxb-old",
@@ -410,6 +435,19 @@ describe("グループの Slack のボットトークン", () => {
         (await firestore.doc("member_links/slack_test_slack_teacher").get())
           .exists,
       ).toBe(false);
+    });
+
+    it("通知を送った結果を消す", async () => {
+      await recordNotificationResult(GROUP_ID, "events", {
+        date: "2026-12-11",
+        failed: true,
+        reason: "not_in_channel",
+        channel_id: "C0GENERAL",
+      });
+
+      await request("DELETE");
+
+      await expect(notificationResultsOf(GROUP_ID)).resolves.toEqual({});
     });
 
     it("登録していなくても 204 を返す", async () => {

@@ -5,6 +5,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_symbols_icons/symbols.dart';
@@ -181,6 +182,20 @@ void main() {
     await pumpApp(tester, _path);
 
     expect(find.text('まだいません。'), findsOneWidget);
+  });
+
+  testWidgets('生徒と先生を読み込めなければ、それぞれの表の場所に問題が発生したと出す', (tester) async {
+    when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response<Members>(500));
+    when(() => mockApi.apiV1GroupsGroupIdTeachersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response<Teachers>(500));
+
+    await pumpApp(tester, _path);
+
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('読み込む間も、生徒と先生の表の見出しの行を出す', (tester) async {
@@ -890,7 +905,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('生徒を読み込めませんでした。'),
+        matching: find.text(unexpectedProblemMessage),
       ),
       findsOneWidget,
     );
@@ -1139,7 +1154,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.text('先生を読み込めませんでした。'),
+          matching: find.text(unexpectedProblemMessage),
         ),
         findsOneWidget,
       );
@@ -1954,7 +1969,10 @@ void main() {
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3');
 
-      expect(find.text('Slack アカウントの設定を読み込めませんでした。'), findsOneWidget);
+      expect(
+        find.widgetWithText(NoticeText, unexpectedProblemMessage),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
