@@ -586,4 +586,259 @@ describe("Dayduty Controller", () => {
       expect(response.status).toBe(404);
     });
   });
+
+  describe("生徒ごとの除外日", () => {
+    const day = (days: number) =>
+      DateTime.now().setZone("Asia/Tokyo").plus({ days }).toISODate();
+    const rules = "/api/v1/groups/test_group_1/dayduty/rules";
+    const send = (
+      method: string,
+      path: string,
+      body?: unknown,
+      idToken = loginResult.idToken,
+    ) =>
+      app.request(path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const list = async () =>
+      (
+        (await (await send("GET", rules)).json()) as {
+          items: { id: string; member: { id: string } }[];
+        }
+      ).items;
+    const everyWednesday = {
+      member: "student_1",
+      recurrence: "RRULE:FREQ=WEEKLY;BYDAY=WE",
+    };
+
+    beforeEach(async () => {
+      await firestore.collection("classmates").doc("student_2").set({
+        group_id: "test_group_1",
+        role: "student",
+        stuNo: 2,
+        name: "Second Student",
+      });
+      return async () => {
+        const docs = await firestore
+          .collection("groups/test_group_1/dayduty_rules")
+          .get();
+        await Promise.all(docs.docs.map((doc) => doc.ref.delete()));
+      };
+    });
+
+    it("加えた除外日が一覧に出て、置き換えと削除ができること", async () => {
+      const created = await send("POST", rules, everyWednesday);
+
+      expect(created.status).toBe(201);
+      const rule = (await created.json()) as { id: string };
+      expect(rule).toEqual({
+        id: expect.any(String),
+        member: { id: "student_1", name: "Test Student" },
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=WE",
+      });
+      expect(await list()).toEqual([rule]);
+
+      const replacement = {
+        member: "student_2",
+        start: { date: "2026-12-21" },
+        end: { date: "2026-12-26" },
+      };
+      const replaced = await send("PUT", `${rules}/${rule.id}`, replacement);
+
+      expect(replaced.status).toBe(200);
+      expect(await replaced.json()).toEqual({
+        ...replacement,
+        id: rule.id,
+        member: { id: "student_2", name: "Second Student" },
+      });
+      expect(await list()).toEqual([
+        expect.objectContaining({ id: rule.id, start: replacement.start }),
+      ]);
+
+      const removed = await send("DELETE", `${rules}/${rule.id}`);
+
+      expect(removed.status).toBe(204);
+      expect(await list()).toEqual([]);
+    });
+
+    it("除外日の生徒は、当てはまる日の日直に選ばれないこと", async () => {
+      await send("POST", rules, {
+        member: "student_1",
+        start: { date: day(1) },
+        end: { date: day(8) },
+      });
+
+      const response = await send(
+        "GET",
+        `/api/v1/groups/test_group_1/dayduty/days?from=${day(1)}&to=${day(7)}`,
+      );
+      const { days } = (await response.json()) as {
+        days: { members: { id: string }[] }[];
+      };
+
+      expect(
+        days.flatMap(({ members }) => members.map(({ id }) => id)),
+      ).toEqual(Array(7).fill("student_2"));
+    });
+
+    it("出席番号の順に並び、抜けた生徒の除外日は出ないこと", async () => {
+      await firestore.collection("classmates").doc("student_3").set({
+        group_id: "test_group_1",
+        role: "student",
+        stuNo: 3,
+        name: "Third Student",
+      });
+      for (const member of ["student_3", "student_2", "student_1"]) {
+        const created = await send("POST", rules, {
+          ...everyWednesday,
+          member,
+        });
+        expect(created.status).toBe(201);
+      }
+      await firestore.collection("classmates").doc("student_3").set({
+        group_id: "test_group_1",
+        role: "student",
+        left_date: "2026-01-01",
+      });
+
+      expect((await list()).map(({ member }) => member.id)).toEqual([
+        "student_1",
+        "student_2",
+      ]);
+    });
+
+    it.each([
+      [
+        "毎週の曜日を、終わりの日まで",
+        "RRULE:FREQ=WEEKLY;BYDAY=WE,FR;UNTIL=20270317",
+      ],
+      ["毎月の最後の金曜日", "RRULE:FREQ=MONTHLY;BYDAY=-1FR"],
+      [
+        "毎月の第3水曜日を、終わりの日まで",
+        "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270317",
+      ],
+    ])("画面が作る繰り返し (%s) を受け付けること", async (_, recurrence) => {
+      const created = await send("POST", rules, {
+        member: "student_1",
+        recurrence,
+      });
+
+      expect(created.status).toBe(201);
+    });
+
+    it("繰り返しの始まりを最初の回にすれば受け付けること", async () => {
+      const created = await send("POST", rules, {
+        member: "student_1",
+        start: { date: "2026-12-16" },
+        end: { date: "2026-12-17" },
+        recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270317",
+      });
+
+      expect(created.status).toBe(201);
+    });
+
+    it.each([
+      ["日付も繰り返しもない", { member: "student_1" }],
+      [
+        "繰り返さないのに終わりがない",
+        { member: "student_1", start: { date: "2026-12-21" } },
+      ],
+      [
+        "終わりが始まりより前",
+        {
+          member: "student_1",
+          start: { date: "2026-12-21" },
+          end: { date: "2026-12-21" },
+        },
+      ],
+      [
+        "時刻の単位の繰り返し",
+        { member: "student_1", recurrence: "RRULE:FREQ=HOURLY" },
+      ],
+      [
+        "始まりが繰り返しの最初の回でない",
+        {
+          ...everyWednesday,
+          start: { date: "2026-12-21" },
+          end: { date: "2026-12-22" },
+        },
+      ],
+      ["グループにいない生徒", { ...everyWednesday, member: "student_x" }],
+      ["名前が51文字", { ...everyWednesday, summary: "あ".repeat(51) }],
+    ])("%sと400が返されること", async (_, body) => {
+      const created = await send("POST", rules, body);
+
+      expect(created.status).toBe(400);
+      expect(await list()).toEqual([]);
+    });
+
+    it("抜けた生徒には加えられないこと", async () => {
+      await firestore.collection("classmates").doc("student_2").set({
+        group_id: "test_group_1",
+        role: "student",
+        left_date: "2026-01-01",
+      });
+
+      const created = await send("POST", rules, {
+        ...everyWednesday,
+        member: "student_2",
+      });
+
+      expect(created.status).toBe(400);
+    });
+
+    it("ない除外日を置き換え・削除しようとすると404が返されること", async () => {
+      const [replaced, removed] = await Promise.all([
+        send("PUT", `${rules}/missing`, everyWednesday),
+        send("DELETE", `${rules}/missing`),
+      ]);
+
+      expect(replaced.status).toBe(404);
+      expect(removed.status).toBe(404);
+    });
+
+    it("グループが存在しないと404が返されること", async () => {
+      await firestore.collection("groups").doc("test_group_1").delete();
+
+      const [listed, created] = await Promise.all([
+        send("GET", rules),
+        send("POST", rules, everyWednesday),
+      ]);
+
+      expect(listed.status).toBe(404);
+      expect(created.status).toBe(404);
+    });
+
+    it("認証なしでは401が返されること", async () => {
+      const response = await send("GET", rules, undefined, "");
+
+      expect(response.status).toBe(401);
+    });
+
+    it("グループを変える権限が無いロールでは、見られても変えられないこと", async () => {
+      const display = await auth.createUser({
+        uid: `test_display_${Date.now()}`,
+      });
+      onTestFinished(() => auth.deleteUser(display.uid));
+      const { idToken } = await login(display);
+      await grantGroup(display.uid, "test_group_1", "roles/group.display");
+
+      const [listed, created, replaced, removed] = await Promise.all([
+        send("GET", rules, undefined, idToken),
+        send("POST", rules, everyWednesday, idToken),
+        send("PUT", `${rules}/any`, everyWednesday, idToken),
+        send("DELETE", `${rules}/any`, undefined, idToken),
+      ]);
+
+      expect(listed.status).toBe(200);
+      expect(created.status).toBe(403);
+      expect(replaced.status).toBe(403);
+      expect(removed.status).toBe(403);
+    });
+  });
 });

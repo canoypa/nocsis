@@ -1,16 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/problem_notice.dart';
+import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/dayduty/day_sheet.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/me.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 @Dependencies([currentGroupId])
@@ -24,10 +29,36 @@ class ConsoleDayDutyPage extends ConsumerWidget {
     final schedule = ref.watch(scheduleProvider(groupId));
     final students = ref.watch(membersProvider(groupId));
 
+    // 設定の画面の URL を開けない相手には、入口を出さない
+    final canUpdate = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.groupUpdate);
+
     return PageBody(
       title: '日直',
       description: '生徒を出席番号の順に毎日選び、教室ディスプレイと Slack で知らせます。',
       children: [
+        if (canUpdate)
+          PageSection(
+            title: '設定',
+            children: [
+              SegmentedList(
+                children: [
+                  ListTile(
+                    leading: const Icon(Symbols.event_busy),
+                    title: const Text('生徒ごとの除外日'),
+                    subtitle: const Text('生徒ごとに、日直に選ばない日を決めます。'),
+                    trailing: const Icon(Symbols.chevron_right),
+                    onTap: () => context.go(
+                      DaydutyExclusionsPageRoute(groupId).location,
+                      extra: openedInApp,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         PageSection(
           title: '予定',
           children: [

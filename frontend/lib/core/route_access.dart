@@ -66,6 +66,8 @@ const routeAccess = <String, RouteAccess>{
     ..._updateGroup,
     Permission.memberRead,
   }),
+  '${ConsoleDayDutyPageRoute.path}/${DaydutyExclusionsPageRoute.path}':
+      GroupAccess(_updateGroup),
   ConsoleWeatherPageRoute.path: GroupAccess(_updateGroup),
   ConsoleSlackPageRoute.path: GroupAccess(_updateGroup),
   ConsoleDisplaysPageRoute.path: GroupAccess({
