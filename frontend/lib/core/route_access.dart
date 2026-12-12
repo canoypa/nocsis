@@ -61,6 +61,8 @@ const routeAccess = <String, RouteAccess>{
   }),
   '${ConsoleDisplaysPageRoute.path}/${RegisterDisplayPageRoute.path}':
       GroupAccess({Permission.roleBindingCreate}),
+  '${ConsoleDisplaysPageRoute.path}/${RenameDisplayDialogRoute.path}':
+      GroupAccess({Permission.displayUpdate}),
   // 日直にメンバーの名前を出す
   ClassroomPageRoute.path: GroupAccess({Permission.memberRead}),
 };

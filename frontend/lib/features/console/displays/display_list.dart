@@ -1,4 +1,6 @@
-import 'package:nocsis/features/console/displays/rename_dialog.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +36,15 @@ class DisplayList extends StatelessWidget {
   final String groupId;
   final List<Display> displays;
 
-  const DisplayList({super.key, required this.groupId, required this.displays});
+  /// 名前を変えられない相手には、名前の変更のダイアログの URL は開けないので、ボタンを出さない
+  final bool canRename;
+
+  const DisplayList({
+    super.key,
+    required this.groupId,
+    required this.displays,
+    required this.canRename,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +52,11 @@ class DisplayList extends StatelessWidget {
       children: [
         for (final display in displays)
           if (display.removedAt == null)
-            _ActiveTile(groupId: groupId, display: display)
+            _ActiveTile(
+              groupId: groupId,
+              display: display,
+              canRename: canRename,
+            )
           else
             _RemovedTile(groupId: groupId, display: display),
       ],
@@ -53,8 +67,13 @@ class DisplayList extends StatelessWidget {
 class _ActiveTile extends StatelessWidget {
   final String groupId;
   final Display display;
+  final bool canRename;
 
-  const _ActiveTile({required this.groupId, required this.display});
+  const _ActiveTile({
+    required this.groupId,
+    required this.display,
+    required this.canRename,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -64,19 +83,15 @@ class _ActiveTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            tooltip: '名前を変更',
-            onPressed: () => showHistoryDialog(
-              context,
-              builder: (_) => ActiveDisplayBuilder(
-                groupId: groupId,
-                displayId: display.id,
-                builder: (display) =>
-                    RenameDisplayDialog(groupId: groupId, display: display),
+          if (canRename)
+            IconButton(
+              tooltip: '名前を変更',
+              onPressed: () => context.go(
+                RenameDisplayDialogRoute(groupId, display.id).location,
+                extra: openedInApp,
               ),
+              icon: const Icon(Symbols.edit),
             ),
-            icon: const Icon(Symbols.edit),
-          ),
           IconButton(
             tooltip: '登録を解除',
             onPressed: () => showHistoryDialog(

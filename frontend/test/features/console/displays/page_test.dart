@@ -11,10 +11,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/displays/page.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
+import 'package:nocsis/features/console/displays/rename_dialog.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/routes/dialog_page.dart';
 import 'package:nocsis/routes/router.dart';
 
 import '../../../helpers/mock_api_client.dart';
@@ -22,7 +24,7 @@ import '../../../helpers/mock_api_client.dart';
 chopper.Response<T> _response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
-/// 教室ディスプレイの画面と、その下の登録の画面だけを持つルーター
+/// 教室ディスプレイの画面と、その下の登録の画面と名前の変更のダイアログだけを持つルーター
 GoRouter displaysRouter(String initialLocation) {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -42,6 +44,19 @@ GoRouter displaysRouter(String initialLocation) {
             builder: (context, state) => ProviderScope(
               overrides: [currentGroupIdProvider.overrideWithValue('g1')],
               child: const RegisterDisplayPage(),
+            ),
+          ),
+          GoRoute(
+            path: RenameDisplayDialogRoute.path,
+            pageBuilder: (context, state) => DialogPage(
+              key: state.pageKey,
+              goParent: (context) => context.go('/groups/g1/console/displays'),
+              child: ProviderScope(
+                overrides: [currentGroupIdProvider.overrideWithValue('g1')],
+                child: RenameDisplayDialog(
+                  displayId: state.pathParameters['displayId']!,
+                ),
+              ),
             ),
           ),
         ],
@@ -82,6 +97,7 @@ void main() {
     WidgetTester tester, {
     String location = '/groups/g1/console/displays',
     List<Permission>? permissions,
+    bool settle = true,
   }) async {
     final router = displaysRouter(location);
     addTearDown(router.dispose);
@@ -105,7 +121,8 @@ void main() {
         child: MaterialApp.router(routerConfig: router),
       ),
     );
-    await tester.pumpAndSettle();
+    // 読み込み中は下の一覧のスケルトンが動き続けるので、待たずに返す
+    await (settle ? tester.pumpAndSettle() : tester.pump());
     return router;
   }
 
@@ -246,6 +263,18 @@ void main() {
     expect(find.text('1年1組 黒板横'), findsOneWidget);
   });
 
+  testWidgets('教室ディスプレイの名前を変えられない相手には「名前を変更」を出さない', (tester) async {
+    await pumpPage(
+      tester,
+      permissions: Permission.values
+          .where((p) => p != Permission.displayUpdate)
+          .toList(),
+    );
+
+    expect(find.text('1年1組 黒板横'), findsOneWidget);
+    expect(find.byTooltip('名前を変更'), findsNothing);
+  });
+
   testWidgets('コードが見つからなければ、登録の画面にそう出す', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdDisplaysPost(
@@ -358,6 +387,7 @@ void main() {
     await tester.tap(find.byTooltip('名前を変更'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+    await tester.pump();
     await tester.tap(find.widgetWithText(TextButton, '保存'));
     await tester.pumpAndSettle();
 
@@ -407,6 +437,7 @@ void main() {
     await tester.tap(find.byTooltip('名前を変更'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+    await tester.pump();
     await tester.tap(find.widgetWithText(TextButton, '保存'));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -470,6 +501,7 @@ void main() {
       await tester.tap(find.byTooltip('名前を変更'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
       await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -487,4 +519,102 @@ void main() {
       );
     });
   }
+
+  group('名前の変更のダイアログを URL で開く', () {
+    testWidgets('名前を変えるまでは保存できない', (tester) async {
+      await pumpPage(tester, location: '/groups/g1/console/displays/d1/rename');
+
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '1年1組 黒板横',
+      );
+      final save = find.widgetWithText(TextButton, '保存');
+      expect(tester.widget<TextButton>(save).onPressed, isNull);
+
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
+      expect(tester.widget<TextButton>(save).onPressed, isNotNull);
+    });
+
+    testWidgets('URL で開いても、読み込めたら欄にフォーカスを入れる', (tester) async {
+      final loaded = Completer<chopper.Response<Displays>>();
+      when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+          .thenAnswer((_) => loaded.future);
+      await pumpPage(
+        tester,
+        location: '/groups/g1/console/displays/d1/rename',
+        settle: false,
+      );
+
+      loaded.complete(_response(200, Displays(items: [active])));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('変えられなかったら、欄の下に出してダイアログに留まる', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: 'g1',
+          displayId: 'd1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => _response(500));
+      await pumpPage(tester, location: '/groups/g1/console/displays/d1/rename');
+
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('名前を変更できませんでした。'), findsOneWidget);
+      // Enter で送り直せるよう、欄にフォーカスを戻す
+      final field = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    for (final (name, id) in [('登録を解除した', 'd2'), ('一覧にない', 'd9')]) {
+      testWidgets('$name端末は、見つからないと出す', (tester) async {
+        await pumpPage(
+          tester,
+          location: '/groups/g1/console/displays/$id/rename',
+        );
+
+        expect(find.text('教室ディスプレイが見つかりませんでした。'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+
+        // 欄が無くても Esc で閉じて、一覧へ戻る
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('教室ディスプレイが見つかりませんでした。'), findsNothing);
+        expect(find.text('1年1組 黒板横'), findsOneWidget);
+      });
+    }
+
+    testWidgets('一覧を読み込めなかったら、そう出す', (tester) async {
+      when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+          .thenAnswer((_) async => _response(500));
+      await pumpPage(tester, location: '/groups/g1/console/displays/d1/rename');
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('教室ディスプレイを読み込めませんでした。'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsNothing);
+    });
+  });
 }

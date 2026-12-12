@@ -10,6 +10,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -211,7 +212,6 @@ void main() {
     });
 
     for (final (button, finder, text) in [
-      ('名前を変更', find.byTooltip('名前を変更'), '名前を変更'),
       ('登録を解除', find.byTooltip('登録を解除'), '「黒板横」の登録を解除しますか？'),
     ]) {
       testWidgets('「$button」で開いたダイアログは、ブラウザの戻るで閉じる', (tester) async {
@@ -330,6 +330,71 @@ void main() {
         Permission.values
             .where((p) => p != Permission.roleBindingCreate)
             .toList(),
+      );
+
+      await pumpApp(tester, location);
+
+      expect(find.text('404: Page not found'), findsOneWidget);
+    });
+  });
+
+  group('教室ディスプレイの名前の変更のダイアログ', () {
+    const location = '/groups/g1/console/displays/d1/rename';
+
+    setUp(() {
+      when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+          .thenAnswer(
+            (_) async => chopper.Response(
+              http.Response('', 200),
+              Displays(
+                items: [
+                  Display(
+                    id: 'd1',
+                    name: '黒板横',
+                    createdAt: DateTime(2026, 11, 1),
+                    removedAt: null,
+                  ),
+                ],
+              ),
+            ),
+          );
+    });
+
+    testWidgets('URL で開くと一覧の上にダイアログを出し、キャンセルで一覧へ戻る', (tester) async {
+      givenPermissions(Permission.values.toList());
+
+      await pumpApp(tester, location);
+      expect(currentLocation(), location);
+      expect(find.widgetWithText(TextField, '名前'), findsOneWidget);
+      expect(find.text('登録済みの端末'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '/groups/g1/console/displays');
+      expect(find.widgetWithText(TextField, '名前'), findsNothing);
+    });
+
+    testWidgets('一覧から開き、ブラウザの戻るで一覧へ戻る', (tester) async {
+      givenPermissions(Permission.values.toList());
+      await pumpApp(tester, '/groups/g1/console/displays');
+      final provider = container.read(routerProvider).routeInformationProvider;
+      final beforeOpening = provider.value;
+
+      container.read(routerProvider).go(location, extra: openedInApp);
+      await tester.pumpAndSettle();
+      expect(currentLocation(), location);
+
+      provider.didPushRouteInformation(beforeOpening);
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '/groups/g1/console/displays');
+      expect(find.widgetWithText(TextField, '名前'), findsNothing);
+    });
+
+    testWidgets('教室ディスプレイの名前を変えられない相手には 404 を出す', (tester) async {
+      givenPermissions(
+        Permission.values.where((p) => p != Permission.displayUpdate).toList(),
       );
 
       await pumpApp(tester, location);
