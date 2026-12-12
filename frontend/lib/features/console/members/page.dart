@@ -3,7 +3,6 @@ import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/routes/router.dart';
-import 'package:nocsis/features/console/members/import_dialog.dart';
 import 'package:nocsis/features/console/members/delete_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -114,7 +113,7 @@ class _Actions extends ConsumerWidget {
     final withIcons = context.windowSizeClass >= .medium;
     Widget? icon(IconData data) => withIcons ? Icon(data) : null;
 
-    // 追加のダイアログの URL を開けない相手には、ボタンを出さない
+    // 追加のダイアログや一括追加の画面の URL を開けない相手には、ボタンを出さない
     final canAdd = watchGrantedPermissions(
       ref,
       groupId,
@@ -139,14 +138,15 @@ class _Actions extends ConsumerWidget {
                   icon: icon(Symbols.person_add),
                   label: const Text('追加'),
                 ),
-              OutlinedButton.icon(
-                onPressed: () => showHistoryDialog(
-                  context,
-                  builder: (_) => ImportMembersDialog(groupId: groupId),
+              if (canAdd)
+                OutlinedButton.icon(
+                  onPressed: () => context.go(
+                    ImportMembersPageRoute(groupId).location,
+                    extra: openedInApp,
+                  ),
+                  icon: icon(Symbols.upload_file),
+                  label: const Text('CSV で一括追加'),
                 ),
-                icon: icon(Symbols.upload_file),
-                label: const Text('CSV で一括追加'),
-              ),
             ],
           ),
         ),

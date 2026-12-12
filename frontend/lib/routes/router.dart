@@ -23,6 +23,7 @@ import 'package:nocsis/features/console/members/add_member_dialog.dart';
 import 'package:nocsis/features/console/members/add_teacher_dialog.dart';
 import 'package:nocsis/features/console/members/edit_member_dialog.dart';
 import 'package:nocsis/features/console/members/edit_teacher_dialog.dart';
+import 'package:nocsis/features/console/members/import_members/page.dart';
 import 'package:nocsis/features/console/members/page.dart';
 import 'package:nocsis/features/console/slack/page.dart';
 import 'package:nocsis/features/console/slack/channel/page.dart';
