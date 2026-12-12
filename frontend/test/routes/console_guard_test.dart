@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -390,6 +392,41 @@ void main() {
 
       expect(currentLocation(), '/groups/g1/console/displays');
       expect(find.widgetWithText(TextField, '名前'), findsNothing);
+    });
+
+    testWidgets('送っている間にブラウザで戻っても、変えられなかったらダイアログに留まって知らせる', (tester) async {
+      givenPermissions(Permission.values.toList());
+      final response = Completer<chopper.Response<Display>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: 'g1',
+          displayId: 'd1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpApp(tester, '/groups/g1/console/displays');
+      final provider = container.read(routerProvider).routeInformationProvider;
+      final beforeOpening = provider.value;
+      container.read(routerProvider).go(location, extra: openedInApp);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pump();
+      provider.didPushRouteInformation(beforeOpening);
+      await tester.pump();
+      response.completeError(Exception('network'));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), location);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('問題が発生しました。'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('教室ディスプレイの名前を変えられない相手には 404 を出す', (tester) async {

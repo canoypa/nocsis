@@ -38,7 +38,7 @@ go_router の公式の説明どおり、画面は `go` で開く。下に積ま�
 
 - 戻るボタン (←) は URL の親へ戻る。開いた元へは、ブラウザの戻るで戻る
 - アプリの中から開いた画面を ← で閉じるときは、`go` に `extra: openedInApp` を渡して開き、`leaveToParent` で閉じる (`lib/core/in_app_navigation.dart`)。pop で閉じると閉じた形が新しい履歴に積まれ、ブラウザの戻るで閉じた画面が開き直す
-- 一覧の1件を作る・直すフォームのうち、長さが決まっていて上に何も重ねないものは、URL を持つダイアログにする。ルートの `buildPage` で `DialogPage` (`lib/routes/dialog_page.dart`) を返す。URL の親の画面が下に残り、URL を直接開いても親の上にダイアログが出る。閉じるのは `closeDialog` で、どの閉じ方も画面と同じく URL の親へ戻る
+- 一覧の1件を作る・直すフォームのうち、長さが決まっていて上に何も重ねないものは、URL を持つダイアログにする。ルートの `buildPage` で `DialogPage` (`lib/routes/dialog_page.dart`) を返す。URL の親の画面が下に残り、URL を直接開いても親の上にダイアログが出る。閉じるのは `closeDialog` で、どの閉じ方も画面と同じく URL の親へ戻る。送っている途中に閉じようとしたら (キャンセル・Esc・バリア・ブラウザの戻る)、結果が出るまで待ち、失敗していたら留まる。送信を `pendingOperationsProvider` の `run` で包み、ルートの `onExit` で `settleBeforeExit` を呼ぶ
 - 設定の項目と、長さが決まらない入力 (CSV の一括追加など) は画面にする
 - URL は Rails の resources にならって動作で名付ける (`new`、`<id>/edit`、`<id>/rename`、`import`)。`<id>` だけの URL は、その1件の詳細の画面ができるまでルートを置かない
 - はい/いいえの確認はルートにせず、`showHistoryDialog` で開き、`closeDialog` で閉じる (`lib/core/dialog.dart`)。URL を持たず、ブラウザの戻るではダイアログだけ閉じる
