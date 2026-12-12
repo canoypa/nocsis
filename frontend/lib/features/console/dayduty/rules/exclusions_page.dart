@@ -22,6 +22,7 @@ RuleSchedule scheduleOf(DaydutyRule rule) => RuleSchedule.fromApi(
   start: rule.start?.date,
   end: rule.end?.date,
   recurrence: rule.recurrence,
+  summary: rule.summary,
 );
 
 /// 生徒ごとの除外日の一覧。押すと変更の画面を開く

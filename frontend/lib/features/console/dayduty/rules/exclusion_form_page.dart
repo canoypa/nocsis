@@ -43,6 +43,28 @@ class _DaydutyExclusionFormPageState
   bool _filled = false;
   bool _submitting = false;
 
+  /// 削除した。読み直した一覧には無いが、離れるまでは消す前の中身を出しておく
+  DaydutyRule? _deleted;
+
+  @override
+  void initState() {
+    super.initState();
+    _student.addListener(_forgetUnmatchedStudent);
+  }
+
+  /// 選んだ後に欄の名前を打ち換えたら、選んだ生徒を外す。欄と送る生徒を食い違わせない
+  void _forgetUnmatchedStudent() {
+    final member = _member;
+    if (member == null) return;
+    final students = ref.read(
+      membersProvider(ref.read(currentGroupIdProvider)),
+    );
+    final list = students.value;
+    if (list == null) return;
+    final name = list.where((s) => s.id == member).firstOrNull?.name;
+    if (name != _student.text) setState(() => _member = null);
+  }
+
   @override
   void dispose() {
     _student.dispose();
@@ -112,6 +134,7 @@ class _DaydutyExclusionFormPageState
       ),
     );
     if (!deleted || !mounted) return;
+    setState(() => _deleted = rule);
     final container = ProviderScope.containerOf(context, listen: false);
     await _refresh(container, groupId);
     if (mounted) _back(groupId);
@@ -125,7 +148,8 @@ class _DaydutyExclusionFormPageState
     final rules = ruleId == null
         ? null
         : ref.watch(daydutyRulesProvider(groupId));
-    final rule = rules?.value?.where((r) => r.id == ruleId).firstOrNull;
+    final rule =
+        _deleted ?? rules?.value?.where((r) => r.id == ruleId).firstOrNull;
 
     if (!_filled && rule != null) {
       _filled = true;
@@ -275,9 +299,19 @@ class _Form extends StatelessWidget {
           enabled: !submitting,
           initialSelection: schedule.repeat,
           onSelected: (repeat) {
-            if (repeat != null) {
-              onScheduleChanged(schedule.copyWith(repeat: repeat));
-            }
+            if (repeat == null) return;
+            final RuleSchedule(:start, :end) = schedule;
+            // 繰り返さないなら終了日は開始日より前にできないので、そろえる
+            final clamp =
+                repeat == RuleRepeat.none &&
+                start != null &&
+                (end == null || end.isBefore(start));
+            onScheduleChanged(
+              schedule.copyWith(
+                repeat: repeat,
+                end: clamp ? () => start : null,
+              ),
+            );
           },
           dropdownMenuEntries: [
             for (final repeat in RuleRepeat.values)

@@ -216,6 +216,35 @@ void main() {
     expect(find.text('テスト 五郎'), findsOneWidget);
   });
 
+  testWidgets('選んだ後に生徒の名前を打ち換えたら、選び直すまで保存できない', (tester) async {
+    await app.pump(tester, path: '$exclusions/r1/edit');
+    FilledButton save() =>
+        tester.widget(find.widgetWithText(FilledButton, '保存'));
+    expect(save().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(DropdownMenu<String>), 'テスト 四');
+    await tester.pumpAndSettle();
+
+    expect(save().onPressed, isNull);
+  });
+
+  testWidgets('繰り返さないに替えると、終了日を開始日より前に残さない', (tester) async {
+    await app.pump(tester, path: '$exclusions/new');
+    await tester.tap(find.widgetWithText(TextField, '開始日'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('22'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('この期間に当たる日がありません。'), findsNothing);
+
+    await tester.tap(find.byType(DropdownMenu<RuleRepeat>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('繰り返さない').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026/12/22'), findsNWidgets(2));
+  });
+
   testWidgets('除外日が見つからなければ、問題が起きたと出す', (tester) async {
     await app.pump(tester, path: '$exclusions/missing/edit');
 

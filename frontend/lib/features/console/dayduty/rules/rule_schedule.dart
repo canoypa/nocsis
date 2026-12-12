@@ -50,6 +50,9 @@ class RuleSchedule {
   /// 毎月の曜日。DateTime.weekday の値
   final int weekday;
 
+  /// 名前。この画面では入れないが、置き換えで消さないよう持ち回る
+  final String? summary;
+
   const RuleSchedule({
     this.repeat = RuleRepeat.weekly,
     this.start,
@@ -57,6 +60,7 @@ class RuleSchedule {
     this.weekdays = const {},
     this.ordinal = 1,
     this.weekday = DateTime.monday,
+    this.summary,
   });
 
   /// API の決まりから作る。この画面で作れない繰り返しは、毎週の曜日なしとして読む
@@ -64,9 +68,11 @@ class RuleSchedule {
     DateTime? start,
     DateTime? end,
     String? recurrence,
+    String? summary,
   }) {
     if (recurrence == null) {
       return RuleSchedule(
+        summary: summary,
         repeat: RuleRepeat.none,
         start: start == null ? null : _date(start),
         end: end == null ? null : _addDays(end, -1),
@@ -93,6 +99,7 @@ class RuleSchedule {
       final ordinal = int.tryParse(match?.group(1) ?? '');
       if (weekday > 0 && monthlyOrdinals.contains(ordinal)) {
         return RuleSchedule(
+          summary: summary,
           repeat: RuleRepeat.monthly,
           start: first,
           end: until,
@@ -102,6 +109,7 @@ class RuleSchedule {
       }
     }
     return RuleSchedule(
+      summary: summary,
       start: first,
       end: until,
       weekdays: {
@@ -126,13 +134,14 @@ class RuleSchedule {
     weekdays: weekdays ?? this.weekdays,
     ordinal: ordinal ?? this.ordinal,
     weekday: weekday ?? this.weekday,
+    summary: summary,
   );
 
   /// 保存に要るものがそろっているか
   bool get isComplete => switch (repeat) {
     RuleRepeat.weekly => weekdays.isNotEmpty,
     RuleRepeat.monthly => true,
-    RuleRepeat.none => start != null && end != null,
+    RuleRepeat.none => start != null && end != null && !end!.isBefore(start!),
   };
 
   /// [date] が繰り返しの回に当たるか
@@ -161,7 +170,10 @@ class RuleSchedule {
 
   /// 始まりから終わりまでに1回も当たらない。保存しても意味がないので止める
   bool get hasNoOccurrence =>
-      repeat != RuleRepeat.none && start != null && firstOccurrence == null;
+      repeat != RuleRepeat.none &&
+      isComplete &&
+      start != null &&
+      firstOccurrence == null;
 
   String? get _recurrence {
     final byDay = switch (repeat) {
@@ -185,6 +197,7 @@ class RuleSchedule {
     final last = repeat == RuleRepeat.none ? end : first;
     return DaydutyRuleInput(
       member: member,
+      summary: summary,
       start: first == null ? null : DaydutyRuleInput$Start(date: first),
       end: last == null ? null : DaydutyRuleInput$End(date: _addDays(last, 1)),
       recurrence: _recurrence,
