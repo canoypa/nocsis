@@ -8,6 +8,7 @@ import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import '../../../helpers/app_fonts.dart';
@@ -116,6 +117,40 @@ void main() {
       await tester.pumpAndSettle();
 
       await expectGolden('notifications_$name');
+    });
+
+    testWidgets('通知を送れなかったとき ($name)', (tester) async {
+      app.answerIntegration(
+        SlackIntegration(registered: true, check: slackCheck()),
+      );
+      app.answerResults(
+        SlackNotificationResults(
+          dayduty: SlackNotificationResults$Dayduty(
+            date: DateTime(2026, 12, 11),
+            failed: true,
+            reason: SlackSendFailureReason.cannotDm,
+            failedMembers: [
+              for (final i in [1, 2, 3])
+                SlackNotificationResults$Dayduty$FailedMembers$Item(
+                  id: 'm$i',
+                  name: 'テスト ${['一', '二', '三'][i - 1]}郎',
+                ),
+            ],
+          ),
+          events: SlackNotificationResults$Events(
+            date: DateTime(2026, 12, 11),
+            failed: true,
+            reason: SlackSendFailureReason.notInChannel,
+            channelId: 'C0GENERAL',
+          ),
+        ),
+      );
+      await cacheWorkspaceIcon(tester);
+      await app.pump(tester, page, size: size);
+      await tester.ensureVisible(find.text('送り先のチャンネル'));
+      await tester.pumpAndSettle();
+
+      await expectGolden('send_failed_$name');
     });
 
     testWidgets('送り先が未設定で、イベントの通知が入っているとき ($name)', (tester) async {

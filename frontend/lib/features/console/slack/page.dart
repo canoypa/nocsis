@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
@@ -12,6 +13,7 @@ import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/slack/remove_dialog.dart';
 import 'package:nocsis/features/console/slack/scopes.dart';
 import 'package:nocsis/features/console/slack/slack_channels_provider.dart';
+import 'package:nocsis/features/console/slack/slack_notification_results_provider.dart';
 import 'package:nocsis/features/console/slack/update_group.dart';
 import 'package:nocsis/providers/group.dart';
 import 'package:nocsis/features/console/slack/slack_integration_provider.dart';
@@ -29,11 +31,14 @@ class ConsoleSlackPage extends ConsumerStatefulWidget {
 }
 
 class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
-  // 権限は Slack のタブで足すので、このタブへ戻ってきたら確かめ直す
+  // 権限は Slack のタブで足し、送れなかった原因も Slack で直すので、このタブへ戻ってきたら確かめ直す
   late final _lifecycle = AppLifecycleListener(
-    onResume: () => ref.invalidate(
-      slackIntegrationProvider(ref.read(currentGroupIdProvider)),
-    ),
+    onResume: () {
+      final groupId = ref.read(currentGroupIdProvider);
+      ref
+        ..invalidate(slackIntegrationProvider(groupId))
+        ..invalidate(slackNotificationResultsProvider(groupId));
+    },
   );
 
   // 押した向きを、保存が済んで読み直した設定が届くまで出す。保存中もスイッチは押せるままにし、
@@ -116,6 +121,30 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
     final integrationFailed = integration.hasError && !integration.hasValue;
     final channelsReadable =
         integration.value?.check?.scopes?.channelsRead ?? false;
+    // 送った結果は補いの知らせなので、読めなければ出さない
+    final results = registered == true
+        ? ref.watch(slackNotificationResultsProvider(groupId)).value
+        : null;
+    final daydutyEnabled = group == null
+        ? null
+        : _daydutyPending ?? group.daydutyNotificationEnabled;
+    final eventEnabled = group == null
+        ? null
+        : _eventPending ?? group.eventNotificationEnabled;
+    final daydutyFailure = switch (results?.dayduty) {
+      final result? when result.failed && daydutyEnabled == true =>
+        _daydutyFailureMessage(result),
+      _ => null,
+    };
+    // 送り先を替えていれば、前の送り先での失敗は当てはまらない
+    final eventFailure = switch (results?.events) {
+      final result?
+          when result.failed &&
+              eventEnabled == true &&
+              result.channelId == group?.slackEventChannelId =>
+        _eventFailureMessage(result),
+      _ => null,
+    };
 
     return PageBody(
       title: 'Slack 連携',
@@ -142,7 +171,10 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
         PageSection(
           title: '日直の通知',
           children: [
-            const Text('毎朝 7 時に、その日の日直が誰かを、日直本人と先生に Slack の DM で知らせます。'),
+            _Description(
+              '毎朝 7 時に、その日の日直が誰かを、日直本人と先生に Slack の DM で知らせます。',
+              failure: daydutyFailure,
+            ),
             if (groupFailed)
               const NoticeText('通知の設定を読み込めませんでした。')
             else
@@ -152,9 +184,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
                     title: '日直を通知する',
                     registered: registered,
                     showSaved: integrationFailed,
-                    value: group == null
-                        ? null
-                        : _daydutyPending ?? group.daydutyNotificationEnabled,
+                    value: daydutyEnabled,
                     onChanged: (value) => _changeDayduty(groupId, value),
                   ),
                 ],
@@ -164,7 +194,10 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
         PageSection(
           title: 'イベントの通知',
           children: [
-            const Text('毎朝 7 時に、その日のカレンダーのイベントを、Slack のチャンネルに知らせます。'),
+            _Description(
+              '毎朝 7 時に、その日のカレンダーのイベントを、Slack のチャンネルに知らせます。',
+              failure: eventFailure,
+            ),
             if (groupFailed)
               const NoticeText('通知の設定を読み込めませんでした。')
             else
@@ -174,9 +207,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
                     title: '当日のイベントを通知する',
                     registered: registered,
                     showSaved: integrationFailed,
-                    value: group == null
-                        ? null
-                        : _eventPending ?? group.eventNotificationEnabled,
+                    value: eventEnabled,
                     onChanged: (value) => _changeEvent(groupId, value),
                   ),
                   _EventChannel(
@@ -539,4 +570,55 @@ class _EventChannel extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 通知の説明と、その下に最後に送れなかったことの知らせ
+class _Description extends StatelessWidget {
+  final String text;
+  final String? failure;
+
+  const _Description(this.text, {required this.failure});
+
+  @override
+  Widget build(BuildContext context) {
+    final failure = this.failure;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        Text(text),
+        if (failure != null) ProblemNotice(message: failure),
+      ],
+    );
+  }
+}
+
+String _day(DateTime date) => '${date.month}月${date.day}日';
+
+/// イベントの通知を送れなかった知らせ。管理者が直せる理由だけを書く
+String _eventFailureMessage(SlackNotificationResults$Events result) {
+  final reason = switch (result.reason) {
+    SlackSendFailureReason.notInChannel => 'Slack app がチャンネルに入っていません。',
+    SlackSendFailureReason.archived => 'チャンネルがアーカイブされています。',
+    SlackSendFailureReason.restricted => 'チャンネルに投稿できる人が限られています。',
+    _ => '',
+  };
+  return '${_day(result.date)}の通知を送信できませんでした。$reason';
+}
+
+/// 日直の通知を送れなかった知らせ。人が増えても長くならないよう、名前は1人だけ出し、残りは人数にする
+String _daydutyFailureMessage(SlackNotificationResults$Dayduty result) {
+  final members = result.failedMembers;
+  // 抜けたか消したメンバーは名前が無い
+  final named = members.where((m) => m.name != null).firstOrNull;
+  final to = switch (named) {
+    _ when members.isEmpty => '',
+    null => '、${members.length}人に',
+    _ when members.length == 1 => '、${named.name}さんに',
+    _ => '、${named.name}さんほか ${members.length - 1}人に',
+  };
+  final reason = result.reason == SlackSendFailureReason.cannotDm
+      ? 'DM を送れません。'
+      : '';
+  return '${_day(result.date)}の通知を$to送信できませんでした。$reason';
 }
