@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@google-cloud/secret-manager':
-        specifier: ^8.0.0
-        version: 8.0.0(supports-color@7.2.0)
+        specifier: ^8.1.0
+        version: 8.1.0(supports-color@7.2.0)
       '@googleapis/calendar':
         specifier: ^20.2.0
         version: 20.2.0(supports-color@7.2.0)
@@ -204,14 +204,14 @@ importers:
         specifier: ^0.12.30
         version: 0.12.30(hono@4.13.24)
       '@slack/web-api':
-        specifier: ^8.5.0
-        version: 8.5.0
+        specifier: ^8.6.0
+        version: 8.7.0
       firebase-admin:
-        specifier: ^14.5.1
-        version: 14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)(supports-color@7.2.0)
+        specifier: ^14.6.0
+        version: 14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)(supports-color@7.2.0)
       google-auth-library:
-        specifier: ^11.3.4
-        version: 11.3.4(supports-color@7.2.0)
+        specifier: ^11.4.0
+        version: 11.4.0(supports-color@7.2.0)
       hono:
         specifier: ^4.13.24
         version: 4.13.24
@@ -798,8 +798,8 @@ packages:
     resolution: {integrity: sha512-xXAQBVVrFviWz8L8yDKEqv1ziVw/gMSpYHt3IxSYRSY0fTyjis+xOrKJILj8dd8PAUHGnGiAIYuTprflkE9jsQ==}
     engines: {node: '>=18'}
 
-  '@google-cloud/secret-manager@8.0.0':
-    resolution: {integrity: sha512-RUvUiFBuhsNvK8Mj9Mo116rLB3TsS+8r+LufOWiFvyF8r4A8m/l5Tx5+8PcfL4OTrHjGdCBdcERsvuDFGD/pMw==}
+  '@google-cloud/secret-manager@8.1.0':
+    resolution: {integrity: sha512-Dj2UavGJqJr5bnaWmIEu/fZMNxe7rt3s8KHPFxUaEuox/TtWaV/8Yo5R54eiQ7m1uSn/HBt+eJybXnKlTEq+jA==}
     engines: {node: '>=22'}
 
   '@google-cloud/sql@0.32.0':
@@ -1820,8 +1820,8 @@ packages:
     resolution: {integrity: sha512-F4JJd1SY5Nro1O6O4izMrBv0/IOpr+a8GGewr23tnP8zO1t9mWFLBjpNPv6nxuxhhw4JVRM9CPltBnLkZj7Ucw==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/web-api@8.5.0':
-    resolution: {integrity: sha512-mbqNGN/geNqV4j0VB8pq/HR5RA2KpvwPxuSe3Y0VZtel9b419hZNeIyEx4aluuIaxXSEhEZiFnp0QniBsk8/SA==}
+  '@slack/web-api@8.7.0':
+    resolution: {integrity: sha512-4hEPkzPsErKsr5XC4iJW2OURhSDLCvyGrONHk0C4559j4m7ar9a69IZLLgmAHA7SB1NOFQkXKarjMoaE4JA7rw==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
   '@so-ric/colorspace@1.1.6':
@@ -2827,8 +2827,8 @@ packages:
     resolution: {integrity: sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==}
     engines: {node: '>= 18.0.0'}
 
-  firebase-admin@14.5.1:
-    resolution: {integrity: sha512-3NSWRREeFCET2tyiOd0ENvRFdagi9voBRGCiNbGSIRbwuMJh2Eh/dcmItNWd82rcqd+fyW5/77/oZOZxC27/sA==}
+  firebase-admin@14.6.0:
+    resolution: {integrity: sha512-ebV0K7ElEqfFzFylxLKOmWSW+a6uf/pw2nFApMn0rBt3UepC2sQ+HK+WDkkHk78kW8p2gdTa8DtEWSNgHMGebQ==}
     engines: {node: '>=22'}
 
   firebase-tools@15.38.1:
@@ -2959,8 +2959,8 @@ packages:
     resolution: {integrity: sha512-i1ydyHrqcIxXkWh/uBmVkzCvIuq5yiK2ATndIe5XxKholrG/MTYP9xGYka4sQhrbIAgGjL2B6NOE7rFaiF3fXw==}
     engines: {node: '>=18'}
 
-  google-auth-library@11.3.4:
-    resolution: {integrity: sha512-RaYCDoeYIIFTRgH8hesSxqLrmtC2l+DB3cSCS/SN1TPGjI2VpPdJmF3bfRLUn8VvP/4I2Af9fsktw2f9SvVSVg==}
+  google-auth-library@11.4.0:
+    resolution: {integrity: sha512-srwp45k3yG3hyZhE/RphOhRyFO5bEW7uSKtDfJ8qBL76bgP7gRO16rFbXAF1yzltPPaPLzSG+irOCrtnMONiQg==}
     engines: {node: '>=22'}
 
   google-auth-library@9.15.1:
@@ -5230,7 +5230,7 @@ snapshots:
       '@googleapis/sqladmin': 43.0.0(supports-color@7.2.0)
       '@grpc/grpc-js': 1.14.7
       gaxios: 8.3.3(supports-color@7.2.0)
-      google-auth-library: 11.3.4(supports-color@7.2.0)
+      google-auth-library: 11.4.0(supports-color@7.2.0)
       p-throttle: 8.1.1
     transitivePeerDependencies:
       - supports-color
@@ -5298,7 +5298,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@google-cloud/secret-manager@8.0.0(supports-color@7.2.0)':
+  '@google-cloud/secret-manager@8.1.0(supports-color@7.2.0)':
     dependencies:
       google-gax: 6.17.0(supports-color@7.2.0)
     transitivePeerDependencies:
@@ -5320,7 +5320,7 @@ snapshots:
       duplexify: 4.1.3
       fast-xml-parser: 5.12.1
       gaxios: 7.3.1(supports-color@7.2.0)
-      google-auth-library: 11.3.4(supports-color@7.2.0)
+      google-auth-library: 11.4.0(supports-color@7.2.0)
       html-entities: 2.6.0
       mime: 3.0.0
       p-limit: 3.1.0
@@ -6097,7 +6097,7 @@ snapshots:
 
   '@slack/types@3.3.1': {}
 
-  '@slack/web-api@8.5.0':
+  '@slack/web-api@8.7.0':
     dependencies:
       '@slack/logger': 5.0.0
       '@slack/types': 3.3.1
@@ -7092,13 +7092,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  firebase-admin@14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)(supports-color@7.2.0):
+  firebase-admin@14.6.0(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)(supports-color@7.2.0):
     dependencies:
       '@fastify/busboy': 3.2.7
       '@firebase/database-compat': 2.1.8(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
       '@firebase/database-types': 1.0.22
       fast-deep-equal: 3.1.3
-      google-auth-library: 11.3.4(supports-color@7.2.0)
+      google-auth-library: 11.4.0(supports-color@7.2.0)
       jsonwebtoken: 9.0.3
       jwks-rsa: 4.1.0(supports-color@7.2.0)
     optionalDependencies:
@@ -7412,7 +7412,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  google-auth-library@11.3.4(supports-color@7.2.0):
+  google-auth-library@11.4.0(supports-color@7.2.0):
     dependencies:
       base64-js: 1.5.1
       ecdsa-sig-formatter: 1.0.11
@@ -7457,7 +7457,7 @@ snapshots:
       '@grpc/proto-loader': 0.8.1
       '@opentelemetry/api': 1.10.0
       duplexify: 4.1.3
-      google-auth-library: 11.3.4(supports-color@7.2.0)
+      google-auth-library: 11.4.0(supports-color@7.2.0)
       google-logging-utils: 2.2.0
       node-fetch: 3.3.2
       object-hash: 3.0.0
@@ -7479,7 +7479,7 @@ snapshots:
     dependencies:
       extend: 3.0.2
       gaxios: 8.3.3(supports-color@7.2.0)
-      google-auth-library: 11.3.4(supports-color@7.2.0)
+      google-auth-library: 11.4.0(supports-color@7.2.0)
       google-logging-utils: 2.2.0
       qs: 6.17.1
       url-template: 2.0.8
