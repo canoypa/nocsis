@@ -5,6 +5,7 @@ import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -562,6 +563,28 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'CSV で一括追加'), findsOneWidget);
   });
 
+  testWidgets('削除できなければ、ダイアログを閉じずに見出しの直下に知らせる', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response<Members>(500));
+    await pumpApp(tester, _path);
+
+    await tester.tap(find.widgetWithText(OutlinedButton, '削除').first);
+    await tester.pump();
+    await tester.tap(find.text('生徒 一郎'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '削除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '削除'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1人を削除しますか？'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+  });
+
   testWidgets('選んだ後にいなくなった人は、数えず送らない', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersDeletePost(
@@ -785,7 +808,7 @@ void main() {
     first.complete(_response<Members>(409));
     await tester.pumpAndSettle();
     expect(sent, hasLength(1));
-    expect(find.text('並べ替えを保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     // 読み直した一覧の順に戻る
     expect(
       tester.getTopLeft(find.text('生徒 一郎')).dy,

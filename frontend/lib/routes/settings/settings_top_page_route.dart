@@ -33,6 +33,10 @@ class SettingsPasswordPageRoute extends GoRouteData
   const SettingsPasswordPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       _settingsItemPage(state, const SettingsPasswordPage());
 }
@@ -44,6 +48,10 @@ class SettingsEmailPageRoute extends GoRouteData with $SettingsEmailPageRoute {
   final String groupId;
 
   const SettingsEmailPageRoute(this.groupId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
@@ -71,6 +79,10 @@ class SettingsTopPageRoute extends GoRouteData with $SettingsTopPageRoute {
   final String groupId;
 
   const SettingsTopPageRoute(this.groupId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {

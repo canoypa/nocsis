@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/providers/reauthentication.dart';
@@ -26,7 +27,7 @@ class ReauthenticationPage extends ConsumerStatefulWidget {
 }
 
 class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
-  String? _googleError;
+  String? _problem;
   String? _passwordError;
 
   @override
@@ -50,10 +51,10 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     super.dispose();
   }
 
-  void _showError({String? google, String? password}) {
+  void _showError({String? problem, String? password}) {
     if (!mounted) return;
     setState(() {
-      _googleError = google;
+      _problem = problem;
       _passwordError = password;
     });
   }
@@ -73,19 +74,23 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     if (googleEmail != null) {
       provider.setCustomParameters({'login_hint': googleEmail});
     }
+    _showError();
     try {
       await user.reauthenticateWithPopup(provider);
     } on FirebaseAuthException catch (e) {
       if (popupDismissedCodes.contains(e.code)) return;
       final message = switch (e.code) {
         'user-mismatch' => '現在ログインしている Google アカウントを選択してください。',
-        'too-many-requests' => _tooManyRequestsMessage,
+        'too-many-requests' => tooManyRequestsMessage,
         _ => null,
       };
-      _showError(google: message ?? 'ログインできませんでした。');
+      _showError(problem: message ?? unexpectedProblemMessage);
       // 想定していない失敗は、エラーとして集める
       if (message == null) rethrow;
       return;
+    } catch (_) {
+      _showError(problem: unexpectedProblemMessage);
+      rethrow;
     }
     _onReauthenticated(reauthentication);
   }
@@ -96,18 +101,24 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       email: email,
       password: password,
     );
+    _showError();
     try {
       await user.reauthenticateWithCredential(credential);
     } on FirebaseAuthException catch (e) {
-      final message = wrongCredentialCodes.contains(e.code)
-          ? 'パスワードが正しくありません。'
-          : e.code == 'too-many-requests'
-          ? _tooManyRequestsMessage
-          : null;
-      _showError(password: message ?? 'ログインできませんでした。');
+      if (wrongCredentialCodes.contains(e.code)) {
+        _showError(password: 'パスワードが正しくありません。');
+        return false;
+      }
+      final tooMany = e.code == 'too-many-requests';
+      _showError(
+        problem: tooMany ? tooManyRequestsMessage : unexpectedProblemMessage,
+      );
       // 想定していない失敗は、エラーとして集める
-      if (message == null) rethrow;
+      if (!tooMany) rethrow;
       return false;
+    } catch (_) {
+      _showError(problem: unexpectedProblemMessage);
+      rethrow;
     }
     _onReauthenticated(reauthentication);
     return true;
@@ -138,7 +149,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
               title: '本人確認',
               description: '続行するには、パスワードを入力するか Google でログインしてください。',
               email: user.email,
-              googleError: _googleError,
+              problem: _problem,
               passwordError: _passwordError,
               onGoogleLogin: () => _googleLogin(user),
               onPasswordLogin: (email, password) =>
@@ -150,5 +161,3 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     );
   }
 }
-
-const _tooManyRequestsMessage = '試行回数が多すぎます。しばらくしてからもう一度お試しください。';

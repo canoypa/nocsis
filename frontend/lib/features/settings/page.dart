@@ -37,6 +37,8 @@ class SettingsTopPage extends ConsumerWidget {
     final compact = context.windowSizeClass < .medium;
 
     return PageBody(
+      // 差し替えの途中でほかの画面へ移っていても、戻ってきたら出す
+      problem: ref.watch(googleAccountSwapProblemProvider),
       children: [
         PageSection(
           title: 'アカウント',

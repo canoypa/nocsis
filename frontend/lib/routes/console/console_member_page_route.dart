@@ -19,6 +19,10 @@ class ConsoleMemberPageRoute extends GoRouteData with $ConsoleMemberPageRoute {
   const ConsoleMemberPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     return CustomTransitionPage(
       key: state.pageKey,
