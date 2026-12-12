@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -343,7 +344,10 @@ void main() {
         .thenAnswer((_) async => response(500));
     await app.pump(tester, '/groups/g1/console/calendar/events');
 
-    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsOneWidget,
+    );
     expect(find.byType(TextField), findsNothing);
   });
 }

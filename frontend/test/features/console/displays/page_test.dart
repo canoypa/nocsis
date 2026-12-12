@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/core/pending_operations_exit.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -179,6 +180,18 @@ void main() {
 
     expect(find.text('登録済みの端末'), findsOneWidget);
     expect(find.text('まだありません。'), findsOneWidget);
+  });
+
+  testWidgets('読み込めなければ、一覧の場所に問題が発生したと出す', (tester) async {
+    when(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response(500));
+
+    await pumpPage(tester);
+
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsOneWidget,
+    );
   });
 
   testWidgets('端末で開く URL をコピーすると、SnackBar とボタンの両方で知らせる', (tester) async {

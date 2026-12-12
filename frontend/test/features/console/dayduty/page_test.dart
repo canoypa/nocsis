@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
 
 import 'test_app.dart';
@@ -57,7 +58,10 @@ void main() {
     app.answer(response(500));
     await app.pump(tester);
 
-    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsOneWidget,
+    );
     expect(find.text('12/11'), findsNothing);
   });
 }

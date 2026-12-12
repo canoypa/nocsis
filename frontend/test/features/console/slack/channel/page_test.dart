@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -209,7 +210,10 @@ void main() {
     answerPatch(200);
     await app.pump(tester, page);
 
-    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(
+      find.widgetWithText(NoticeText, unexpectedProblemMessage),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField), 'C0NEW');
     await tester.pump();
     await tester.tap(find.text('保存'));
@@ -242,5 +246,4 @@ void main() {
     expect(find.byType(DropdownMenu<String>), findsNothing);
     expect(save(tester).onPressed, isNull);
   });
-
 }
