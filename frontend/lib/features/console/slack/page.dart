@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/dialog.dart';
@@ -54,16 +55,17 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
     final asked = ++_daydutyAsked;
     setState(() => _daydutyPending = value);
     // 続けて押したときに、前の保存より先に届いて上書きされないよう、押した順に送る
-    final saving = _daydutySaving.then((_) async {
-      if (!mounted) return;
-      await updateSlackSettingsOrNotify(
-        context,
+    final container = ProviderScope.containerOf(context, listen: false);
+    final saving = _daydutySaving.then(
+      (_) => updateSlackSettings(
+        container,
         groupId,
         GroupPatchJson(daydutyNotificationEnabled: value),
-      );
-    });
+      ),
+    );
     _daydutySaving = saving;
-    await saving;
+    // 順番を待つ間も、画面から離れるのを待たせる
+    await runPageOperation(context, () => saving);
     // 続けて押していれば、最後の保存が済むまで押した向きのままにする
     if (mounted && asked == _daydutyAsked) {
       setState(() => _daydutyPending = null);
@@ -74,16 +76,17 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
     final asked = ++_eventAsked;
     setState(() => _eventPending = value);
     // 続けて押したときに、前の保存より先に届いて上書きされないよう、押した順に送る
-    final saving = _eventSaving.then((_) async {
-      if (!mounted) return;
-      await updateSlackSettingsOrNotify(
-        context,
+    final container = ProviderScope.containerOf(context, listen: false);
+    final saving = _eventSaving.then(
+      (_) => updateSlackSettings(
+        container,
         groupId,
         GroupPatchJson(eventNotificationEnabled: value),
-      );
-    });
+      ),
+    );
     _eventSaving = saving;
-    await saving;
+    // 順番を待つ間も、画面から離れるのを待たせる
+    await runPageOperation(context, () => saving);
     if (mounted && asked == _eventAsked) {
       setState(() => _eventPending = null);
     }

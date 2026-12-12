@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -141,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.location, page);
-    expect(find.text('送り先のチャンネルを保存できませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     expect(save(tester).onPressed, isNotNull);
   });
 

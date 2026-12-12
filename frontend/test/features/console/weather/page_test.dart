@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -28,7 +29,7 @@ void main() {
       )
       .focusNode;
   FilledButton save(WidgetTester tester) =>
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+      tester.widget<FilledButton>(find.byType(FilledButton));
 
   testWidgets('開くと、保存されている都道府県と市区町村を欄に出し、変えるまでは保存できない', (tester) async {
     await app.pump(tester);
@@ -369,20 +370,18 @@ void main() {
 
     expect(sentJson, {'weather_municipality_code': '342084'});
     expect(find.text('天気の地点を保存しました。'), findsOneWidget);
+    // SnackBar が消えても分かるよう、押したボタンでも知らせる
+    expect(find.widgetWithText(FilledButton, '保存しました'), findsOneWidget);
     expect(save(tester).onPressed, isNull);
   });
 
-  testWidgets('保存できなかったら、反映されていないと知らせ、選んだまま再試行できる', (tester) async {
-    var attempts = 0;
+  testWidgets('保存できなかったら、見出しの直下に知らせ、選んだまま元のボタンで送り直せる', (tester) async {
     when(
       () => app.mockApi.apiV1GroupsIdPatch(
         id: 'g1',
         body: any(named: 'body'),
       ),
-    ).thenAnswer((_) async {
-      attempts++;
-      return response(500);
-    });
+    ).thenAnswer((_) async => response(500));
     await app.pump(tester);
     await clearPrefecture(tester);
 
@@ -392,13 +391,10 @@ void main() {
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('天気の地点は反映されていません。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(find.text('再試行'), findsNothing);
     expect(find.widgetWithText(TextField, '札幌市'), findsOneWidget);
     expect(save(tester).onPressed, isNotNull);
-
-    await tester.tap(find.text('再試行'));
-    await tester.pumpAndSettle();
-    expect(attempts, 2);
   });
 
   testWidgets('市区町村の一覧を読めなかったら、そう知らせる', (tester) async {

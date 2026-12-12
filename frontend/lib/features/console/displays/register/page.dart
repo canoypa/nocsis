@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/console/displays/display_name.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability.dart';
 import 'package:nocsis/features/console/displays/register/camera_availability_provider.dart';
@@ -81,43 +82,43 @@ class _RegisterDisplayPageState extends ConsumerState<RegisterDisplayPage> {
       _error = null;
     });
 
-    // 返事を待つ間に画面を離れても、一覧は読み直し、失敗は SnackBar で知らせる
+    final code = _code.text;
+    final name = _name.text.trim();
     final container = ProviderScope.containerOf(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    int? status;
-    try {
-      final client = await container.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdDisplaysPost(
-        groupId: groupId,
-        body: DisplayCreateJson(code: _code.text, name: _name.text.trim()),
-      );
-      status = response.isSuccessful ? null : response.statusCode;
-    } catch (_) {
-      status = -1;
+    int? rejected;
+    final outcome = await runPageOperationOutcome(context, () async {
+      try {
+        final client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdDisplaysPost(
+          groupId: groupId,
+          body: DisplayCreateJson(code: code, name: name),
+        );
+        if (response.isSuccessful) return OperationOutcome.succeeded;
+        if (response.statusCode case 404 || 429) {
+          rejected = response.statusCode;
+          return OperationOutcome.rejected;
+        }
+        return OperationOutcome.failed;
+      } catch (_) {
+        return OperationOutcome.failed;
+      }
+    });
+    if (outcome != OperationOutcome.rejected) {
+      container.invalidate(displaysProvider(groupId));
     }
-    if (status == null) container.invalidate(displaysProvider(groupId));
-    final error = switch (status) {
-      null => null,
-      404 => 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。',
-      429 => '間違いが続いたため、少し時間をおいてから入力してください。',
-      _ => '登録できませんでした。',
-    };
-    // 離れ始めた画面もしばらく mounted のままなので、mounted では見分けない
-    if (!mounted ||
-        !(ModalRoute.of(context)?.isCurrent ?? false) ||
-        isLeavingToParent(context)) {
-      if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
-
-    if (error == null) {
-      _back(groupId);
+    if (!mounted) return;
+    if (outcome == OperationOutcome.succeeded) {
+      if (!isLeavingPage(context)) _back(groupId);
       return;
     }
 
     setState(() {
       _submitting = false;
-      _error = error;
+      _error = switch (rejected) {
+        404 => 'コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。',
+        429 => '間違いが続いたため、少し時間をおいてから入力してください。',
+        _ => null,
+      };
     });
   }
 

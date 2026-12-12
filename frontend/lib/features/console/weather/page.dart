@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/providers/group.dart';
 import 'package:nocsis/features/console/weather/municipalities_provider.dart';
 import 'package:nocsis/features/console/weather/municipality_field.dart';
@@ -74,6 +75,9 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   /// いま保存されているとわかっている市区町村のコード。保存したら、取り直すのを待たずにそのコードにする
   String? _savedCode;
 
+  /// 保存してから、まだ選び直していない
+  bool _justSaved = false;
+
   /// 読み込んだときに一度だけ作る。DropdownMenu は別の List を受け取ると候補のボタンを作り直し、
   /// 押している間に組み立て直されると、押していた候補が選ばれない
   List<DropdownMenuEntry<String>> _prefectureEntries = const [];
@@ -92,6 +96,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     final group = widget.group;
     if (group != null && !identical(group, oldWidget.group)) {
       _savedCode = group.weatherPoint.municipality.code;
+      if (_selected?.code != _savedCode) _justSaved = false;
     }
     _fill();
   }
@@ -167,12 +172,14 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   }
 
   void _clearMunicipality() {
+    _justSaved = false;
     _selected = null;
     _municipalityText.clear();
   }
 
   void _selectMunicipality(Municipality? municipality) {
     setState(() {
+      _justSaved = false;
       _selected = municipality;
       if (municipality != null) {
         _prefecture = municipality.prefecture;
@@ -182,37 +189,30 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   }
 
   Future<void> _submit() async {
-    final group = widget.group!;
-    final selected = _selected!;
+    final groupId = widget.group!.id;
+    final code = _selected!.code;
     setState(() => _submitting = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
 
-    bool succeeded;
-    try {
-      final client = await ref.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsIdPatch(
-        id: group.id,
-        body: GroupPatchJson(weatherMunicipalityCode: selected.code),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
+    final succeeded = await runPageOperation(
+      context,
+      () => _saveWeatherPoint(ref, groupId, code),
+    );
+    container.invalidate(groupProvider(groupId));
+    if (succeeded) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
     }
     if (!mounted) return;
-
-    setState(() => _submitting = false);
-    if (succeeded) {
-      _savedCode = selected.code;
-      ref.invalidate(groupProvider(group.id));
-      messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
-    } else {
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text('天気の地点は反映されていません。'),
-          action: SnackBarAction(label: '再試行', onPressed: _submit),
-        ),
-      );
-    }
+    setState(() {
+      _submitting = false;
+      if (succeeded) {
+        _savedCode = code;
+        _justSaved = true;
+      }
+    });
   }
 
   @override
@@ -261,7 +261,8 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
         ),
         FilledButton(
           onPressed: _canSubmit ? _submit : null,
-          child: const Text('保存'),
+          // 自動で消える SnackBar だけでは見えにくい人にも届くよう、押した所でも知らせる
+          child: Text(_justSaved ? '保存しました' : '保存'),
         ),
       ],
     );
@@ -307,5 +308,23 @@ class _KeepFocusWhileMenuOpen
   Object? invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) {
     if (menu.isOpen) return null;
     return callingAction?.invoke(intent);
+  }
+}
+
+/// 天気の地点を保存する。保存できたかを返す
+Future<bool> _saveWeatherPoint(
+  WidgetRef ref,
+  String groupId,
+  String code,
+) async {
+  try {
+    final client = await ref.read(apiClientProvider.future);
+    final response = await client.apiV1GroupsIdPatch(
+      id: groupId,
+      body: GroupPatchJson(weatherMunicipalityCode: code),
+    );
+    return response.isSuccessful;
+  } catch (_) {
+    return false;
   }
 }
