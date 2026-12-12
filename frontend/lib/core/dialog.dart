@@ -5,7 +5,7 @@ import 'package:nocsis/core/browser_history.dart';
 
 /// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL と状態を1つ積み、
 /// ブラウザの戻るでその履歴を戻ったら、下の画面は残したままダイアログだけを閉じる。
-/// ダイアログをルートにしないのは、ルートは URL を持ち、その URL でダイアログを直接開けてしまうから
+/// 確認のように、それだけを URL で開くものでないダイアログに使う。フォームは URL を持つ DialogPage にする
 Future<void> showHistoryDialog(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -93,7 +93,7 @@ Future<bool> runDialogOperation(
   return future;
 }
 
-/// ダイアログを閉じる。pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで
+/// ダイアログを閉じる。showHistoryDialog で開いたものは、pop で閉じると閉じた状態が新しい履歴として積まれ、ブラウザの戻るで
 /// 開き直してしまうので、積んだ履歴を戻して閉じる
 void closeDialog(BuildContext context) {
   final route = ModalRoute.of(context);
@@ -113,5 +113,6 @@ void closeDialog(BuildContext context) {
     route.navigator!.pop();
     return;
   }
-  Navigator.of(context).pop();
+  // URL を持つダイアログは、PopScope で止めて URL の親へ戻る
+  Navigator.of(context).maybePop();
 }

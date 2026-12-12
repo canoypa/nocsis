@@ -23,10 +23,8 @@ class ConsoleDisplaysPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
     final displays = ref.watch(displaysProvider(groupId));
-    final canRegister = watchGrantedPermissions(
-      ref,
-      groupId,
-    ).contains(Permission.roleBindingCreate);
+    final granted = watchGrantedPermissions(ref, groupId);
+    final canRegister = granted.contains(Permission.roleBindingCreate);
 
     return PageBody(
       title: '教室ディスプレイ',
@@ -70,6 +68,7 @@ class ConsoleDisplaysPage extends ConsumerWidget {
               ),
               AsyncData(:final value) => DisplayList(
                 groupId: groupId,
+                canRename: granted.contains(Permission.displayUpdate),
                 displays: value,
               ),
               AsyncError() => const NoticeText('教室ディスプレイを読み込めませんでした。'),
