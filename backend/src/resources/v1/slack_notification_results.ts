@@ -3,6 +3,7 @@ import { z } from "zod";
 const reason = z
   .enum(["not_in_channel", "archived", "restricted", "cannot_dm", "unknown"])
   .meta({
+    $id: "SlackSendFailureReason",
     description:
       "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外",
   });

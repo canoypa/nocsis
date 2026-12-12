@@ -883,6 +883,16 @@
         "additionalProperties": false,
         "description": "グループが連携している Slack のワークスペースの公開チャンネル。アーカイブしたものは含めない"
       },
+      "SlackSendFailureReason": {
+        "type": "string",
+        "enum": [
+          "not_in_channel",
+          "archived",
+          "restricted",
+          "cannot_dm",
+          "unknown"
+        ]
+      },
       "SlackNotificationResults": {
         "type": "object",
         "properties": {
@@ -901,15 +911,8 @@
                 "description": "送れなかった相手がいたか"
               },
               "reason": {
-                "description": "送れなかった理由。相手ごとに違えば unknown",
-                "type": "string",
-                "enum": [
-                  "not_in_channel",
-                  "archived",
-                  "restricted",
-                  "cannot_dm",
-                  "unknown"
-                ]
+                "$ref": "#/components/schemas/SlackSendFailureReason",
+                "description": "送れなかった理由。相手ごとに違えば unknown"
               },
               "failedMembers": {
                 "type": "array",
@@ -959,14 +962,7 @@
                 "description": "送れなかったか"
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "not_in_channel",
-                  "archived",
-                  "restricted",
-                  "cannot_dm",
-                  "unknown"
-                ],
+                "$ref": "#/components/schemas/SlackSendFailureReason",
                 "description": "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外"
               },
               "channelId": {
