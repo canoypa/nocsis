@@ -216,7 +216,7 @@ describe("Dayduty Controller", () => {
           .collection("groups")
           .doc("test_group_1")
           .collection("dayduty_rules")
-          .add({ member: "student_1", weekdays: [1, 2, 3, 4, 5, 6, 7] });
+          .add({ member: "student_1", recurrence: "RRULE:FREQ=DAILY" });
 
         const response = await app.request(
           "/api/v1/groups/test_group_1/dayduty",
