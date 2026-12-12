@@ -461,7 +461,7 @@ class _MemberListState extends ConsumerState<_MemberList> {
     runPageOperation(context, () => saving);
   }
 
-  /// 保存できたかを返す。前の動きが保存できなかったら、送らずに失敗とする
+  /// 保存できたかを返す。前の並べ替えが保存できなかったら、送らずに失敗とする
   Future<bool> _save(MemberMove move, Future<Api> clientFuture) async {
     var succeeded = false;
     if (!_failed) {

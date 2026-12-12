@@ -181,7 +181,7 @@ void main() {
     );
   });
 
-  testWidgets('保存できなければ、見出しの直下に知らせて残る', (tester) async {
+  testWidgets('保存できなければ、見出しの直下に知らせ、画面に留まる', (tester) async {
     answerCheck(() async => response(200, slackCheck()));
     when(
       () => app.mockApi.apiV1GroupsGroupIdSlackIntegrationPut(
