@@ -12,8 +12,8 @@ export type DaydutyOp = {
   turn: number;
 };
 
-/** 人の決まり。当てはまる日は、その人を選ばない */
-export type DaydutyRule = Schedule & { member: string; summary?: string };
+/** 決まり。当てはまる日は、member を選ばない。member が無ければ日直を置かない */
+export type DaydutyRule = Schedule & { member?: string; summary?: string };
 
 export type DaydutyDay = {
   date: string;
@@ -33,13 +33,13 @@ export const isoDate = (date: DateTime): string => {
   return day;
 };
 
-/** 人ごとの、from から to までのうち選ばない日 */
+/** 人ごとの、from から to までのうち選ばない日。クラス全体の決まりは キー undefined に入れる */
 const blockedDates = (
   rules: readonly DaydutyRule[],
   from: string,
   to: string,
-): Map<string, Set<string>> => {
-  const blocked = new Map<string, Set<string>>();
+): Map<string | undefined, Set<string>> => {
+  const blocked = new Map<string | undefined, Set<string>>();
   for (const rule of rules) {
     const dates = blocked.get(rule.member) ?? new Set();
     for (const date of datesOf(rule, from, to)) dates.add(date);
@@ -101,14 +101,17 @@ export const computeDayduty = (input: {
     const isBlocked = (member: string) =>
       blocked.get(member)?.has(day) ?? false;
 
-    const members = order
-      .filter((m) => !isBlocked(m))
-      .toSorted(
-        (a, b) =>
-          turns[a] - turns[b] ||
-          (position.get(a) as number) - (position.get(b) as number),
-      )
-      .slice(0, MEMBERS_PER_DAY);
+    // 日直のない日は誰も選ばないので、誰の番も使わない
+    const members = blocked.get(undefined)?.has(day)
+      ? []
+      : order
+          .filter((m) => !isBlocked(m))
+          .toSorted(
+            (a, b) =>
+              turns[a] - turns[b] ||
+              (position.get(a) as number) - (position.get(b) as number),
+          )
+          .slice(0, MEMBERS_PER_DAY);
 
     const last = members.at(-1);
     if (last !== undefined) {

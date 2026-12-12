@@ -224,7 +224,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "名前"
+            "description": "1人目の名前。日直のいない日は空の文字列"
           },
           "members": {
             "type": "array",
@@ -385,6 +385,7 @@
             "description": "除外日の ID"
           },
           "member": {
+            "description": "選ばない生徒。無ければクラス全体 (日直のない日)",
             "type": "object",
             "properties": {
               "id": {
@@ -400,8 +401,7 @@
               "id",
               "name"
             ],
-            "additionalProperties": false,
-            "description": "選ばない生徒"
+            "additionalProperties": false
           },
           "summary": {
             "description": "名前 (iCalendar の SUMMARY)。50文字まで",
@@ -449,11 +449,10 @@
           }
         },
         "required": [
-          "id",
-          "member"
+          "id"
         ],
         "additionalProperties": false,
-        "description": "生徒ごとの除外日"
+        "description": "日直の決まり (生徒ごとの除外日か、日直のない日)"
       },
       "DaydutyRules": {
         "type": "object",
@@ -463,22 +462,22 @@
             "items": {
               "$ref": "#/components/schemas/DaydutyRule"
             },
-            "description": "今いる生徒の除外日。出席番号の順、同じ生徒の中は始まりの順"
+            "description": "日直のない日と、今いる生徒の除外日。日直のない日が先で、除外日は出席番号の順。同じ生徒の中は始まりの順"
           }
         },
         "required": [
           "items"
         ],
         "additionalProperties": false,
-        "description": "生徒ごとの除外日の一覧"
+        "description": "日直の決まりの一覧"
       },
       "DaydutyRuleInput": {
         "type": "object",
         "properties": {
           "member": {
+            "description": "選ばない生徒の ID。無ければクラス全体で、当てはまる日は日直を置かず、誰の番も使わない",
             "type": "string",
-            "minLength": 1,
-            "description": "選ばない生徒の ID"
+            "minLength": 1
           },
           "summary": {
             "description": "名前 (iCalendar の SUMMARY)。50文字まで",
@@ -523,10 +522,7 @@
             "pattern": "^RRULE:[^\\r\\n]+$"
           }
         },
-        "required": [
-          "member"
-        ],
-        "description": "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+        "description": "日直の決まり。生徒を指せば生徒ごとの除外日、指さなければ日直のない日。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
       },
       "Display": {
         "type": "object",
@@ -2327,7 +2323,6 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -2395,7 +2390,6 @@
           }
         ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {

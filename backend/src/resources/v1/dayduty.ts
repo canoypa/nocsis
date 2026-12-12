@@ -12,7 +12,9 @@ export const daydutyQuerySchema = z.object({
 
 export const daydutyResponseSchema = z
   .object({
-    name: z.string().meta({ description: "名前" }),
+    name: z
+      .string()
+      .meta({ description: "1人目の名前。日直のいない日は空の文字列" }),
     members: z
       .array(
         z.object({
@@ -169,7 +171,10 @@ const ruleFields = {
 
 export const daydutyRuleJsonSchema = z
   .object({
-    member: z.string().min(1).meta({ description: "選ばない生徒の ID" }),
+    member: z.string().min(1).optional().meta({
+      description:
+        "選ばない生徒の ID。無ければクラス全体で、当てはまる日は日直を置かず、誰の番も使わない",
+    }),
     ...ruleFields,
   })
   .refine(
@@ -193,7 +198,7 @@ export const daydutyRuleJsonSchema = z
   .meta({
     $id: "DaydutyRuleInput",
     description:
-      "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
+      "日直の決まり。生徒を指せば生徒ごとの除外日、指さなければ日直のない日。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   });
 
 export const daydutyRuleSchema = z
@@ -204,15 +209,20 @@ export const daydutyRuleSchema = z
         id: z.string().meta({ description: "生徒の ID" }),
         name: z.string().meta({ description: "名前" }),
       })
-      .meta({ description: "選ばない生徒" }),
+      .optional()
+      .meta({ description: "選ばない生徒。無ければクラス全体 (日直のない日)" }),
     ...ruleFields,
   })
-  .meta({ $id: "DaydutyRule", description: "生徒ごとの除外日" });
+  .meta({
+    $id: "DaydutyRule",
+    description: "日直の決まり (生徒ごとの除外日か、日直のない日)",
+  });
 
 export const daydutyRulesSchema = z
   .object({
     items: z.array(daydutyRuleSchema).meta({
-      description: "今いる生徒の除外日。出席番号の順、同じ生徒の中は始まりの順",
+      description:
+        "日直のない日と、今いる生徒の除外日。日直のない日が先で、除外日は出席番号の順。同じ生徒の中は始まりの順",
     }),
   })
-  .meta({ $id: "DaydutyRules", description: "生徒ごとの除外日の一覧" });
+  .meta({ $id: "DaydutyRules", description: "日直の決まりの一覧" });

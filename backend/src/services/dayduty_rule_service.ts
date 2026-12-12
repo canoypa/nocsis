@@ -11,8 +11,9 @@ export class DaydutyRuleNotFoundError extends Error {}
 /** 指した生徒がグループにいない */
 export class DaydutyRuleMemberNotFoundError extends Error {}
 
+/** member が無ければクラス全体の決まり (日直のない日) */
 export type DaydutyRuleInput = {
-  member: string;
+  member?: string;
   summary?: string;
   start?: { date: string };
   end?: { date: string };
@@ -21,7 +22,7 @@ export type DaydutyRuleInput = {
 
 export type DaydutyRuleView = Omit<DaydutyRuleInput, "member"> & {
   id: string;
-  member: DaydutyMember;
+  member?: DaydutyMember;
 };
 
 const rulesOf = (groupId: string) => collection(dayduty_rules, { groupId });
@@ -34,7 +35,7 @@ const fieldsOf = ({
   end,
   recurrence,
 }: DaydutyRuleInput) => ({
-  member,
+  ...(member === undefined ? {} : { member }),
   ...(summary === undefined ? {} : { summary }),
   ...(start === undefined ? {} : { start }),
   ...(end === undefined ? {} : { end }),
@@ -42,7 +43,8 @@ const fieldsOf = ({
 });
 
 /**
- * 今いる生徒の除外日を、出席番号の順に返す。抜けた生徒の除外日は、日直の計算でも使わないので出さない
+ * 日直のない日を先に、続けて今いる生徒の除外日を出席番号の順に返す。
+ * 抜けた生徒の除外日は、日直の計算でも使わないので出さない
  */
 export const listDaydutyRules = async (
   groupId: string,
@@ -56,11 +58,13 @@ export const listDaydutyRules = async (
     { readOnly: true },
   );
   const position = new Map(order.map((member, index) => [member.id, index]));
-  const rank = (rule: DaydutyRuleView) => position.get(rule.member.id) ?? 0;
+  const rank = ({ member }: DaydutyRuleView) =>
+    member === undefined ? -1 : (position.get(member.id) ?? 0);
 
   return rules.docs
     .flatMap((doc): DaydutyRuleView[] => {
       const { member, ...fields } = fieldsOf(doc.data());
+      if (member === undefined) return [{ ...fields, id: doc.id }];
       const index = position.get(member);
       return index === undefined
         ? []
@@ -74,11 +78,13 @@ export const listDaydutyRules = async (
     );
 };
 
+/** 指した生徒が今いるか確かめて返す。指していなければ undefined */
 const enrolledStudent = async (
   groupId: string,
-  member: string,
+  member: string | undefined,
   tx: FirebaseFirestore.Transaction,
-): Promise<DaydutyMember> => {
+): Promise<DaydutyMember | undefined> => {
+  if (member === undefined) return undefined;
   const order = await loadOrder(groupId, transactionReader(tx));
   const student = order.find((student) => student.id === member);
   if (student === undefined) {
@@ -96,9 +102,9 @@ export const createDaydutyRule = (
   firestore.runTransaction(async (tx) => {
     const member = await enrolledStudent(groupId, rule.member, tx);
     const ref = rulesOf(groupId).doc();
-    const fields = fieldsOf(rule);
-    tx.create(ref, fields);
-    return { ...fields, id: ref.id, member };
+    const { member: _, ...fields } = fieldsOf(rule);
+    tx.create(ref, fieldsOf(rule));
+    return { ...fields, id: ref.id, ...(member && { member }) };
   });
 
 /** 中身をまるごと置き換える */
@@ -113,9 +119,9 @@ export const replaceDaydutyRule = (
       throw new DaydutyRuleNotFoundError(`rule ${ruleId} does not exist`);
     }
     const member = await enrolledStudent(groupId, rule.member, tx);
-    const fields = fieldsOf(rule);
-    tx.set(ref, fields);
-    return { ...fields, id: ruleId, member };
+    const { member: _, ...fields } = fieldsOf(rule);
+    tx.set(ref, fieldsOf(rule));
+    return { ...fields, id: ruleId, ...(member && { member }) };
   });
 
 export const deleteDaydutyRule = (

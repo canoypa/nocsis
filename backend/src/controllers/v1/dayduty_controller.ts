@@ -115,14 +115,9 @@ daydutRoutes.get(
       groupNotFound,
     );
 
-    if (members.length === 0) {
-      throw new HTTPException(500, {
-        message: "学生が見つかりません。",
-      });
-    }
-
+    // 日直のない日 (土日など) は、誰もいない日直を返す
     const validatedResponse = daydutyResponseSchema.parse({
-      name: members[0].name,
+      name: members[0]?.name ?? "",
       members,
     });
 

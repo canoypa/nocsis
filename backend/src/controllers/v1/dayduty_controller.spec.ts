@@ -154,36 +154,8 @@ describe("Dayduty Controller", () => {
       });
     });
 
-    describe("開始日が設定されていない場合", () => {
-      it("500が返されること", async () => {
-        await firestore.collection("groups").doc("test_group_2").set({
-          name: "Test Group No Start Date",
-          classes_calendar_id: "",
-          events_calendar_id: "",
-          slack_event_channel_id: "",
-          weather_point: weatherPoint,
-        });
-
-        await grantGroup(user.uid, "test_group_2");
-
-        const response = await app.request(
-          "/api/v1/groups/test_group_2/dayduty",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${loginResult.idToken}`,
-            },
-          },
-        );
-
-        expect(response.status).toBe(500);
-
-        await firestore.collection("groups").doc("test_group_2").delete();
-      });
-    });
-
     describe("学生が存在しない場合", () => {
-      it("500が返されること", async () => {
+      it("誰もいない日直が返されること", async () => {
         await firestore.collection("groups").doc("test_group_3").set({
           name: "Test Group No Students",
           classes_calendar_id: "",
@@ -204,19 +176,20 @@ describe("Dayduty Controller", () => {
           },
         );
 
-        expect(response.status).toBe(500);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ name: "", members: [] });
 
         await firestore.collection("groups").doc("test_group_3").delete();
       });
     });
 
-    describe("その日の日直がいない場合", () => {
-      it("500が返されること", async () => {
+    describe("日直のない日の場合", () => {
+      it("誰もいない日直が返されること", async () => {
         const rule = await firestore
           .collection("groups")
           .doc("test_group_1")
           .collection("dayduty_rules")
-          .add({ member: "student_1", recurrence: "RRULE:FREQ=DAILY" });
+          .add({ recurrence: "RRULE:FREQ=DAILY" });
 
         const response = await app.request(
           "/api/v1/groups/test_group_1/dayduty",
@@ -228,7 +201,8 @@ describe("Dayduty Controller", () => {
           },
         );
 
-        expect(response.status).toBe(500);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ name: "", members: [] });
 
         await rule.delete();
       });
@@ -608,7 +582,7 @@ describe("Dayduty Controller", () => {
     const list = async () =>
       (
         (await (await send("GET", rules)).json()) as {
-          items: { id: string; member: { id: string } }[];
+          items: { id: string; member?: { id: string } }[];
         }
       ).items;
     const everyWednesday = {
@@ -686,6 +660,48 @@ describe("Dayduty Controller", () => {
       ).toEqual(Array(7).fill("student_2"));
     });
 
+    it("日直のない日は生徒を指さずに加え、当てはまる日は日直がいないこと", async () => {
+      const created = await send("POST", rules, {
+        summary: "冬休み",
+        start: { date: day(1) },
+        end: { date: day(3) },
+      });
+
+      expect(created.status).toBe(201);
+      expect(await created.json()).toEqual({
+        id: expect.any(String),
+        summary: "冬休み",
+        start: { date: day(1) },
+        end: { date: day(3) },
+      });
+      const response = await send(
+        "GET",
+        `/api/v1/groups/test_group_1/dayduty/days?from=${day(0)}&to=${day(3)}`,
+      );
+      const { days } = (await response.json()) as {
+        days: { members: { id: string }[] }[];
+      };
+      const [today, ...rest] = days.map(({ members }) =>
+        members.map(({ id }) => id),
+      );
+      // 日直のない日は誰の番も使わないので、明けた日は今日の次の人 (2人なので、もう1人)
+      expect(rest.slice(0, 2)).toEqual([[], []]);
+      expect(rest[2]).toHaveLength(1);
+      expect(rest[2]).not.toEqual(today);
+    });
+
+    it("日直のない日は、生徒ごとの除外日より先に並ぶこと", async () => {
+      await send("POST", rules, everyWednesday);
+      await send("POST", rules, {
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU",
+      });
+
+      expect((await list()).map(({ member }) => member?.id)).toEqual([
+        undefined,
+        "student_1",
+      ]);
+    });
+
     it("出席番号の順に並び、抜けた生徒の除外日は出ないこと", async () => {
       await firestore.collection("classmates").doc("student_3").set({
         group_id: "test_group_1",
@@ -706,7 +722,7 @@ describe("Dayduty Controller", () => {
         left_date: "2026-01-01",
       });
 
-      expect((await list()).map(({ member }) => member.id)).toEqual([
+      expect((await list()).map(({ member }) => member?.id)).toEqual([
         "student_1",
         "student_2",
       ]);
