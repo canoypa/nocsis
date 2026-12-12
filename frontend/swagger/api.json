@@ -891,7 +891,8 @@
           "restricted",
           "cannot_dm",
           "unknown"
-        ]
+        ],
+        "description": "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外か、日直の通知で相手ごとに理由が違う"
       },
       "SlackNotificationResults": {
         "type": "object",
@@ -911,8 +912,7 @@
                 "description": "送れなかった相手がいたか"
               },
               "reason": {
-                "$ref": "#/components/schemas/SlackSendFailureReason",
-                "description": "送れなかった理由。相手ごとに違えば unknown"
+                "$ref": "#/components/schemas/SlackSendFailureReason"
               },
               "failedMembers": {
                 "type": "array",
@@ -962,8 +962,7 @@
                 "description": "送れなかったか"
               },
               "reason": {
-                "$ref": "#/components/schemas/SlackSendFailureReason",
-                "description": "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外"
+                "$ref": "#/components/schemas/SlackSendFailureReason"
               },
               "channelId": {
                 "type": "string",

@@ -5,7 +5,7 @@ const reason = z
   .meta({
     $id: "SlackSendFailureReason",
     description:
-      "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外",
+      "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外か、日直の通知で相手ごとに理由が違う",
   });
 
 const date = z.iso.date().meta({ description: "送った日 (YYYY-MM-DD)" });
@@ -16,9 +16,7 @@ export const slackNotificationResultsSchema = z
       .object({
         date,
         failed: z.boolean().meta({ description: "送れなかった相手がいたか" }),
-        reason: reason.optional().meta({
-          description: "送れなかった理由。相手ごとに違えば unknown",
-        }),
+        reason: reason.optional(),
         failedMembers: z
           .array(
             z.object({
