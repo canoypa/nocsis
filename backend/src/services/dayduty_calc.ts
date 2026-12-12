@@ -2,6 +2,8 @@ import assert from "node:assert";
 
 import { DateTime } from "luxon";
 
+import { type Schedule, datesOf } from "../utils/schedule.js";
+
 /** 先生の操作。その人の `turn` 回目の番を使ったことにする */
 export type DaydutyOp = {
   date: string;
@@ -10,10 +12,8 @@ export type DaydutyOp = {
   turn: number;
 };
 
-/** 人の決まり。当てはまる日は、その人を選ばない。曜日は ISO (月曜 1 〜 日曜 7) */
-export type DaydutyRule =
-  | { member: string; weekdays: number[] }
-  | { member: string; from: string; to: string };
+/** 人の決まり。当てはまる日は、その人を選ばない */
+export type DaydutyRule = Schedule & { member: string; summary?: string };
 
 export type DaydutyDay = {
   date: string;
@@ -33,17 +33,20 @@ export const isoDate = (date: DateTime): string => {
   return day;
 };
 
-const isBlocked = (
+/** 人ごとの、from から to までのうち選ばない日 */
+const blockedDates = (
   rules: readonly DaydutyRule[],
-  member: string,
-  date: DateTime,
-) =>
-  rules.some((rule) => {
-    if (rule.member !== member) return false;
-    if ("weekdays" in rule) return rule.weekdays.includes(date.weekday);
-    const day = isoDate(date);
-    return rule.from <= day && day <= rule.to;
-  });
+  from: string,
+  to: string,
+): Map<string, Set<string>> => {
+  const blocked = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const dates = blocked.get(rule.member) ?? new Set();
+    for (const date of datesOf(rule, from, to)) dates.add(date);
+    blocked.set(rule.member, dates);
+  }
+  return blocked;
+};
 
 /**
  * 名簿にいて使った番の数がまだない人は、いる人の最大の数から始める
@@ -71,7 +74,8 @@ export const computeDayduty = (input: {
   ops: readonly DaydutyOp[];
   rules: readonly DaydutyRule[];
 }): { days: DaydutyDay[]; turns: Record<string, number> } => {
-  const { order, ops, rules } = input;
+  const { order, ops } = input;
+  const blocked = blockedDates(input.rules, input.from, input.to);
   const turns = fillTurns(order, input.turns);
   const position = new Map(order.map((m, i) => [m, i]));
   const raise = (member: string, value: number) => {
@@ -93,8 +97,11 @@ export const computeDayduty = (input: {
         raise(op.member, op.turn + 1);
     }
 
+    const isBlocked = (member: string) =>
+      blocked.get(member)?.has(day) ?? false;
+
     const members = order
-      .filter((m) => !isBlocked(rules, m, date))
+      .filter((m) => !isBlocked(m))
       .toSorted(
         (a, b) =>
           turns[a] - turns[b] ||
@@ -108,7 +115,7 @@ export const computeDayduty = (input: {
       const lastPosition = position.get(last) as number;
       for (const m of members) turns[m] += 1;
       for (const m of order) {
-        if (!isBlocked(rules, m, date)) continue;
+        if (!isBlocked(m)) continue;
         const passedTurn =
           lastTurn + ((position.get(m) as number) < lastPosition ? 1 : 0);
         raise(m, passedTurn);

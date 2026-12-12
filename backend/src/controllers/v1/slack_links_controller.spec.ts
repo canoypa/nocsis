@@ -45,6 +45,18 @@ const seedStudent = (
     ...fields,
   });
 
+const seedLink = (
+  groupId: string,
+  member: { id: string },
+  externalId: string,
+) =>
+  firestore.doc(`member_links/slack_${member.id}`).set({
+    group_id: groupId,
+    member_id: member.id,
+    provider: "slack",
+    external_id: externalId,
+  });
+
 afterEach(async () => {
   await clearBindings();
   await clear();
@@ -119,29 +131,18 @@ describe("Slack との結びつけ", () => {
     });
   });
 
-  it("前の置き場 (classmates の slackUserId) も読み、外すと両方消す", async () => {
-    const one = await seedStudent(GROUP_ID, 1, { slackUserId: "U0OLD" });
-
-    expect(await list()).toEqual([{ memberId: one.id, slackUserId: "U0OLD" }]);
-
-    await unlink(one.id);
-
-    expect(await list()).toEqual([]);
-    expect((await one.get()).get("slackUserId")).toBeUndefined();
-  });
-
   it("抜けた生徒と、別のグループの生徒の結びつけは出さない", async () => {
-    await seedStudent(GROUP_ID, 1, {
-      left_date: "2026-04-01",
-      slackUserId: "U0LEFT",
-    });
-    await seedStudent(OTHER_GROUP_ID, 1, { slackUserId: "U0OTHER" });
+    const left = await seedStudent(GROUP_ID, 1, { left_date: "2026-04-01" });
+    await seedLink(GROUP_ID, left, "U0LEFT");
+    const other = await seedStudent(OTHER_GROUP_ID, 1);
+    await seedLink(OTHER_GROUP_ID, other, "U0OTHER");
 
     expect(await list()).toEqual([]);
   });
 
   it("ほかの生徒が結びついている人には 409 を返す", async () => {
-    const one = await seedStudent(GROUP_ID, 1, { slackUserId: "U01" });
+    const one = await seedStudent(GROUP_ID, 1);
+    await seedLink(GROUP_ID, one, "U01");
     const two = await seedStudent(GROUP_ID, 2);
 
     expect((await link(two.id, "U01")).status).toBe(409);
@@ -150,7 +151,8 @@ describe("Slack との結びつけ", () => {
   });
 
   it("先生にも結びつけられ、生徒と同じ人には結びつけられない", async () => {
-    const student = await seedStudent(GROUP_ID, 1, { slackUserId: "U01" });
+    const student = await seedStudent(GROUP_ID, 1);
+    await seedLink(GROUP_ID, student, "U01");
     const teacher = await firestore.collection("classmates").add({
       group_id: GROUP_ID,
       role: "teacher",

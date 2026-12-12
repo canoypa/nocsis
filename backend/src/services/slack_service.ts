@@ -1,35 +1,15 @@
 import { WebClient } from "@slack/web-api";
 
-import { fetchSecret } from "./secret_manager_service.js";
 import { readIntegrationToken } from "./token_vault_service.js";
-
-/** gRPC の NOT_FOUND。Secret がない */
-const NOT_FOUND = 5;
 
 /** Slack のトークンがなく、Slack と連携していないグループ */
 export class SlackNotConfiguredError extends Error {}
 
-/**
- * グループの Slack のトークン。画面で登録したものを先に見て、無ければ Secret Manager に手で入れたものを読む
- */
+/** グループが画面で登録した Slack のトークン */
 export const slackToken = async (groupId: string) => {
-  const token =
-    (await readIntegrationToken(groupId, "slack")) ??
-    (await legacySlackToken(groupId));
+  const token = await readIntegrationToken(groupId, "slack");
   if (!token) throw new SlackNotConfiguredError("Slack のトークンがありません");
   return token;
-};
-
-// TODO(#2116): 全グループが画面で登録し直したら、Secret Manager から読むのをやめる
-/** Secret Manager に手で入れたトークン。無ければ undefined */
-export const legacySlackToken = async (groupId: string) => {
-  try {
-    // トークンを入れ直したとき、古いトークンを使い続けないよう毎回読む
-    return await fetchSecret(`group_${groupId}-slack_token`, { cache: false });
-  } catch (err) {
-    if ((err as { code?: unknown }).code === NOT_FOUND) return undefined;
-    throw err;
-  }
 };
 
 export type SlackMember = {
@@ -104,7 +84,7 @@ export const listSlackMembers = async (
   return members;
 };
 
-export type SlackChannel = { id: string; name: string; isMember: boolean };
+export type SlackChannel = { id: string; name: string };
 
 /** 1回で読むチャンネルの数。conversations.list のページ付けで Slack が勧める件数 */
 const CHANNEL_PAGE_SIZE = 200;
@@ -134,7 +114,6 @@ export const listSlackChannels = async (
         channels.push({
           id: channel.id,
           name: channel.name,
-          isMember: channel.is_member === true,
         });
       }
     }
@@ -153,6 +132,7 @@ export type SlackTokenCheck =
       /** Nocsis が使う権限のそれぞれを持つか */
       scopes: {
         chatWrite: boolean;
+        chatWriteCustomize: boolean;
         usersRead: boolean;
         channelsRead: boolean;
         teamRead: boolean;
@@ -199,6 +179,7 @@ export const checkSlackToken = async (
   const granted = new Set(identity.response_metadata?.scopes ?? []);
   const scopes = {
     chatWrite: granted.has("chat:write"),
+    chatWriteCustomize: granted.has("chat:write.customize"),
     usersRead: granted.has("users:read"),
     channelsRead: granted.has("channels:read"),
     teamRead: granted.has("team:read"),

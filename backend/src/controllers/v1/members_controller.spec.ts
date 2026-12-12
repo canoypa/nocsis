@@ -41,7 +41,6 @@ const seedStudent = (groupId: string, stuNo: number, name: string) =>
     role: "student",
     stuNo,
     name,
-    slackUserId: `U${stuNo}`,
     email: `student${stuNo}@example.com`,
     joined_date: "2026-04-01",
   });
@@ -100,7 +99,6 @@ describe("生徒", () => {
         group_id: GROUP_ID,
         role: "teacher",
         name: "先生",
-        slackUserId: "UT",
       });
 
       const members = await list();

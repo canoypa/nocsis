@@ -1,5 +1,3 @@
-import { FieldValue } from "firebase-admin/firestore";
-
 import { firestore } from "../clients/firebase.js";
 import { collection } from "../firestore/collection.js";
 import { classmates } from "../firestore/schema.js";
@@ -8,9 +6,6 @@ import { isEnrolled, MEMBER_LINKS } from "./member_service.js";
 /**
  * メンバーと Slack の人との結びつけ。メンバーは Slack を知らないので、ここが member_links に置く。
  * 1人に1つで、ドキュメントの ID は slack_<メンバーの ID>。
- *
- * 前は classmates の slackUserId に置いていた。移し終えるまでは両方を読み、member_links を優先する。
- * 外すときは、古い置き場が残って結びつきが戻らないよう両方を消す。
  */
 const PROVIDER = "slack";
 
@@ -29,7 +24,7 @@ export const linksOf = (groupId: string) =>
 
 export type SlackLink = { memberId: string; slackUserId: string };
 
-/** classmates のドキュメントごとの Slack の ID。新しい置き場を優先する */
+/** classmates のドキュメントごとの Slack の ID */
 const resolve = (
   docs: FirebaseFirestore.DocumentSnapshot[],
   links: FirebaseFirestore.QueryDocumentSnapshot[],
@@ -42,11 +37,8 @@ const resolve = (
   );
   return new Map(
     docs.flatMap((doc) => {
-      const legacy = doc.get("slackUserId");
-      const id =
-        linked.get(doc.id) ??
-        (typeof legacy === "string" && legacy !== "" ? legacy : undefined);
-      return id ? [[doc.id, id] as const] : [];
+      const id = linked.get(doc.id);
+      return id === undefined ? [] : [[doc.id, id] as const];
     }),
   );
 };
@@ -99,10 +91,6 @@ export const setSlackLink = (
       return "taken";
     }
 
-    // 古い置き場は、移し終えるまで消すだけにする
-    tx.update(collection(classmates).doc(memberId), {
-      slackUserId: FieldValue.delete(),
-    });
     if (slackUserId === null) {
       tx.delete(linkRef(memberId));
       return null;

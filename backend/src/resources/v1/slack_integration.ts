@@ -27,6 +27,10 @@ export const slackTokenCheckSchema = z
         chatWrite: z.boolean().meta({
           description: "chat:write。通知を送るのに要る",
         }),
+        chatWriteCustomize: z.boolean().meta({
+          description:
+            "chat:write.customize。通知の送り主の名前とアイコンを変えるのに使う",
+        }),
         usersRead: z.boolean().meta({
           description: "users:read。メンバーに結びつける人を一覧するのに使う",
         }),

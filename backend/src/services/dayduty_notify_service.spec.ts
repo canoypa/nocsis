@@ -1,18 +1,14 @@
-import { randomBytes } from "node:crypto";
-
-import { FieldValue } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { notifyAllDayduty, notifyDayduty } from "./dayduty_notify_service.js";
-import { fetchSecret, fetchSecretVersion } from "./secret_manager_service.js";
-import { storeIntegrationToken } from "./token_vault_service.js";
+import { readIntegrationToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
-// Slack と Secret Manager は外のサービス。Secret Manager を msw で返すと
-// Firestore エミュレータ (gRPC) が止まるので、ここでは結果だけを差し替える
+// Slack は外のサービス。トークンの復号に要る鍵も外 (Secret Manager) にあるので、
+// 画面で登録したトークンを読むところを差し替える
 vi.mock("@slack/web-api", () => ({
   WebClient: class {
     chat: { postMessage: (args: unknown) => unknown };
@@ -21,9 +17,8 @@ vi.mock("@slack/web-api", () => ({
     }
   },
 }));
-vi.mock("./secret_manager_service.js", () => ({
-  fetchSecret: vi.fn(),
-  fetchSecretVersion: vi.fn(),
+vi.mock("./token_vault_service.js", () => ({
+  readIntegrationToken: vi.fn(),
 }));
 
 const GROUP_ID = "test_group_notify";
@@ -31,20 +26,25 @@ const OTHER_GROUP_ID = "test_group_notify_other";
 const group = firestore.collection("groups").doc(GROUP_ID);
 const otherGroup = firestore.collection("groups").doc(OTHER_GROUP_ID);
 
-const addClassmate = (
+const addClassmate = async (
   id: string,
   groupId: string,
   fields: { role: "student"; stuNo: number } | { role: "teacher" },
-) =>
-  firestore
+) => {
+  await firestore
     .collection("classmates")
     .doc(id)
+    .set({ group_id: groupId, name: id, ...fields });
+  await firestore
+    .collection("member_links")
+    .doc(`slack_${id}`)
     .set({
       group_id: groupId,
-      name: id,
-      slackUserId: `slack_${id}`,
-      ...fields,
+      member_id: id,
+      provider: "slack",
+      external_id: `slack_${id}`,
     });
+};
 
 const jst = (iso: string) => {
   const date = DateTime.fromISO(iso, { zone: "Asia/Tokyo" });
@@ -64,7 +64,9 @@ const message = (token: string, channel: string, text: string) => [
 
 describe("日直の通知", () => {
   beforeEach(async () => {
-    vi.mocked(fetchSecret).mockImplementation(async (name) => `token:${name}`);
+    vi.mocked(readIntegrationToken).mockImplementation(
+      async (groupId) => `token:${groupId}`,
+    );
     postMessage.mockResolvedValue({ ok: true });
 
     await group.set({ name: "Test Group" });
@@ -103,7 +105,7 @@ describe("日直の通知", () => {
   });
 
   afterEach(async () => {
-    vi.mocked(fetchSecret).mockReset();
+    vi.mocked(readIntegrationToken).mockReset();
     postMessage.mockReset();
     for (const ref of [group, otherGroup]) {
       for (const name of ["dayduty_rules", "dayduty_days", "dayduty_members"]) {
@@ -111,7 +113,6 @@ describe("日直の通知", () => {
         for (const doc of docs.docs) await doc.ref.delete();
       }
       await ref.collection("notifications").doc("dayduty").delete();
-      await ref.collection("tokens").doc("slack").delete();
       await ref.delete();
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
@@ -124,44 +125,9 @@ describe("日直の通知", () => {
     it("その日の日直と先生に、グループの Slack で送ること", async () => {
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 
-      const token = `token:group_${GROUP_ID}-slack_token`;
+      const token = `token:${GROUP_ID}`;
       expect(postMessage.mock.calls).toEqual([
         message(token, "slack_notify_B", "今日の日直は、notify_Bさんです。"),
-        message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
-      ]);
-    });
-
-    it("画面で登録したトークンがあれば、Secret のトークンより優先すること", async () => {
-      vi.mocked(fetchSecretVersion).mockResolvedValue({
-        version: "1",
-        value: Buffer.from(randomBytes(32).toString("base64")),
-      });
-      await storeIntegrationToken(GROUP_ID, "slack", {
-        token: "xoxb-registered",
-        account: "T0SAKURA",
-      });
-
-      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
-
-      expect(postMessage.mock.calls.map(([token]) => token)).toEqual([
-        "xoxb-registered",
-        "xoxb-registered",
-      ]);
-    });
-
-    it("member_links の結びつけを、classmates の Slack の ID より優先すること", async () => {
-      await firestore.collection("member_links").doc("slack_notify_B").set({
-        group_id: GROUP_ID,
-        member_id: "notify_B",
-        provider: "slack",
-        external_id: "linked_B",
-      });
-
-      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
-
-      const token = `token:group_${GROUP_ID}-slack_token`;
-      expect(postMessage.mock.calls).toEqual([
-        message(token, "linked_B", "今日の日直は、notify_Bさんです。"),
         message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
       ]);
     });
@@ -182,10 +148,7 @@ describe("日直の通知", () => {
     });
 
     it("同じ日に、送った Slack の人へ別のメンバーが結びついても、もう送らないこと", async () => {
-      await firestore
-        .collection("classmates")
-        .doc("notify_T")
-        .update({ slackUserId: "" });
+      await firestore.collection("member_links").doc("slack_notify_T").delete();
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
       // 先生に、日直と同じ Slack の人を結びつける
       await firestore.collection("member_links").doc("slack_notify_T").set({
@@ -219,10 +182,7 @@ describe("日直の通知", () => {
     });
 
     it("Slack の ID がない先生は、宛先から外すこと", async () => {
-      await firestore
-        .collection("classmates")
-        .doc("notify_T")
-        .update({ slackUserId: FieldValue.delete() });
+      await firestore.collection("member_links").doc("slack_notify_T").delete();
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 
@@ -231,24 +191,12 @@ describe("日直の通知", () => {
       ]);
     });
 
-    it("トークンはキャッシュせずに読むこと", async () => {
-      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
-
-      // キャッシュは Secret Manager を読む関数の中にあり、ここでは差し替えているので、渡す指定を見る
-      expect(fetchSecret).toHaveBeenCalledWith(
-        `group_${GROUP_ID}-slack_token`,
-        {
-          cache: false,
-        },
-      );
-    });
-
     it("その日の日直がいなければ、送らないこと", async () => {
       // どの生徒も、どの曜日にも選ばれない
       for (const member of ["notify_A", "notify_B"]) {
         await group
           .collection("dayduty_rules")
-          .add({ member, weekdays: [1, 2, 3, 4, 5, 6, 7] });
+          .add({ member, recurrence: "RRULE:FREQ=DAILY" });
       }
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
@@ -354,11 +302,9 @@ describe("日直の通知", () => {
     });
 
     it("Slack のトークンがないグループは、失敗に数えずに飛ばすこと", async () => {
-      vi.mocked(fetchSecret).mockImplementation(async (name) => {
-        if (name === `group_${GROUP_ID}-slack_token`)
-          throw Object.assign(new Error("not found"), { code: 5 });
-        return `token:${name}`;
-      });
+      vi.mocked(readIntegrationToken).mockImplementation(async (groupId) =>
+        groupId === GROUP_ID ? undefined : `token:${groupId}`,
+      );
 
       const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
@@ -368,8 +314,7 @@ describe("日直の通知", () => {
 
     it("送れなかったグループを返し、ほかのグループには送ること", async () => {
       postMessage.mockImplementation(async (token: string) => {
-        if (token === `token:group_${GROUP_ID}-slack_token`)
-          throw new Error("slack error");
+        if (token === `token:${GROUP_ID}`) throw new Error("slack error");
         return { ok: true };
       });
 

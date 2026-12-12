@@ -1,0 +1,136 @@
+name: Deploy
+
+# 本番と Staging で同じ並びに出す。テストを通ったものを、頼られる側から順に出す:
+# CI の確認 → インフラ → Firestore のルールとインデックス → マイグレーション → backend → frontend。
+# ルールに頼るのは frontend だけ (backend とマイグレーションは Admin SDK でルールを通らない)。
+# firebase deploy の既定の順 (firestore → functions → hosting) と同じく、アプリより先に出す。
+#
+# build ジョブだけは environment を宣言できないため(宣言するとデプロイ権限に
+# 届く。理由は reusable-build_backend.yml のコメント)、ビルドの向き先は入力で渡す。
+# デプロイ先と一致しているかは、デプロイ側の Verify image target / Verify build target が突き合わせる。
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Deployment environment (Production / Staging)"
+        required: true
+        type: string
+      project_id:
+        description: "backend のイメージを置く GCP project"
+        required: true
+        type: string
+      project_number:
+        description: "Workload Identity Federation に使う GCP project number"
+        required: true
+        type: string
+      firebase_env:
+        description: "frontend が繋ぐ Firebase (frontend/lib/firebase_options_<env>.dart)"
+        required: true
+        type: string
+      frontend_cache:
+        description: "frontend のビルドで pub と build_runner のキャッシュを使う"
+        required: false
+        type: boolean
+        default: false
+      apply_infra:
+        description: "Terraform を apply する"
+        required: true
+        type: boolean
+      run_migration:
+        description: "マイグレーションを流す"
+        required: true
+        type: boolean
+
+permissions: {}
+
+jobs:
+  # ruleset の required check には任せない。admin が bypass でき、workflow_dispatch は PR を経由しない。
+  verify_ci:
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    uses: ./.github/workflows/reusable-verify_ci.yml
+
+  build_backend:
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-build_backend.yml
+    with:
+      persist: true
+      project_id: ${{ inputs.project_id }}
+      project_number: ${{ inputs.project_number }}
+
+  build_frontend:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-build_frontend.yml
+    with:
+      persist: true
+      firebase_env: ${{ inputs.firebase_env }}
+      cache: ${{ inputs.frontend_cache }}
+
+  infra:
+    needs: verify_ci
+    if: ${{ inputs.apply_infra }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-infra_apply.yml
+    with:
+      environment: ${{ inputs.environment }}
+
+  # 飛ばした infra を祖先に持つジョブは、既定の条件では一緒に飛ぶ。以降は前のジョブの結果を書いて決める。
+  deploy_firestore:
+    needs: [verify_ci, infra]
+    if: ${{ !cancelled() && needs.verify_ci.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.infra.result) }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-deploy_firestore.yml
+    with:
+      environment: ${{ inputs.environment }}
+
+  migrate:
+    needs: [deploy_firestore, build_backend]
+    if: ${{ !cancelled() && inputs.run_migration && needs.deploy_firestore.result == 'success' && needs.build_backend.result == 'success' }}
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-run_migration.yml
+    with:
+      environment: ${{ inputs.environment }}
+      apply: true
+      image: ${{ needs.build_backend.outputs.image }}
+
+  deploy_backend:
+    needs: [deploy_firestore, build_backend, migrate]
+    if: ${{ !cancelled() && needs.deploy_firestore.result == 'success' && needs.build_backend.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-deploy_backend.yml
+    with:
+      environment: ${{ inputs.environment }}
+      image: ${{ needs.build_backend.outputs.image }}
+      promote: true
+
+  deploy_frontend:
+    needs: [build_frontend, deploy_backend]
+    if: ${{ !cancelled() && needs.build_frontend.result == 'success' && needs.deploy_backend.result == 'success' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-deploy_frontend.yml
+    with:
+      environment: ${{ inputs.environment }}
+      expect_project_id: ${{ needs.build_frontend.outputs.project_id }}
+
+  # 古い関数は定期ジョブと同じ通知を送るので、Job が新しい版になってから消す。
+  delete_scheduled_function:
+    needs: deploy_backend
+    if: ${{ !cancelled() && needs.deploy_backend.result == 'success' }}
+    permissions:
+      id-token: write
+    uses: ./.github/workflows/reusable-delete_scheduled_function.yml
+    with:
+      environment: ${{ inputs.environment }}

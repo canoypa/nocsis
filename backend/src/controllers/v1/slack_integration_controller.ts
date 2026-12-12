@@ -17,7 +17,6 @@ import {
 } from "../../resources/v1/slack_integration.js";
 import {
   checkSlackToken,
-  legacySlackToken,
   SlackNotConfiguredError,
   slackToken,
 } from "../../services/slack_service.js";
@@ -84,19 +83,6 @@ const otherWorkspace = {
   ),
 };
 
-/** 登録しているトークンのワークスペースの ID。登録していないか、確かめられなければ undefined */
-const registeredWorkspace = async (groupId: string) => {
-  const account = await integrationAccount(groupId, "slack");
-  if (account) return account;
-
-  // TODO(#2116): Secret Manager から読むのをやめたら、この問い合わせも外す
-  const legacy = await legacySlackToken(groupId);
-  if (!legacy) return undefined;
-  const check = await askSlack(legacy);
-  // 手で入れたトークンが失効していると、どのワークスペースか分からない。断ると、解除も断っているので登録し直す道がなくなる
-  return check.authenticated ? check.workspace.id : undefined;
-};
-
 /**
  * 送り先のチャンネルや、メンバーに結びつけた Slack のアカウントは、ワークスペースの中の ID なので、別のワークスペースのトークンに替えると指す先がなくなる
  */
@@ -105,7 +91,7 @@ const isOtherWorkspace = async (
   check: z.infer<typeof slackTokenCheckSchema>,
 ) => {
   if (!check.authenticated || !check.workspace) return false;
-  const registered = await registeredWorkspace(groupId);
+  const registered = await integrationAccount(groupId, "slack");
   return registered !== undefined && registered !== check.workspace.id;
 };
 
@@ -235,10 +221,6 @@ slackIntegrationRoutes
       responses: {
         204: { description: "解除した。登録していなかったときも同じ" },
         ...errors,
-        409: {
-          description:
-            "Secret Manager に手で入れたトークンがあり、画面からは解除できない",
-        },
       },
       security: [{ bearer: [] }],
     }),
@@ -248,15 +230,6 @@ slackIntegrationRoutes
     groupExists("groupId"),
     async (c) => {
       const groupId = c.req.param("groupId");
-      // TODO(#2116): Secret Manager から読むのをやめたら、この確認も外す
-      // 画面で登録したものだけを消すと、手で入れたトークンに黙って戻り、通知が止まらない
-      if (await legacySlackToken(groupId)) {
-        throw new HTTPException(409, {
-          message:
-            "Secret Manager に手で入れたトークンがあるので、画面からは解除できません。",
-        });
-      }
-
       // 途中で失敗しても登録が残り、解除し直せるよう、トークンを最後に消す
       await clearSlackSettings(groupId);
       await removeIntegrationToken(groupId, "slack");

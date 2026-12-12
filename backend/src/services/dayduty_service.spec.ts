@@ -32,7 +32,6 @@ describe("getDayduty", () => {
         role: "student",
         stuNo,
         name,
-        slackUserId: name,
       });
     }
     await firestore.collection("classmates").doc("T").set({
@@ -40,7 +39,6 @@ describe("getDayduty", () => {
       role: "teacher",
       stuNo: 99,
       name: "T",
-      slackUserId: "T",
     });
 
     return async () => {
@@ -187,7 +185,7 @@ describe("getDayduty", () => {
       // 2026-12-03 は木曜
       await group
         .collection("dayduty_rules")
-        .add({ member: "C", weekdays: [4] });
+        .add({ member: "C", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH" });
 
       const days = await getDayduty(GROUP_ID, "2026-12-03", "2026-12-05");
 

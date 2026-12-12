@@ -162,7 +162,6 @@ await firestore
     name: "テストグループ",
     classes_calendar_id: config.classesCalendarId,
     events_calendar_id: config.eventsCalendarId,
-    dayduty_start_date: "2000-01-01",
     slack_event_channel_id: config.slackEventChannelId,
     // Staging には Slack のトークンが無く、e2e のトークンは偽物なので、毎朝の日直通知が落ちる。
     dayduty_notification_enabled: false,
@@ -192,7 +191,6 @@ await Promise.all(
       role: "student",
       stuNo,
       name,
-      slackUserId: "",
     }),
   ),
 );

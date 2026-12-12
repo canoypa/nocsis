@@ -1,8 +1,8 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { DateTime } from "luxon";
 import { z } from "zod";
 
 import { countGraphemes } from "../utils/graphemes.js";
+import { isExpandable } from "../utils/schedule.js";
 import { define, fieldMeta } from "./collection.js";
 
 // const にして項目どうしで使い回さない。fieldMeta はスキーマ1つに説明を1つしか持てず、
@@ -63,14 +63,6 @@ export const groups = define({
           }),
       })
       .register(fieldMeta, { description: "天気を取る地点" }),
-    dayduty_start_date: z
-      .string()
-      .refine((value) => DateTime.fromISO(value).isValid)
-      .optional()
-      .register(fieldMeta, {
-        description:
-          "使わない。日直は帳簿から数える。以前は日直を数え始める日だった",
-      }),
     dayduty_notification_enabled: z.boolean().optional().register(fieldMeta, {
       description: "日直を Slack で知らせるか。無ければ知らせる",
     }),
@@ -153,32 +145,45 @@ export const dayduty_records = define({
   }),
 });
 
+// 予定の日付の形。Google Calendar API の Event と同じく、時刻のある予定は {dateTime} で区別する
+const eventDate = () =>
+  z.object({
+    date: isoDate().register(fieldMeta, { description: "日付 (YYYY-MM-DD)" }),
+  });
+
+const recurrence = () => z.string().regex(/^RRULE:[^\r\n]+$/);
+
 export const dayduty_rules = define({
   path: "groups/{groupId}/dayduty_rules",
-  description: "日直の人ごとの決まり。当てはまる日はその人を選ばない",
+  description:
+    "日直の人ごとの決まり。当てはまる日はその人を選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   id: id().register(fieldMeta, { description: "Firestore が振る ID" }),
-  fields: z.union([
-    z.object({
+  fields: z
+    .object({
       member: id().register(fieldMeta, { description: "名簿の ID" }),
-      weekdays: z
-        .array(z.number().int().min(1).max(7))
-        .min(1)
-        .register(fieldMeta, {
-          description: "選ばない曜日。ISO (月曜 1 〜 日曜 7)",
-        }),
-    }),
-    z
-      .object({
-        member: id().register(fieldMeta, { description: "名簿の ID" }),
-        from: isoDate().register(fieldMeta, {
-          description: "選ばない期間の初日 (YYYY-MM-DD)",
-        }),
-        to: isoDate().register(fieldMeta, {
-          description: "選ばない期間の最終日 (YYYY-MM-DD)。初日より前にしない",
-        }),
-      })
-      .refine(({ from, to }) => from <= to, { path: ["to"] }),
-  ]),
+      summary: z
+        .string()
+        .optional()
+        .register(fieldMeta, { description: "名前 (SUMMARY)" }),
+      start: eventDate().optional().register(fieldMeta, {
+        description:
+          "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
+      }),
+      end: eventDate().optional().register(fieldMeta, {
+        description:
+          "終わりの日の翌日 (DTEND)。その日を含まない。繰り返すときは1回の終わり",
+      }),
+      recurrence: recurrence().optional().register(fieldMeta, {
+        description: "繰り返し。RRULE の1行 (`RRULE:...`) で、終わりは UNTIL",
+      }),
+    })
+    .refine(({ start, end, recurrence }) =>
+      recurrence ? !start === !end : Boolean(start && end),
+    )
+    .refine(({ start, end }) => !start || !end || start.date < end.date, {
+      path: ["end"],
+    })
+    .refine(isExpandable, { path: ["recurrence"] }),
 });
 
 export const notifications = define({
@@ -251,11 +256,6 @@ export const classmates = define({
       joined_date: isoDate().optional().register(fieldMeta, {
         description: "入った日 (YYYY-MM-DD)。無ければ最初からいた",
       }),
-      slackUserId: z.string().optional().register(fieldMeta, {
-        description:
-          "Slack のメンバー ID。member_links に移す前の置き場。空文字は結びついていない",
-        pii: true,
-      }),
     }),
     z.object({
       group_id: id().register(fieldMeta, { description: "グループの ID" }),
@@ -277,11 +277,6 @@ export const classmates = define({
         .register(fieldMeta, { description: "先生。日直の通知を受け取る" }),
       name: name().register(fieldMeta, {
         description: "名前。50文字まで",
-        pii: true,
-      }),
-      slackUserId: z.string().optional().register(fieldMeta, {
-        description:
-          "Slack のメンバー ID。member_links に移す前の置き場。空文字は結びついていない",
         pii: true,
       }),
     }),

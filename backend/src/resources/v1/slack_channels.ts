@@ -14,10 +14,6 @@ export const slackChannelsSchema = z
             name: z
               .string()
               .meta({ description: "チャンネルの名前 (# を除く)" }),
-            isMember: z.boolean().meta({
-              description:
-                "ボットがチャンネルに入っているか。入っていないチャンネルには、chat:write だけでは送れない",
-            }),
           })
           .meta({
             $id: "SlackChannel",
