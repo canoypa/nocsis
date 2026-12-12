@@ -22,7 +22,7 @@ import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/routes/router.dart';
 
 // backend/scripts/seed.ts がエミュレータに作るデータと、backend/e2e/fake_external_apis.ts が
-// 返す偽の予定。
+// 返す偽の予定。seed のグループの Slack の連携は backend/e2e/register_slack.ts が登録する。
 const _email = 'member@example.com';
 const _password = 'e2e-password';
 const _groupId = 'test_group';
