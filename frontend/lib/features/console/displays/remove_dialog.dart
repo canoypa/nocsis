@@ -6,7 +6,7 @@ import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/displays.dart';
 import 'package:nocsis/core/dialog.dart';
 
-class RemoveDisplayDialog extends StatelessWidget {
+class RemoveDisplayDialog extends StatefulWidget {
   final String groupId;
   final Display display;
 
@@ -17,42 +17,50 @@ class RemoveDisplayDialog extends StatelessWidget {
   });
 
   @override
+  State<RemoveDisplayDialog> createState() => _RemoveDisplayDialogState();
+}
+
+class _RemoveDisplayDialogState extends State<RemoveDisplayDialog> {
+  bool _submitting = false;
+  bool _failed = false;
+
+  Future<void> _submit() async {
+    setState(() {
+      _submitting = true;
+      _failed = false;
+    });
+    final container = ProviderScope.containerOf(context, listen: false);
+    final succeeded = await runDialogOperation(
+      context,
+      () => deleteDisplay(container, widget.groupId, widget.display.id),
+    );
+    container.invalidate(displaysProvider(widget.groupId));
+    if (!mounted) return;
+    if (succeeded) {
+      closeDialog(context);
+      return;
+    }
+    setState(() {
+      _submitting = false;
+      _failed = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BasicDialog(
-      title: '「${display.name}」の登録を解除しますか？',
+      title: '「${widget.display.name}」の登録を解除しますか？',
       content: const Text('この端末には予定や天気が表示されなくなります。また使うときは登録し直してください。'),
+      problem: _failed,
       actions: [
         const BasicDialogCancelButton(),
         TextButton(
-          onPressed: () {
-            removeDisplay(
-              context,
-              groupId,
-              display.id,
-              failure: '登録を解除できませんでした。',
-            );
-            closeDialog(context);
-          },
+          onPressed: _submitting ? null : _submit,
           child: const Text('登録を解除'),
         ),
       ],
     );
   }
-}
-
-Future<void> removeDisplay(
-  BuildContext context,
-  String groupId,
-  String displayId, {
-  required String failure,
-}) async {
-  // 応答を待つあいだに行やダイアログが消えるので、context は最初に読むだけにする
-  final container = ProviderScope.containerOf(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
-  if (!await deleteDisplay(container, groupId, displayId)) {
-    messenger.showSnackBar(SnackBar(content: Text(failure)));
-  }
-  container.invalidate(displaysProvider(groupId));
 }
 
 /// 端末の登録を解除する。解除できたかを返す。もう無い端末は解除できたとする
@@ -75,7 +83,9 @@ Future<bool> deleteDisplay(
   return succeeded;
 }
 
-class ActiveDisplayBuilder extends ConsumerWidget {
+/// 登録されている端末を開いている間だけ [builder] で描く。
+/// ほかの端末などで解除されたら、中身の無いダイアログを残さないよう閉じる
+class ActiveDisplayBuilder extends ConsumerStatefulWidget {
   final String groupId;
   final String displayId;
   final Widget Function(Display display) builder;
@@ -88,12 +98,27 @@ class ActiveDisplayBuilder extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final display = ref
-        .watch(displaysProvider(groupId))
-        .value
-        ?.where((d) => d.id == displayId && d.removedAt == null)
+  ConsumerState<ActiveDisplayBuilder> createState() =>
+      _ActiveDisplayBuilderState();
+}
+
+class _ActiveDisplayBuilderState extends ConsumerState<ActiveDisplayBuilder> {
+  /// 閉じるのは1回だけ。closeDialog は履歴を戻すので、2回呼ぶと後ろの画面まで戻る
+  var _closing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final displays = ref.watch(displaysProvider(widget.groupId));
+    final display = displays.value
+        ?.where((d) => d.id == widget.displayId && d.removedAt == null)
         .firstOrNull;
-    return display == null ? const SizedBox.shrink() : builder(display);
+    if (display != null) return widget.builder(display);
+    if (!displays.isLoading && !_closing) {
+      _closing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) closeDialog(context);
+      });
+    }
+    return const SizedBox.shrink();
   }
 }
