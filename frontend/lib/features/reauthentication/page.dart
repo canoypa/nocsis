@@ -162,5 +162,4 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
   }
 }
 
-const _tooManyRequestsMessage =
-    'ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。';
+const _tooManyRequestsMessage = 'ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。';

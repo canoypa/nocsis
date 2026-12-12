@@ -826,14 +826,14 @@ void main() {
       await openReauthentication(tester, user);
       await passwordLogin(tester);
       expect(
-        find.text('ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。'),
+        find.text('ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。'),
         findsOneWidget,
       );
 
       await tapCollectingErrors(tester, find.text('Google で続行'));
 
       expect(
-        find.text('ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。'),
+        find.text('ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。'),
         findsNothing,
       );
     });
@@ -879,13 +879,13 @@ void main() {
 
       // パスワードの誤りではないので、入力欄には出さない
       expect(
-        find.text('ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。'),
+        find.text('ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。'),
         findsOneWidget,
       );
       expect(
         find.widgetWithText(
           TextField,
-          'ログインの試行回数が上限に達しました。しばらく時間をおいてから、もう一度ログインしてください。',
+          'ログインの試行回数が上限に達しました。しばらくしてからもう一度お試しください。',
         ),
         findsNothing,
       );
