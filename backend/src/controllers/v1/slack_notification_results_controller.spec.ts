@@ -83,7 +83,7 @@ describe("Slack の通知を送った結果", () => {
       group_id: GROUP_ID,
       role: "student",
       stuNo: 1,
-      name: "山田 太郎",
+      name: "テスト 一郎",
     });
     // 抜けた生徒は名前を消してある
     await firestore.doc("classmates/results_B").set({
@@ -105,7 +105,7 @@ describe("Slack の通知を送った結果", () => {
         failed: true,
         reason: "cannot_dm",
         failedMembers: [
-          { id: "results_A", name: "山田 太郎" },
+          { id: "results_A", name: "テスト 一郎" },
           { id: "results_B", name: null },
           { id: "results_C", name: null },
         ],
@@ -117,7 +117,7 @@ describe("Slack の通知を送った結果", () => {
     await firestore.doc("classmates/results_A").set({
       group_id: "another_group",
       role: "teacher",
-      name: "別の先生",
+      name: "テスト 二郎",
     });
     await recordNotificationResult(GROUP_ID, "dayduty", {
       date: "2026-12-11",
