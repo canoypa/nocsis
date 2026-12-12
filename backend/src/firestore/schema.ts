@@ -162,11 +162,13 @@ const recurrence = () => z.string().regex(/^RRULE:[^\r\n]+$/);
 export const dayduty_rules = define({
   path: "groups/{groupId}/dayduty_rules",
   description:
-    "日直の人ごとの決まり。当てはまる日はその人を選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
+    "日直の決まり。生徒を指せば、当てはまる日はその生徒を選ばない (生徒ごとの除外日)。指さなければ、当てはまる日は日直を置かず、誰の番も使わない (日直のない日)。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   id: id().register(fieldMeta, { description: "Firestore が振る ID" }),
   fields: z
     .object({
-      member: id().register(fieldMeta, { description: "名簿の ID" }),
+      member: id().optional().register(fieldMeta, {
+        description: "名簿の ID。無ければクラス全体",
+      }),
       summary: z
         .string()
         .optional()

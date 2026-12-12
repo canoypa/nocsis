@@ -261,6 +261,46 @@ void main() {
     await pumpUntilGone(tester, find.text('今回の番を飛ばす'));
   });
 
+  e2eTest('日直のない日を追加して削除できる', (tester) async {
+    addTearDown(() async {
+      // 途中で落ちても、加えた決まりを残さない
+      final client = await container.read(apiClientProvider.future);
+      final rules = (await client.apiV1GroupsGroupIdDaydutyRulesGet(
+        groupId: _groupId,
+      )).body?.items;
+      for (final rule in rules ?? const <DaydutyRule>[]) {
+        await client.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
+          groupId: _groupId,
+          ruleId: rule.id,
+        );
+      }
+    });
+    await pumpApp(tester);
+    container
+        .read(routerProvider)
+        .go('/groups/$_groupId/console/day_duty/no_duty_days/new');
+
+    final name = find.widgetWithText(TextField, '名前 (任意)');
+    await pumpUntilFound(tester, name);
+    registerTextInput(tester);
+    await tester.enterText(name, 'E2E の休み');
+    await tester.tap(find.widgetWithText(FilterChip, '土'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+
+    // 名前は追加の画面の欄にもあり、一覧は閉じていく追加の画面の下に先に見えるので、追加の画面が消えてから押す
+    await pumpUntilGone(tester, find.text('保存'));
+    final saved = find.text('E2E の休み');
+    await pumpUntilFound(tester, saved);
+    await tester.tap(saved);
+    await pumpUntilFound(tester, find.text('削除'));
+    await tester.tap(find.text('削除'));
+    await pumpUntilFound(tester, find.text('削除する'));
+    await tester.tap(find.text('削除する'));
+
+    await pumpUntilFound(tester, find.text('まだありません。'));
+  });
+
   e2eTest('生徒ごとの除外日を追加して削除できる', (tester) async {
     addTearDown(() async {
       // 途中で落ちても、加えた除外日を残さない

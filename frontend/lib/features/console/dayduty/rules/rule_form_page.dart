@@ -1,5 +1,6 @@
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
@@ -11,8 +12,9 @@ import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/features/console/dayduty/rules/date_field.dart';
-import 'package:nocsis/features/console/dayduty/rules/exclusion_delete_dialog.dart';
-import 'package:nocsis/features/console/dayduty/rules/exclusions_page.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_delete_dialog.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
+import 'package:nocsis/features/console/dayduty/rules/rules_page.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
@@ -20,24 +22,26 @@ import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
-import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
-/// 除外日を追加か変更する。[ruleId] があれば変更
+/// 日直の決まりを追加か変更する。[ruleId] があれば変更
 @Dependencies([currentGroupId])
-class DaydutyExclusionFormPage extends ConsumerStatefulWidget {
+class DaydutyRuleFormPage extends ConsumerStatefulWidget {
+  final RuleKind kind;
   final String? ruleId;
 
-  const DaydutyExclusionFormPage({super.key, this.ruleId});
+  const DaydutyRuleFormPage({super.key, required this.kind, this.ruleId});
 
   @override
-  ConsumerState<DaydutyExclusionFormPage> createState() =>
-      _DaydutyExclusionFormPageState();
+  ConsumerState<DaydutyRuleFormPage> createState() =>
+      _DaydutyRuleFormPageState();
 }
 
-class _DaydutyExclusionFormPageState
-    extends ConsumerState<DaydutyExclusionFormPage> {
+class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
   final _student = TextEditingController();
+
+  /// 日直のない日の名前
+  final _name = TextEditingController();
   String? _member;
   RuleSchedule _schedule = const RuleSchedule();
   bool _filled = false;
@@ -68,21 +72,25 @@ class _DaydutyExclusionFormPageState
   @override
   void dispose() {
     _student.dispose();
+    _name.dispose();
     super.dispose();
   }
 
   void _back(String groupId) => leaveToParent(
     context,
-    goParent: () => DaydutyExclusionsPageRoute(groupId).go(context),
+    goParent: () => context.go(widget.kind.listLocation(groupId)),
   );
 
   void _update(RuleSchedule schedule) => setState(() => _schedule = schedule);
 
-  Future<void> _save(String groupId, String member) async {
+  Future<void> _save(String groupId, String? member) async {
     if (_submitting) return;
     setState(() => _submitting = true);
     final container = ProviderScope.containerOf(context, listen: false);
-    final body = _schedule.toApi(member: member);
+    final schedule = widget.kind == RuleKind.noDuty
+        ? _schedule.withSummary(_name.text)
+        : _schedule;
+    final body = schedule.toApi(member: member);
     final ruleId = widget.ruleId;
 
     final succeeded = await runPageOperation(context, () async {
@@ -127,7 +135,7 @@ class _DaydutyExclusionFormPageState
     var deleted = false;
     await showHistoryDialog<void>(
       context,
-      builder: (_) => ExclusionDeleteDialog(
+      builder: (_) => RuleDeleteDialog(
         groupId: groupId,
         rule: rule,
         onDeleted: () => deleted = true,
@@ -142,23 +150,31 @@ class _DaydutyExclusionFormPageState
 
   @override
   Widget build(BuildContext context) {
+    final kind = widget.kind;
     final groupId = ref.watch(currentGroupIdProvider);
-    final students = ref.watch(membersProvider(groupId));
+    // 日直のない日は生徒を選ばないので、生徒を読むのを待たない
+    final students = kind == RuleKind.exclusion
+        ? ref.watch(membersProvider(groupId))
+        : const AsyncData(<Member>[]);
     final ruleId = widget.ruleId;
     final rules = ruleId == null
         ? null
         : ref.watch(daydutyRulesProvider(groupId));
     final rule =
-        _deleted ?? rules?.value?.where((r) => r.id == ruleId).firstOrNull;
+        _deleted ??
+        rules?.value
+            ?.where((r) => r.id == ruleId && kind.matches(r))
+            .firstOrNull;
 
     if (!_filled && rule != null) {
       _filled = true;
-      _member = rule.member.id;
-      _student.text = rule.member.name;
+      _member = rule.member?.id;
+      _student.text = rule.member?.name ?? '';
+      _name.text = rule.summary ?? '';
       _schedule = scheduleOf(rule);
     }
 
-    final title = ruleId == null ? '除外日を追加' : '除外日を変更';
+    final title = '${kind.noun}を${ruleId == null ? '追加' : '変更'}';
     final missing =
         (students.hasError && !students.hasValue) ||
         (rules != null &&
@@ -173,7 +189,9 @@ class _DaydutyExclusionFormPageState
           switch (students.value) {
             _ when missing => const NoticeText(unexpectedProblemMessage),
             final list? when rules == null || rule != null => _Form(
+              kind: kind,
               today: ref.watch(scheduleStartProvider),
+              name: _name,
               students: list,
               student: _student,
               member: _member,
@@ -193,7 +211,11 @@ class _DaydutyExclusionFormPageState
 }
 
 class _Form extends StatelessWidget {
+  final RuleKind kind;
   final DateTime today;
+
+  /// 日直のない日の名前
+  final TextEditingController name;
   final List<Member> students;
   final TextEditingController student;
   final String? member;
@@ -201,13 +223,15 @@ class _Form extends StatelessWidget {
   final bool submitting;
   final ValueChanged<String?> onMemberChanged;
   final ValueChanged<RuleSchedule> onScheduleChanged;
-  final ValueChanged<String> onSave;
+  final ValueChanged<String?> onSave;
 
   /// 変更のときだけ
   final VoidCallback? onDelete;
 
   const _Form({
+    required this.kind,
     required this.today,
+    required this.name,
     required this.students,
     required this.student,
     required this.member,
@@ -225,7 +249,7 @@ class _Form extends StatelessWidget {
     final repeats = schedule.repeat != RuleRepeat.none;
     final canSave =
         !submitting &&
-        member != null &&
+        (kind == RuleKind.noDuty || member != null) &&
         schedule.isComplete &&
         !schedule.hasNoOccurrence;
 
@@ -233,23 +257,31 @@ class _Form extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 24,
       children: [
-        DropdownMenu<String>(
-          controller: student,
-          expandedInsets: EdgeInsets.zero,
-          label: const Text('生徒'),
-          trailingIcon: const Icon(Symbols.arrow_drop_down),
-          selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-          enabled: !submitting,
-          enableFilter: true,
-          // 既定ではスマホで欄に入れず、打って絞り込めない
-          requestFocusOnTap: true,
-          initialSelection: member,
-          onSelected: onMemberChanged,
-          dropdownMenuEntries: [
-            for (final s in students)
-              DropdownMenuEntry(value: s.id, label: s.name),
-          ],
-        ),
+        if (kind == RuleKind.exclusion)
+          DropdownMenu<String>(
+            controller: student,
+            expandedInsets: EdgeInsets.zero,
+            label: const Text('生徒'),
+            trailingIcon: const Icon(Symbols.arrow_drop_down),
+            selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+            enabled: !submitting,
+            enableFilter: true,
+            // 既定ではスマホで欄に入れず、打って絞り込めない
+            requestFocusOnTap: true,
+            initialSelection: member,
+            onSelected: onMemberChanged,
+            dropdownMenuEntries: [
+              for (final s in students)
+                DropdownMenuEntry(value: s.id, label: s.name),
+            ],
+          ),
+        if (kind == RuleKind.noDuty)
+          TextField(
+            controller: name,
+            enabled: !submitting,
+            maxLength: 50,
+            decoration: const InputDecoration(labelText: '名前 (任意)'),
+          ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 16,
