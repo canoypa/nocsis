@@ -62,6 +62,12 @@ const message = (token: string, channel: string, text: string) => [
   },
 ];
 
+const result = group.collection("notification_results").doc("dayduty");
+
+/** @slack/web-api が Slack の失敗を伝える形 */
+const slackError = (error: string) =>
+  Object.assign(new Error(error), { data: { ok: false, error } });
+
 describe("日直の通知", () => {
   beforeEach(async () => {
     vi.mocked(readIntegrationToken).mockImplementation(
@@ -113,6 +119,7 @@ describe("日直の通知", () => {
         for (const doc of docs.docs) await doc.ref.delete();
       }
       await ref.collection("notifications").doc("dayduty").delete();
+      await ref.collection("notification_results").doc("dayduty").delete();
       await ref.delete();
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
@@ -179,6 +186,74 @@ describe("日直の通知", () => {
         "slack_notify_B",
         "slack_notify_T",
       ]);
+    });
+
+    it("送れたことを、送った日とともに記録すること", async () => {
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect((await result.get()).data()).toEqual({
+        date: "2025-01-02",
+        failed: false,
+      });
+    });
+
+    it("DM を送れなかった相手と理由を記録すること", async () => {
+      postMessage.mockImplementation(async (_token: string, args) => {
+        if (args.channel === "slack_notify_B")
+          throw slackError("user_not_found");
+        return { ok: true };
+      });
+
+      await expect(
+        notifyDayduty(GROUP_ID, jst("2025-01-02")),
+      ).rejects.toThrow();
+
+      expect((await result.get()).data()).toEqual({
+        date: "2025-01-02",
+        failed: true,
+        reason: "cannot_dm",
+        failed_member_ids: ["notify_B"],
+      });
+    });
+
+    it("相手ごとに送れなかった理由が違えば、理由を unknown として記録すること", async () => {
+      postMessage.mockImplementation(async (_token: string, args) => {
+        throw slackError(
+          args.channel === "slack_notify_B" ? "user_not_found" : "ratelimited",
+        );
+      });
+
+      await expect(
+        notifyDayduty(GROUP_ID, jst("2025-01-02")),
+      ).rejects.toThrow();
+
+      const recorded = (await result.get()).data();
+      expect(recorded?.reason).toBe("unknown");
+      expect(recorded?.failed_member_ids).toEqual(
+        expect.arrayContaining(["notify_B", "notify_T"]),
+      );
+    });
+
+    it("送れなかった相手に送り直して届いたら、送れた記録に替えること", async () => {
+      postMessage.mockImplementationOnce(async () => {
+        throw slackError("user_not_found");
+      });
+      await expect(
+        notifyDayduty(GROUP_ID, jst("2025-01-02")),
+      ).rejects.toThrow();
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect((await result.get()).get("failed")).toBe(false);
+    });
+
+    it("もう全員に送ってあれば、前の結果を残すこと", async () => {
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+      await result.update({ date: "2025-01-01" });
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect((await result.get()).get("date")).toBe("2025-01-01");
     });
 
     it("Slack の ID がない先生は、宛先から外すこと", async () => {

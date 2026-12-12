@@ -202,6 +202,44 @@ export const notifications = define({
   }),
 });
 
+const sendFailureReason = z.enum([
+  "not_in_channel",
+  "archived",
+  "restricted",
+  "cannot_dm",
+  "unknown",
+]);
+
+/** 通知を送れなかった理由。画面で、利用者が直せるものだけ理由を書く */
+export type SendFailureReason = z.infer<typeof sendFailureReason>;
+
+export const notificationResults = define({
+  path: "groups/{groupId}/notification_results",
+  description:
+    "通知を最後に送った結果。通知の種類ごとに1件。送った日の記録 (notifications) は送り直しのために消すので分ける",
+  id: z
+    .enum(["dayduty", "events"])
+    .register(fieldMeta, { description: "通知の種類 (日直 / 行事)" }),
+  fields: z.object({
+    date: isoDate().register(fieldMeta, {
+      description: "送った日 (YYYY-MM-DD)",
+    }),
+    failed: z.boolean().register(fieldMeta, {
+      description: "送れなかった相手がいたか",
+    }),
+    reason: sendFailureReason.optional().register(fieldMeta, {
+      description:
+        "送れなかった理由。Slack の返したエラーから分ける。送れたときは無い",
+    }),
+    channel_id: id().optional().register(fieldMeta, {
+      description: "行事の通知で、送った先の Slack のチャンネルの ID",
+    }),
+    failed_member_ids: z.array(id()).optional().register(fieldMeta, {
+      description: "日直の通知で、送れなかった相手の名簿の ID",
+    }),
+  }),
+});
+
 const tokenProvider = z.literal("slack");
 
 /** トークンを使うサービス */
