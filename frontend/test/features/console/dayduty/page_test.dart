@@ -28,10 +28,10 @@ void main() {
   });
 
   testWidgets('1日に2人いれば、読点でつないで出す', (tester) async {
-    app.answer(response(200, schedule(members: (day) => ['小池 大和', '斎藤 さくら'])));
+    app.answer(response(200, schedule(members: (day) => ['テスト 一郎', 'テスト 二郎'])));
     await app.pump(tester);
 
-    expect(find.text('小池 大和、斎藤 さくら'), findsWidgets);
+    expect(find.text('テスト 一郎、テスト 二郎'), findsWidgets);
   });
 
   testWidgets('生徒がいなければ、生徒の追加を頼む', (tester) async {
