@@ -608,7 +608,9 @@ void main() {
     expect(picked, 0);
   });
 
-  testWidgets('別アカウントとの連携で通信に失敗すると、変更できなかったと伝え、エラーとして集める', (tester) async {
+  testWidgets('別アカウントとの連携で通信に失敗すると、見出しの直下に問題が発生したと出し、エラーとして集める', (
+    tester,
+  ) async {
     final user = MockUser(
       email: 'taro@example.com',
       providerData: [_Provider('google.com', email: 'taro.google@example.com')],
@@ -627,11 +629,13 @@ void main() {
 
     final errors = await tapCollectingErrors(tester, find.text('別アカウントと連携する'));
 
-    expect(find.text('連携を変更できませんでした。'), findsOneWidget);
+    expect(find.text('問題が発生しました。'), findsOneWidget);
     expect(errors, hasLength(1));
   });
 
-  testWidgets('連携に失敗したあとに「もう一度」で変更できたら、失敗を消して変更したと伝える', (tester) async {
+  testWidgets('選んだ Google アカウントが別のユーザーと連携済みなら、見出しの直下にそう出し、選び直して変更できたら消す', (
+    tester,
+  ) async {
     final user = MockUser(
       email: 'taro@example.com',
       providerData: [_Provider('google.com', email: 'taro.google@example.com')],
@@ -655,14 +659,17 @@ void main() {
       pickGoogleAccountToken: () async => 'access-token',
       overrides: [apiClientProvider.overrideWith((ref) async => api)],
     );
+    const linked =
+        '選択した Google アカウントは、すでに別のユーザーと連携されています。別の Google アカウントを選択してください。';
     await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
-    expect(find.text('この Google アカウントはすでに別のユーザーと連携されています。'), findsOneWidget);
+    expect(find.text(linked), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
 
-    await tester.tap(find.text('もう一度'));
+    await tester.tap(find.text('別アカウントと連携する'));
     await tester.pumpAndSettle();
 
-    expect(find.text('この Google アカウントはすでに別のユーザーと連携されています。'), findsNothing);
+    expect(find.text(linked), findsNothing);
     expect(find.text('Google の連携を変更しました。'), findsOneWidget);
   });
 

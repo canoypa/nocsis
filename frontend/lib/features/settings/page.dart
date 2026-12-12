@@ -22,6 +22,13 @@ class SettingsTopPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(googleAccountSwapProblemProvider, (_, problem) {
+      if (problem == null) {
+        PageBody.clearProblem(context);
+      } else {
+        PageBody.showProblem(context, message: problem);
+      }
+    });
     // authenticatedUserProvider にしない。ログアウトしてからログインの画面に移るまでの間も描くので、落ちる
     final user = ref.watch(currentUserProvider);
     if (user == null) return const SizedBox.shrink();

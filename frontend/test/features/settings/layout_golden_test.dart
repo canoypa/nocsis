@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/features/settings/google_account_swap_provider.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -113,5 +114,20 @@ void main() {
         );
       });
     }
+
+    testWidgets('$size Google の連携に失敗したとき', (tester) async {
+      await pumpSettings(tester, size: viewSize, location: pages['top']!);
+      container
+          .read(googleAccountSwapProblemProvider.notifier)
+          .set(
+            '選択した Google アカウントは、すでに別のユーザーと連携されています。別の Google アカウントを選択してください。',
+          );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/${size}_google_linked.png'),
+      );
+    });
   }
 }

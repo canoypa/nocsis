@@ -23,8 +23,11 @@ class PageBody extends StatefulWidget {
   }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
   /// 入力欄と関係ない失敗を、[context] のページの見出しの直下に出し、そこへフォーカスを移す
-  static void showProblem(BuildContext context) {
-    if (context.mounted) _of(context)?._show();
+  static void showProblem(
+    BuildContext context, {
+    String message = unexpectedProblemMessage,
+  }) {
+    if (context.mounted) _of(context)?._show(message);
   }
 
   /// 出している失敗を消す。操作をやり直すときに呼ぶ
@@ -59,10 +62,10 @@ class _PageBodyState extends State<PageBody> {
 
   /// 失敗を出したら、見出しも一緒に見えるところまでスクロールする
   final _headKey = GlobalKey();
-  bool _problem = false;
+  String? _problem;
 
-  void _show() {
-    setState(() => _problem = true);
+  void _show(String message) {
+    setState(() => _problem = message);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _problemFocus.requestFocus();
@@ -78,7 +81,7 @@ class _PageBodyState extends State<PageBody> {
   }
 
   void _clear() {
-    if (_problem) setState(() => _problem = false);
+    if (_problem != null) setState(() => _problem = null);
   }
 
   @override
@@ -93,7 +96,8 @@ class _PageBodyState extends State<PageBody> {
     final description = widget.description;
     final head = [
       if (title != null) PageTitle(title),
-      if (_problem) ProblemNotice(focusNode: _problemFocus),
+      if (_problem case final problem?)
+        ProblemNotice(message: problem, focusNode: _problemFocus),
       if (title != null) ...[
         if (description != null) Text(description),
         ...widget.lead,
