@@ -11,6 +11,7 @@ import {
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
+import { groupExists } from "../../middlewares/group_exists.js";
 import {
   DAYDUTY_DAYS_AHEAD_MAX,
   daydutyDaysQuerySchema,
@@ -19,8 +20,19 @@ import {
   daydutyRecordCreateJsonSchema,
   daydutyRecordSchema,
   daydutyResponseSchema,
+  daydutyRuleJsonSchema,
+  daydutyRuleSchema,
+  daydutyRulesSchema,
 } from "../../resources/v1/dayduty.js";
 import { isoDate } from "../../services/dayduty_calc.js";
+import {
+  createDaydutyRule,
+  DaydutyRuleMemberNotFoundError,
+  DaydutyRuleNotFoundError,
+  deleteDaydutyRule,
+  listDaydutyRules,
+  replaceDaydutyRule,
+} from "../../services/dayduty_rule_service.js";
 import {
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
@@ -275,6 +287,147 @@ daydutRoutes.delete(
       }
       return notEditable(err);
     });
+
+    return c.body(null, 204);
+  },
+);
+
+const ruleParamSchema = paramSchema.extend({
+  ruleId: z.string().meta({ description: "除外日の ID" }),
+});
+
+const ruleErrors = (err: unknown): never => {
+  if (err instanceof DaydutyRuleMemberNotFoundError) {
+    throw new HTTPException(400, { message: "生徒がいません。" });
+  }
+  if (err instanceof DaydutyRuleNotFoundError) {
+    throw new HTTPException(404, { message: "除外日がありません。" });
+  }
+  throw err;
+};
+
+daydutRoutes.get(
+  "/:groupId/dayduty/rules",
+  describeRoute({
+    description: "生徒ごとの除外日を一覧する",
+    responses: {
+      200: {
+        description: "Successful response",
+        content: {
+          "application/json": { schema: resolver(daydutyRulesSchema) },
+        },
+      },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("member.read", groupOf("groupId")),
+  groupExists("groupId"),
+  async (c) => {
+    const items = await listDaydutyRules(c.req.param("groupId"));
+    return c.json<z.infer<typeof daydutyRulesSchema>>({ items }, 200);
+  },
+);
+
+daydutRoutes.post(
+  "/:groupId/dayduty/rules",
+  describeRoute({
+    description: "生徒ごとの除外日を加える",
+    responses: {
+      201: {
+        description: "加えた除外日",
+        content: {
+          "application/json": { schema: resolver(daydutyRuleSchema) },
+        },
+      },
+      400: { description: "Bad Request。生徒がグループにいない" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", daydutyRuleJsonSchema),
+  async (c) => {
+    const groupId = c.req.param("groupId");
+    const rule = c.req.valid("json");
+
+    const created = await createDaydutyRule(groupId, rule).catch(ruleErrors);
+
+    return c.json<z.infer<typeof daydutyRuleSchema>>(created, 201);
+  },
+);
+
+daydutRoutes.put(
+  "/:groupId/dayduty/rules/:ruleId",
+  describeRoute({
+    description:
+      "生徒ごとの除外日をまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
+    responses: {
+      200: {
+        description: "置き換えた除外日",
+        content: {
+          "application/json": { schema: resolver(daydutyRuleSchema) },
+        },
+      },
+      400: { description: "Bad Request。生徒がグループにいない" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", ruleParamSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", daydutyRuleJsonSchema),
+  async (c) => {
+    const { groupId, ruleId } = c.req.param();
+    const rule = c.req.valid("json");
+
+    const replaced = await replaceDaydutyRule(groupId, ruleId, rule).catch(
+      ruleErrors,
+    );
+
+    return c.json<z.infer<typeof daydutyRuleSchema>>(replaced, 200);
+  },
+);
+
+daydutRoutes.delete(
+  "/:groupId/dayduty/rules/:ruleId",
+  describeRoute({
+    description: "生徒ごとの除外日を削除する",
+    responses: {
+      204: { description: "削除した" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", ruleParamSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  async (c) => {
+    const { groupId, ruleId } = c.req.param();
+
+    await deleteDaydutyRule(groupId, ruleId).catch(ruleErrors);
 
     return c.body(null, 204);
   },

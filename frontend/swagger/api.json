@@ -377,6 +377,101 @@
         "additionalProperties": false,
         "description": "日直に加えた変更"
       },
+      "DaydutyRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "除外日の ID"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "生徒の ID"
+              },
+              "name": {
+                "type": "string",
+                "description": "名前"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "選ばない生徒"
+          },
+          "summary": {
+            "description": "名前 (iCalendar の SUMMARY)。50文字まで",
+            "example": "冬休み",
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "description": "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "日付 (YYYY-MM-DD)"
+              }
+            },
+            "required": [
+              "date"
+            ],
+            "additionalProperties": false
+          },
+          "end": {
+            "description": "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "日付 (YYYY-MM-DD)"
+              }
+            },
+            "required": [
+              "date"
+            ],
+            "additionalProperties": false
+          },
+          "recurrence": {
+            "description": "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
+            "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
+            "type": "string",
+            "pattern": "^RRULE:[^\\r\\n]+$"
+          }
+        },
+        "required": [
+          "id",
+          "member"
+        ],
+        "additionalProperties": false,
+        "description": "生徒ごとの除外日"
+      },
+      "DaydutyRules": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DaydutyRule"
+            },
+            "description": "今いる生徒の除外日。出席番号の順、同じ生徒の中は始まりの順"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false,
+        "description": "生徒ごとの除外日の一覧"
+      },
       "Display": {
         "type": "object",
         "properties": {
@@ -2052,6 +2147,385 @@
             },
             "required": true,
             "description": "変更の記録の ID"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/rules": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdDaydutyRules",
+        "description": "生徒ごとの除外日を一覧する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRules"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdDaydutyRules",
+        "description": "生徒ごとの除外日を加える",
+        "responses": {
+          "201": {
+            "description": "加えた除外日",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request。生徒がグループにいない"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "member": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "選ばない生徒の ID"
+                  },
+                  "summary": {
+                    "description": "名前 (iCalendar の SUMMARY)。50文字まで",
+                    "example": "冬休み",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "start": {
+                    "description": "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "description": "日付 (YYYY-MM-DD)"
+                      }
+                    },
+                    "required": [
+                      "date"
+                    ]
+                  },
+                  "end": {
+                    "description": "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "description": "日付 (YYYY-MM-DD)"
+                      }
+                    },
+                    "required": [
+                      "date"
+                    ]
+                  },
+                  "recurrence": {
+                    "description": "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
+                    "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
+                    "type": "string",
+                    "pattern": "^RRULE:[^\\r\\n]+$"
+                  }
+                },
+                "required": [
+                  "member"
+                ],
+                "description": "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/rules/{ruleId}": {
+      "put": {
+        "operationId": "putApiV1GroupsByGroupIdDaydutyRulesByRuleId",
+        "description": "生徒ごとの除外日をまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
+        "responses": {
+          "200": {
+            "description": "置き換えた除外日",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request。生徒がグループにいない"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "ruleId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "除外日の ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "member": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "選ばない生徒の ID"
+                  },
+                  "summary": {
+                    "description": "名前 (iCalendar の SUMMARY)。50文字まで",
+                    "example": "冬休み",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "start": {
+                    "description": "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "description": "日付 (YYYY-MM-DD)"
+                      }
+                    },
+                    "required": [
+                      "date"
+                    ]
+                  },
+                  "end": {
+                    "description": "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "description": "日付 (YYYY-MM-DD)"
+                      }
+                    },
+                    "required": [
+                      "date"
+                    ]
+                  },
+                  "recurrence": {
+                    "description": "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
+                    "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
+                    "type": "string",
+                    "pattern": "^RRULE:[^\\r\\n]+$"
+                  }
+                },
+                "required": [
+                  "member"
+                ],
+                "description": "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteApiV1GroupsByGroupIdDaydutyRulesByRuleId",
+        "description": "生徒ごとの除外日を削除する",
+        "responses": {
+          "204": {
+            "description": "削除した"
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "ruleId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "除外日の ID"
           }
         ]
       }
