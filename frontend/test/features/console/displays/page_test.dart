@@ -423,33 +423,87 @@ void main() {
         .called(2);
   });
 
-  testWidgets('名前の変更の返事を待つ間にダイアログを閉じても、変えられたら一覧を読み直す', (tester) async {
-    final response = Completer<chopper.Response<Display>>();
-    when(
-      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
-        groupId: 'g1',
-        displayId: 'd1',
-        body: any(named: 'body'),
-      ),
-    ).thenAnswer((_) => response.future);
-    await pumpPage(tester);
+  for (final (way, close) in [
+    (
+      'Esc',
+      (WidgetTester tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+    ),
+    (
+      'キャンセル',
+      (WidgetTester tester) =>
+          tester.tap(find.widgetWithText(TextButton, 'キャンセル')),
+    ),
+  ]) {
+    testWidgets('名前の変更を送っている間に$wayで閉じようとしても、結果が出るまで閉じず、変えられたら閉じて一覧を読み直す', (
+      tester,
+    ) async {
+      final response = Completer<chopper.Response<Display>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: 'g1',
+          displayId: 'd1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpPage(tester);
 
-    await tester.tap(find.byTooltip('名前を変更'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '保存'));
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextButton, '保存'), findsNothing);
+      await tester.tap(find.byTooltip('名前を変更'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pump();
+      await close(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
 
-    response.complete(_response(204));
-    await tester.pumpAndSettle();
+      response.complete(_response(204));
+      await tester.pumpAndSettle();
 
-    verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
-        .called(2);
-  });
+      expect(find.byType(AlertDialog), findsNothing);
+      verify(() => mockApi.apiV1GroupsGroupIdDisplaysGet(groupId: 'g1'))
+          .called(2);
+    });
+
+    testWidgets('名前の変更を送っている間に$wayで閉じようとして、変えられなかったら、ダイアログに留まって知らせる', (
+      tester,
+    ) async {
+      final response = Completer<chopper.Response<Display>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
+          groupId: 'g1',
+          displayId: 'd1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpPage(tester);
+
+      await tester.tap(find.byTooltip('名前を変更'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.pump();
+      await close(tester);
+      await tester.pump();
+
+      response.completeError(Exception('network'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('問題が発生しました。'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+      // 留まったあとも、もう一度閉じられる
+      await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  }
 
   for (final (moment, settle) in [('離れきってから', true), ('離れる途中で', false)]) {
     testWidgets('登録の返事を待つ間に画面を$moment登録できなかったら、SnackBar で知らせる', (tester) async {
@@ -478,42 +532,6 @@ void main() {
         find.descendant(
           of: find.byType(SnackBar),
           matching: find.text('コードが違うか、期限が切れています。ディスプレイのコードを確かめてください。'),
-        ),
-        findsOneWidget,
-      );
-    });
-  }
-
-  for (final (moment, settle) in [('閉じきってから', true), ('閉じる途中で', false)]) {
-    testWidgets('名前の変更の返事を待つ間にダイアログを$moment変えられなかったら、SnackBar で知らせる', (
-      tester,
-    ) async {
-      final response = Completer<chopper.Response<Display>>();
-      when(
-        () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
-          groupId: 'g1',
-          displayId: 'd1',
-          body: any(named: 'body'),
-        ),
-      ).thenAnswer((_) => response.future);
-      await pumpPage(tester);
-
-      await tester.tap(find.byTooltip('名前を変更'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, '名前'), '前方');
-      await tester.pump();
-      await tester.tap(find.widgetWithText(TextButton, '保存'));
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await (settle ? tester.pumpAndSettle() : tester.pump());
-
-      response.completeError(Exception('network'));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.descendant(
-          of: find.byType(SnackBar),
-          matching: find.text('名前を変更できませんでした。'),
         ),
         findsOneWidget,
       );
@@ -558,7 +576,7 @@ void main() {
       expect(field.focusNode.hasFocus, isTrue);
     });
 
-    testWidgets('変えられなかったら、欄の下に出してダイアログに留まる', (tester) async {
+    testWidgets('変えられなかったら、見出しの直下に出してそこへフォーカスを移し、ダイアログに留まる', (tester) async {
       when(
         () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdPatch(
           groupId: 'g1',
@@ -573,15 +591,26 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '保存'));
       await tester.pumpAndSettle();
 
-      expect(find.text('名前を変更できませんでした。'), findsOneWidget);
-      // Enter で送り直せるよう、欄にフォーカスを戻す
-      final field = tester.widget<EditableText>(
-        find.descendant(
-          of: find.byType(TextField),
-          matching: find.byType(EditableText),
-        ),
+      final problem = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('問題が発生しました。'),
       );
-      expect(field.focusNode.hasFocus, isTrue);
+      expect(problem, findsOneWidget);
+      // どの欄のエラーにも読めないよう、欄より上に出す
+      expect(
+        tester.getBottomLeft(problem).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+      );
+      final focused = tester.binding.focusManager.primaryFocus!.context!;
+      expect(
+        find.descendant(
+          of: find.byWidget(focused.widget),
+          matching: find.text('問題が発生しました。'),
+        ),
+        findsOneWidget,
+      );
+      // 入力は残る
+      expect(find.widgetWithText(TextField, '前方'), findsOneWidget);
     });
 
     for (final (name, id) in [('登録を解除した', 'd2'), ('一覧にない', 'd9')]) {

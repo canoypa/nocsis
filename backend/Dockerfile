@@ -1,11 +1,11 @@
-FROM node:24.23.0-slim AS base
+FROM node:24.24.0-slim AS base
 WORKDIR /app
 
 ENV NODE_ENV=production
 
 FROM base AS builder-base
 
-ENV PNPM_VERSION=12.25.1
+ENV PNPM_VERSION=12.28.0
 
 RUN npm install --global pnpm@${PNPM_VERSION}
 
