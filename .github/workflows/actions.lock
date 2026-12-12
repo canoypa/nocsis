@@ -26,9 +26,6 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'jdx/mise-action@v5.6.0'
-    '.github/workflows/reusable-delete_scheduled_function.yml':
-        - 'google-github-actions/auth@v3.0.0'
-        - 'google-github-actions/setup-gcloud@v3.0.1'
     '.github/workflows/reusable-deploy.yml': []
     '.github/workflows/reusable-deploy_backend.yml':
         - 'google-github-actions/auth@v3.0.0'
