@@ -43,7 +43,9 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
     });
 
     final container = ProviderScope.containerOf(context, listen: false);
-    final succeeded = await container.read(pendingOperationsProvider).run(
+    final operations = container.read(pendingOperationsProvider);
+    final exitRequests = operations.exitRequests;
+    final succeeded = await operations.run(
       () async {
         try {
           final client = await container.read(apiClientProvider.future);
@@ -63,7 +65,9 @@ class _RenameDisplayDialogState extends ConsumerState<RenameDisplayDialog> {
     if (!mounted) return;
 
     if (succeeded) {
-      closeDialog(context);
+      // 送っている間に閉じようとしていたら (キャンセル・Esc・ブラウザの戻る)、結果を待っていたそちらが閉じる。
+      // ここでも閉じると、履歴を2つ戻る
+      if (operations.exitRequests == exitRequests) closeDialog(context);
       return;
     }
     // フォーカスは ProblemNotice が自分へ移す
