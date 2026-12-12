@@ -1,13 +1,10 @@
 import 'package:nocsis/components/problem_notice.dart';
-import 'package:nocsis/features/console/members/teacher_builder.dart';
-import 'package:nocsis/features/console/members/edit_teacher_dialog.dart';
+import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
-import 'package:nocsis/features/console/members/add_teacher_dialog.dart';
-import 'package:nocsis/features/console/members/member_builder.dart';
-import 'package:nocsis/features/console/members/edit_dialog.dart';
-import 'package:nocsis/features/console/members/import_dialog.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/features/console/members/delete_dialog.dart';
-import 'package:nocsis/features/console/members/add_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -117,6 +114,12 @@ class _Actions extends ConsumerWidget {
     final withIcons = context.windowSizeClass >= .medium;
     Widget? icon(IconData data) => withIcons ? Icon(data) : null;
 
+    // 追加のダイアログや一括追加の画面の URL を開けない相手には、ボタンを出さない
+    final canAdd = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.memberCreate);
+
     // 追加の2つは左にまとめ、削除は右端に離す。収まらない幅では、追加の2つが折り返す
     return Row(
       spacing: 8,
@@ -127,22 +130,24 @@ class _Actions extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.tonalIcon(
-                onPressed: () => showHistoryDialog(
-                  context,
-                  builder: (_) => AddMemberDialog(groupId: groupId),
+              if (canAdd)
+                FilledButton.tonalIcon(
+                  onPressed: () => context.go(
+                    AddMemberDialogRoute(groupId).location,
+                    extra: openedInApp,
+                  ),
+                  icon: icon(Symbols.person_add),
+                  label: const Text('追加'),
                 ),
-                icon: icon(Symbols.person_add),
-                label: const Text('追加'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => showHistoryDialog(
-                  context,
-                  builder: (_) => ImportMembersDialog(groupId: groupId),
+              if (canAdd)
+                OutlinedButton.icon(
+                  onPressed: () => context.go(
+                    ImportMembersPageRoute(groupId).location,
+                    extra: openedInApp,
+                  ),
+                  icon: icon(Symbols.upload_file),
+                  label: const Text('CSV で一括追加'),
                 ),
-                icon: icon(Symbols.upload_file),
-                label: const Text('CSV で一括追加'),
-              ),
             ],
           ),
         ),
@@ -494,6 +499,11 @@ class _MemberListState extends ConsumerState<_MemberList> {
     final notifier = ref.read(
       memberDeleteSelectionProvider(widget.groupId).notifier,
     );
+    // 編集のダイアログの URL を開けない相手には、ボタンを出さない
+    final canEdit = watchGrantedPermissions(
+      ref,
+      widget.groupId,
+    ).contains(Permission.memberUpdate);
 
     final selectedCount = selection == null
         ? 0
@@ -578,21 +588,18 @@ class _MemberListState extends ConsumerState<_MemberList> {
                             ? null
                             : Row(
                                 children: [
-                                  IconButton(
-                                    tooltip: '編集',
-                                    onPressed: () => showHistoryDialog(
-                                      context,
-                                      builder: (_) => MemberBuilder(
-                                        groupId: widget.groupId,
-                                        memberId: member.id,
-                                        builder: (member) => EditMemberDialog(
-                                          groupId: widget.groupId,
-                                          member: member,
-                                        ),
+                                  if (canEdit)
+                                    IconButton(
+                                      tooltip: '編集',
+                                      onPressed: () => context.go(
+                                        EditMemberDialogRoute(
+                                          widget.groupId,
+                                          member.id,
+                                        ).location,
+                                        extra: openedInApp,
                                       ),
+                                      icon: const Icon(Symbols.edit),
                                     ),
-                                    icon: const Icon(Symbols.edit),
-                                  ),
                                   ReorderableDragStartListener(
                                     index: index,
                                     child: MouseRegion(
@@ -727,6 +734,11 @@ class _TeacherActions extends ConsumerWidget {
     // 生徒の区画のボタンとそろえる
     final withIcons = context.windowSizeClass >= .medium;
     Widget? icon(IconData data) => withIcons ? Icon(data) : null;
+    // 追加のダイアログの URL を開けない相手には、ボタンを出さない
+    final canAdd = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.memberCreate);
 
     return Row(
       spacing: 8,
@@ -734,14 +746,16 @@ class _TeacherActions extends ConsumerWidget {
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: () => showHistoryDialog(
-                context,
-                builder: (_) => AddTeacherDialog(groupId: groupId),
-              ),
-              icon: icon(Symbols.person_add),
-              label: const Text('追加'),
-            ),
+            child: canAdd
+                ? FilledButton.tonalIcon(
+                    onPressed: () => context.go(
+                      AddTeacherDialogRoute(groupId).location,
+                      extra: openedInApp,
+                    ),
+                    icon: icon(Symbols.person_add),
+                    label: const Text('追加'),
+                  )
+                : null,
           ),
         ),
         _StartDeleteButton(
@@ -779,6 +793,11 @@ class _TeacherList extends ConsumerWidget {
     final selection = this.selection;
     final notifier = ref.read(teacherDeleteSelectionProvider(groupId).notifier);
     final showsSlack = _showsSlack(context) && slackConnected;
+    // 編集のダイアログの URL を開けない相手には、ボタンを出さない
+    final canEdit = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.memberUpdate);
 
     final selectedCount = selection == null
         ? 0
@@ -844,20 +863,16 @@ class _TeacherList extends ConsumerWidget {
                           )
                         : null,
                     actionCount: 1,
-                    actions: selection != null
+                    actions: selection != null || !canEdit
                         ? null
                         : IconButton(
                             tooltip: '編集',
-                            onPressed: () => showHistoryDialog(
-                              context,
-                              builder: (_) => TeacherBuilder(
-                                groupId: groupId,
-                                teacherId: teacher.id,
-                                builder: (teacher) => EditTeacherDialog(
-                                  groupId: groupId,
-                                  teacher: teacher,
-                                ),
-                              ),
+                            onPressed: () => context.go(
+                              EditTeacherDialogRoute(
+                                groupId,
+                                teacher.id,
+                              ).location,
+                              extra: openedInApp,
                             ),
                             icon: const Icon(Symbols.edit),
                           ),

@@ -15,9 +15,11 @@ import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/features/console/members/text_file_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
+import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -90,6 +92,8 @@ void main() {
         ),
         // モックユーザーのアバターは外部の画像で、テストでは読み込めずに失敗する
         authProvider.overrideWith((ref) => const Stream.empty()),
+        // ボタンを出すかを、ログインしている人の権限で決める
+        currentUidProvider.overrideWithValue('u1'),
         apiClientProvider.overrideWith((ref) async => mockApi),
         textFilePickerProvider.overrideWithValue(
           ({required accept}) async => pickedFile,
@@ -102,7 +106,11 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  Future<void> pumpApp(WidgetTester tester, String location) async {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    String location, {
+    bool settle = true,
+  }) async {
     tester.view.physicalSize = const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -120,7 +128,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // 読み込み中は下の一覧のスケルトンが動き続けるので、待たずに返す
+    await (settle ? tester.pumpAndSettle() : tester.pump());
   }
 
   /// CSV で一括追加するダイアログで、このファイルを選んだことにする
@@ -205,7 +214,7 @@ void main() {
     expect(find.text('名前'), findsNWidgets(2));
   });
 
-  testWidgets('追加のダイアログで、名前を送って閉じる', (tester) async {
+  testWidgets('追加のダイアログで、名前を送って一覧へ戻る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -220,6 +229,7 @@ void main() {
       ),
     );
     await openDialog(tester, find.text('追加').first);
+    expect(currentLocation(), '$_path/students/new');
 
     await tester.enterText(find.byType(TextField), ' 生徒 四郎 ');
     await tester.pump();
@@ -236,6 +246,7 @@ void main() {
             as MembersCreateJson;
     expect(body.names, ['生徒 四郎']);
     expect(find.text('生徒を追加'), findsNothing);
+    expect(currentLocation(), _path);
   });
 
   testWidgets('CSV で一括追加は、「名前」の列を上から順に送る', (tester) async {
@@ -266,7 +277,7 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
     await tester.pumpAndSettle();
 
     final body =
@@ -280,7 +291,7 @@ void main() {
     expect(body.names, ['生徒 四郎', '生徒 五郎']);
   });
 
-  testWidgets('CSV で一括追加に失敗しても、同じ表で送り直せる', (tester) async {
+  testWidgets('CSV で一括追加に失敗したら、見出しの直下に出し、同じ表で送り直せる', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -290,17 +301,85 @@ void main() {
     await openDialog(tester, find.text('CSV で一括追加'));
     await loadSheet(tester, '名前\n生徒 四郎');
 
-    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
     await tester.pumpAndSettle();
 
-    expect(find.text('追加できませんでした。'), findsOneWidget);
-    final add = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, '追加'),
+    final problem = find.text('問題が発生しました。');
+    expect(problem, findsOneWidget);
+    expect(
+      tester.getBottomLeft(problem).dy,
+      lessThan(tester.getTopLeft(find.text('生徒 四郎')).dy),
+    );
+    final add = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '追加'),
     );
     expect(add.onPressed, isNotNull);
   });
 
-  testWidgets('CSV で一括追加は、返った一覧が読めなくても、加わったとして閉じる', (tester) async {
+  testWidgets('CSV で追加を送っている間に ← を押しても、失敗したら画面に留まって知らせ、また ← で戻れる', (
+    tester,
+  ) async {
+    final posted = Completer<chopper.Response<Members>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => posted.future);
+    await openDialog(tester, find.text('CSV で一括追加'));
+    await loadSheet(tester, '名前\n生徒 四郎');
+
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pump();
+    posted.complete(_response<Members>(500));
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), '$_path/students/import');
+    expect(find.text('問題が発生しました。'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+    expect(currentLocation(), _path);
+  });
+
+  testWidgets('CSV で追加を送っている間にブラウザで戻り、追加できたら、一覧に戻ってそこに留まる', (tester) async {
+    final posted = Completer<chopper.Response<Members>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) => posted.future);
+    await pumpApp(tester, _path);
+    final provider = container.read(routerProvider).routeInformationProvider;
+    final beforeOpening = provider.value;
+    container
+        .read(routerProvider)
+        .go('$_path/students/import', extra: openedInApp);
+    await tester.pumpAndSettle();
+    await loadSheet(tester, '名前\n生徒 四郎');
+
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
+    await tester.pump();
+    provider.didPushRouteInformation(beforeOpening);
+    await tester.pump();
+    posted.complete(
+      _response(
+        201,
+        const Members(
+          items: [Member(id: 'm4', number: 4, name: '生徒 四郎')],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), _path);
+  });
+
+  testWidgets('CSV で一括追加は、返った一覧が読めなくても、加わったとして一覧へ戻る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersPost(
         groupId: 'g1',
@@ -310,10 +389,44 @@ void main() {
     await openDialog(tester, find.text('CSV で一括追加'));
     await loadSheet(tester, '名前\n生徒 四郎');
 
-    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.tap(find.widgetWithText(FilledButton, '追加'));
     await tester.pumpAndSettle();
 
     expect(currentLocation(), _path);
+  });
+
+  testWidgets('CSV で一括追加の画面を URL で開くとその画面に留まり、← で一覧へ戻る', (tester) async {
+    await pumpApp(tester, '$_path/students/import');
+
+    expect(currentLocation(), '$_path/students/import');
+    expect(find.text('CSV ファイルを選択'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('戻る'));
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), _path);
+  });
+
+  testWidgets('生徒を追加できない相手には、CSV で一括追加の画面で 404 を出す', (tester) async {
+    when(() => mockApi.apiV1MeGet()).thenAnswer(
+      (_) async => _response(
+        200,
+        Me(
+          memberships: [
+            Membership(
+              group: const MembershipGroup(id: 'g1', name: '3年1組'),
+              permissions: Permission.values
+                  .where((p) => p != Permission.memberCreate)
+                  .toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await pumpApp(tester, '$_path/students/import');
+
+    expect(find.text('404: Page not found'), findsOneWidget);
   });
 
   testWidgets('CSV を渡す前は、選ぶボタンと、ドロップできることを出す', (tester) async {
@@ -323,7 +436,7 @@ void main() {
     // 読む前は押せない
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
           .onPressed,
       isNull,
     );
@@ -400,7 +513,7 @@ void main() {
 
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
           .onPressed,
       isNull,
     );
@@ -415,7 +528,7 @@ void main() {
     expect(find.text('生徒 四郎'), findsNothing);
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
           .onPressed,
       isNull,
     );
@@ -722,7 +835,7 @@ void main() {
   Finder slackField() => find.widgetWithText(TextField, 'Slack アカウント');
   Finder saveButton() => find.widgetWithText(TextButton, '保存');
 
-  testWidgets('編集のダイアログで、名前を送る', (tester) async {
+  testWidgets('編集のダイアログで、名前を送って一覧へ戻る', (tester) async {
     when(
       () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
         groupId: 'g1',
@@ -738,6 +851,7 @@ void main() {
     await tester.tap(find.byTooltip('編集').at(1));
     await tester.pumpAndSettle();
     expect(find.text('生徒を編集'), findsOneWidget);
+    expect(currentLocation(), '$_path/students/m2/edit');
 
     await tester.enterText(nameField(), '生徒 二子');
     await tester.pump();
@@ -755,19 +869,128 @@ void main() {
             as MemberPatchJson;
     expect(body.name, '生徒 二子');
     expect(find.text('生徒を編集'), findsNothing);
+    expect(currentLocation(), _path);
   });
 
-  testWidgets('編集している人がほかの所で消されたら、ダイアログを閉じる', (tester) async {
+  testWidgets('編集している人がほかの所で消されたら、見つからないと出す', (tester) async {
     await openDialog(tester, editMember('m2'));
-    expect(find.text('生徒を編集'), findsOneWidget);
+    expect(nameField(), findsOneWidget);
 
     givenMembers(['生徒 一郎']);
     container.invalidate(membersProvider('g1'));
     await tester.pumpAndSettle();
 
-    expect(find.text('生徒を編集'), findsNothing);
-    expect(currentLocation(), _path);
+    expect(find.text('生徒が見つかりませんでした。'), findsOneWidget);
+    expect(nameField(), findsNothing);
   });
+
+  testWidgets('編集のダイアログを URL で開くと一覧の上に出し、キャンセルで一覧へ戻る', (tester) async {
+    await pumpApp(tester, '$_path/students/m2/edit');
+
+    expect(currentLocation(), '$_path/students/m2/edit');
+    expect(tester.widget<TextField>(nameField()).controller!.text, '生徒 二郎');
+
+    await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+    await tester.pumpAndSettle();
+
+    expect(currentLocation(), _path);
+    expect(find.text('生徒を編集'), findsNothing);
+  });
+
+  testWidgets('生徒を読み込めなければ、編集のダイアログにそう出す', (tester) async {
+    when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+        .thenAnswer((_) async => _response<Members>(500));
+    await pumpApp(tester, '$_path/students/m2/edit');
+
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('生徒を読み込めませんでした。'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('追加できなかったら、見出しの直下に出してダイアログに留まる', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdMembersPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => _response<Members>(500));
+    await pumpApp(tester, '$_path/students/new');
+
+    await tester.enterText(nameField(), '生徒 四郎');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '追加'));
+    await tester.pumpAndSettle();
+
+    final problem = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('問題が発生しました。'),
+    );
+    expect(problem, findsOneWidget);
+    expect(
+      tester.getBottomLeft(problem).dy,
+      lessThan(tester.getTopLeft(nameField()).dy),
+    );
+    expect(currentLocation(), '$_path/students/new');
+  });
+
+  for (final (screen, path, permission) in [
+    ('追加', 'students/new', Permission.memberCreate),
+    ('編集', 'students/m2/edit', Permission.memberUpdate),
+  ]) {
+    testWidgets('生徒を$screenできない相手には、$screenの URL で 404 を出す', (tester) async {
+      when(() => mockApi.apiV1MeGet()).thenAnswer(
+        (_) async => _response(
+          200,
+          Me(
+            memberships: [
+              Membership(
+                group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                permissions: Permission.values
+                    .where((p) => p != permission)
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await pumpApp(tester, '$_path/$path');
+
+      expect(find.text('404: Page not found'), findsOneWidget);
+    });
+  }
+
+  for (final (button, finder, permission) in [
+    ('追加', find.widgetWithText(FilledButton, '追加'), Permission.memberCreate),
+    ('編集', find.byTooltip('編集'), Permission.memberUpdate),
+  ]) {
+    testWidgets('生徒のダイアログの URL を開けない相手には「$button」を出さない', (tester) async {
+      when(() => mockApi.apiV1MeGet()).thenAnswer(
+        (_) async => _response(
+          200,
+          Me(
+            memberships: [
+              Membership(
+                group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                permissions: Permission.values
+                    .where((p) => p != permission)
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await pumpApp(tester, _path);
+
+      expect(find.text('生徒 一郎'), findsOneWidget);
+      expect(finder, findsNothing);
+    });
+  }
 
   testWidgets('Slack と連携していなければ、表にも編集にも Slack アカウントを出さない', (tester) async {
     await openDialog(tester, editMember('m2'));
@@ -811,7 +1034,7 @@ void main() {
       );
     });
 
-    testWidgets('追加のダイアログで、名前を送って閉じる', (tester) async {
+    testWidgets('追加のダイアログで、名前を送って一覧へ戻る', (tester) async {
       when(
         () => mockApi.apiV1GroupsGroupIdTeachersPost(
           groupId: 'g1',
@@ -825,6 +1048,7 @@ void main() {
       await tester.tap(teacherSection(find.text('追加')));
       await tester.pumpAndSettle();
       expect(find.text('先生を追加'), findsOneWidget);
+      expect(currentLocation(), '$_path/teachers/new');
       await tester.enterText(find.byType(TextField), ' 先生 健 ');
       await tester.pump();
       await tester.tap(find.widgetWithText(TextButton, '追加'));
@@ -840,9 +1064,10 @@ void main() {
               as TeacherCreateJson;
       expect(body.name, '先生 健');
       expect(find.text('先生を追加'), findsNothing);
+      expect(currentLocation(), _path);
     });
 
-    testWidgets('編集のダイアログで、名前を送る', (tester) async {
+    testWidgets('編集のダイアログで、名前を送って一覧へ戻る', (tester) async {
       when(
         () => mockApi.apiV1GroupsGroupIdTeachersTeacherIdPatch(
           groupId: 'g1',
@@ -857,9 +1082,10 @@ void main() {
       await tester.tap(teacherSection(find.byTooltip('編集')));
       await tester.pumpAndSettle();
       expect(find.text('先生を編集'), findsOneWidget);
+      expect(currentLocation(), '$_path/teachers/t1/edit');
       await tester.enterText(find.widgetWithText(TextField, '名前'), '先生 花');
       await tester.pump();
-      await tester.tap(find.widgetWithText(TextButton, '保存'));
+      await tester.tap(saveButton());
       await tester.pumpAndSettle();
 
       final body =
@@ -873,7 +1099,219 @@ void main() {
               as TeacherPatchJson;
       expect(body.name, '先生 花');
       expect(find.text('先生を編集'), findsNothing);
+      expect(currentLocation(), _path);
     });
+
+    testWidgets('編集のダイアログを URL で開くと一覧の上に出し、キャンセルで一覧へ戻る', (tester) async {
+      await pumpApp(tester, '$_path/teachers/t1/edit');
+
+      expect(currentLocation(), '$_path/teachers/t1/edit');
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, '名前'))
+            .controller!
+            .text,
+        '先生 花子',
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), _path);
+      expect(find.text('先生を編集'), findsNothing);
+    });
+
+    testWidgets('編集のダイアログを URL で開いても、読み込めたら欄にフォーカスを入れる', (tester) async {
+      final loaded = Completer<chopper.Response<Teachers>>();
+      when(() => mockApi.apiV1GroupsGroupIdTeachersGet(groupId: 'g1'))
+          .thenAnswer((_) => loaded.future);
+      await pumpApp(tester, '$_path/teachers/t1/edit', settle: false);
+
+      loaded.complete(_response(200, Teachers(items: teachers)));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('いない先生の編集のダイアログは、見つからないと出す', (tester) async {
+      await pumpApp(tester, '$_path/teachers/gone/edit');
+
+      expect(find.text('先生が見つかりませんでした。'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('先生を読み込めなければ、編集のダイアログにそう出す', (tester) async {
+      when(() => mockApi.apiV1GroupsGroupIdTeachersGet(groupId: 'g1'))
+          .thenAnswer((_) async => _response<Teachers>(500));
+      await pumpApp(tester, '$_path/teachers/t1/edit');
+
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('先生を読み込めませんでした。'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('追加できなかったら、見出しの直下に出してそこへフォーカスを移し、ダイアログに留まる', (tester) async {
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => _response<Teacher>(500));
+      await pumpApp(tester, '$_path/teachers/new');
+
+      await tester.enterText(find.byType(TextField), '先生 健');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pumpAndSettle();
+
+      final problem = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('問題が発生しました。'),
+      );
+      expect(problem, findsOneWidget);
+      expect(currentLocation(), '$_path/teachers/new');
+      // どの欄のエラーにも読めないよう、欄より上に出す
+      expect(
+        tester.getBottomLeft(problem).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField).first).dy),
+      );
+      final focused = tester.binding.focusManager.primaryFocus!.context!;
+      expect(
+        find.descendant(
+          of: find.byWidget(focused.widget),
+          matching: find.text('問題が発生しました。'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('追加を送っている間にブラウザで戻り、追加できたら、一覧に戻ってそこに留まる', (tester) async {
+      final response = Completer<chopper.Response<Teacher>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpApp(tester, _path);
+      final provider = container.read(routerProvider).routeInformationProvider;
+      final beforeOpening = provider.value;
+      container
+          .read(routerProvider)
+          .go('$_path/teachers/new', extra: openedInApp);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '先生 健');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pump();
+      provider.didPushRouteInformation(beforeOpening);
+      await tester.pump();
+      response.complete(_response(200, const Teacher(id: 't9', name: '先生 健')));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), _path);
+      expect(find.text('生徒'), findsWidgets);
+    });
+
+    testWidgets('追加を送っている間に Esc で閉じようとしても、追加できなかったらダイアログに留まって知らせる', (
+      tester,
+    ) async {
+      final response = Completer<chopper.Response<Teacher>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdTeachersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => response.future);
+      await pumpApp(tester, '$_path/teachers/new');
+
+      await tester.enterText(find.byType(TextField), '先生 健');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      response.complete(_response<Teacher>(500));
+      await tester.pumpAndSettle();
+
+      expect(currentLocation(), '$_path/teachers/new');
+      expect(find.text('問題が発生しました。'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('名前を変えるまでは、編集のダイアログで保存できない', (tester) async {
+      await pumpApp(tester, '$_path/teachers/t1/edit');
+      expect(tester.widget<TextButton>(saveButton()).onPressed, isNull);
+      await tester.enterText(find.widgetWithText(TextField, '名前'), '先生 花');
+      await tester.pump();
+      expect(tester.widget<TextButton>(saveButton()).onPressed, isNotNull);
+    });
+
+    for (final (screen, path, permission) in [
+      ('追加', 'teachers/new', Permission.memberCreate),
+      ('編集', 'teachers/t1/edit', Permission.memberUpdate),
+    ]) {
+      testWidgets('先生を$screenできない相手には、$screenの URL で 404 を出す', (tester) async {
+        when(() => mockApi.apiV1MeGet()).thenAnswer(
+          (_) async => _response(
+            200,
+            Me(
+              memberships: [
+                Membership(
+                  group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                  permissions: Permission.values
+                      .where((p) => p != permission)
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        await pumpApp(tester, '$_path/$path');
+
+        expect(find.text('404: Page not found'), findsOneWidget);
+      });
+    }
+
+    for (final (button, finder, permission) in [
+      ('追加', find.text('追加'), Permission.memberCreate),
+      ('編集', find.byTooltip('編集'), Permission.memberUpdate),
+    ]) {
+      testWidgets('先生のダイアログの URL を開けない相手には「$button」を出さない', (tester) async {
+        when(() => mockApi.apiV1MeGet()).thenAnswer(
+          (_) async => _response(
+            200,
+            Me(
+              memberships: [
+                Membership(
+                  group: const MembershipGroup(id: 'g1', name: '3年1組'),
+                  permissions: Permission.values
+                      .where((p) => p != permission)
+                      .toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        await pumpApp(tester, _path);
+
+        expect(find.text('先生 花子'), findsOneWidget);
+        expect(teacherSection(finder), findsNothing);
+      });
+    }
 
     testWidgets('削除のモードで選んだ先生を、確かめてから削除する。生徒の選択とは別', (tester) async {
       teachers = const [
@@ -1072,6 +1510,50 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('保存を送っている間に Esc で閉じようとしても、Slack アカウントまで保存してから閉じる', (
+      tester,
+    ) async {
+      final patched = Completer<chopper.Response<Member>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersMemberIdPatch(
+          groupId: 'g1',
+          memberId: 'm1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => patched.future);
+      when(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdDelete(
+          groupId: 'g1',
+          memberId: 'm1',
+        ),
+      ).thenAnswer((_) async => _response<dynamic>(204));
+      await openDialog(tester, editMember('m1'));
+
+      await tester.enterText(nameField(), '生徒 一子');
+      await tester.tap(find.byTooltip('消す'));
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton());
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      // 結果が出るまで閉じない
+      expect(saveButton(), findsOneWidget);
+
+      patched.complete(
+        _response(200, const Member(id: 'm1', number: 1, name: '生徒 一子')),
+      );
+      await tester.pumpAndSettle();
+
+      verify(
+        () => mockApi.apiV1GroupsGroupIdSlackLinksMemberIdDelete(
+          groupId: 'g1',
+          memberId: 'm1',
+        ),
+      ).called(1);
+      expect(saveButton(), findsNothing);
+      expect(find.text('問題が発生しました。'), findsNothing);
+    });
+
     testWidgets('ほかの生徒に設定したアカウントは、選べない', (tester) async {
       await openDialog(tester, editMember('m2'));
 
@@ -1238,7 +1720,7 @@ void main() {
       // 取り込む前に、Slack での見え方で見せる
       expect(find.text('@じろ'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
       await tester.pumpAndSettle();
 
       expect(putSlackUserId('m4'), 'U3');
@@ -1249,6 +1731,41 @@ void main() {
           body: any(named: 'body'),
         ),
       );
+    });
+
+    testWidgets('CSV で追加を送っている間に ← を押しても、Slack アカウントまで設定してから一覧へ戻る', (
+      tester,
+    ) async {
+      final posted = Completer<chopper.Response<Members>>();
+      when(
+        () => mockApi.apiV1GroupsGroupIdMembersPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => posted.future);
+      givenPut('m4');
+      await openDialog(tester, find.text('CSV で一括追加'));
+
+      await loadSheet(tester, 'Slack アカウント,名前\nU3,生徒 四郎');
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('戻る'));
+      await tester.pumpAndSettle();
+      // 結果が出るまで離れない
+      expect(currentLocation(), '$_path/students/import');
+
+      posted.complete(
+        _response(
+          201,
+          const Members(
+            items: [Member(id: 'm4', number: 4, name: '生徒 四郎')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(putSlackUserId('m4'), 'U3');
+      expect(currentLocation(), _path);
     });
 
     testWidgets('CSV に @表示名で書いた Slack アカウントも、その人に設定する', (tester) async {
@@ -1269,7 +1786,7 @@ void main() {
       await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,@じろ');
-      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
       await tester.pumpAndSettle();
 
       expect(putSlackUserId('m4'), 'U3');
@@ -1299,7 +1816,7 @@ void main() {
       await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3');
-      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
       await tester.pumpAndSettle();
 
       // 送り直すと同じ生徒を2回加えてしまうので、失敗を出して残らない
@@ -1356,18 +1873,17 @@ void main() {
       await openDialog(tester, find.text('CSV で一括追加'));
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3\n生徒 五郎,U9');
-      Finder inDialog(Finder finder) =>
-          find.descendant(of: find.byType(Dialog), matching: finder);
-      expect(inDialog(find.text('4')), findsOneWidget);
-      expect(inDialog(find.text('5')), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
 
-      // 生徒はメンバーに加わり、1人目の Slack アカウントも保存したが、2人目を保存している間はまだ閉じない
-      await tester.tap(find.widgetWithText(TextButton, '追加'));
+      // 生徒はメンバーに加わり、1人目の Slack アカウントも保存したが、2人目を保存している間はまだ離れない
+      await tester.tap(find.widgetWithText(FilledButton, '追加'));
       await tester.pumpAndSettle();
 
-      expect(inDialog(find.text('4')), findsOneWidget);
-      expect(inDialog(find.text('5')), findsOneWidget);
-      expect(inDialog(find.textContaining('エラー')), findsNothing);
+      expect(currentLocation(), '$_path/students/import');
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.textContaining('エラー'), findsNothing);
 
       saving.complete(
         _response(200, const SlackLink(memberId: 'm5', slackUserId: 'U9')),
@@ -1398,7 +1914,7 @@ void main() {
         expect(find.textContaining('使えない値'), findsNothing);
         expect(
           tester
-              .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+              .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
               .onPressed,
           isNull,
         );
@@ -1456,7 +1972,7 @@ void main() {
       expect(find.text('Slack アカウントの設定を読み込めませんでした。'), findsOneWidget);
       expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '追加'))
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
             .onPressed,
         isNull,
       );

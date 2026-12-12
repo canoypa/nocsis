@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/core/window_size_class.dart';
-import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/features/console/members/file_slot.dart';
 import 'package:nocsis/features/console/members/slack_account_cell.dart';
 import 'package:nocsis/features/console/members/slack_link.dart';
@@ -16,7 +17,14 @@ import 'package:nocsis/features/console/members/text_file_provider.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_member_label.dart';
-import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/subpage_scaffold.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/core/pending_operations_exit.dart';
+import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/pending_operations.dart';
+import 'package:nocsis/routes/router.dart';
+import 'package:riverpod_annotation/experimental/scope.dart';
 
 /// 一度に追加できる人数。API の上限と同じ
 const _limit = 100;
@@ -38,17 +46,15 @@ typedef _SlackColumn = ({SlackMembers slackMembers, List<SlackImport> imports});
 
 /// CSV ファイルから、メンバーをまとめて追加する。
 /// 列は1行目の見出しで探し、ほかの列は読まない。見出しはテンプレートで渡す
-class ImportMembersDialog extends ConsumerStatefulWidget {
-  final String groupId;
-
-  const ImportMembersDialog({super.key, required this.groupId});
+@Dependencies([currentGroupId])
+class ImportMembersPage extends ConsumerStatefulWidget {
+  const ImportMembersPage({super.key});
 
   @override
-  ConsumerState<ImportMembersDialog> createState() =>
-      _ImportMembersDialogState();
+  ConsumerState<ImportMembersPage> createState() => _ImportMembersPageState();
 }
 
-class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
+class _ImportMembersPageState extends ConsumerState<ImportMembersPage> {
   /// 読み込んだファイルか、貼り付けた表。まだなら null
   TextFile? _file;
 
@@ -62,10 +68,9 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   Sheet? _sheet;
 
   bool _submitting = false;
-  String? _error;
 
   /// 送ったときの、最初に加わる人の番号と Slack アカウントの列。
-  /// 加えた後にメンバーや Slack アカウントを読み直しても、閉じるまで番号もエラーも変えない
+  /// 加えた後にメンバーや Slack アカウントを読み直しても、離れるまで番号もエラーも変えない
   ({int start, _SlackColumn? slack})? _submitted;
 
   /// ファイルを画面の上に持ってきている間
@@ -75,7 +80,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
   @override
   void initState() {
     super.initState();
-    // ダイアログのどこに落としても受け取り、ブラウザがファイルを開かないようにする
+    // 画面のどこに落としても受け取り、ブラウザがファイルを開かないようにする
     _stopDrops = listenTextFileDrops(
       onDragging: (dragging) {
         if (mounted) setState(() => _dragging = dragging);
@@ -106,8 +111,8 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     _load((name: '貼り付けたデータ', text: text), pasted: true);
   }
 
-  /// パソコンでは、ダイアログのどこにいても Ctrl+V (Mac は ⌘V) で貼り付けられる。
-  /// ダイアログに文字の入力欄はないので、どこに焦点があっても受け取る
+  /// パソコンでは、画面のどこにいても Ctrl+V (Mac は ⌘V) で貼り付けられる。
+  /// 画面に文字の入力欄はないので、どこに焦点があっても受け取る
   bool _onKey(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event is! KeyDownEvent ||
@@ -126,13 +131,13 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
       file.text,
       delimiter: _delimiterOf(file, pasted: pasted),
     );
+    // 送り直す前の失敗より、今の表の問題を見せる
+    PageBody.clearProblem(context);
     setState(() {
       _loads++;
       _file = file;
       _pasted = pasted;
       _sheet = sheet;
-      // 送り直す前の失敗より、今の表の問題を見せる
-      _error = null;
     });
   }
 
@@ -145,78 +150,90 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     ));
   }
 
+  Future<void> _back(String groupId) async {
+    // 送っている途中なら結果を待ち、失敗していたら、失敗を見せるために留まる
+    if (!await settleBeforeExit(context) || !mounted) return;
+    leaveToParent(
+      context,
+      goParent: () => ConsoleMemberPageRoute(groupId).go(context),
+    );
+  }
+
   Future<void> _submit(
+    String groupId,
     List<String> names,
     _SlackColumn? slack, {
     required int start,
   }) async {
+    PageBody.clearProblem(context);
     setState(() {
       _submitting = true;
       _submitted = (start: start, slack: slack);
-      _error = null;
     });
-    // 送っている間にダイアログを閉じても読み直せるよう、ref でなく container を使う
     final container = ProviderScope.containerOf(context, listen: false);
 
-    var succeeded = false;
-    List<Member>? added;
-    try {
-      final client = await container.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdMembersPost(
-        groupId: widget.groupId,
-        body: MembersCreateJson(names: names),
-      );
-      succeeded = response.isSuccessful;
-      // 加えた生徒は、送った順に返る
-      final items = response.body?.items;
-      if (items != null && items.length == names.length) added = items;
-    } catch (_) {
-      // 送れたかどうか分からないときも、失敗として送り直せるようにする
-    }
-    if (succeeded) {
-      container.invalidate(membersProvider(widget.groupId));
-    }
-    // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
-    // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
-    if (succeeded && added != null && slack != null) {
-      final client = await container.read(apiClientProvider.future);
-      for (final (index, value) in slack.imports.indexed) {
-        if (value.slackUserId case final slackUserId?) {
-          await saveSlackLink(
-            client,
-            groupId: widget.groupId,
-            memberId: added[index].id,
-            slackUserId: slackUserId,
-          );
-        }
+    final operations = container.read(pendingOperationsProvider);
+    final exitRequests = operations.exitRequests;
+    final succeeded = await operations.run(() async {
+      final Api client;
+      List<Member>? added;
+      try {
+        client = await container.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdMembersPost(
+          groupId: groupId,
+          body: MembersCreateJson(names: names),
+        );
+        if (!response.isSuccessful) return false;
+        // 加えた生徒は、送った順に返る
+        final items = response.body?.items;
+        if (items != null && items.length == names.length) added = items;
+      } catch (_) {
+        // 送れたかどうか分からないときも、失敗として送り直せるようにする
+        return false;
       }
-      container.invalidate(slackLinksProvider(widget.groupId));
-    }
+      container.invalidate(membersProvider(groupId));
+      // 生徒は加わったので、結びつけを保存できなくても閉じる。表や編集で、設定していないと分かる。
+      // ここで失敗にすると、送り直して同じ生徒を2回加えてしまう
+      if (added != null && slack != null) {
+        for (final (index, value) in slack.imports.indexed) {
+          if (value.slackUserId case final slackUserId?) {
+            await saveSlackLink(
+              client,
+              groupId: groupId,
+              memberId: added[index].id,
+              slackUserId: slackUserId,
+            );
+          }
+        }
+        container.invalidate(slackLinksProvider(groupId));
+      }
+      return true;
+    });
     if (!mounted) return;
 
     if (succeeded) {
-      closeDialog(context);
+      // 送っている間に ← やブラウザの戻るを押していたら、結果を待っていたそちらが戻る。
+      // ここでも戻ると、履歴を2つ戻る
+      if (operations.exitRequests == exitRequests) unawaited(_back(groupId));
       return;
     }
-
     setState(() {
       _submitting = false;
       _submitted = null;
-      _error = '追加できませんでした。';
     });
+    PageBody.showProblem(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final groupId = ref.watch(currentGroupIdProvider);
     final submitted = _submitted;
     // 番号は今のメンバーの続きなので、メンバーを読めるまでは送らない
-    final members = ref.watch(membersProvider(widget.groupId)).value;
+    final members = ref.watch(membersProvider(groupId)).value;
     final start = submitted?.start ?? (members?.length ?? 0) + 1;
-    final slackMembers = ref.watch(
-      connectedSlackMembersProvider(widget.groupId),
-    );
-    final slackLinks = ref.watch(slackLinksProvider(widget.groupId));
-    final teachers = ref.watch(teachersProvider(widget.groupId)).value;
+    final slackMembers = ref.watch(connectedSlackMembersProvider(groupId));
+    final slackLinks = ref.watch(slackLinksProvider(groupId));
+    final teachers = ref.watch(teachersProvider(groupId)).value;
     // 設定済みの人と見比べられるまでは、Slack アカウントの列を読まない
     final slackReady =
         slackMembers != null &&
@@ -284,8 +301,7 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
     } else {
       sheetProblem = null;
     }
-    // 送れなかったことは出すが、同じ表で送り直せる
-    final problem = sheetProblem ?? _error;
+    final problem = sheetProblem;
 
     final canSubmit =
         !_submitting &&
@@ -294,9 +310,10 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
         names.isNotEmpty &&
         sheetProblem == null &&
         rowProblems.every((problems) => problems.isEmpty);
-    final submit = canSubmit ? () => _submit(names, slack, start: start) : null;
+    final submit = canSubmit
+        ? () => _submit(groupId, names, slack, start: start)
+        : null;
 
-    // 上にファイルの枠を留め、その下で読んだ行だけを流す。
     // ファイルを持ってきている間も行は残し、枠だけで落とせると示す
     final header = _header(
       context,
@@ -316,82 +333,43 @@ class _ImportMembersDialogState extends ConsumerState<ImportMembersDialog> {
           )
         : null;
 
-    // M3 では、狭い幅で入力欄のあるダイアログは全画面にする
-    if (context.windowSizeClass < .medium) {
-      return Dialog.fullscreen(
-        child: Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              tooltip: '閉じる',
-              onPressed: () => closeDialog(context),
-              icon: const Icon(Symbols.close),
-            ),
-            title: const Text('CSV で一括追加'),
-            actions: [TextButton(onPressed: submit, child: const Text('追加'))],
-            actionsPadding: const EdgeInsets.only(right: 8),
-          ),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SubpageScaffold(
+      onBack: () => _back(groupId),
+      child: PageBody(
+        title: 'CSV で一括追加',
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 24,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: header,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  // 読んだ行の場所は、中身の高さに沿って開く。
+                  // 開いたまま別のファイルに入れ替えたときの高さの差は、_Resize が移す
+                  _Expand(
+                    open: body != null,
+                    child: _Resize(
+                      child: _swapAfterResize(
+                        body == null
+                            ? null
+                            : Padding(
+                                key: body.key,
+                                padding: const EdgeInsets.only(top: 24),
+                                child: body,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: _swapAfterResize(
-                  body == null
-                      ? null
-                      : SingleChildScrollView(
-                          key: body.key,
-                          padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-                          child: body,
-                        ),
-                ),
-              ),
+              // 読んだ行を確かめてから押すので、行の後に置く
+              FilledButton(onPressed: submit, child: const Text('追加')),
             ],
           ),
-        ),
-      );
-    }
-
-    return AlertDialog(
-      title: const Text('CSV で一括追加'),
-      content: SizedBox(
-        width: 480,
-        // 変わる部分が、それぞれ自分の場所で伸び縮みし、ダイアログの高さはそれに沿う。
-        // 外側でまとめて AnimatedSize にすると、中の枠が伸び縮みしている間は追いかけずに一気に合わせてしまう
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            Flexible(
-              child: _Expand(
-                open: body != null,
-                // 開いたまま別のファイルに入れ替えたときの高さの差は、_Resize が移す
-                child: _Resize(
-                  child: _swapAfterResize(
-                    body == null
-                        ? null
-                        : SingleChildScrollView(
-                            key: body.key,
-                            padding: const EdgeInsets.only(top: 24),
-                            child: body,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => closeDialog(context),
-          child: const Text('キャンセル'),
-        ),
-        TextButton(onPressed: submit, child: const Text('追加')),
-      ],
     );
   }
 
