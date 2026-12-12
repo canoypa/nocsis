@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
@@ -127,7 +128,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
             const Text('Slack app のボットトークンを登録すると、日直やイベントの知らせを Slack で受け取れます。'),
             switch (integration) {
               AsyncValue(hasError: true, hasValue: false) => const NoticeText(
-                'Slack の設定を読み込めませんでした。',
+                unexpectedProblemMessage,
               ),
               AsyncValue(:final value?) => _Integration(
                 groupId: groupId,
@@ -144,7 +145,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
           children: [
             const Text('毎朝 7 時に、その日の日直が誰かを、日直本人と先生に Slack の DM で知らせます。'),
             if (groupFailed)
-              const NoticeText('通知の設定を読み込めませんでした。')
+              const NoticeText(unexpectedProblemMessage)
             else
               SegmentedList(
                 children: [
@@ -166,7 +167,7 @@ class _ConsoleSlackPageState extends ConsumerState<ConsoleSlackPage> {
           children: [
             const Text('毎朝 7 時に、その日のカレンダーのイベントを、Slack のチャンネルに知らせます。'),
             if (groupFailed)
-              const NoticeText('通知の設定を読み込めませんでした。')
+              const NoticeText(unexpectedProblemMessage)
             else
               SegmentedList(
                 children: [

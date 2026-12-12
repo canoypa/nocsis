@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
@@ -32,7 +33,7 @@ class ConsoleDayDutyPage extends ConsumerWidget {
               (
                 _,
                 AsyncValue(hasError: true, hasValue: false),
-              ) => const NoticeText('日直を読み込めませんでした。'),
+              ) => const NoticeText(unexpectedProblemMessage),
               (_, AsyncValue(value: [])) => const NoticeText(
                 '日直を決めるには、メンバーに生徒を追加してください。',
               ),

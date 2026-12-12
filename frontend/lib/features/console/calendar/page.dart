@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/action_row.dart';
 import 'package:nocsis/components/notice_text.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/segmented_list.dart';
@@ -54,7 +55,7 @@ class _ConsoleCalendarPageState extends ConsumerState<ConsoleCalendarPage> {
       description: 'Google カレンダーから授業とイベントを読み、教室ディスプレイとホームに表示します。',
       children: [
         if (calendars case AsyncValue(hasError: true, hasValue: false))
-          const NoticeText('カレンダーの設定を読み込めませんでした。')
+          const NoticeText(unexpectedProblemMessage)
         else
           SegmentedList(
             children: [

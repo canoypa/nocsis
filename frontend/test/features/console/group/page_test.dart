@@ -307,6 +307,6 @@ void main() {
         .thenAnswer((_) async => _response(500));
     await pumpApp(tester, '/groups/g1/console');
 
-    expect(find.text('グループを読み込めませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 }

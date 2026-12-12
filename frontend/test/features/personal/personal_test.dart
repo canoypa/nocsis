@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/features/personal/events/page.dart';
 import 'package:nocsis/features/personal/home/page.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -150,7 +151,7 @@ void main() {
         _events: {'items': []},
       });
 
-      expect(find.text('予定を読み込めませんでした。'), findsOneWidget);
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
     });
 
     testWidgets('次の日へ進むと日付が変わり、前の日へ戻ると元の日付に戻る', (tester) async {
@@ -256,7 +257,7 @@ void main() {
     testWidgets('取得に失敗したら、失敗したことを出す', (tester) async {
       await pump(tester, const EventsView(), {_events: http.Response('', 500)});
 
-      expect(find.text('予定を読み込めませんでした。'), findsOneWidget);
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
     });
 
     testWidgets('画面を離れて戻ると、一覧を取り直す', (tester) async {

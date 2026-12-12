@@ -343,7 +343,7 @@ void main() {
         .thenAnswer((_) async => response(500));
     await app.pump(tester, '/groups/g1/console/calendar/events');
 
-    expect(find.text('カレンダーの設定を読み込めませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 }

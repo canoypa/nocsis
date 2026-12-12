@@ -97,7 +97,7 @@ void main() {
         .thenAnswer((_) async => response(502));
     await app.pump(tester, page);
 
-    expect(find.text('Slack の設定を読み込めませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 
   testWidgets('タブに戻ってきたら、権限を確かめ直す', (tester) async {
@@ -324,7 +324,7 @@ void main() {
           .thenAnswer((_) async => response<Group>(500));
       await app.pump(tester, page);
 
-      expect(find.text('通知の設定を読み込めませんでした。'), findsNWidgets(2));
+      expect(find.text(unexpectedProblemMessage), findsNWidgets(2));
     });
 
     testWidgets('イベントの通知が入っていて送り先が未設定なら、送られないことを知らせる', (tester) async {

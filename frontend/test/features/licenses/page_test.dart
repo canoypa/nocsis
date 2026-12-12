@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/features/licenses/page.dart';
 
 void main() {
@@ -191,7 +192,7 @@ void main() {
     // 読み直しを待たずに出す
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('ライセンスを読み込めませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -219,7 +220,7 @@ void main() {
         // 広い幅では、未選択から失敗に入れ替わる動きを終わらせる
         await tester.pumpAndSettle();
 
-        expect(find.text('ライセンスを読み込めませんでした。'), findsOneWidget);
+        expect(find.text(unexpectedProblemMessage), findsOneWidget);
         expect(find.text('パッケージが選択されていません。'), findsNothing);
 
         await tester.pumpWidget(const SizedBox());

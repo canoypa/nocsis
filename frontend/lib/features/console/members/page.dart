@@ -1,3 +1,4 @@
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/features/console/members/teacher_builder.dart';
 import 'package:nocsis/features/console/members/edit_teacher_dialog.dart';
 import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
@@ -87,7 +88,7 @@ class ConsoleMemberPage extends ConsumerWidget {
                 selection: selection,
                 slackConnected: slackConnected,
               ),
-              AsyncError() => const NoticeText('生徒を読み込めませんでした。'),
+              AsyncError() => const NoticeText(unexpectedProblemMessage),
               _ => _ListSkeleton(
                 withNumber: true,
                 withSlack: _showsSlack(context) && slackConnected,
@@ -701,7 +702,7 @@ class _TeacherSection extends ConsumerWidget {
             selection: selection,
             slackConnected: slackConnected,
           ),
-          AsyncError() => const NoticeText('先生を読み込めませんでした。'),
+          AsyncError() => const NoticeText(unexpectedProblemMessage),
           _ => _ListSkeleton(
             withNumber: false,
             withSlack: _showsSlack(context) && slackConnected,

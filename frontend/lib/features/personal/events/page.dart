@@ -5,6 +5,7 @@ import 'package:nocsis/components/empty_state.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/features/personal/schedule_list.dart';
 import 'package:nocsis/features/personal/events/events_provider.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -77,7 +78,7 @@ class EventsView extends ConsumerWidget {
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: paneMargin(context)),
             child: const NoticeText(
-              '予定を読み込めませんでした。',
+              unexpectedProblemMessage,
               textAlign: TextAlign.center,
             ),
           ),

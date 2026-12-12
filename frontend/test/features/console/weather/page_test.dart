@@ -402,6 +402,6 @@ void main() {
         .thenAnswer((_) async => response(500));
     await app.pump(tester);
 
-    expect(find.text('天気の地点を読み込めませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 }

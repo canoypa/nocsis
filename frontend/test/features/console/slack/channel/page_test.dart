@@ -209,7 +209,7 @@ void main() {
     answerPatch(200);
     await app.pump(tester, page);
 
-    expect(find.text('チャンネルの一覧を読み込めませんでした。'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'C0NEW');
     await tester.pump();
     await tester.tap(find.text('保存'));
@@ -242,4 +242,5 @@ void main() {
     expect(find.byType(DropdownMenu<String>), findsNothing);
     expect(save(tester).onPressed, isNull);
   });
+
 }
