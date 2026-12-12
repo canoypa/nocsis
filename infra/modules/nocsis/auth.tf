@@ -10,7 +10,7 @@ resource "google_identity_platform_config" "this" {
     phone_number {
       enabled = false
     }
-    # 教室ディスプレイの端末が使う。使われなくなったアカウントは functions の定期実行が消す
+    # 教室ディスプレイの端末が使う。使われなくなったアカウントは定期ジョブが消す
     anonymous {
       enabled = true
     }
@@ -25,11 +25,6 @@ resource "google_identity_platform_config" "this" {
         adjacent_intervals = 1
       }
     }
-  }
-
-  lifecycle {
-    # ブロッキング関数は functions のデプロイ (firebase deploy) が登録する。
-    ignore_changes = [blocking_functions]
   }
 }
 

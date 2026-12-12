@@ -4,13 +4,8 @@
 locals {
   project_roles = {
     "serviceAccount:wlif-deploy@${var.project_id}.iam.gserviceaccount.com" = [
-      "projects/${var.project_id}/roles/authConfigDeployer",
       # 今動いている版にタグを付け替え、置き場の決まりで消えないようにする。
       "projects/${var.project_id}/roles/imageTagMover",
-      "projects/${var.project_id}/roles/runIamSetter",
-      "roles/cloudbuild.builds.editor",
-      "roles/cloudfunctions.developer",
-      "roles/cloudscheduler.admin",
       "roles/datastore.indexAdmin",
       "roles/firebasehosting.admin",
       "roles/firebaserules.admin",
@@ -23,17 +18,6 @@ locals {
       "projects/${var.project_id}/roles/authUserUpdater",
       "roles/datastore.user",
       "roles/logging.logWriter",
-    ]
-    "serviceAccount:functions-runtime@${var.project_id}.iam.gserviceaccount.com" = [
-      "projects/${var.project_id}/roles/authUserRemover",
-      "roles/datastore.user",
-      "roles/logging.logWriter",
-    ]
-    # Cloud Functions のビルドがこの SA で動く。
-    "serviceAccount:${local.compute_default_sa}" = [
-      "roles/artifactregistry.writer",
-      "roles/logging.logWriter",
-      "roles/storage.objectViewer",
     ]
     # このクラウド環境の閲覧用。Firestore のドキュメントと Secret の値は読めない。
     "serviceAccount:${var.claude_readonly_email}" = [
