@@ -1684,7 +1684,7 @@
     "/api/v1/groups/{groupId}/dayduty/days": {
       "get": {
         "operationId": "getApiV1GroupsByGroupIdDaydutyDays",
-        "description": "日付の範囲の日直を、日ごとに分けて取得する",
+        "description": "日付の範囲の日直を取得する",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -1749,7 +1749,7 @@
               "example": "2026-12-24"
             },
             "required": true,
-            "description": "範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から 100 日分、今日から 366 日先まで"
+            "description": "範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から 100 日分まで。今日から 366 日後より先は指定できない"
           }
         ]
       }
