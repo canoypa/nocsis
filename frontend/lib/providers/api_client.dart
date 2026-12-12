@@ -49,7 +49,7 @@ class FirebaseAuthInterceptor implements Interceptor {
 
 /// 返事を待つ上限を越えたら、[TimeoutException] で失敗にする
 class TimeoutInterceptor implements Interceptor {
-  TimeoutInterceptor([this.limit = const Duration(seconds: 60)]);
+  TimeoutInterceptor([this.limit = const Duration(seconds: 30)]);
 
   final Duration limit;
 

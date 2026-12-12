@@ -68,7 +68,7 @@ void main() {
       final api = Api.create(
         baseUrl: Uri.parse('http://backend.test'),
         httpClient: MockClient((_) => Completer<http.Response>().future),
-        interceptors: [TimeoutInterceptor(const Duration(seconds: 60))],
+        interceptors: [TimeoutInterceptor(const Duration(seconds: 30))],
       );
       Object? failure;
       api.apiV1MeGet().catchError((Object error) {
@@ -76,7 +76,7 @@ void main() {
         return chopper.Response<Me>(http.Response('', 599), null);
       });
 
-      async.elapse(const Duration(seconds: 59));
+      async.elapse(const Duration(seconds: 29));
       expect(failure, isNull);
       async.elapse(const Duration(seconds: 1));
       expect(failure, isA<TimeoutException>());
@@ -89,7 +89,7 @@ void main() {
         baseUrl: Uri.parse('http://backend.test'),
         httpClient: MockClient((_) async => http.Response('', 404)),
         interceptors: [
-          TimeoutInterceptor(const Duration(seconds: 60)),
+          TimeoutInterceptor(const Duration(seconds: 30)),
           FirebaseAuthInterceptor(_HangingAuth()),
         ],
       );
@@ -99,7 +99,7 @@ void main() {
         return chopper.Response<Me>(http.Response('', 599), null);
       });
 
-      async.elapse(const Duration(seconds: 60));
+      async.elapse(const Duration(seconds: 30));
       expect(failure, isA<TimeoutException>());
     });
   });
