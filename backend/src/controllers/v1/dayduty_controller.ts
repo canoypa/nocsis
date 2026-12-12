@@ -202,13 +202,13 @@ daydutRoutes.post(
           "application/json": { schema: resolver(daydutyRecordSchema) },
         },
       },
-      400: { description: "Bad Request。変えられない日" },
+      400: { description: "指定した日が今日より前か、もう確定している" },
       401: { description: "Unauthorized" },
       403: { description: "Forbidden" },
       404: { description: "Not Found" },
       409: {
         description:
-          "その人はその日の日直ではない。読んだ後に日直が変わった。何も変えない",
+          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)",
       },
       500: { description: "Internal Server Error" },
     },
@@ -246,10 +246,9 @@ daydutRoutes.delete(
     description: "日直に加えた変更を取り消す",
     responses: {
       204: { description: "取り消した" },
-      400: { description: "Bad Request。今日より前や確定した日の変更" },
+      400: { description: "変更した日が今日より前か、もう確定している" },
       409: {
-        description:
-          "後から同じ日かそれより先の日に変更を加えている。先にそちらを取り消す",
+        description: "後から、同じ日かそれより先の日に加えた変更がある",
       },
       401: { description: "Unauthorized" },
       403: { description: "Forbidden" },
