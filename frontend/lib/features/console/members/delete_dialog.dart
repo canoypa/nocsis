@@ -7,6 +7,7 @@ import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/selected_members.dart';
 import 'package:nocsis/features/console/members/member_delete_selection_provider.dart';
 import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/core/page_operation.dart';
 
 class DeleteMembersDialog extends ConsumerStatefulWidget {
   final String groupId;
@@ -20,7 +21,7 @@ class DeleteMembersDialog extends ConsumerStatefulWidget {
 
 class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
   bool _submitting = false;
-  String? _error;
+  bool _failed = false;
 
   /// 開いたときに選んでいた人。消し終えて閉じるまでの間に、選択が空になっても書き換えない
   late final List<Member> _targets = selectedMembers(
@@ -31,20 +32,21 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
   Future<void> _submit() async {
     setState(() {
       _submitting = true;
-      _error = null;
+      _failed = false;
     });
 
-    bool succeeded;
-    try {
-      final client = await ref.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdMembersDeletePost(
-        groupId: widget.groupId,
-        body: MembersDeleteJson(ids: [for (final m in _targets) m.id]),
-      );
-      succeeded = response.isSuccessful;
-    } catch (_) {
-      succeeded = false;
-    }
+    final succeeded = await runDialogOperation(context, () async {
+      try {
+        final client = await ref.read(apiClientProvider.future);
+        final response = await client.apiV1GroupsGroupIdMembersDeletePost(
+          groupId: widget.groupId,
+          body: MembersDeleteJson(ids: [for (final m in _targets) m.id]),
+        );
+        return response.isSuccessful;
+      } catch (_) {
+        return false;
+      }
+    });
     if (!mounted) return;
 
     if (succeeded) {
@@ -59,7 +61,7 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
     ref.invalidate(membersProvider(widget.groupId));
     setState(() {
       _submitting = false;
-      _error = '削除できませんでした。';
+      _failed = true;
     });
   }
 
@@ -69,15 +71,8 @@ class _DeleteMembersDialogState extends ConsumerState<DeleteMembersDialog> {
 
     return BasicDialog(
       title: '${names.length}人を削除しますか？',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 16,
-        children: [
-          Text(names.join('、')),
-          if (_error case final error?) BasicDialogError(error),
-        ],
-      ),
+      content: Text(names.join('、')),
+      problem: _failed,
       actions: [
         const BasicDialogCancelButton(),
         TextButton(

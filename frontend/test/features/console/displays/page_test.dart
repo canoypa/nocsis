@@ -257,6 +257,74 @@ void main() {
     ).called(1);
   });
 
+  testWidgets('登録を解除できなければ、ダイアログを閉じずに見出しの直下に知らせる', (tester) async {
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+        groupId: 'g1',
+        displayId: 'd1',
+      ),
+    ).thenAnswer((_) async => _response(500));
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('登録を解除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '登録を解除'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('「1年1組 黒板横」の登録を解除しますか？'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('解除の返事を待つ間にキャンセルを押したら、解除できてから閉じる', (tester) async {
+    final response = Completer<chopper.Response<dynamic>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+        groupId: 'g1',
+        displayId: 'd1',
+      ),
+    ).thenAnswer((_) => response.future);
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('登録を解除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '登録を解除'));
+    await tester.pump();
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(find.text('「1年1組 黒板横」の登録を解除しますか？'), findsOneWidget);
+
+    response.complete(_response(204));
+    await tester.pumpAndSettle();
+
+    expect(find.text('「1年1組 黒板横」の登録を解除しますか？'), findsNothing);
+  });
+
+  testWidgets('解除の返事を待つ間にキャンセルを押しても、解除できなければ閉じずに知らせる', (tester) async {
+    final response = Completer<chopper.Response<dynamic>>();
+    when(
+      () => mockApi.apiV1GroupsGroupIdDisplaysDisplayIdDelete(
+        groupId: 'g1',
+        displayId: 'd1',
+      ),
+    ).thenAnswer((_) => response.future);
+    await pumpPage(tester);
+
+    await tester.tap(find.byTooltip('登録を解除'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '登録を解除'));
+    await tester.pump();
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(find.text('「1年1組 黒板横」の登録を解除しますか？'), findsOneWidget);
+
+    response.complete(_response(500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('「1年1組 黒板横」の登録を解除しますか？'), findsOneWidget);
+    expect(find.text(unexpectedProblemMessage), findsOneWidget);
+  });
+
   testWidgets('教室ディスプレイを登録できない相手には「ディスプレイを登録」を出さない', (tester) async {
     await pumpPage(
       tester,
