@@ -20,7 +20,7 @@ void main() {
         ),
       );
 
-  testWidgets('失敗は見出しと欄のあいだに出し、そこへフォーカスを移す', (tester) async {
+  testWidgets('失敗は見出しと入力欄のあいだに出し、そこへフォーカスを移す', (tester) async {
     await pump(tester, problem: true);
     await tester.pumpAndSettle();
 
@@ -41,7 +41,7 @@ void main() {
     expect(find.text(unexpectedProblemMessage), findsNothing);
   });
 
-  testWidgets('失敗を出しても、欄に打ったものは残る', (tester) async {
+  testWidgets('失敗を出しても、入力中の文字は残る', (tester) async {
     await pump(tester, problem: false);
     await tester.enterText(find.byType(TextField), '先生 花');
 
