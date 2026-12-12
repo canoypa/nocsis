@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/window_size_class.dart';
 
 class LoginForm extends StatefulWidget {
@@ -17,10 +18,10 @@ class LoginForm extends StatefulWidget {
   /// ログインするアカウントが決まっているときのメールアドレス。入力欄を出さず、このアドレスでログインする
   final String? email;
 
-  /// Google でのログインが失敗した理由。Google のボタンの下に出す
-  final String? googleError;
+  /// どの入力欄とも結びつかない失敗。見出しの直下に出す
+  final String? problem;
 
-  /// メールアドレスとパスワードでのログインが失敗した理由。パスワードの欄の下に出す
+  /// パスワードの誤り。パスワードの入力欄に出す
   final String? passwordError;
 
   const LoginForm({
@@ -30,7 +31,7 @@ class LoginForm extends StatefulWidget {
     required this.onGoogleLogin,
     required this.onPasswordLogin,
     this.email,
-    this.googleError,
+    this.problem,
     this.passwordError,
   });
 
@@ -104,6 +105,7 @@ class _LoginFormState extends State<LoginForm> {
     final colorScheme = Theme.of(context).colorScheme;
     final sizeClass = context.windowSizeClass;
     final description = widget.description;
+    final problem = widget.problem;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -134,6 +136,12 @@ class _LoginFormState extends State<LoginForm> {
                           : textTheme.headlineSmall)
                       ?.copyWith(letterSpacing: 0),
             ),
+            if (problem != null)
+              ProblemNotice(
+                key: ValueKey(problem),
+                message: problem,
+                autofocus: true,
+              ),
             if (description != null)
               Text(
                 description,
@@ -201,20 +209,6 @@ class _LoginFormState extends State<LoginForm> {
                 ],
               ),
             ),
-            if (widget.googleError case final error?)
-              // 入力欄の下の文と同じ位置にそろえる
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                // 入力欄の下の文と同じく、出たときに読み上げる
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    error,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colorScheme.error),
-                  ),
-                ),
-              ),
           ],
         ),
         const SizedBox(height: 32),

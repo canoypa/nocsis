@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/login_form.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/auth_failure.dart';
 import 'package:nocsis/core/window_size_class.dart';
 
@@ -12,15 +13,10 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  String? _googleError;
-  String? _passwordError;
+  String? _problem;
 
-  void _showError({String? google, String? password}) {
-    if (!mounted) return;
-    setState(() {
-      _googleError = google;
-      _passwordError = password;
-    });
+  void _showProblem(String problem) {
+    if (mounted) setState(() => _problem = problem);
   }
 
   Future<bool> _passwordLogin(String email, String password) async {
@@ -31,12 +27,12 @@ class _LoginPageState extends State<LoginPage> {
       );
     } on FirebaseAuthException catch (e) {
       final message = passwordLoginFailureMessage(e.code);
-      _showError(password: message ?? 'ログインできませんでした。');
+      _showProblem(message ?? unexpectedProblemMessage);
       // 想定していない失敗は、エラーとして集める
       if (message == null) rethrow;
       return false;
     } catch (_) {
-      _showError(password: 'ログインできませんでした。');
+      _showProblem(unexpectedProblemMessage);
       rethrow;
     }
     return true;
@@ -48,11 +44,11 @@ class _LoginPageState extends State<LoginPage> {
     } on FirebaseAuthException catch (e) {
       if (popupDismissedCodes.contains(e.code)) return;
       final message = googleLoginFailureMessage(e.code);
-      _showError(google: message ?? 'ログインできませんでした。');
+      _showProblem(message ?? unexpectedProblemMessage);
       // 想定していない失敗は、エラーとして集める
       if (message == null) rethrow;
     } catch (_) {
-      _showError(google: 'ログインできませんでした。');
+      _showProblem(unexpectedProblemMessage);
       rethrow;
     }
   }
@@ -70,8 +66,7 @@ class _LoginPageState extends State<LoginPage> {
                 ? const EdgeInsets.fromLTRB(16, 48, 16, 24)
                 : const EdgeInsets.all(24),
             child: LoginForm(
-              googleError: _googleError,
-              passwordError: _passwordError,
+              problem: _problem,
               onGoogleLogin: _googleLogin,
               onPasswordLogin: _passwordLogin,
             ),

@@ -747,7 +747,7 @@ void main() {
       );
     }
 
-    testWidgets('パスワードが違うと、違うと伝える', (tester) async {
+    testWidgets('パスワードが違うと、パスワードの入力欄に出す', (tester) async {
       await openReauthentication(
         tester,
         userFailingReauthentication('invalid-credential'),
@@ -755,11 +755,13 @@ void main() {
 
       final errors = await passwordLogin(tester);
 
-      expect(find.text('パスワードが正しくありません。'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'パスワードが正しくありません。'), findsOneWidget);
       expect(errors, isEmpty);
     });
 
-    testWidgets('パスワードでの想定していない失敗では、ログインできなかったと伝え、エラーとして集める', (tester) async {
+    testWidgets('パスワードでの想定していない失敗では、見出しの直下に問題が発生したと出し、エラーとして集める', (
+      tester,
+    ) async {
       await openReauthentication(
         tester,
         userFailingReauthentication('network-request-failed'),
@@ -767,7 +769,7 @@ void main() {
 
       final errors = await passwordLogin(tester);
 
-      expect(find.text('ログインできませんでした。'), findsOneWidget);
+      expect(find.text('問題が発生しました。'), findsOneWidget);
       expect(errors, [isA<FirebaseAuthException>()]);
     });
 
@@ -780,7 +782,9 @@ void main() {
       expect(errors, isEmpty);
     });
 
-    testWidgets('Google での想定していない失敗では、ログインできなかったと伝え、エラーとして集める', (tester) async {
+    testWidgets('Google での想定していない失敗では、見出しの直下に問題が発生したと出し、エラーとして集める', (
+      tester,
+    ) async {
       await openReauthentication(
         tester,
         _PopupFailingUser('network-request-failed'),
@@ -788,7 +792,7 @@ void main() {
 
       final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
 
-      expect(find.text('ログインできませんでした。'), findsOneWidget);
+      expect(find.text('問題が発生しました。'), findsOneWidget);
       expect(errors, [isA<FirebaseAuthException>()]);
     });
 
@@ -822,7 +826,7 @@ void main() {
 
       final errors = await tapCollectingErrors(tester, find.text('Google で続行'));
 
-      expect(find.text('ログインできませんでした。'), findsNothing);
+      expect(find.text('問題が発生しました。'), findsNothing);
       expect(errors, isEmpty);
     });
 
@@ -845,7 +849,7 @@ void main() {
       expect(find.widgetWithText(TextField, 'メールアドレス'), findsNothing);
     });
 
-    testWidgets('何度も間違えたときは、しばらくログインできないと伝える', (tester) async {
+    testWidgets('何度も間違えたときは、しばらくログインできないと見出しの直下に出す', (tester) async {
       await openReauthentication(
         tester,
         userFailingReauthentication('too-many-requests'),
@@ -853,7 +857,12 @@ void main() {
 
       final errors = await passwordLogin(tester);
 
+      // パスワードの誤りではないので、入力欄には出さない
       expect(find.text('試行回数が多すぎます。しばらくしてからもう一度お試しください。'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextField, '試行回数が多すぎます。しばらくしてからもう一度お試しください。'),
+        findsNothing,
+      );
       expect(errors, isEmpty);
     });
 
