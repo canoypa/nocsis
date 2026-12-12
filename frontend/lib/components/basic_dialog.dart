@@ -13,7 +13,7 @@ class BasicDialog extends StatelessWidget {
   final Widget content;
   final List<Widget> actions;
 
-  /// 欄と関係ない失敗を、見出しの直下に出す
+  /// 入力欄と関係ない失敗を、見出しの直下に出す
   final bool problem;
 
   const BasicDialog({
@@ -35,7 +35,7 @@ class BasicDialog extends StatelessWidget {
       content: SingleChildScrollView(
         child: SizedBox(
           width: width - 48,
-          // 失敗を出すときも消すときも同じ Column に入れておく。入れ物が替わると、欄に入力した文字が消える
+          // 失敗を出すときも消すときも同じ Column に入れておく。入れ物が替わると、TextField に入力中の文字が消える
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,

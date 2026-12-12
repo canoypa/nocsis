@@ -22,7 +22,7 @@ class PageBody extends StatefulWidget {
     required this.children,
   }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
-  /// 欄と関係ない失敗を、[context] のページの見出しの直下に出し、そこへフォーカスを移す
+  /// 入力欄と関係ない失敗を、[context] のページの見出しの直下に出し、そこへフォーカスを移す
   static void showProblem(BuildContext context) {
     if (context.mounted) _of(context)?._show();
   }
