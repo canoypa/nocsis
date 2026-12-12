@@ -110,8 +110,11 @@ Future<T?> _showWithHistory<T>(
     });
   } finally {
     provider.removeListener(closeOnBrowserBack);
-    // 中身が自分で pop して閉じたときは、積んだ履歴が残る。残すと、ブラウザの戻るが1回空振りする
-    if (!history.closing) backInBrowserHistory();
+    // 中身が自分で pop して閉じたときは、積んだ履歴が残る。残すと、ブラウザの戻るが1回空振りする。
+    // アプリが別の画面へ移ってダイアログが消えたときは、移った先の履歴なので戻らない
+    if (!history.closing && identical(provider.value, opened)) {
+      backInBrowserHistory();
+    }
   }
 }
 
