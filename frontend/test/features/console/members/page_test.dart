@@ -1969,7 +1969,10 @@ void main() {
 
       await loadSheet(tester, '名前,Slack アカウント\n生徒 四郎,U3');
 
-      expect(find.text('Slack アカウントの設定を読み込めませんでした。'), findsOneWidget);
+      expect(
+        find.widgetWithText(NoticeText, unexpectedProblemMessage),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<FilledButton>(find.widgetWithText(FilledButton, '追加'))
