@@ -12,10 +12,15 @@ import {
   groupOf,
 } from "../../middlewares/authorize.js";
 import {
+  DAYDUTY_DAYS_AHEAD_MAX,
+  daydutyDaysQuerySchema,
+  daydutyDaysResponseSchema,
   daydutyQuerySchema,
   daydutyResponseSchema,
 } from "../../resources/v1/dayduty.js";
+import { isoDate } from "../../services/dayduty_calc.js";
 import {
+  getDayduty,
   getDaydutyOfDay,
   GroupNotFoundError,
 } from "../../services/dayduty_service.js";
@@ -28,6 +33,15 @@ const paramSchema = z
   })
   .meta({ description: "日直情報を取得する際のパラメータ" });
 type DaydutyResponse = z.infer<typeof daydutyResponseSchema>;
+type DaydutyDaysResponse = z.infer<typeof daydutyDaysResponseSchema>;
+
+// binding が残ったまま、グループが消えていることがある
+const groupNotFound = (err: unknown): never => {
+  if (err instanceof GroupNotFoundError) {
+    throw new HTTPException(404, { message: "グループが存在しません。" });
+  }
+  throw err;
+};
 
 daydutRoutes.get(
   "/:groupId/dayduty",
@@ -78,13 +92,7 @@ daydutRoutes.get(
     }
 
     const members = await getDaydutyOfDay(groupId, targetDate).catch(
-      (err: unknown) => {
-        // binding が残ったまま、グループが消えていることがある
-        if (err instanceof GroupNotFoundError) {
-          throw new HTTPException(404, { message: "グループが存在しません。" });
-        }
-        throw err;
-      },
+      groupNotFound,
     );
 
     if (members.length === 0) {
@@ -99,5 +107,63 @@ daydutRoutes.get(
     });
 
     return c.json<DaydutyResponse>(validatedResponse, 200);
+  },
+);
+
+daydutRoutes.get(
+  "/:groupId/dayduty/days",
+  describeRoute({
+    description: "日付の範囲の日直を取得する",
+    responses: {
+      200: {
+        description: "Successful response",
+        content: {
+          "application/json": { schema: resolver(daydutyDaysResponseSchema) },
+        },
+      },
+      400: {
+        description: "Bad Request",
+      },
+      401: {
+        description: "Unauthorized",
+      },
+      403: {
+        description: "Forbidden",
+      },
+      404: {
+        description: "Not Found",
+      },
+      500: {
+        description: "Internal Server Error",
+      },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("member.read", groupOf("groupId")),
+  // 権限の無い相手に、クエリの検証結果 (400) を先に返さない
+  validator("query", daydutyDaysQuerySchema),
+  async (c) => {
+    const groupId = c.req.param("groupId");
+    const { from, to } = c.req.valid("query");
+
+    const last = isoDate(
+      DateTime.now()
+        .setZone(AppConfig.TIMEZONE)
+        .plus({ days: DAYDUTY_DAYS_AHEAD_MAX }),
+    );
+    if (to > last) {
+      throw new HTTPException(400, {
+        message: `to は今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後までにしてください`,
+      });
+    }
+
+    const days = await getDayduty(groupId, from, to).catch(groupNotFound);
+
+    return c.json<DaydutyDaysResponse>(
+      daydutyDaysResponseSchema.parse({ days }),
+      200,
+    );
   },
 );
