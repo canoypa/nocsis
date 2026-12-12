@@ -1,7 +1,8 @@
-import 'package:nocsis/features/console/members/teacher_builder.dart';
-import 'package:nocsis/features/console/members/edit_teacher_dialog.dart';
+import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/features/console/members/delete_teachers_dialog.dart';
-import 'package:nocsis/features/console/members/add_teacher_dialog.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/features/console/members/member_builder.dart';
 import 'package:nocsis/features/console/members/edit_dialog.dart';
 import 'package:nocsis/features/console/members/import_dialog.dart';
@@ -735,6 +736,11 @@ class _TeacherActions extends ConsumerWidget {
     // 生徒の区画のボタンとそろえる
     final withIcons = context.windowSizeClass >= .medium;
     Widget? icon(IconData data) => withIcons ? Icon(data) : null;
+    // 追加のダイアログの URL を開けない相手には、ボタンを出さない
+    final canAdd = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.memberCreate);
 
     return Row(
       spacing: 8,
@@ -742,14 +748,16 @@ class _TeacherActions extends ConsumerWidget {
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.tonalIcon(
-              onPressed: () => showHistoryDialog(
-                context,
-                builder: (_) => AddTeacherDialog(groupId: groupId),
-              ),
-              icon: icon(Symbols.person_add),
-              label: const Text('追加'),
-            ),
+            child: canAdd
+                ? FilledButton.tonalIcon(
+                    onPressed: () => context.go(
+                      AddTeacherDialogRoute(groupId).location,
+                      extra: openedInApp,
+                    ),
+                    icon: icon(Symbols.person_add),
+                    label: const Text('追加'),
+                  )
+                : null,
           ),
         ),
         _StartDeleteButton(
@@ -787,6 +795,11 @@ class _TeacherList extends ConsumerWidget {
     final selection = this.selection;
     final notifier = ref.read(teacherDeleteSelectionProvider(groupId).notifier);
     final showsSlack = _showsSlack(context) && slackConnected;
+    // 編集のダイアログの URL を開けない相手には、ボタンを出さない
+    final canEdit = watchGrantedPermissions(
+      ref,
+      groupId,
+    ).contains(Permission.memberUpdate);
 
     final selectedCount = selection == null
         ? 0
@@ -852,20 +865,16 @@ class _TeacherList extends ConsumerWidget {
                           )
                         : null,
                     actionCount: 1,
-                    actions: selection != null
+                    actions: selection != null || !canEdit
                         ? null
                         : IconButton(
                             tooltip: '編集',
-                            onPressed: () => showHistoryDialog(
-                              context,
-                              builder: (_) => TeacherBuilder(
-                                groupId: groupId,
-                                teacherId: teacher.id,
-                                builder: (teacher) => EditTeacherDialog(
-                                  groupId: groupId,
-                                  teacher: teacher,
-                                ),
-                              ),
+                            onPressed: () => context.go(
+                              EditTeacherDialogRoute(
+                                groupId,
+                                teacher.id,
+                              ).location,
+                              extra: openedInApp,
                             ),
                             icon: const Icon(Symbols.edit),
                           ),

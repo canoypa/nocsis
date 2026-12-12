@@ -45,6 +45,12 @@ const routeAccess = <String, RouteAccess>{
   PersonalHomePageRoute.path: GroupAccess({Permission.groupRead}),
   ConsoleTopPageRoute.path: GroupAccess({..._updateGroup, ..._manageMembers}),
   ConsoleMemberPageRoute.path: GroupAccess(_manageMembers),
+  '${ConsoleMemberPageRoute.path}/${AddTeacherDialogRoute.path}': GroupAccess({
+    Permission.memberCreate,
+  }),
+  '${ConsoleMemberPageRoute.path}/${EditTeacherDialogRoute.path}': GroupAccess({
+    Permission.memberUpdate,
+  }),
   ConsoleCalendarPageRoute.path: GroupAccess(_updateGroup),
   // 日直の予定にメンバーの名前を出す
   ConsoleDayDutyPageRoute.path: GroupAccess({
