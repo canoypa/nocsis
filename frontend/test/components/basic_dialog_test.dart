@@ -40,4 +40,14 @@ void main() {
 
     expect(find.text(unexpectedProblemMessage), findsNothing);
   });
+
+  testWidgets('失敗を出しても、欄に打ったものは残る', (tester) async {
+    await pump(tester, problem: false);
+    await tester.enterText(find.byType(TextField), '先生 花');
+
+    await pump(tester, problem: true);
+    await tester.pumpAndSettle();
+
+    expect(find.text('先生 花'), findsOneWidget);
+  });
 }

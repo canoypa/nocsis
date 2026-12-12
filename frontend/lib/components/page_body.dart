@@ -23,10 +23,14 @@ class PageBody extends StatefulWidget {
   }) : assert(title != null || description == null, '説明は見出しの下にだけ出す');
 
   /// 欄と関係ない失敗を、[context] のページの見出しの直下に出し、そこへフォーカスを移す
-  static void showProblem(BuildContext context) => _of(context)?._show();
+  static void showProblem(BuildContext context) {
+    if (context.mounted) _of(context)?._show();
+  }
 
   /// 出している失敗を消す。操作をやり直すときに呼ぶ
-  static void clearProblem(BuildContext context) => _of(context)?._clear();
+  static void clearProblem(BuildContext context) {
+    if (context.mounted) _of(context)?._clear();
+  }
 
   /// [context] の上か下にあるページ。画面の State は、自分が組む PageBody より上にいる
   static _PageBodyState? _of(BuildContext context) {

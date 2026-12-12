@@ -35,13 +35,15 @@ class BasicDialog extends StatelessWidget {
       content: SingleChildScrollView(
         child: SizedBox(
           width: width - 48,
-          child: problem
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [const ProblemNotice(autofocus: true), content],
-                )
-              : content,
+          // 失敗を出し入れしても木の形を変えず、欄に打ったものを残す
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              if (problem) const ProblemNotice(autofocus: true),
+              content,
+            ],
+          ),
         ),
       ),
       actions: actions,

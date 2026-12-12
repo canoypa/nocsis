@@ -37,4 +37,16 @@ void main() {
 
     expect(await operations.settle(), isTrue);
   });
+
+  test('例外で終わった操作は、失敗として待ち、例外は呼んだ側に返す', () async {
+    final operations = PendingOperations();
+    final saving = Completer<bool>();
+    final result = operations.run(() => saving.future);
+    final settled = operations.settle();
+
+    saving.completeError(Exception('通信の失敗'));
+
+    await expectLater(result, throwsException);
+    expect(await settled, isFalse);
+  });
 }
