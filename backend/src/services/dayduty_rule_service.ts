@@ -102,8 +102,9 @@ export const createDaydutyRule = (
   firestore.runTransaction(async (tx) => {
     const member = await enrolledStudent(groupId, rule.member, tx);
     const ref = rulesOf(groupId).doc();
-    const { member: _, ...fields } = fieldsOf(rule);
-    tx.create(ref, fieldsOf(rule));
+    const stored = fieldsOf(rule);
+    const { member: _, ...fields } = stored;
+    tx.create(ref, stored);
     return { ...fields, id: ref.id, ...(member && { member }) };
   });
 
@@ -119,8 +120,9 @@ export const replaceDaydutyRule = (
       throw new DaydutyRuleNotFoundError(`rule ${ruleId} does not exist`);
     }
     const member = await enrolledStudent(groupId, rule.member, tx);
-    const { member: _, ...fields } = fieldsOf(rule);
-    tx.set(ref, fieldsOf(rule));
+    const stored = fieldsOf(rule);
+    const { member: _, ...fields } = stored;
+    tx.set(ref, stored);
     return { ...fields, id: ruleId, ...(member && { member }) };
   });
 

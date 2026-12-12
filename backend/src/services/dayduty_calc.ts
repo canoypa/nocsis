@@ -92,8 +92,10 @@ export const computeDayduty = (input: {
     date = date.plus({ days: 1 })
   ) {
     const day = isoDate(date);
+    // 日直のない日は誰も選ばないので、誰の番も使わない。飛ばす変更も、務める人がいないので効かない
+    const noDuty = blocked.get(undefined)?.has(day) ?? false;
 
-    for (const op of opsByDate.get(day) ?? []) {
+    for (const op of noDuty ? [] : (opsByDate.get(day) ?? [])) {
       if (op.kind === "skip" && position.has(op.member))
         raise(op.member, op.turn + 1);
     }
@@ -101,8 +103,7 @@ export const computeDayduty = (input: {
     const isBlocked = (member: string) =>
       blocked.get(member)?.has(day) ?? false;
 
-    // 日直のない日は誰も選ばないので、誰の番も使わない
-    const members = blocked.get(undefined)?.has(day)
+    const members = noDuty
       ? []
       : order
           .filter((m) => !isBlocked(m))

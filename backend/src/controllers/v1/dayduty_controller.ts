@@ -287,7 +287,7 @@ daydutRoutes.delete(
 );
 
 const ruleParamSchema = paramSchema.extend({
-  ruleId: z.string().meta({ description: "除外日の ID" }),
+  ruleId: z.string().meta({ description: "日直の決まりの ID" }),
 });
 
 const ruleErrors = (err: unknown): never => {
@@ -295,7 +295,7 @@ const ruleErrors = (err: unknown): never => {
     throw new HTTPException(400, { message: "生徒がいません。" });
   }
   if (err instanceof DaydutyRuleNotFoundError) {
-    throw new HTTPException(404, { message: "除外日がありません。" });
+    throw new HTTPException(404, { message: "日直の決まりがありません。" });
   }
   throw err;
 };
@@ -303,7 +303,7 @@ const ruleErrors = (err: unknown): never => {
 daydutRoutes.get(
   "/:groupId/dayduty/rules",
   describeRoute({
-    description: "生徒ごとの除外日を一覧する",
+    description: "日直の決まり (日直のない日と生徒ごとの除外日) を一覧する",
     responses: {
       200: {
         description: "Successful response",
@@ -331,10 +331,10 @@ daydutRoutes.get(
 daydutRoutes.post(
   "/:groupId/dayduty/rules",
   describeRoute({
-    description: "生徒ごとの除外日を加える",
+    description: "日直の決まりを加える",
     responses: {
       201: {
-        description: "加えた除外日",
+        description: "加えた決まり",
         content: {
           "application/json": { schema: resolver(daydutyRuleSchema) },
         },
@@ -367,10 +367,10 @@ daydutRoutes.put(
   "/:groupId/dayduty/rules/:ruleId",
   describeRoute({
     description:
-      "生徒ごとの除外日をまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
+      "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
     responses: {
       200: {
-        description: "置き換えた除外日",
+        description: "置き換えた決まり",
         content: {
           "application/json": { schema: resolver(daydutyRuleSchema) },
         },
@@ -404,7 +404,7 @@ daydutRoutes.put(
 daydutRoutes.delete(
   "/:groupId/dayduty/rules/:ruleId",
   describeRoute({
-    description: "生徒ごとの除外日を削除する",
+    description: "日直の決まりを削除する",
     responses: {
       204: { description: "削除した" },
       401: { description: "Unauthorized" },

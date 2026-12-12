@@ -382,7 +382,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "除外日の ID"
+            "description": "日直の決まりの ID"
           },
           "member": {
             "description": "選ばない生徒。無ければクラス全体 (日直のない日)",
@@ -2206,7 +2206,7 @@
     "/api/v1/groups/{groupId}/dayduty/rules": {
       "get": {
         "operationId": "getApiV1GroupsByGroupIdDaydutyRules",
-        "description": "生徒ごとの除外日を一覧する",
+        "description": "日直の決まり (日直のない日と生徒ごとの除外日) を一覧する",
         "responses": {
           "200": {
             "description": "Successful response",
@@ -2278,10 +2278,10 @@
       },
       "post": {
         "operationId": "postApiV1GroupsByGroupIdDaydutyRules",
-        "description": "生徒ごとの除外日を加える",
+        "description": "日直の決まりを加える",
         "responses": {
           "201": {
-            "description": "加えた除外日",
+            "description": "加えた決まり",
             "content": {
               "application/json": {
                 "schema": {
@@ -2336,10 +2336,10 @@
     "/api/v1/groups/{groupId}/dayduty/rules/{ruleId}": {
       "put": {
         "operationId": "putApiV1GroupsByGroupIdDaydutyRulesByRuleId",
-        "description": "生徒ごとの除外日をまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
+        "description": "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
         "responses": {
           "200": {
-            "description": "置き換えた除外日",
+            "description": "置き換えた決まり",
             "content": {
               "application/json": {
                 "schema": {
@@ -2386,7 +2386,7 @@
               "type": "string"
             },
             "required": true,
-            "description": "除外日の ID"
+            "description": "日直の決まりの ID"
           }
         ],
         "requestBody": {
@@ -2401,7 +2401,7 @@
       },
       "delete": {
         "operationId": "deleteApiV1GroupsByGroupIdDaydutyRulesByRuleId",
-        "description": "生徒ごとの除外日を削除する",
+        "description": "日直の決まりを削除する",
         "responses": {
           "204": {
             "description": "削除した"
@@ -2469,7 +2469,7 @@
               "type": "string"
             },
             "required": true,
-            "description": "除外日の ID"
+            "description": "日直の決まりの ID"
           }
         ]
       }

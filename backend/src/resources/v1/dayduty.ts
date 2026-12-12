@@ -203,7 +203,7 @@ export const daydutyRuleJsonSchema = z
 
 export const daydutyRuleSchema = z
   .object({
-    id: z.string().meta({ description: "除外日の ID" }),
+    id: z.string().meta({ description: "日直の決まりの ID" }),
     member: z
       .object({
         id: z.string().meta({ description: "生徒の ID" }),
