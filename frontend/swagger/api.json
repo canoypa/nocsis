@@ -883,6 +883,103 @@
         "additionalProperties": false,
         "description": "グループが連携している Slack のワークスペースの公開チャンネル。アーカイブしたものは含めない"
       },
+      "SlackSendFailureReason": {
+        "type": "string",
+        "enum": [
+          "not_in_channel",
+          "archived",
+          "restricted",
+          "cannot_dm",
+          "unknown"
+        ],
+        "description": "送れなかった理由。not_in_channel: Slack app がチャンネルに入っていない、archived: チャンネルがアーカイブされている、restricted: チャンネルに投稿できる人が限られている、cannot_dm: DM を送れない、unknown: それ以外か、日直の通知で相手ごとに理由が違う"
+      },
+      "SlackNotificationResults": {
+        "type": "object",
+        "properties": {
+          "dayduty": {
+            "description": "日直の通知。まだ送っていなければ無い",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "送った日 (YYYY-MM-DD)"
+              },
+              "failed": {
+                "type": "boolean",
+                "description": "送れなかった相手がいたか"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/SlackSendFailureReason"
+              },
+              "failedMembers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "メンバーの ID"
+                    },
+                    "name": {
+                      "description": "名前。抜けたか消したメンバーは null",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "送れなかった相手。送れたときは空"
+              }
+            },
+            "required": [
+              "date",
+              "failed",
+              "failedMembers"
+            ],
+            "additionalProperties": false
+          },
+          "events": {
+            "description": "イベントの通知。まだ送っていなければ無い",
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "送った日 (YYYY-MM-DD)"
+              },
+              "failed": {
+                "type": "boolean",
+                "description": "送れなかったか"
+              },
+              "reason": {
+                "$ref": "#/components/schemas/SlackSendFailureReason"
+              },
+              "channelId": {
+                "type": "string",
+                "description": "送った先の Slack のチャンネルの ID"
+              }
+            },
+            "required": [
+              "date",
+              "failed",
+              "channelId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false,
+        "description": "Slack の通知を最後に送った結果。通知の種類ごとに最新の1回だけ。トークンを替えるか登録を解除すると消える"
+      },
       "Teacher": {
         "type": "object",
         "properties": {
@@ -2816,7 +2913,7 @@
       },
       "put": {
         "operationId": "putApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンを登録する。登録していれば置き換える。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
+        "description": "Slack のボットトークンを登録する。登録していれば置き換え、前のトークンで通知を送った結果を消す。Slack が受け付けないトークン、通知を送る権限 (chat:write) が無いトークン、登録しているものと別のワークスペースのトークンは登録しない",
         "responses": {
           "200": {
             "description": "登録した。Slack に問い合わせた結果を返す",
@@ -2893,7 +2990,7 @@
       },
       "delete": {
         "operationId": "deleteApiV1GroupsByGroupIdSlackIntegration",
-        "description": "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) をすべて消す",
+        "description": "Slack のボットトークンの登録を解除し、グループの Slack の設定 (通知のスイッチ、送り先のチャンネル、メンバーと Slack の人との結びつけ) と、通知を送った結果をすべて消す",
         "responses": {
           "204": {
             "description": "解除した。登録していなかったときも同じ"
@@ -3089,6 +3186,80 @@
           },
           "502": {
             "description": "Slack から読めなかった"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/slack/notification-results": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdSlackNotificationResults",
+        "description": "グループの Slack の通知 (日直、イベント) を最後に送った結果を取得する。送れなかったときは、その理由と相手を返す",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlackNotificationResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "success",
+                    "error",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
           }
         },
         "security": [

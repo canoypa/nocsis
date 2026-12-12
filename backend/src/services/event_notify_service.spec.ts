@@ -37,6 +37,15 @@ const notification = firestore
   .doc(GROUP_ID)
   .collection("notifications")
   .doc("events");
+const result = firestore
+  .collection("groups")
+  .doc(GROUP_ID)
+  .collection("notification_results")
+  .doc("events");
+
+/** @slack/web-api が Slack の失敗を伝える形 */
+const slackError = (error: string) =>
+  Object.assign(new Error(error), { data: { ok: false, error } });
 
 const jst = (iso: string) => {
   const date = DateTime.fromISO(iso, { zone: "Asia/Tokyo" });
@@ -81,6 +90,7 @@ describe("行事の通知", () => {
 
   afterEach(async () => {
     await notification.delete();
+    await result.delete();
   });
 
   it("今日の行事とカウントダウン中の行事を、グループのチャンネルに1通で知らせること", async () => {
@@ -147,6 +157,62 @@ describe("行事の通知", () => {
 
     await notifyEvents(group, NOW);
     expect(postMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("送れたことを、送った日と送り先のチャンネルとともに記録すること", async () => {
+    putCalendar({ today: [sportsDay] });
+
+    await notifyEvents(group, NOW);
+
+    expect((await result.get()).data()).toEqual({
+      date: "2025-01-10",
+      failed: false,
+      channel_id: "channel_events",
+    });
+  });
+
+  it.each([
+    ["not_in_channel", "not_in_channel"],
+    ["is_archived", "archived"],
+    ["restricted_action", "restricted"],
+    ["posting_to_channel_denied", "restricted"],
+    ["invalid_auth", "unknown"],
+  ])(
+    "Slack が %s を返して送れなかったら、理由を %s として記録すること",
+    async (error, reason) => {
+      putCalendar({ today: [sportsDay] });
+      postMessage.mockRejectedValueOnce(slackError(error));
+
+      await expect(notifyEvents(group, NOW)).rejects.toThrow(error);
+
+      expect((await result.get()).data()).toEqual({
+        date: "2025-01-10",
+        failed: true,
+        reason,
+        channel_id: "channel_events",
+      });
+    },
+  );
+
+  it("送り直して届いたら、送れなかった記録を送れた記録に替えること", async () => {
+    putCalendar({ today: [sportsDay] });
+    postMessage.mockRejectedValueOnce(slackError("not_in_channel"));
+
+    await expect(notifyEvents(group, NOW)).rejects.toThrow();
+    await notifyEvents(group, NOW);
+
+    expect((await result.get()).get("failed")).toBe(false);
+  });
+
+  it("送らない日は、前の結果を残すこと", async () => {
+    putCalendar({ today: [sportsDay] });
+    postMessage.mockRejectedValueOnce(slackError("not_in_channel"));
+    await expect(notifyEvents(group, NOW)).rejects.toThrow();
+
+    putCalendar({});
+    await notifyEvents(group, NOW.plus({ days: 1 }));
+
+    expect((await result.get()).get("reason")).toBe("not_in_channel");
   });
 });
 
