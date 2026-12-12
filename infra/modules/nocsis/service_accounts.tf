@@ -10,11 +10,11 @@ locals {
     }
     "backend-runtime" = {
       display_name = "backend runtime"
-      description  = "Cloud Run の backend が実行時に使う。Firestore とログ、Auth のユーザーの読み取り・更新・削除、ソースマップの読み取り、グループごとの Slack トークンのみ。"
+      description  = "Cloud Run の backend が実行時に使う。Firestore とログ、Auth のユーザーの読み取り・更新・削除、ソースマップの読み取り、トークンを暗号化する鍵、events-reader へのなりすましのみ。"
     }
     "functions-runtime" = {
       display_name = "functions runtime"
-      description  = "Cloud Functions が実行時に使う。Firestore とログ、グループごとの Slack トークンのみ。"
+      description  = "Cloud Functions が実行時に使う。Firestore とログのみ。"
     }
     "events-reader" = {
       display_name = "Events Reader"
