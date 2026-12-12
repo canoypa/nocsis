@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nocsis/components/notice_text.dart';
+import 'package:nocsis/components/load_failure.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/core/page_operation.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -24,7 +24,11 @@ class ConsoleGroupPage extends ConsumerWidget {
       title: 'グループ',
       children: [
         if (group case AsyncValue(hasError: true, hasValue: false))
-          const NoticeText('グループを読み込めませんでした。')
+          LoadFailure(
+            onReload: group.isLoading
+                ? null
+                : () => ref.invalidate(groupProvider(groupId)),
+          )
         else
           // グループを切り替えたら、前のグループの入力を残さない
           _GroupNameForm(key: ValueKey(groupId), group: group.value),
