@@ -247,6 +247,38 @@ describe("日直の通知", () => {
       expect((await result.get()).get("failed")).toBe(false);
     });
 
+    it("一部の相手にだけ送り直したときは、送り直さなかった相手の失敗を残すこと", async () => {
+      postMessage.mockRejectedValue(slackError("user_not_found"));
+      await expect(
+        notifyDayduty(GROUP_ID, jst("2025-01-02")),
+      ).rejects.toThrow();
+      // 同時に動いた別の実行が、T にだけ送り直して届いたことにする
+      await group
+        .collection("notifications")
+        .doc("dayduty")
+        .update({ sent: ["notify_B"] });
+      postMessage.mockResolvedValue({ ok: true });
+
+      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
+
+      expect((await result.get()).data()).toEqual({
+        date: "2025-01-02",
+        failed: true,
+        reason: "cannot_dm",
+        failed_member_ids: ["notify_B"],
+      });
+    });
+
+    it("Slack app の Messages tab が止まっていても、DM を送れないとして記録すること", async () => {
+      postMessage.mockRejectedValue(slackError("messages_tab_disabled"));
+
+      await expect(
+        notifyDayduty(GROUP_ID, jst("2025-01-02")),
+      ).rejects.toThrow();
+
+      expect((await result.get()).get("reason")).toBe("cannot_dm");
+    });
+
     it("もう全員に送ってあれば、前の結果を残すこと", async () => {
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
       await result.update({ date: "2025-01-01" });
