@@ -113,7 +113,7 @@ daydutRoutes.get(
 daydutRoutes.get(
   "/:groupId/dayduty/days",
   describeRoute({
-    description: "日付の範囲の日直を、1日ずつ取得する",
+    description: "日付の範囲の日直を、日ごとに分けて取得する",
     responses: {
       200: {
         description: "Successful response",
@@ -155,7 +155,7 @@ daydutRoutes.get(
     );
     if (to > last) {
       throw new HTTPException(400, {
-        message: `今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日先までです。`,
+        message: `to は今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日先までにしてください`,
       });
     }
 
