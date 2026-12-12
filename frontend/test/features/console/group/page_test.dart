@@ -126,7 +126,7 @@ void main() {
 
     TextField field() => tester.widget<TextField>(find.byType(TextField));
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     expect(field().decoration?.labelText, 'グループ名');
     expect(field().enabled, isFalse);
     expect(save().onPressed, isNull);
@@ -142,7 +142,7 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     expect(save().onPressed, isNull);
 
     await tester.enterText(find.byType(TextField), '3年2組');
@@ -183,8 +183,9 @@ void main() {
     expect(sentJson, {'name': '3年2組'});
     expect(find.text('グループ名を保存しました。'), findsOneWidget);
     expect(find.widgetWithText(TextField, '3年2組'), findsOneWidget);
+    // SnackBar が消えても分かるよう、押したボタンでも知らせる
     final save = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '保存'),
+      find.widgetWithText(FilledButton, '保存しました'),
     );
     expect(save.onPressed, isNull);
   });
@@ -204,7 +205,7 @@ void main() {
     await pumpApp(tester, '/groups/g1/console');
 
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     await tester.enterText(find.byType(TextField), '3年2組');
     await tester.pump();
     await tester.tap(find.text('保存'));
@@ -217,6 +218,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '3年3組');
     await tester.pump();
     expect(save().onPressed, isNotNull);
+    expect(find.widgetWithText(FilledButton, '保存'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '3年2組');
     await tester.pump();
@@ -273,7 +275,7 @@ void main() {
     await tester.pump();
 
     FilledButton save() =>
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+        tester.widget<FilledButton>(find.byType(FilledButton));
     expect(refetched.isCompleted, isFalse);
     expect(save().onPressed, isNull);
 

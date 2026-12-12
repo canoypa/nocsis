@@ -75,6 +75,9 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   /// いま保存されているとわかっている市区町村のコード。保存したら、取り直すのを待たずにそのコードにする
   String? _savedCode;
 
+  /// 保存してから、まだ選び直していない
+  bool _justSaved = false;
+
   /// 読み込んだときに一度だけ作る。DropdownMenu は別の List を受け取ると候補のボタンを作り直し、
   /// 押している間に組み立て直されると、押していた候補が選ばれない
   List<DropdownMenuEntry<String>> _prefectureEntries = const [];
@@ -93,6 +96,7 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     final group = widget.group;
     if (group != null && !identical(group, oldWidget.group)) {
       _savedCode = group.weatherPoint.municipality.code;
+      if (_selected?.code != _savedCode) _justSaved = false;
     }
     _fill();
   }
@@ -168,12 +172,14 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
   }
 
   void _clearMunicipality() {
+    _justSaved = false;
     _selected = null;
     _municipalityText.clear();
   }
 
   void _selectMunicipality(Municipality? municipality) {
     setState(() {
+      _justSaved = false;
       _selected = municipality;
       if (municipality != null) {
         _prefecture = municipality.prefecture;
@@ -195,12 +201,17 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
     );
     container.invalidate(groupProvider(groupId));
     if (succeeded) {
-      messenger.showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('天気の地点を保存しました。')));
     }
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      if (succeeded) _savedCode = code;
+      if (succeeded) {
+        _savedCode = code;
+        _justSaved = true;
+      }
     });
   }
 
@@ -250,7 +261,8 @@ class _WeatherPointFormState extends ConsumerState<_WeatherPointForm> {
         ),
         FilledButton(
           onPressed: _canSubmit ? _submit : null,
-          child: const Text('保存'),
+          // 自動で消える SnackBar だけでは見えにくい人にも届くよう、押した所でも知らせる
+          child: Text(_justSaved ? '保存しました' : '保存'),
         ),
       ],
     );

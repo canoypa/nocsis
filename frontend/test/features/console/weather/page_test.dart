@@ -29,7 +29,7 @@ void main() {
       )
       .focusNode;
   FilledButton save(WidgetTester tester) =>
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, '保存'));
+      tester.widget<FilledButton>(find.byType(FilledButton));
 
   testWidgets('開くと、保存されている都道府県と市区町村を欄に出し、変えるまでは保存できない', (tester) async {
     await app.pump(tester);
@@ -370,6 +370,8 @@ void main() {
 
     expect(sentJson, {'weather_municipality_code': '342084'});
     expect(find.text('天気の地点を保存しました。'), findsOneWidget);
+    // SnackBar が消えても分かるよう、押したボタンでも知らせる
+    expect(find.widgetWithText(FilledButton, '保存しました'), findsOneWidget);
     expect(save(tester).onPressed, isNull);
   });
 

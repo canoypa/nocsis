@@ -62,11 +62,16 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
     });
 
     if (outcome == OperationOutcome.succeeded) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(hasPassword ? 'パスワードを変更しました。' : 'パスワードを設定しました。'),
-        ),
-      );
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          // 自動では消さない。戻った設定の画面には変わったところが見えず、読み終える前に消えると知るすべがない
+          SnackBar(
+            content: Text(hasPassword ? 'パスワードを変更しました。' : 'パスワードを設定しました。'),
+            showCloseIcon: true,
+            persist: true,
+          ),
+        );
       if (mounted && !isLeavingPage(context)) leaveSettingsItem(context);
       return;
     }
