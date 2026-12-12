@@ -1,17 +1,14 @@
-import { randomBytes } from "node:crypto";
-
 import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { notifyAllDayduty, notifyDayduty } from "./dayduty_notify_service.js";
-import { fetchSecret, fetchSecretVersion } from "./secret_manager_service.js";
-import { storeIntegrationToken } from "./token_vault_service.js";
+import { readIntegrationToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
-// Slack と Secret Manager は外のサービス。Secret Manager を msw で返すと
-// Firestore エミュレータ (gRPC) が止まるので、ここでは結果だけを差し替える
+// Slack は外のサービス。トークンの復号に要る鍵も外 (Secret Manager) にあるので、
+// 画面で登録したトークンを読むところを差し替える
 vi.mock("@slack/web-api", () => ({
   WebClient: class {
     chat: { postMessage: (args: unknown) => unknown };
@@ -20,9 +17,8 @@ vi.mock("@slack/web-api", () => ({
     }
   },
 }));
-vi.mock("./secret_manager_service.js", () => ({
-  fetchSecret: vi.fn(),
-  fetchSecretVersion: vi.fn(),
+vi.mock("./token_vault_service.js", () => ({
+  readIntegrationToken: vi.fn(),
 }));
 
 const GROUP_ID = "test_group_notify";
@@ -68,7 +64,9 @@ const message = (token: string, channel: string, text: string) => [
 
 describe("日直の通知", () => {
   beforeEach(async () => {
-    vi.mocked(fetchSecret).mockImplementation(async (name) => `token:${name}`);
+    vi.mocked(readIntegrationToken).mockImplementation(
+      async (groupId) => `token:${groupId}`,
+    );
     postMessage.mockResolvedValue({ ok: true });
 
     await group.set({ name: "Test Group" });
@@ -107,7 +105,7 @@ describe("日直の通知", () => {
   });
 
   afterEach(async () => {
-    vi.mocked(fetchSecret).mockReset();
+    vi.mocked(readIntegrationToken).mockReset();
     postMessage.mockReset();
     for (const ref of [group, otherGroup]) {
       for (const name of ["dayduty_rules", "dayduty_days", "dayduty_members"]) {
@@ -115,7 +113,6 @@ describe("日直の通知", () => {
         for (const doc of docs.docs) await doc.ref.delete();
       }
       await ref.collection("notifications").doc("dayduty").delete();
-      await ref.collection("tokens").doc("slack").delete();
       await ref.delete();
     }
     for (const id of ["notify_A", "notify_B", "notify_T", "notify_X"]) {
@@ -128,28 +125,10 @@ describe("日直の通知", () => {
     it("その日の日直と先生に、グループの Slack で送ること", async () => {
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
 
-      const token = `token:group_${GROUP_ID}-slack_token`;
+      const token = `token:${GROUP_ID}`;
       expect(postMessage.mock.calls).toEqual([
         message(token, "slack_notify_B", "今日の日直は、notify_Bさんです。"),
         message(token, "slack_notify_T", "今日の日直は、notify_Bさんです。"),
-      ]);
-    });
-
-    it("画面で登録したトークンがあれば、Secret のトークンより優先すること", async () => {
-      vi.mocked(fetchSecretVersion).mockResolvedValue({
-        version: "1",
-        value: Buffer.from(randomBytes(32).toString("base64")),
-      });
-      await storeIntegrationToken(GROUP_ID, "slack", {
-        token: "xoxb-registered",
-        account: "T0SAKURA",
-      });
-
-      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
-
-      expect(postMessage.mock.calls.map(([token]) => token)).toEqual([
-        "xoxb-registered",
-        "xoxb-registered",
       ]);
     });
 
@@ -210,18 +189,6 @@ describe("日直の通知", () => {
       expect(postMessage.mock.calls.map(([, args]) => args.channel)).toEqual([
         "slack_notify_B",
       ]);
-    });
-
-    it("トークンはキャッシュせずに読むこと", async () => {
-      await notifyDayduty(GROUP_ID, jst("2025-01-02"));
-
-      // キャッシュは Secret Manager を読む関数の中にあり、ここでは差し替えているので、渡す指定を見る
-      expect(fetchSecret).toHaveBeenCalledWith(
-        `group_${GROUP_ID}-slack_token`,
-        {
-          cache: false,
-        },
-      );
     });
 
     it("その日の日直がいなければ、送らないこと", async () => {
@@ -335,11 +302,9 @@ describe("日直の通知", () => {
     });
 
     it("Slack のトークンがないグループは、失敗に数えずに飛ばすこと", async () => {
-      vi.mocked(fetchSecret).mockImplementation(async (name) => {
-        if (name === `group_${GROUP_ID}-slack_token`)
-          throw Object.assign(new Error("not found"), { code: 5 });
-        return `token:${name}`;
-      });
+      vi.mocked(readIntegrationToken).mockImplementation(async (groupId) =>
+        groupId === GROUP_ID ? undefined : `token:${groupId}`,
+      );
 
       const failed = await notifyAllDayduty(jst("2025-01-01T22:30:00Z"));
 
@@ -349,8 +314,7 @@ describe("日直の通知", () => {
 
     it("送れなかったグループを返し、ほかのグループには送ること", async () => {
       postMessage.mockImplementation(async (token: string) => {
-        if (token === `token:group_${GROUP_ID}-slack_token`)
-          throw new Error("slack error");
+        if (token === `token:${GROUP_ID}`) throw new Error("slack error");
         return { ok: true };
       });
 
