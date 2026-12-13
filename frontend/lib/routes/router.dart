@@ -14,6 +14,8 @@ import 'package:nocsis/features/console/calendar/calendar_id/page.dart';
 import 'package:nocsis/features/console/calendar/calendar_kind.dart';
 import 'package:nocsis/features/console/calendar/page.dart';
 import 'package:nocsis/features/console/dayduty/page.dart';
+import 'package:nocsis/features/console/dayduty/rules/exclusion_form_page.dart';
+import 'package:nocsis/features/console/dayduty/rules/exclusions_page.dart';
 import 'package:nocsis/features/console/displays/page.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/features/console/displays/rename_dialog.dart';

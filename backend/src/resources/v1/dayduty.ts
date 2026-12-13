@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { countGraphemes } from "../../utils/graphemes.js";
+import { isExpandable } from "../../utils/schedule.js";
+
 export const daydutyQuerySchema = z.object({
   date: z.string().datetime({ offset: true }).optional().meta({
     description: "日直を取得する日付（ISO形式、省略時は今日）",
@@ -127,3 +130,89 @@ export const daydutyRecordSchema = z
     id: z.string().meta({ description: "変更の記録の ID" }),
   })
   .meta({ $id: "DaydutyRecord", description: "日直に加えた変更" });
+
+const ruleDate = () =>
+  z.object({
+    date: z.iso.date().meta({ description: "日付 (YYYY-MM-DD)" }),
+  });
+
+const ruleFields = {
+  summary: z
+    .string()
+    .min(1)
+    .refine((value) => countGraphemes(value) <= 50, {
+      message: "50文字までにしてください",
+    })
+    .optional()
+    .meta({
+      description: "名前 (iCalendar の SUMMARY)。50文字まで",
+      example: "冬休み",
+    }),
+  start: ruleDate().optional().meta({
+    description:
+      "始まりの日 (DTSTART)。繰り返すときは最初の回の日で、なければいつからでも当たる",
+  }),
+  end: ruleDate().optional().meta({
+    description:
+      "終わりの日の翌日 (DTEND)。その日を含まない。start と組で付ける。繰り返すときは1回の終わり",
+  }),
+  recurrence: z
+    .string()
+    .regex(/^RRULE:[^\r\n]+$/)
+    .optional()
+    .meta({
+      description:
+        "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL",
+      example: "RRULE:FREQ=WEEKLY;BYDAY=WE",
+    }),
+};
+
+export const daydutyRuleJsonSchema = z
+  .object({
+    member: z.string().min(1).meta({ description: "選ばない生徒の ID" }),
+    ...ruleFields,
+  })
+  .refine(
+    ({ start, end, recurrence }) =>
+      recurrence ? !start === !end : Boolean(start && end),
+    {
+      path: ["start"],
+      message:
+        "繰り返さないときは start と end を、繰り返すときは両方か、どちらも付けないでください",
+    },
+  )
+  .refine(({ start, end }) => !start || !end || start.date < end.date, {
+    path: ["end"],
+    message: "end は start より後の日にしてください",
+  })
+  .refine(isExpandable, {
+    path: ["recurrence"],
+    message:
+      "日単位で展開できる繰り返しにし、start があるときは start を最初の回にしてください",
+  })
+  .meta({
+    $id: "DaydutyRuleInput",
+    description:
+      "生徒ごとの除外日。当てはまる日はその生徒を日直に選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
+  });
+
+export const daydutyRuleSchema = z
+  .object({
+    id: z.string().meta({ description: "除外日の ID" }),
+    member: z
+      .object({
+        id: z.string().meta({ description: "生徒の ID" }),
+        name: z.string().meta({ description: "名前" }),
+      })
+      .meta({ description: "選ばない生徒" }),
+    ...ruleFields,
+  })
+  .meta({ $id: "DaydutyRule", description: "生徒ごとの除外日" });
+
+export const daydutyRulesSchema = z
+  .object({
+    items: z.array(daydutyRuleSchema).meta({
+      description: "今いる生徒の除外日。出席番号の順、同じ生徒の中は始まりの順",
+    }),
+  })
+  .meta({ $id: "DaydutyRules", description: "生徒ごとの除外日の一覧" });
