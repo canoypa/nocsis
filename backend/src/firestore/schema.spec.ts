@@ -120,12 +120,15 @@ describe("dayduty_rules", () => {
         recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270317",
       },
     ],
+    [
+      "生徒を指さないクラス全体の決まり",
+      { summary: "土日", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" },
+    ],
   ])("%s を読める", (_, data) => {
     expect(parse(data).success).toBe(true);
   });
 
   it.each([
-    ["生徒のない決まり", { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA" }],
     ["日付も繰り返しもない決まり", { member: "m1" }],
     ["終わりのない期間", { member: "m1", start: day("2026-12-24") }],
     [

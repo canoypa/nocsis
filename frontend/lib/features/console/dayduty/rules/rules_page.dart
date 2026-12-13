@@ -10,6 +10,7 @@ import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -25,15 +26,22 @@ RuleSchedule scheduleOf(DaydutyRule rule) => RuleSchedule.fromApi(
   summary: rule.summary,
 );
 
-/// 生徒ごとの除外日の一覧。押すと変更の画面を開く
+/// 決まりの名前。名前がなければ繰り返しか期間。確認の文などで決まりを指す
+String ruleLabel(DaydutyRule rule) => rule.summary ?? scheduleOf(rule).label;
+
+/// 日直の決まりの一覧。押すと変更の画面を開く
 @Dependencies([currentGroupId])
-class DaydutyExclusionsPage extends ConsumerWidget {
-  const DaydutyExclusionsPage({super.key});
+class DaydutyRulesPage extends ConsumerWidget {
+  final RuleKind kind;
+
+  const DaydutyRulesPage({super.key, required this.kind});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
-    final rules = ref.watch(daydutyRulesProvider(groupId));
+    final rules = ref
+        .watch(daydutyRulesProvider(groupId))
+        .whenData((rules) => rules.where(kind.matches).toList());
 
     return SubpageScaffold(
       onBack: () => leaveToParent(
@@ -41,18 +49,16 @@ class DaydutyExclusionsPage extends ConsumerWidget {
         goParent: () => ConsoleDayDutyPageRoute(groupId).go(context),
       ),
       child: PageBody(
-        title: '生徒ごとの除外日',
-        description: '決めた日には、その生徒を日直に選びません。',
+        title: kind.title,
+        description: kind.description,
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,
             children: [
               FilledButton.tonalIcon(
-                onPressed: () => context.go(
-                  NewDaydutyExclusionPageRoute(groupId).location,
-                  extra: openedInApp,
-                ),
+                onPressed: () =>
+                    context.go(kind.newLocation(groupId), extra: openedInApp),
                 icon: const Icon(Symbols.add),
                 label: const Text('追加'),
               ),
@@ -64,7 +70,7 @@ class DaydutyExclusionsPage extends ConsumerWidget {
                 AsyncValue(:final value?) => SegmentedList(
                   children: [
                     for (final rule in value)
-                      _RuleTile(groupId: groupId, rule: rule),
+                      _RuleTile(groupId: groupId, kind: kind, rule: rule),
                   ],
                 ),
                 _ => const _Loading(),
@@ -77,26 +83,34 @@ class DaydutyExclusionsPage extends ConsumerWidget {
   }
 }
 
+/// 除外日は生徒を見出しに、日直のない日は名前 (なければ繰り返しか期間) を見出しにし、残りを補足に出す
 class _RuleTile extends StatelessWidget {
   final String groupId;
+  final RuleKind kind;
   final DaydutyRule rule;
 
-  const _RuleTile({required this.groupId, required this.rule});
+  const _RuleTile({
+    required this.groupId,
+    required this.kind,
+    required this.rule,
+  });
 
   @override
   Widget build(BuildContext context) {
     final schedule = scheduleOf(rule);
-    final lines = [?schedule.recurrenceLabel, ?schedule.periodLabel];
+    final [title, ...lines] = [
+      ?rule.member?.name ?? rule.summary,
+      ?schedule.recurrenceLabel,
+      ?schedule.periodLabel,
+    ];
 
     return ListTile(
-      title: Text(rule.member.name),
-      subtitle: Text(lines.join('\n')),
+      title: Text(title),
+      subtitle: lines.isEmpty ? null : Text(lines.join('\n')),
       isThreeLine: lines.length > 1,
       trailing: const Icon(Symbols.chevron_right),
-      onTap: () => context.go(
-        EditDaydutyExclusionPageRoute(groupId, rule.id).location,
-        extra: openedInApp,
-      ),
+      onTap: () =>
+          context.go(kind.editLocation(groupId, rule.id), extra: openedInApp),
     );
   }
 }

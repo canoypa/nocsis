@@ -2,17 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
-import 'package:nocsis/features/console/dayduty/rules/exclusions_page.dart';
+import 'package:nocsis/features/console/dayduty/rules/rules_page.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 
-/// 除外日を削除するかを確かめる。削除できたら [onDeleted] を呼んで閉じる
-class ExclusionDeleteDialog extends StatefulWidget {
+/// 決まりを削除するかを確かめる。削除できたら [onDeleted] を呼んで閉じる
+class RuleDeleteDialog extends StatefulWidget {
   final String groupId;
   final DaydutyRule rule;
   final VoidCallback onDeleted;
 
-  const ExclusionDeleteDialog({
+  const RuleDeleteDialog({
     super.key,
     required this.groupId,
     required this.rule,
@@ -20,10 +20,10 @@ class ExclusionDeleteDialog extends StatefulWidget {
   });
 
   @override
-  State<ExclusionDeleteDialog> createState() => _ExclusionDeleteDialogState();
+  State<RuleDeleteDialog> createState() => _RuleDeleteDialogState();
 }
 
-class _ExclusionDeleteDialogState extends State<ExclusionDeleteDialog> {
+class _RuleDeleteDialogState extends State<RuleDeleteDialog> {
   bool _submitting = false;
   bool _failed = false;
 
@@ -62,10 +62,13 @@ class _ExclusionDeleteDialogState extends State<ExclusionDeleteDialog> {
   @override
   Widget build(BuildContext context) {
     final rule = widget.rule;
+    final member = rule.member;
     return BasicDialog(
-      title: '除外日を削除',
+      title: member == null ? '日直のない日を削除' : '除外日を削除',
       content: Text(
-        '${rule.member.name} の除外日「${scheduleOf(rule).label}」を削除します。',
+        member == null
+            ? '「${ruleLabel(rule)}」を削除します。'
+            : '${member.name} の除外日「${ruleLabel(rule)}」を削除します。',
       ),
       problem: _failed,
       actions: [

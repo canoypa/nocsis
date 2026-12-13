@@ -46,6 +46,16 @@ class ConsoleDayDutyPage extends ConsumerWidget {
               SegmentedList(
                 children: [
                   ListTile(
+                    leading: const Icon(Symbols.event_available),
+                    title: const Text('日直のない日'),
+                    subtitle: const Text('土日など、日直を置かない日を決めます。'),
+                    trailing: const Icon(Symbols.chevron_right),
+                    onTap: () => context.go(
+                      DaydutyNoDutyDaysPageRoute(groupId).location,
+                      extra: openedInApp,
+                    ),
+                  ),
+                  ListTile(
                     leading: const Icon(Symbols.event_busy),
                     title: const Text('生徒ごとの除外日'),
                     subtitle: const Text('生徒ごとに、日直に選ばない日を決めます。'),

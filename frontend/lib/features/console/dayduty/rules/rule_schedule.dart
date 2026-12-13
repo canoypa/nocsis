@@ -50,7 +50,7 @@ class RuleSchedule {
   /// 毎月の曜日。DateTime.weekday の値
   final int weekday;
 
-  /// 名前。この画面では入れないが、置き換えで消さないよう持ち回る
+  /// 名前。除外日の画面では入れないが、置き換えで消さないよう持ち回る
   final String? summary;
 
   const RuleSchedule({
@@ -137,6 +137,17 @@ class RuleSchedule {
     summary: summary,
   );
 
+  /// 名前を替える。空なら名前を外す
+  RuleSchedule withSummary(String summary) => RuleSchedule(
+    repeat: repeat,
+    start: start,
+    end: end,
+    weekdays: weekdays,
+    ordinal: ordinal,
+    weekday: weekday,
+    summary: summary.trim().isEmpty ? null : summary.trim(),
+  );
+
   /// 保存に要るものがそろっているか
   bool get isComplete => switch (repeat) {
     RuleRepeat.weekly => weekdays.isNotEmpty,
@@ -191,7 +202,7 @@ class RuleSchedule {
   }
 
   /// API に送る形。[isComplete] で、[hasNoOccurrence] でないときだけ呼ぶ
-  DaydutyRuleInput toApi({required String member}) {
+  DaydutyRuleInput toApi({required String? member}) {
     // RFC 5545 では、繰り返しの DTSTART は最初の回にする
     final first = repeat == RuleRepeat.none ? start : firstOccurrence;
     final last = repeat == RuleRepeat.none ? end : first;
