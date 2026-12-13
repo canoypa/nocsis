@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:intl/intl.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -38,7 +39,7 @@ Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!.days;
   }
-  throw Exception('Dayduty schedule fetch failed: ${response.statusCode}');
+  throw UnexpectedResponse(response);
 }
 
 /// 日付だけにする。API の日付と予定の日付を突き合わせる

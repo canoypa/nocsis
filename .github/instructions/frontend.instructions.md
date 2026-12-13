@@ -89,6 +89,7 @@ M3 の区分は幅の下限で決まり、あとから区分が足されるこ�
 - 出す中身: 利用者が直せて、他人の情報も漏れないときは、何が誤りで、どうすれば直るかを書く。そうでなければ `unexpectedProblemMessage` (「問題が発生しました。」) にする。何の操作かは利用者が分かっているので書かない
 - 中身を読み込めなかったときは、見出しの直下の知らせにせず、中身を出すはずの場所に `NoticeText` で `unexpectedProblemMessage` を出す。見出しの直下は利用者の操作の失敗に使う。「再読み込み」のボタンは置かない
 - 失敗を SnackBar に出さず、上にダイアログを重ねない。「再試行」も付けない。二重の実行や古い入力の送り直しになる。やり直しは利用者が元のボタンで行い、失敗したら読み直す
+- 操作で捕まえた例外は `reportUnexpected` で、扱っていないステータスの返事は `succeededOrReport` か `reportUnexpectedResponse` で開発者に送る (`lib/core/unexpected_failure.dart`)。読み込みの失敗は `ReportProviderFailures` がまとめて送るので、provider では `UnexpectedResponse` を投げる。通信の失敗と 5xx は中で除く
 - 結果が出るまでその場所に留まる。画面の操作は `runPageOperation` (入力の誤りで断られることがあれば `runPageOperationOutcome`) で行い、ルートの `onExit` で `settleBeforeExit` を呼ぶ。成功したあとに画面から移るときは、`isLeavingPage` で離れ始めていないかを見る。ダイアログの操作は `runDialogOperation` で行い、結果が出るまで閉じない。閉じようとしても結果を待つ (`lib/core/dialog.dart`)
 
 ## 見た目はゴールデンテストで比べる

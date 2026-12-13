@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:collection/collection.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -77,7 +78,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     _showError();
     try {
       await user.reauthenticateWithPopup(provider);
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
       if (popupDismissedCodes.contains(e.code)) return;
       final message = switch (e.code) {
         'user-mismatch' => '現在ログインしている Google アカウントを選択してください。',
@@ -85,12 +86,12 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
         _ => null,
       };
       _showError(problem: message ?? unexpectedProblemMessage);
-      // 想定していない失敗は、エラーとして集める
-      if (message == null) rethrow;
+      if (message == null) reportUnexpected(e, stack);
       return;
-    } catch (_) {
+    } catch (error, stack) {
       _showError(problem: unexpectedProblemMessage);
-      rethrow;
+      reportUnexpected(error, stack);
+      return;
     }
     _onReauthenticated(reauthentication);
   }
@@ -104,7 +105,7 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
     _showError();
     try {
       await user.reauthenticateWithCredential(credential);
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, stack) {
       if (wrongCredentialCodes.contains(e.code)) {
         _showError(password: 'パスワードが正しくありません。');
         return false;
@@ -113,12 +114,12 @@ class _ReauthenticationPageState extends ConsumerState<ReauthenticationPage> {
       _showError(
         problem: tooMany ? tooManyRequestsMessage : unexpectedProblemMessage,
       );
-      // 想定していない失敗は、エラーとして集める
-      if (!tooMany) rethrow;
+      if (!tooMany) reportUnexpected(e, stack);
       return false;
-    } catch (_) {
+    } catch (error, stack) {
       _showError(problem: unexpectedProblemMessage);
-      rethrow;
+      reportUnexpected(error, stack);
+      return false;
     }
     _onReauthenticated(reauthentication);
     return true;

@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,10 +87,7 @@ class _SettingsPasswordPageState extends ConsumerState<SettingsPasswordPage> {
         if (rejected == 'weak-password') _error = 'パスワードが弱すぎます。';
       });
     }
-    // 想定していない失敗は、エラーとして集める
-    if (unexpected case final error?) {
-      Error.throwWithStackTrace(error, stackTrace!);
-    }
+    if (unexpected case final error?) reportUnexpected(error, stackTrace!);
   }
 
   @override

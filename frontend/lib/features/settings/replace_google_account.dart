@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chopper/chopper.dart' show Response;
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
@@ -73,9 +74,10 @@ class GoogleAccountReplacement {
         response = await client.apiV1MeGoogleAccountPut(
           body: GoogleAccountPutJson(accessToken: accessToken),
         );
-      } catch (_) {
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         _problem.set(unexpectedProblemMessage);
-        rethrow;
+        return;
       }
 
       // 選んでいる間にログインから時間がたったときは、ログインし直すところからやり直す
@@ -91,11 +93,9 @@ class GoogleAccountReplacement {
         );
         return;
       }
-      if (!response.isSuccessful) {
+      if (!succeededOrReport(response)) {
         _problem.set(unexpectedProblemMessage);
-        throw Exception(
-          'Google account replace failed: ${response.statusCode}',
-        );
+        return;
       }
 
       await _container.read(authenticatedUserProvider).reload();
