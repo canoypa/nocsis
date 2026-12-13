@@ -201,7 +201,7 @@ importers:
         specifier: ^0.3.31
         version: 0.3.31
       '@scalar/hono-api-reference':
-        specifier: ^0.12.30
+        specifier: ^0.12.31
         version: 0.12.31(hono@4.13.24)
       '@slack/web-api':
         specifier: ^8.7.0
