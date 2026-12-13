@@ -78,6 +78,7 @@ export const computeDayduty = (input: {
   const blocked = blockedDates(input.rules, input.from, input.to);
   const turns = fillTurns(order, input.turns);
   const position = new Map(order.map((m, i) => [m, i]));
+  const opsByDate = Map.groupBy(ops, (op) => op.date);
   const raise = (member: string, value: number) => {
     if (value > turns[member]) turns[member] = value;
   };
@@ -92,8 +93,8 @@ export const computeDayduty = (input: {
   ) {
     const day = isoDate(date);
 
-    for (const op of ops) {
-      if (op.kind === "skip" && op.date === day && position.has(op.member))
+    for (const op of opsByDate.get(day) ?? []) {
+      if (op.kind === "skip" && position.has(op.member))
         raise(op.member, op.turn + 1);
     }
 
