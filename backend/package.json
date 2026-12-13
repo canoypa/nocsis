@@ -39,7 +39,7 @@
     "@types/polylabel": "^2.0.0",
     "@vitest/coverage-v8": "5.1.2",
     "fflate": "^0.8.4",
-    "firebase": "^13.4.0",
+    "firebase": "^13.5.0",
     "firebase-tools": "^15.38.1",
     "msw": "^3.0.10",
     "oxfmt": "^0.82.0",
