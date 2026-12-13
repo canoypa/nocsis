@@ -201,7 +201,8 @@ const notEditable = (err: unknown): never => {
 daydutRoutes.post(
   "/:groupId/dayduty/records",
   describeRoute({
-    description: "日直に変更を加える。今は、ある日の日直の今回の番を飛ばす",
+    description:
+      "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番を飛ばす",
     responses: {
       201: {
         description: "加えた変更",
