@@ -235,7 +235,7 @@ importers:
         specifier: ^3.7.6
         version: 3.7.6
       '@types/node':
-        specifier: ^24.19.4
+        specifier: ^24.19.5
         version: 24.19.5
       '@types/polylabel':
         specifier: ^2.0.0
