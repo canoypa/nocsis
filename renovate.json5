@@ -33,10 +33,10 @@
     },
     {
       "description": "npm・pub の minor 更新をディレクトリごとにまとめる",
-      // 同じディレクトリの依存は lockfile を共有する。
-      // extends の group:* より後に効いて groupName を上書きするので、そちらでまとめるものは除く
+      // 同じディレクトリの依存は lockfile を共有する
       "matchManagers": ["npm", "pub"],
       "matchUpdateTypes": ["minor"],
+      // extends の group:* より後に効いて groupName を上書きするので、そちらでまとめるものは除く
       "matchPackageNames": ["!pnpm", "!@types/node", "!oxlint", "!oxfmt", "!oxlint-tsgolint"],
       // ルートの package.json は packageFileDir が空になるので root と表示する
       "groupName": "minor dependencies ({{#if packageFileDir}}{{packageFileDir}}{{else}}root{{/if}})"
