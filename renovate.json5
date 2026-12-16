@@ -1,36 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>canoypa/renovate-config"],
+  "extends": [
+    "github>canoypa/renovate-config",
+    "customManagers:dockerfileVersions",
+    "customManagers:githubActionsVersions",
+    "group:nodeJsWithTypes",
+    "group:pnpm",
+    "group:linters"
+  ],
   "enabledManagers": ["mise", "github-actions", "dockerfile", "npm", "pub", "terraform", "custom.regex"],
   "customManagers": [
-    {
-      "customType": "regex",
-      "description": "backend/Dockerfile の pnpm の版を更新する",
-      // dockerfile マネージャは、ENV に書いた pnpm の版を見ない
-      "managerFilePatterns": ["backend/Dockerfile"],
-      "matchStrings": ["(^|\\n)ENV PNPM_VERSION=(?<currentValue>\\S+)"],
-      "depNameTemplate": "pnpm",
-      "datasourceTemplate": "npm"
-    },
-    {
-      "customType": "regex",
-      "description": "CI の gh-actions-lock の版を更新する",
-      // github-actions マネージャは、workflow の env に書いた拡張の版を見ない
-      "managerFilePatterns": [".github/workflows/ci.yml"],
-      "matchStrings": ["GH_ACTIONS_LOCK_VERSION:\\s*(?<currentValue>v\\S+)"],
-      "depNameTemplate": "github/gh-actions-lock",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "pubspec.yaml の Flutter SDK の要求する版を更新する",
-      // pub マネージャは、environment の flutter を見ない
-      "managerFilePatterns": ["frontend/pubspec.yaml"],
-      "matchStrings": ["(^|\\n)environment:\\n(?:.*\\n)*?  flutter:[ \\t]*\"(?<currentValue>[\\d.]+)\""],
-      "depNameTemplate": "flutter",
-      "packageNameTemplate": "flutter/flutter",
-      "datasourceTemplate": "github-tags"
-    },
     {
       "customType": "regex",
       "description": "analysis_options.yaml の analyzer プラグインの版を更新する",
@@ -54,11 +33,19 @@
     },
     {
       "description": "npm・pub の minor 更新をディレクトリごとにまとめる",
-      // 同じディレクトリの依存は lockfile を共有する
+      // 同じディレクトリの依存は lockfile を共有する。
+      // extends の group:* より後に効いて groupName を上書きするので、そちらでまとめるものは除く
       "matchManagers": ["npm", "pub"],
       "matchUpdateTypes": ["minor"],
+      "matchPackageNames": ["!pnpm", "!@types/node", "!oxlint", "!oxfmt", "!oxlint-tsgolint"],
       // ルートの package.json は packageFileDir が空になるので root と表示する
       "groupName": "minor dependencies ({{#if packageFileDir}}{{packageFileDir}}{{else}}root{{/if}})"
+    },
+    {
+      "description": "oxlint-tsgolint を linters にまとめる",
+      // group:linters に入っていないが、oxlint が要求する版で一緒に上げる
+      "matchPackageNames": ["oxlint-tsgolint"],
+      "groupName": "linters"
     },
     {
       "description": "Firebase の Flutter パッケージをまとめる",
@@ -68,30 +55,8 @@
       "groupName": "firebase (frontend)"
     },
     {
-      "description": "node の major 更新をまとめる",
-      // node の版は5箇所で定義している
-      "matchManagers": ["mise", "npm", "dockerfile", "custom.regex"],
-      "matchDepNames": ["node", "@types/node"],
-      "matchUpdateTypes": ["major"],
-      "groupName": "node major"
-    },
-    {
-      "description": "mise.toml と backend/Dockerfile が定義する node のマイナー・パッチ更新をまとめる",
-      "matchManagers": ["mise", "dockerfile"],
-      "matchDepNames": ["node"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "node"
-    },
-    {
-      "description": "pnpm の更新をまとめる",
-      // pnpm の版は5箇所で定義している
-      "matchManagers": ["mise", "npm", "custom.regex"],
-      "matchDepNames": ["pnpm"],
-      "groupName": "pnpm"
-    },
-    {
       "description": "Flutter のバージョンと Dart SDK の下限を揃えて更新する",
-      "matchManagers": ["mise", "pub", "custom.regex"],
+      "matchManagers": ["mise", "pub"],
       "matchDepNames": ["flutter", "dart"],
       // pubspec.yaml の sdk (^x.y.z) は新しい Dart も範囲に含むため、既定では書き換えられない。
       // bump にして、Flutter に同梱の Dart まで下限を上げる。
@@ -116,13 +81,6 @@
       "matchDepNames": ["dart"],
       "matchUpdateTypes": ["patch"],
       "enabled": false
-    },
-    {
-      "description": "oxlint と oxfmt をまとめる",
-      // root と backend が、root の設定を1つ共有している
-      "matchManagers": ["npm"],
-      "matchDepNames": ["oxlint", "oxfmt", "oxlint-tsgolint"],
-      "groupName": "oxc"
     },
     {
       "description": "npm の依存の範囲指定を最新に追従させる",
