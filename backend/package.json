@@ -48,7 +48,7 @@
     "polylabel": "^2.1.0",
     "read-excel-file": "^9.3.26",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.0",
     "vitest": "^5.1.2"
   },
