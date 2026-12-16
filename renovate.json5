@@ -1,14 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended",
-    ":semanticCommitTypeAll(chore)",
-    "security:minimumReleaseAgeNpm",
-    ":maintainLockFilesWeekly",
-    ":configMigration"
-  ],
+  "extends": ["github>canoypa/renovate-config"],
   "enabledManagers": ["mise", "github-actions", "dockerfile", "npm", "pub", "terraform", "custom.regex"],
-  "labels": ["dependencies"],
   "customManagers": [
     {
       "customType": "regex",
@@ -47,9 +40,8 @@
   "packageRules": [
     {
       "description": "パッチ更新の自動マージ",
-      "matchManagers": ["npm", "pub", "github-actions"],
+      "matchManagers": ["npm", "pub", "github-actions", "dockerfile"],
       "matchUpdateTypes": ["patch", "digest"],
-      "minimumReleaseAge": "3 days",
       "automerge": true,
       "prPriority": 1,
       "prConcurrentLimit": 0,
