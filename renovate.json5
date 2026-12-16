@@ -5,7 +5,8 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "dockerfile マネージャが見ない backend/Dockerfile の pnpm バージョンを追跡する",
+      "description": "backend/Dockerfile の pnpm の版を更新する",
+      // dockerfile マネージャは、ENV に書いた pnpm の版を見ない
       "managerFilePatterns": ["backend/Dockerfile"],
       "matchStrings": ["(^|\\n)ENV PNPM_VERSION=(?<currentValue>\\S+)"],
       "depNameTemplate": "pnpm",
@@ -13,7 +14,8 @@
     },
     {
       "customType": "regex",
-      "description": "github-actions マネージャが見ない gh-actions-lock 拡張のバージョンを追跡する",
+      "description": "CI の gh-actions-lock の版を更新する",
+      // github-actions マネージャは、workflow の env に書いた拡張の版を見ない
       "managerFilePatterns": [".github/workflows/ci.yml"],
       "matchStrings": ["GH_ACTIONS_LOCK_VERSION:\\s*(?<currentValue>v\\S+)"],
       "depNameTemplate": "github/gh-actions-lock",
@@ -21,7 +23,8 @@
     },
     {
       "customType": "regex",
-      "description": "pub マネージャが見ない pubspec.yaml の Flutter SDK 要求バージョンを追跡する",
+      "description": "pubspec.yaml の Flutter SDK の要求する版を更新する",
+      // pub マネージャは、environment の flutter を見ない
       "managerFilePatterns": ["frontend/pubspec.yaml"],
       "matchStrings": ["(^|\\n)environment:\\n(?:.*\\n)*?  flutter:[ \\t]*\"(?<currentValue>[\\d.]+)\""],
       "depNameTemplate": "flutter",
@@ -30,7 +33,8 @@
     },
     {
       "customType": "regex",
-      "description": "pub マネージャが見ない analysis_options.yaml の analyzer プラグインを追跡する",
+      "description": "analysis_options.yaml の analyzer プラグインの版を更新する",
+      // pub マネージャは、analysis_options.yaml を見ない
       "managerFilePatterns": ["frontend/analysis_options.yaml"],
       "matchStrings": ["(^|\\n)plugins:\\n(?:  .*\\n)*?  (?<depName>[a-z0-9_]+):[ \\t]*(?<currentValue>\\^?[\\d.]+)"],
       "datasourceTemplate": "dart",
@@ -39,7 +43,7 @@
   ],
   "packageRules": [
     {
-      "description": "パッチ更新の自動マージ",
+      "description": "patch・digest 更新の自動マージ",
       "matchManagers": ["npm", "pub", "github-actions", "dockerfile"],
       "matchUpdateTypes": ["patch", "digest"],
       "automerge": true,
@@ -49,20 +53,23 @@
       "prHourlyLimit": 0
     },
     {
-      "description": "lockfile を共有する minor 更新をディレクトリ単位でまとめる",
+      "description": "npm・pub の minor 更新をディレクトリごとにまとめる",
+      // 同じディレクトリの依存は lockfile を共有する
       "matchManagers": ["npm", "pub"],
       "matchUpdateTypes": ["minor"],
       // ルートの package.json は packageFileDir が空になるので root と表示する
       "groupName": "minor dependencies ({{#if packageFileDir}}{{packageFileDir}}{{else}}root{{/if}})"
     },
     {
-      "description": "互いのバージョンを要求し合う Firebase の Flutter パッケージをまとめる",
+      "description": "Firebase の Flutter パッケージをまとめる",
+      // 互いの版を要求し合う
       "matchManagers": ["pub"],
       "matchPackageNames": ["firebase_core", "firebase_auth", "firebase_auth_mocks"],
       "groupName": "firebase (frontend)"
     },
     {
-      "description": "node のバージョンを定義している5箇所のメジャー更新をまとめる",
+      "description": "node の major 更新をまとめる",
+      // node の版は5箇所で定義している
       "matchManagers": ["mise", "npm", "dockerfile", "custom.regex"],
       "matchDepNames": ["node", "@types/node"],
       "matchUpdateTypes": ["major"],
@@ -76,7 +83,8 @@
       "groupName": "node"
     },
     {
-      "description": "pnpm のバージョンを定義している5箇所をまとめる",
+      "description": "pnpm の更新をまとめる",
+      // pnpm の版は5箇所で定義している
       "matchManagers": ["mise", "npm", "custom.regex"],
       "matchDepNames": ["pnpm"],
       "groupName": "pnpm"
@@ -102,14 +110,16 @@
       "versioning": "npm"
     },
     {
-      "description": "Dart SDK のパッチ更新は Flutter の同梱版より先に出るので追わない",
+      "description": "Dart SDK の patch 更新を追わない",
+      // Flutter に同梱の Dart より先に出る
       "matchManagers": ["pub"],
       "matchDepNames": ["dart"],
       "matchUpdateTypes": ["patch"],
       "enabled": false
     },
     {
-      "description": "root・backend の oxlint と oxfmt をまとめる。設定は root の1つを共有している",
+      "description": "oxlint と oxfmt をまとめる",
+      // root と backend が、root の設定を1つ共有している
       "matchManagers": ["npm"],
       "matchDepNames": ["oxlint", "oxfmt", "oxlint-tsgolint"],
       "groupName": "oxc"
