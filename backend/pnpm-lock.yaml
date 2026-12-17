@@ -268,7 +268,7 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0
       read-excel-file:
-        specifier: ^9.3.26
+        specifier: ^9.3.27
         version: 9.3.27
       tsup:
         specifier: ^9.0.0
