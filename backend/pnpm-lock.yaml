@@ -213,7 +213,7 @@ importers:
         specifier: ^11.4.0
         version: 11.4.0(supports-color@7.2.0)
       hono:
-        specifier: ^4.13.26
+        specifier: ^4.13.27
         version: 4.13.27
       hono-openapi:
         specifier: ^1.6.0
