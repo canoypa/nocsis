@@ -268,8 +268,8 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0
       read-excel-file:
-        specifier: ^9.3.27
-        version: 9.3.27
+        specifier: ^9.3.28
+        version: 9.3.29
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.34)(tsx@4.23.16)(typescript@7.0.2)(yaml@2.9.1)
@@ -4016,8 +4016,8 @@ packages:
     resolution: {integrity: sha512-/P6FNnLbHjXJMRF1dPoZoVTyHvFcuVhbDpzml9DPMlbeErYlZ18GueAaG9GhYhAm/9AN7i7Y6crmDrLX0DeJ4Q==}
     engines: {node: '>=20.0.0'}
 
-  read-excel-file@9.3.27:
-    resolution: {integrity: sha512-AvmfAdyQTaEwPdLqurPmol+qBgLfWFiKUMISJ8wjV/lAPbCAI7TVPbhwuXDy/8++NpCnagXruM/dieM/preXwA==}
+  read-excel-file@9.3.29:
+    resolution: {integrity: sha512-0O8CPvdx5UpuDTvIu8R377i0YKVlcY9t/WEifi5N4pD39GPm6JbIZ6Z0JhthUIrfiz4YbRxyIRA11ihIPw7mvQ==}
     engines: {node: '>=18'}
 
   readable-stream@2.3.8:
@@ -4123,8 +4123,8 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
-  saxen@11.2.0:
-    resolution: {integrity: sha512-2bG564AAJcm/3vyZC0Uhs/mACrH+4AHMaKHKAB2M5xMqomUZa27FQ7MYaQGFKVcJk/MVzSEQ34A8QZWW+eiWEw==}
+  saxen@12.1.0:
+    resolution: {integrity: sha512-qyi+ljLwiapQQ7oECy2z8s1d+WIdfJI36BqwtQm2COwNShJxbKPro4vDgjkEiEQ4aNoxN5LFUoptSJJD9d/img==}
     engines: {node: '>= 20.12'}
 
   semver-diff@3.1.1:
@@ -8481,10 +8481,10 @@ snapshots:
 
   re2js@2.10.0: {}
 
-  read-excel-file@9.3.27:
+  read-excel-file@9.3.29:
     dependencies:
       fflate: 0.8.4
-      saxen: 11.2.0
+      saxen: 12.1.0
       unzipper-esm: 0.13.3
       worker-f: 0.1.26
 
@@ -8643,7 +8643,7 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
-  saxen@11.2.0: {}
+  saxen@12.1.0: {}
 
   semver-diff@3.1.1:
     dependencies:
