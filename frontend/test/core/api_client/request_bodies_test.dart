@@ -40,6 +40,7 @@ final Map<String, Object Function()> _bodies = {
   'TeacherPatchJson': () => const TeacherPatchJson(name: 'テスト 先生'),
   'GoogleAccountPutJson': () =>
       const GoogleAccountPutJson(accessToken: 'token'),
+  'DaydutyRuleInput': () => const DaydutyRuleInput(member: 's1'),
   'ClientError': () => const ClientError(
     message: 'message',
     stack: 'stack',

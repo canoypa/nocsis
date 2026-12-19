@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/features/classroom/cron_provider.dart';
@@ -19,6 +20,6 @@ Future<WeatherData> weather(Ref ref, String groupId) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!;
   } else {
-    throw Exception('Weather data fetch failed: ${response.statusCode}');
+    throw UnexpectedResponse(response);
   }
 }

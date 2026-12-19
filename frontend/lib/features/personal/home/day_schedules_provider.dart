@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/features/personal/home/day_schedules.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -26,16 +29,24 @@ Future<DaySchedules> daySchedules(Ref ref, String groupId, int epochDay) async {
     to: to,
   );
 
-  final (classesResponse, eventsResponse) = await (
-    classesRequest,
-    eventsRequest,
-  ).wait;
+  final (
+    classesResponse,
+    eventsResponse,
+  ) = await (classesRequest, eventsRequest).wait
+      .onError<ParallelWaitError<Object?, (AsyncError?, AsyncError?)>>((
+        error,
+        _,
+      ) {
+        // 包まれたままだと、通信の失敗として見分けられない
+        final failure = error.errors.$1 ?? error.errors.$2!;
+        Error.throwWithStackTrace(failure.error, failure.stackTrace);
+      });
 
   if (!classesResponse.isSuccessful || classesResponse.body == null) {
-    throw Exception('Classes fetch failed: ${classesResponse.statusCode}');
+    throw UnexpectedResponse(classesResponse);
   }
   if (!eventsResponse.isSuccessful || eventsResponse.body == null) {
-    throw Exception('Events fetch failed: ${eventsResponse.statusCode}');
+    throw UnexpectedResponse(eventsResponse);
   }
 
   final newData = DaySchedules(

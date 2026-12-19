@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -18,7 +19,5 @@ Future<SlackNotificationResults> slackNotificationResults(
   if (response.isSuccessful && response.body != null) {
     return response.body!;
   }
-  throw Exception(
-    'Slack notification results fetch failed: ${response.statusCode}',
-  );
+  throw UnexpectedResponse(response);
 }

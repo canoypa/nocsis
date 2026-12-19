@@ -1,43 +1,19 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    ":semanticCommitTypeAll(chore)",
-    "security:minimumReleaseAgeNpm",
-    ":maintainLockFilesWeekly",
-    ":configMigration"
+    "github>canoypa/renovate-config",
+    "customManagers:dockerfileVersions",
+    "customManagers:githubActionsVersions",
+    "group:nodeJsWithTypes",
+    "group:pnpm",
+    "group:linters"
   ],
   "enabledManagers": ["mise", "github-actions", "dockerfile", "npm", "pub", "terraform", "custom.regex"],
-  "labels": ["dependencies"],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "dockerfile マネージャが見ない backend/Dockerfile の pnpm バージョンを追跡する",
-      "managerFilePatterns": ["backend/Dockerfile"],
-      "matchStrings": ["(^|\\n)ENV PNPM_VERSION=(?<currentValue>\\S+)"],
-      "depNameTemplate": "pnpm",
-      "datasourceTemplate": "npm"
-    },
-    {
-      "customType": "regex",
-      "description": "github-actions マネージャが見ない gh-actions-lock 拡張のバージョンを追跡する",
-      "managerFilePatterns": [".github/workflows/ci.yml"],
-      "matchStrings": ["GH_ACTIONS_LOCK_VERSION:\\s*(?<currentValue>v\\S+)"],
-      "depNameTemplate": "github/gh-actions-lock",
-      "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "pub マネージャが見ない pubspec.yaml の Flutter SDK 要求バージョンを追跡する",
-      "managerFilePatterns": ["frontend/pubspec.yaml"],
-      "matchStrings": ["(^|\\n)environment:\\n(?:.*\\n)*?  flutter:[ \\t]*\"(?<currentValue>[\\d.]+)\""],
-      "depNameTemplate": "flutter",
-      "packageNameTemplate": "flutter/flutter",
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "pub マネージャが見ない analysis_options.yaml の analyzer プラグインを追跡する",
+      "description": "analysis_options.yaml の analyzer プラグインの版を更新する",
+      // pub マネージャは、analysis_options.yaml を見ない
       "managerFilePatterns": ["frontend/analysis_options.yaml"],
       "matchStrings": ["(^|\\n)plugins:\\n(?:  .*\\n)*?  (?<depName>[a-z0-9_]+):[ \\t]*(?<currentValue>\\^?[\\d.]+)"],
       "datasourceTemplate": "dart",
@@ -46,10 +22,9 @@
   ],
   "packageRules": [
     {
-      "description": "パッチ更新の自動マージ",
-      "matchManagers": ["npm", "pub", "github-actions"],
+      "description": "patch・digest 更新の自動マージ",
+      "matchManagers": ["npm", "pub", "github-actions", "dockerfile"],
       "matchUpdateTypes": ["patch", "digest"],
-      "minimumReleaseAge": "3 days",
       "automerge": true,
       "prPriority": 1,
       "prConcurrentLimit": 0,
@@ -57,41 +32,31 @@
       "prHourlyLimit": 0
     },
     {
-      "description": "lockfile を共有する minor 更新をディレクトリ単位でまとめる",
+      "description": "npm・pub の minor 更新をディレクトリごとにまとめる",
+      // 同じディレクトリの依存は lockfile を共有する
       "matchManagers": ["npm", "pub"],
       "matchUpdateTypes": ["minor"],
+      // extends の group:* より後に効いて groupName を上書きするので、そちらでまとめるものは除く
+      "matchPackageNames": ["!pnpm", "!@types/node", "!oxlint", "!oxfmt", "!oxlint-tsgolint"],
       // ルートの package.json は packageFileDir が空になるので root と表示する
       "groupName": "minor dependencies ({{#if packageFileDir}}{{packageFileDir}}{{else}}root{{/if}})"
     },
     {
-      "description": "互いのバージョンを要求し合う Firebase の Flutter パッケージをまとめる",
+      "description": "oxlint-tsgolint を linters にまとめる",
+      // group:linters に入っていないが、oxlint が要求する版で一緒に上げる
+      "matchPackageNames": ["oxlint-tsgolint"],
+      "groupName": "linters"
+    },
+    {
+      "description": "Firebase の Flutter パッケージをまとめる",
+      // 互いの版を要求し合う
       "matchManagers": ["pub"],
       "matchPackageNames": ["firebase_core", "firebase_auth", "firebase_auth_mocks"],
       "groupName": "firebase (frontend)"
     },
     {
-      "description": "node のバージョンを定義している5箇所のメジャー更新をまとめる",
-      "matchManagers": ["mise", "npm", "dockerfile", "custom.regex"],
-      "matchDepNames": ["node", "@types/node"],
-      "matchUpdateTypes": ["major"],
-      "groupName": "node major"
-    },
-    {
-      "description": "mise.toml と backend/Dockerfile が定義する node のマイナー・パッチ更新をまとめる",
-      "matchManagers": ["mise", "dockerfile"],
-      "matchDepNames": ["node"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "node"
-    },
-    {
-      "description": "pnpm のバージョンを定義している5箇所をまとめる",
-      "matchManagers": ["mise", "npm", "custom.regex"],
-      "matchDepNames": ["pnpm"],
-      "groupName": "pnpm"
-    },
-    {
       "description": "Flutter のバージョンと Dart SDK の下限を揃えて更新する",
-      "matchManagers": ["mise", "pub", "custom.regex"],
+      "matchManagers": ["mise", "pub"],
       "matchDepNames": ["flutter", "dart"],
       // pubspec.yaml の sdk (^x.y.z) は新しい Dart も範囲に含むため、既定では書き換えられない。
       // bump にして、Flutter に同梱の Dart まで下限を上げる。
@@ -110,17 +75,12 @@
       "versioning": "npm"
     },
     {
-      "description": "Dart SDK のパッチ更新は Flutter の同梱版より先に出るので追わない",
+      "description": "Dart SDK の patch 更新を追わない",
+      // Flutter に同梱の Dart より先に出る
       "matchManagers": ["pub"],
       "matchDepNames": ["dart"],
       "matchUpdateTypes": ["patch"],
       "enabled": false
-    },
-    {
-      "description": "root・backend の oxlint と oxfmt をまとめる。設定は root の1つを共有している",
-      "matchManagers": ["npm"],
-      "matchDepNames": ["oxlint", "oxfmt", "oxlint-tsgolint"],
-      "groupName": "oxc"
     },
     {
       "description": "npm の依存の範囲指定を最新に追従させる",

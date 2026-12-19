@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
@@ -147,8 +148,9 @@ Future<bool> _saveGroupName(WidgetRef ref, String groupId, String name) async {
       id: groupId,
       body: GroupPatchJson(name: name),
     );
-    return response.isSuccessful;
-  } catch (_) {
+    return succeededOrReport(response);
+  } catch (error, stack) {
+    reportUnexpected(error, stack);
     return false;
   }
 }

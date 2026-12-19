@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/page_operation.dart';
@@ -15,8 +16,9 @@ Future<bool> updateSlackSettings(
   try {
     final client = await container.read(apiClientProvider.future);
     final response = await client.apiV1GroupsIdPatch(id: groupId, body: body);
-    succeeded = response.isSuccessful;
-  } catch (_) {
+    succeeded = succeededOrReport(response);
+  } catch (error, stack) {
+    reportUnexpected(error, stack);
     succeeded = false;
   }
   container.invalidate(groupProvider(groupId));

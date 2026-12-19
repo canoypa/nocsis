@@ -162,6 +162,53 @@ describe("computeDayduty", () => {
     expect(membersOf(result)).toEqual(["A", "", "B"]);
   });
 
+  it("日直のない日は誰も選ばず、誰の番も使わないこと", () => {
+    // 2026-12-05 と 12/6 は土日
+    const result = computeDayduty({
+      order,
+      turns: start,
+      from: "2026-12-03",
+      to: "2026-12-08",
+      ops: [],
+      rules: [{ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" }],
+    });
+
+    expect(membersOf(result)).toEqual(["A", "B", "", "", "C", "D"]);
+    expect(result.days[2].turns).toEqual({});
+    expect(result.days[3].turns).toEqual({});
+  });
+
+  it("日直のない日に除外日が重なっても、除外日の人の番を使わないこと", () => {
+    const result = computeDayduty({
+      order,
+      turns: start,
+      from: "2026-12-05",
+      to: "2026-12-07",
+      ops: [],
+      rules: [
+        { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" },
+        { member: "A", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA" },
+      ],
+    });
+
+    expect(membersOf(result)).toEqual(["", "", "A"]);
+  });
+
+  it("後から日直のない日にした日の飛ばす変更は、誰の番も使わないこと", () => {
+    // 12/5 に A を飛ばした後、12/5 を日直のない日にした
+    const result = computeDayduty({
+      order,
+      turns: start,
+      from: "2026-12-05",
+      to: "2026-12-06",
+      ops: [{ date: "2026-12-05", kind: "skip", member: "A", turn: 0 }],
+      rules: [{ start: { date: "2026-12-05" }, end: { date: "2026-12-06" } }],
+    });
+
+    expect(membersOf(result)).toEqual(["", "A"]);
+    expect(result.days[0].turns).toEqual({});
+  });
+
   it("名簿に入った人は、次の周の自分の位置から入ること", () => {
     // A と B が済んだ周の途中で E が入る
     const result = computeDayduty({

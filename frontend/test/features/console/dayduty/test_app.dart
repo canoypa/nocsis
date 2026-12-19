@@ -11,6 +11,7 @@ import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/firebase.dart';
+import 'package:nocsis/providers/me.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/themes/app.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,13 +50,53 @@ DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
     for (var i = 0; i < 14; i++)
       DaydutyDays$Days$Item(
         date: DateTime(today.year, today.month, today.day + i),
+        editable: true,
         members: [
           for (final (j, name) in (members?.call(i) ?? [students[i]]).indexed)
-            DaydutyDays$Days$Item$Members$Item(id: 's$i-$j', name: name),
+            DaydutyDays$Days$Item$Members$Item(
+              id: members == null ? 's$i' : 's$i-$j',
+              name: name,
+              // 14人なので、飛ばすと次の周で1日早まる
+              nextDateIfSkipped: DateTime(
+                today.year,
+                today.month,
+                today.day + i + students.length - 1,
+              ),
+            ),
         ],
       ),
   ],
 );
+
+/// 12/14 に テスト 四郎 を飛ばした後の予定。テスト 五郎 が務め、テスト 四郎 は 12/27 に回る
+DaydutyDays skipped() {
+  final before = schedule();
+  return before.copyWith(
+    days: [
+      for (final day in before.days)
+        day.date == DateTime(2026, 12, 14)
+            ? day.copyWith(
+                members: [
+                  DaydutyDays$Days$Item$Members$Item(
+                    id: 's4',
+                    name: 'テスト 五郎',
+                    nextDateIfSkipped: DateTime(2026, 12, 15),
+                  ),
+                ],
+                change: const DaydutyDays$Days$Item$Change(
+                  id: 'r1',
+                  previousMembers: [
+                    DaydutyDays$Days$Item$Change$PreviousMembers$Item(
+                      id: 's3',
+                      name: 'テスト 四郎',
+                    ),
+                  ],
+                ),
+              )
+            : day,
+    ],
+  );
+}
 
 /// 管理者として、日直の画面の URL を開くアプリ
 class DaydutyTestApp {
@@ -87,6 +128,7 @@ class DaydutyTestApp {
         // モックユーザーのアバターは外部の画像で、テストでは読み込めずに失敗する
         authProvider.overrideWith((ref) => const Stream.empty()),
         apiClientProvider.overrideWith((ref) async => mockApi),
+        currentUidProvider.overrideWithValue('u1'),
         scheduleStartProvider.overrideWithValue(today),
       ],
       retry: (_, _) => null,
@@ -123,11 +165,12 @@ class DaydutyTestApp {
     WidgetTester tester, {
     Size? size,
     bool settle = true,
+    String path = location,
   }) async {
     tester.view.physicalSize = size ?? const Size(1440, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    tester.binding.platformDispatcher.defaultRouteNameTestValue = location;
+    tester.binding.platformDispatcher.defaultRouteNameTestValue = path;
     addTearDown(
       tester.binding.platformDispatcher.clearDefaultRouteNameTestValue,
     );
@@ -139,6 +182,9 @@ class DaydutyTestApp {
           builder: (context, ref, child) => MaterialApp.router(
             debugShowCheckedModeBanner: false,
             theme: lightTheme,
+            locale: const Locale('ja'),
+            supportedLocales: const [Locale('ja')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             routerConfig: ref.watch(routerProvider),
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/features/console/members/slack_account.dart';
 
@@ -39,8 +40,9 @@ Future<bool> saveSlackLink(
             memberId: memberId,
             body: SlackLinkPutJson(slackUserId: slackUserId),
           );
-    return response.isSuccessful;
-  } catch (_) {
+    return succeededOrReport(response, expected: {409});
+  } catch (error, stack) {
+    reportUnexpected(error, stack);
     return false;
   }
 }

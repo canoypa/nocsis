@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
@@ -207,6 +208,139 @@ void main() {
     await pumpUntilFound(tester, find.text(_student));
     await pumpUntilFound(tester, find.text(_className));
     await pumpUntilFound(tester, find.text('℃'));
+  });
+
+  // seed の生徒の今日の日直は教室画面のテストが読むので、明日を飛ばし、最後に取り消す
+  e2eTest('日直の画面で、明日の日直の今回の番を飛ばして取り消せる', (tester) async {
+    addTearDown(() async {
+      // 途中で落ちても、加えた変更を残さない
+      final client = await container.read(apiClientProvider.future);
+      final now = DateTime.now().toUtc().add(const Duration(hours: 9));
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+      final day = DateFormat('yyyy-MM-dd').format(tomorrow);
+      final days = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
+        groupId: _groupId,
+        from: day,
+        to: day,
+      )).body?.days;
+      for (final change in [?days?.single.change]) {
+        await client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+          groupId: _groupId,
+          recordId: change.id,
+        );
+      }
+    });
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
+
+    // seed の生徒は1人なので、毎日同じ人が務める。2つ目の帯が明日
+    final student = find.text('テスト 太郎');
+    await pumpUntilFound(tester, student);
+    await tester.tap(student.at(1));
+    await pumpUntilFound(tester, find.text('今回の番を飛ばす'));
+    await tester.tap(find.text('今回の番を飛ばす'));
+    await pumpUntilFound(tester, find.widgetWithText(TextButton, '飛ばす'));
+    await tester.tap(find.widgetWithText(TextButton, '飛ばす'));
+
+    final changed = find.textContaining('から変更しました');
+    await pumpUntilFound(tester, changed);
+    await tester.tap(find.widgetWithText(TextButton, '取り消す'));
+    await pumpUntilFound(tester, find.byType(AlertDialog));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, '取り消す'),
+      ),
+    );
+
+    await pumpUntilGone(tester, changed);
+
+    // シートは開いたときにブラウザの履歴を積む。開いたまま終えると、積んだ履歴が次のテストに残り、
+    // 次のテストで画面を閉じて履歴を戻っても親の画面へ戻らなくなる
+    await tester.tapAt(const Offset(8, 8));
+    await pumpUntilGone(tester, find.text('今回の番を飛ばす'));
+  });
+
+  e2eTest('日直のない日を追加して削除できる', (tester) async {
+    addTearDown(() async {
+      // 途中で落ちても、加えた決まりを残さない
+      final client = await container.read(apiClientProvider.future);
+      final rules = (await client.apiV1GroupsGroupIdDaydutyRulesGet(
+        groupId: _groupId,
+      )).body?.items;
+      for (final rule in rules ?? const <DaydutyRule>[]) {
+        await client.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
+          groupId: _groupId,
+          ruleId: rule.id,
+        );
+      }
+    });
+    await pumpApp(tester);
+    container
+        .read(routerProvider)
+        .go('/groups/$_groupId/console/day_duty/no_duty_days/new');
+
+    final name = find.widgetWithText(TextField, '名前 (任意)');
+    await pumpUntilFound(tester, name);
+    registerTextInput(tester);
+    await tester.enterText(name, 'E2E の休み');
+    await tester.tap(find.widgetWithText(FilterChip, '土'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+
+    // 名前は追加の画面の欄にもあり、一覧は閉じていく追加の画面の下に先に見えるので、追加の画面が消えてから押す
+    await pumpUntilGone(tester, find.text('保存'));
+    final saved = find.text('E2E の休み');
+    await pumpUntilFound(tester, saved);
+    await tester.tap(saved);
+    await pumpUntilFound(tester, find.text('削除'));
+    await tester.tap(find.text('削除'));
+    await pumpUntilFound(tester, find.text('削除する'));
+    await tester.tap(find.text('削除する'));
+
+    await pumpUntilFound(tester, find.text('まだありません。'));
+  });
+
+  e2eTest('生徒ごとの除外日を追加して削除できる', (tester) async {
+    addTearDown(() async {
+      // 途中で落ちても、加えた除外日を残さない
+      final client = await container.read(apiClientProvider.future);
+      final rules = (await client.apiV1GroupsGroupIdDaydutyRulesGet(
+        groupId: _groupId,
+      )).body?.items;
+      for (final rule in rules ?? const <DaydutyRule>[]) {
+        await client.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
+          groupId: _groupId,
+          ruleId: rule.id,
+        );
+      }
+    });
+    await pumpApp(tester);
+    container
+        .read(routerProvider)
+        .go('/groups/$_groupId/console/day_duty/exclusions/new');
+
+    final student = find.byType(DropdownMenu<String>);
+    await pumpUntilFound(tester, student);
+    await tester.tap(student);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(MenuItemButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, '水'));
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+
+    // 一覧は閉じていく追加の画面の下に先に見えるので、追加の画面が消えてから押す
+    await pumpUntilGone(tester, find.text('保存'));
+    final saved = find.text('毎週 水曜日');
+    await pumpUntilFound(tester, saved);
+    await tester.tap(saved);
+    await pumpUntilFound(tester, find.text('削除'));
+    await tester.tap(find.text('削除'));
+    await pumpUntilFound(tester, find.text('削除する'));
+    await tester.tap(find.text('削除する'));
+
+    await pumpUntilFound(tester, find.text('まだありません。'));
   });
 
   // 送る JSON の形は生成コードが作るので、本物の backend の検証まで通して確かめる

@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:intl/intl.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -38,5 +39,25 @@ Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
   if (response.isSuccessful && response.body != null) {
     return response.body!.days;
   }
-  throw Exception('Dayduty schedule fetch failed: ${response.statusCode}');
+  throw UnexpectedResponse(response);
+}
+
+/// 日付だけにする。API の日付と予定の日付を突き合わせる
+DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
+
+/// 「12月14日」
+String monthDay(DateTime date) => '${date.month}月${date.day}日';
+
+/// 「12月14日 (月)」
+String monthDayWeekday(DateTime date) =>
+    '${monthDay(date)} (${_weekdays[date.weekday - 1]})';
+
+/// 1日分の日直を、その日の日付で探す。予定に無ければ null
+DaydutyDays$Days$Item? dayOf(List<DaydutyDays$Days$Item> days, DateTime date) {
+  for (final day in days) {
+    if (dateOnly(day.date) == date) return day;
+  }
+  return null;
 }

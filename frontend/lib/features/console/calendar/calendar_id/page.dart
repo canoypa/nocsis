@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:chopper/chopper.dart' show Response;
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
@@ -71,8 +72,11 @@ class _CalendarIdPageState extends ConsumerState<CalendarIdPage> {
         if (response.isSuccessful) return OperationOutcome.succeeded;
         // 長すぎる ID などの検証の 400 は、本文が GroupCalendar ではない
         notShared = response.statusCode == 400 && _unreadable(response);
-        return notShared ? OperationOutcome.rejected : OperationOutcome.failed;
-      } catch (_) {
+        if (notShared) return OperationOutcome.rejected;
+        reportUnexpectedResponse(response);
+        return OperationOutcome.failed;
+      } catch (error, stack) {
+        reportUnexpected(error, stack);
         return OperationOutcome.failed;
       }
     });

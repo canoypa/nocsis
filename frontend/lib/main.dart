@@ -12,6 +12,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nocsis/components/snack_bar_width_limit.dart';
 import 'package:nocsis/core/client_commit.dart';
 import 'package:nocsis/core/error_reporter.dart';
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:nocsis/themes/app.dart';
@@ -25,6 +26,10 @@ void main() {
     commit: buildCommit,
     currentPath: () => Uri.base.path,
   );
+  sendUnexpectedFailure = (error, stack) {
+    debugPrint('$error\n$stack');
+    unawaited(reporter.report(error, stack));
+  };
 
   // Web では PlatformDispatcher.onError が呼ばれないので、非同期のエラーはゾーンで拾う。
   // 初期化から runApp までを同じゾーンに入れる。分けると Flutter がゾーンの食い違いを警告する。
@@ -59,7 +64,9 @@ Future<void> _main(ErrorReporter reporter) async {
     FirebaseFirestore.instance.useFirestoreEmulator("localhost", 8888);
   }
 
-  runApp(const ProviderScope(child: MyApp()));
+  runApp(
+    const ProviderScope(observers: [ReportProviderFailures()], child: MyApp()),
+  );
 }
 
 class MyApp extends ConsumerWidget {
@@ -74,6 +81,10 @@ class MyApp extends ConsumerWidget {
       theme: lightTheme,
       darkTheme: darkTheme,
       routerConfig: router,
+      // 日付の選択など、Flutter が出す文言と日付の形を日本語にする
+      locale: const Locale('ja'),
+      supportedLocales: const [Locale('ja')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => SnackBarWidthLimit(child: child!),
     );
   }
