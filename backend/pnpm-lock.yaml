@@ -204,11 +204,11 @@ importers:
         specifier: ^0.12.32
         version: 0.12.33(hono@4.13.27)
       '@slack/web-api':
-        specifier: ^8.7.0
-        version: 8.7.0
+        specifier: ^8.9.0
+        version: 8.10.0
       firebase-admin:
-        specifier: ^14.6.0
-        version: 14.6.0(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)(supports-color@7.2.0)
+        specifier: ^14.7.0
+        version: 14.7.0(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)(supports-color@7.2.0)
       google-auth-library:
         specifier: ^11.4.1
         version: 11.4.1(supports-color@7.2.0)
@@ -250,8 +250,8 @@ importers:
         specifier: ^13.5.1
         version: 13.5.1(supports-color@7.2.0)
       firebase-tools:
-        specifier: ^15.39.0
-        version: 15.39.0(@types/node@24.19.5)(bare-buffer@3.7.4)(supports-color@7.2.0)
+        specifier: ^15.40.0
+        version: 15.40.0(@types/node@24.19.5)(bare-buffer@3.7.4)(supports-color@7.2.0)
       msw:
         specifier: ^3.0.11
         version: 3.0.11(@types/node@24.19.5)(supports-color@7.2.0)(typescript@7.0.2)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
@@ -618,24 +618,8 @@ packages:
       '@firebase/app-compat':
         optional: true
 
-  '@firebase/database-compat@2.1.9':
-    resolution: {integrity: sha512-BMLyRFVS0lqMEQm4fvH5sPzD7QvmrRfp/QoK0+V6mw75HG5JXA4PMpTmeOn0V2TKFiv1nVNU5IO6MJPU86Ph+A==}
-    engines: {node: '>=24.12.0'}
-    peerDependencies:
-      '@firebase/app': 0.x
-      '@firebase/app-compat': 0.x
-    peerDependenciesMeta:
-      '@firebase/app':
-        optional: true
-      '@firebase/app-compat':
-        optional: true
-
   '@firebase/database-types@1.0.23':
     resolution: {integrity: sha512-+nSXjrjM7nGvixjfv6nlXDd2El0UC1HVb86TO3rOzVGk/BV/qyfsrBKLZlMfa0q/W1/RIGK0VDStcf/jZ7XpRg==}
-
-  '@firebase/database@1.1.7':
-    resolution: {integrity: sha512-5NDqCxRUxh39hsL90+vqI3vJJWQtV/jrkoulaKybvuh9Hc91RMMUyZ1EWaHH6oSGOSoXTj4BK3AzbiRevheTeA==}
-    engines: {node: '>=24.12.0'}
 
   '@firebase/database@1.1.8':
     resolution: {integrity: sha512-6MEWk+UNPiF0yVdC4dIfX3Hrr3zc6KXUBzAFED6sZMPD6NsmJfs/+fishQoJ6Uc6CGqVSgrl2rm/kVfx12jthg==}
@@ -1814,12 +1798,12 @@ packages:
     resolution: {integrity: sha512-VGXhmmgsAo9shdQYh4tFDndd+7nsgp0Y5h0UPDaUp8K359pBasI6YdkMqFW3mCOxLQkq09qj7o7cq6f3DuXcJQ==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/types@3.3.1':
-    resolution: {integrity: sha512-F4JJd1SY5Nro1O6O4izMrBv0/IOpr+a8GGewr23tnP8zO1t9mWFLBjpNPv6nxuxhhw4JVRM9CPltBnLkZj7Ucw==}
+  '@slack/types@3.6.0':
+    resolution: {integrity: sha512-6It3maxpJFEwTyAJV8JN1ndz8egTo/p94+GnMvUB6v1g3oA872TUUDzyHg9u277F2819szodSpmXpNHeOYmwsA==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
-  '@slack/web-api@8.7.0':
-    resolution: {integrity: sha512-4hEPkzPsErKsr5XC4iJW2OURhSDLCvyGrONHk0C4559j4m7ar9a69IZLLgmAHA7SB1NOFQkXKarjMoaE4JA7rw==}
+  '@slack/web-api@8.10.0':
+    resolution: {integrity: sha512-MuLiYxql02pbyaT60/DQVAklY/TMh9vifprFzTeWkv2gDqoECEzkf1FvWRIDqcPFUU8TyHeQgZyglnxrpBp6QA==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
 
   '@so-ric/colorspace@1.1.6':
@@ -2833,12 +2817,12 @@ packages:
     resolution: {integrity: sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==}
     engines: {node: '>= 18.0.0'}
 
-  firebase-admin@14.6.0:
-    resolution: {integrity: sha512-ebV0K7ElEqfFzFylxLKOmWSW+a6uf/pw2nFApMn0rBt3UepC2sQ+HK+WDkkHk78kW8p2gdTa8DtEWSNgHMGebQ==}
+  firebase-admin@14.7.0:
+    resolution: {integrity: sha512-DRBwkLPCNl+mTzRH+GDnifFbFCC55qK/zI3du+ysjRjxahGPFTokHUcsCk47yxwBct4H85WdF9DaNQMqYn75LQ==}
     engines: {node: '>=22'}
 
-  firebase-tools@15.39.0:
-    resolution: {integrity: sha512-1bCRGT/oAt/NI3ltPJaTFe0PjEx/ZvE54Icac9f2IO4n8rD6bfwaIeHfgpC3xOTIcrJignNaBogjo9WQE0czzA==}
+  firebase-tools@15.40.0:
+    resolution: {integrity: sha512-YOHwivt7q15UIkMW219ux1DBaUTXOaK9A7agzJpxhTokiHI+KT0zdhix/4rcDVzAkQq2YRfcA5syURiFGHM4Ew==}
     engines: {node: '>=20.0.0 || >=22.0.0 || >=24.0.0'}
     hasBin: true
 
@@ -5047,32 +5031,10 @@ snapshots:
       '@firebase/app': 0.16.8
       '@firebase/app-compat': 0.5.24
 
-  '@firebase/database-compat@2.1.9(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)':
-    dependencies:
-      '@firebase/component': 0.7.6
-      '@firebase/database': 1.1.7
-      '@firebase/database-types': 1.0.23
-      '@firebase/logger': 0.5.2
-      '@firebase/util': 1.15.4
-      tslib: 2.9.1
-    optionalDependencies:
-      '@firebase/app': 0.16.8
-      '@firebase/app-compat': 0.5.24
-
   '@firebase/database-types@1.0.23':
     dependencies:
       '@firebase/app-types': 0.9.6
       '@firebase/util': 1.15.4
-
-  '@firebase/database@1.1.7':
-    dependencies:
-      '@firebase/app-check-interop-types': 0.3.6
-      '@firebase/auth-interop-types': 0.2.6
-      '@firebase/component': 0.7.6
-      '@firebase/logger': 0.5.2
-      '@firebase/util': 1.15.4
-      faye-websocket: 0.11.4
-      tslib: 2.9.1
 
   '@firebase/database@1.1.8':
     dependencies:
@@ -6110,12 +6072,12 @@ snapshots:
     dependencies:
       '@types/node': 24.19.5
 
-  '@slack/types@3.3.1': {}
+  '@slack/types@3.6.0': {}
 
-  '@slack/web-api@8.7.0':
+  '@slack/web-api@8.10.0':
     dependencies:
       '@slack/logger': 5.0.0
-      '@slack/types': 3.3.1
+      '@slack/types': 3.6.0
       '@types/node': 24.19.5
       '@types/retry': 0.12.5
       eventemitter3: 5.0.4
@@ -7113,10 +7075,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  firebase-admin@14.6.0(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)(supports-color@7.2.0):
+  firebase-admin@14.7.0(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)(supports-color@7.2.0):
     dependencies:
       '@fastify/busboy': 3.2.7
-      '@firebase/database-compat': 2.1.9(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)
+      '@firebase/database-compat': 2.1.10(@firebase/app-compat@0.5.24)(@firebase/app@0.16.8)
       '@firebase/database-types': 1.0.23
       fast-deep-equal: 3.1.3
       google-auth-library: 11.4.1(supports-color@7.2.0)
@@ -7130,7 +7092,7 @@ snapshots:
       - '@firebase/app-compat'
       - supports-color
 
-  firebase-tools@15.39.0(@types/node@24.19.5)(bare-buffer@3.7.4)(supports-color@7.2.0):
+  firebase-tools@15.40.0(@types/node@24.19.5)(bare-buffer@3.7.4)(supports-color@7.2.0):
     dependencies:
       '@electric-sql/pglite': 0.3.16
       '@electric-sql/pglite-tools': 0.2.21(@electric-sql/pglite@0.3.16)
