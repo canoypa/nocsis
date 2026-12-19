@@ -6,7 +6,7 @@ ENV NODE_ENV=production
 FROM base AS builder-base
 
 # renovate: datasource=npm depName=pnpm
-ENV PNPM_VERSION=12.28.0
+ENV PNPM_VERSION=12.29.0
 
 RUN npm install --global pnpm@${PNPM_VERSION}
 
