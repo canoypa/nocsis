@@ -1,4 +1,4 @@
-FROM node:24.24.0-slim AS base
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 WORKDIR /app
 
 ENV NODE_ENV=production
