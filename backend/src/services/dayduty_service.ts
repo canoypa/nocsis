@@ -305,8 +305,15 @@ const lastChangeOn = (
 const isPassed = (plan: Plan, record: DaydutyRecord): boolean => {
   const order = plan.inputs.order.map((m) => m.id);
   const ops = opsOf(plan.inputs.records);
-  // 変えられる日を始める時点の、各人の使った番の数
-  const turns =
+  const { placeOfTag, indexOfPlace } = daydutyBoard(order, ops);
+  // 帳簿に書いた日までに来た番は、その番を持つ人の使った番の数より前にある
+  const turns = fillTurns(order, plan.start.turns);
+  const finalized = (place: DaydutyTurn) => {
+    const { member, n } = indexOfPlace(place);
+    return member in turns && n < turns[member];
+  };
+  // 帳簿の後の、今日より前の日 (確定がまだの日) に来た番
+  const days =
     plan.editableFrom > plan.start.from
       ? computeDayduty({
           order,
@@ -315,16 +322,15 @@ const isPassed = (plan: Plan, record: DaydutyRecord): boolean => {
           to: daysAfter(plan.editableFrom, -1),
           ops,
           rules: plan.inputs.rules,
-        }).turns
-      : fillTurns(order, plan.start.turns);
-  const { compare, turnOf, placeOfTag } = daydutyBoard(order, ops);
-  // まだ来ていない番の場所のうち、いちばん早いもの。番は場所の順に来るので、これより前の場所はもう来た
-  const open = order
-    .map((m) => turnOf(m, turns[m]).place)
-    .toSorted(compare)
-    .at(0);
+        }).days
+      : [];
+  const came = new Set(
+    days
+      .flatMap((day) => [...day.served, ...day.skipped])
+      .map((t) => turnKey(t.place)),
+  );
   const passed = (place: DaydutyTurn) =>
-    open !== undefined && compare(place, open) < 0;
+    came.has(turnKey(place)) || finalized(place);
   return record.ops.some((op) =>
     op.kind === "skip" ? passed(placeOfTag(op)) : passed(op.a) || passed(op.b),
   );
@@ -435,6 +441,8 @@ export class DaydutyNotEditableError extends Error {}
 /** その日の日直でない人を飛ばそうとした。読んだ後に日直が変わった */
 export class DaydutyMemberMismatchError extends Error {}
 export class DaydutyRecordNotFoundError extends Error {}
+/** 入れ替えると、どちらかがその人の日直をしない日に当たる */
+export class DaydutySwapBlockedError extends Error {}
 
 /**
  * date の日直のうち member の番を飛ばす。記録の ID を返す
@@ -504,11 +512,26 @@ export const swapDayduty = async (
       );
     }
 
+    // 入れ替えた先がその人の日直をしない日だと、番がなくなって全員がずれる。入れ替えでは起こさない
+    const op: DaydutyOp = { date, kind: "swap", a, b };
+    const swapped = computeFrom(plan, last, [
+      ...opsOf(plan.inputs.records),
+      op,
+    ]);
+    if (
+      !swapped.get(date)?.members.includes(withMember) ||
+      !swapped.get(withDate)?.members.includes(member)
+    ) {
+      throw new DaydutySwapBlockedError(
+        `${member} と ${withMember} を入れ替えると、日直をしない日に当たります`,
+      );
+    }
+
     const ref = groupRef(groupId).collection("dayduty_records").doc();
     tx.create(ref, {
       created_by: input.createdBy,
       created_at: FieldValue.serverTimestamp(),
-      ops: [{ date, kind: "swap", a, b } satisfies DaydutyOp],
+      ops: [op],
     });
     return ref.id;
   });

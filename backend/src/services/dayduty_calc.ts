@@ -76,13 +76,23 @@ export const turnKey = ({ member, turn }: DaydutyTurn) => `${turn}|${member}`;
 
 /**
  * 当番表。入れ替えを順に当てて、人ごとに、持っている番 (場所と名札) を場所の順に並べる。
- * 名簿にいない人の場所や名札との入れ替えは効かない
+ * 名簿から抜けた人との入れ替えも外さない。外すと、残った人の使った番の数が指す番が変わり、
+ * 帳簿と食い違う。抜けた人の名札が置かれた場所は、誰も務めない
  */
 export const daydutyBoard = (
   order: readonly string[],
   ops: readonly DaydutyOp[],
 ) => {
   const position = new Map(order.map((m, i) => [m, i]));
+  // 抜けた人の場所は、同じ周のいる人の後ろに、ID の順に置く
+  const absent = [
+    ...new Set(
+      ops
+        .flatMap((op) => (op.kind === "swap" ? [op.a.member, op.b.member] : []))
+        .filter((m) => !position.has(m)),
+    ),
+  ].toSorted();
+  for (const m of absent) position.set(m, position.size);
   /** 場所の前後。周 (turn) が先、同じ周なら順番どおり */
   const compare = (p: DaydutyTurn, q: DaydutyTurn) =>
     p.turn - q.turn ||
@@ -95,7 +105,6 @@ export const daydutyBoard = (
     if (op.kind !== "swap") continue;
     const ta = tagOf(op.a);
     const tb = tagOf(op.b);
-    if (![op.a, op.b, ta, tb].every((t) => position.has(t.member))) continue;
     tagAt.set(turnKey(op.a), tb);
     tagAt.set(turnKey(op.b), ta);
     places.set(turnKey(op.a), op.a);
@@ -145,6 +154,17 @@ export const daydutyBoard = (
     return { place, tag: place };
   };
 
+  /** 場所の番を持つ人と、その人の何回目の番か */
+  const indexOfPlace = (place: DaydutyTurn) => {
+    const member = tagOf(place).member;
+    const list = heldOf(member);
+    const n = list.findIndex((t) => turnKey(t.place) === turnKey(place));
+    return {
+      member,
+      n: n !== -1 ? n : list.length + place.turn - end,
+    };
+  };
+
   /** 名札が今ある場所 */
   const placeOfTag = (tag: DaydutyTurn): DaydutyTurn => {
     for (const [key, t] of tagAt) {
@@ -153,7 +173,7 @@ export const daydutyBoard = (
     return tag;
   };
 
-  return { compare, turnOf, placeOfTag };
+  return { compare, turnOf, placeOfTag, indexOfPlace };
 };
 
 /**

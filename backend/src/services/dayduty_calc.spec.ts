@@ -382,9 +382,18 @@ describe("computeDayduty", () => {
       ]);
     });
 
-    it("名簿にいない人との入れ替えは効かないこと", () => {
-      const ghost = { ...swap, b: { member: "Z", turn: 0 } };
-      expect(compute([ghost])).toEqual(["A", "B", "C", "D", "E"]);
+    it("入れ替えた人が名簿から抜けても、残った人の番は変わらないこと", () => {
+      // 12/2 の B と 12/3 の C を入れ替えた後、C が抜けた。C の名札の場所は誰も務めず、
+      // B が持つ C の場所は、その周のいる人の後ろに来る
+      const result = computeDayduty({
+        order: ["A", "B", "D", "E"],
+        turns: {},
+        from: "2026-12-01",
+        to: "2026-12-05",
+        ops: [swap],
+        rules: [],
+      });
+      expect(membersOf(result)).toEqual(["A", "D", "E", "B", "A"]);
     });
   });
 

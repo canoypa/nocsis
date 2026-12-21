@@ -43,6 +43,7 @@ import {
   GroupNotFoundError,
   skipDayduty,
   swapDayduty,
+  DaydutySwapBlockedError,
 } from "../../services/dayduty_service.js";
 
 export const daydutRoutes = new Hono<AuthorizedEnv>();
@@ -219,7 +220,7 @@ daydutRoutes.post(
       404: { description: "Not Found" },
       409: {
         description:
-          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も",
+          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も。入れ替えると、どちらかがその人の日直をしない日に当たる",
       },
       500: { description: "Internal Server Error" },
     },
@@ -253,6 +254,11 @@ daydutRoutes.post(
       if (err instanceof DaydutyMemberMismatchError) {
         throw new HTTPException(409, {
           message: "日直が変わっています。読み込み直してください。",
+        });
+      }
+      if (err instanceof DaydutySwapBlockedError) {
+        throw new HTTPException(409, {
+          message: "入れ替えると、日直をしない日に当たる人がいます。",
         });
       }
       return notEditable(err);
