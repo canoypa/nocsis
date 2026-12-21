@@ -387,14 +387,15 @@ const eventsOf = (
   };
   const people = (...ids: string[]) => ids.flatMap((id) => named(id) ?? []);
 
-  // 日直のない日は、日直を置いていなければ決まりだけ
+  // 日直のない日は、まず決まりを出す。日直を置いた日は、続けて置いたことと、その日に来た番を出す
   const noDuty = isNoDutyDay(rules, date);
   const added =
     noDuty &&
     opsOf(records).some((op) => op.kind === "add" && op.date === date);
-  if (noDuty && !added) {
-    return [{ kind: "no_duty", members: [], rule: ruleOf(undefined) }];
-  }
+  const rule = noDuty
+    ? [{ kind: "no_duty" as const, members: [], rule: ruleOf(undefined) }]
+    : [];
+  if (noDuty && !added) return rule;
 
   // 出来事と、それぞれの番が回った先の人 (次の出来事の人、最後は日直)
   const events: { event: DaydutyEvent; next: string }[] = [];
@@ -456,11 +457,14 @@ const eventsOf = (
   }
 
   // 番が回った先は、次の出来事の人。最後の出来事は、その日の日直
-  return events.map(({ event }, i) => {
-    const next = events[i + 1]?.next ?? day.members[0];
-    const result = next === undefined ? undefined : named(next);
-    return result === undefined ? event : { ...event, result };
-  });
+  return [
+    ...rule,
+    ...events.map(({ event }, i) => {
+      const next = events[i + 1]?.next ?? day.members[0];
+      const result = next === undefined ? undefined : named(next);
+      return result === undefined ? event : { ...event, result };
+    }),
+  ];
 };
 
 /**

@@ -125,7 +125,7 @@ export const daydutyDaysResponseSchema = z
             )
             .meta({
               description:
-                "その日に起きたことを、番が来た順に。前の日の変更で番がずれただけのときは何も入らない",
+                "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない",
             }),
           if_added: memberSchema().nullable().optional().meta({
             description:

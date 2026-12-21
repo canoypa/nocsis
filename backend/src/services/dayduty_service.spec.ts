@@ -658,6 +658,11 @@ describe("getDayduty", () => {
       );
       expect(after.events).toEqual([
         {
+          kind: "no_duty",
+          members: [],
+          rule: { id: rule.id, summary: "週末" },
+        },
+        {
           kind: "add",
           members: [],
           result: { id: "D", name: "D" },
