@@ -42,6 +42,18 @@ Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
   throw UnexpectedResponse(response);
 }
 
+/// URL に入れる日付 (YYYY-MM-DD)
+String scheduleDateParam(DateTime date) =>
+    DateFormat('yyyy-MM-dd').format(date);
+
+/// URL の日付を読む。読めなければ null
+DateTime? parseScheduleDateParam(String value) {
+  final date = DateTime.tryParse(value);
+  return date == null || scheduleDateParam(date) != value
+      ? null
+      : dateOnly(date);
+}
+
 /// 日付だけにする。API の日付と予定の日付を突き合わせる
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -50,9 +62,9 @@ const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
 /// 「12月14日」
 String monthDay(DateTime date) => '${date.month}月${date.day}日';
 
-/// 「12月14日 (月)」
+/// 「12月14日（月）」。区切りの括弧は全角で、前後に空けない
 String monthDayWeekday(DateTime date) =>
-    '${monthDay(date)} (${_weekdays[date.weekday - 1]})';
+    '${monthDay(date)}（${_weekdays[date.weekday - 1]}）';
 
 /// 1日分の日直を、その日の日付で探す。予定に無ければ null
 DaydutyDays$Days$Item? dayOf(List<DaydutyDays$Days$Item> days, DateTime date) {

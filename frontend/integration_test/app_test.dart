@@ -210,8 +210,8 @@ void main() {
     await pumpUntilFound(tester, find.text('℃'));
   });
 
-  // seed の生徒の今日の日直は教室画面のテストが読むので、明日を飛ばし、最後に取り消す
-  e2eTest('日直の画面で、明日の日直の今回の番を飛ばして取り消せる', (tester) async {
+  // seed の生徒の今日の日直は教室画面のテストが読むので、明日をスキップし、最後に取り消す
+  e2eTest('日直の画面で、明日の日直を今回だけスキップして取り消せる', (tester) async {
     addTearDown(() async {
       // 途中で落ちても、加えた変更を残さない
       final client = await container.read(apiClientProvider.future);
@@ -223,11 +223,13 @@ void main() {
         from: day,
         to: day,
       )).body?.days;
-      for (final change in [?days?.single.change]) {
-        await client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
-          groupId: _groupId,
-          recordId: change.id,
-        );
+      for (final event in days?.single.events ?? const []) {
+        if (event.recordId case final recordId?) {
+          await client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+            groupId: _groupId,
+            recordId: recordId,
+          );
+        }
       }
     });
     await pumpApp(tester);
@@ -237,28 +239,16 @@ void main() {
     final student = find.text('テスト 太郎');
     await pumpUntilFound(tester, student);
     await tester.tap(student.at(1));
-    await pumpUntilFound(tester, find.text('今回の番を飛ばす'));
-    await tester.tap(find.text('今回の番を飛ばす'));
-    await pumpUntilFound(tester, find.widgetWithText(TextButton, '飛ばす'));
-    await tester.tap(find.widgetWithText(TextButton, '飛ばす'));
+    final skip = find.text('テスト 太郎を今回だけスキップする');
+    await pumpUntilFound(tester, skip);
+    await tester.tap(skip);
 
-    final changed = find.textContaining('から変更しました');
+    // スキップしてもほかにいないので、同じ人が務め、帯の2行目にスキップが出る
+    final changed = find.text('テスト 太郎をスキップ');
     await pumpUntilFound(tester, changed);
-    await tester.tap(find.widgetWithText(TextButton, '取り消す'));
-    await pumpUntilFound(tester, find.byType(AlertDialog));
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(TextButton, '取り消す'),
-      ),
-    );
+    await tester.tap(find.widgetWithText(SnackBarAction, '取り消す'));
 
     await pumpUntilGone(tester, changed);
-
-    // シートは開いたときにブラウザの履歴を積む。開いたまま終えると、積んだ履歴が次のテストに残り、
-    // 次のテストで画面を閉じて履歴を戻っても親の画面へ戻らなくなる
-    await tester.tapAt(const Offset(8, 8));
-    await pumpUntilGone(tester, find.text('今回の番を飛ばす'));
   });
 
   e2eTest('日直のない日を追加して削除できる', (tester) async {

@@ -23,7 +23,6 @@ void main() {
       ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
         kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
         date: DateTime(2000),
-        member: '',
       ),
     );
   });
@@ -35,6 +34,8 @@ void main() {
     ('expanded', const Size(1280, 900)),
   ]) {
     testWidgets('予定 ($name)', (tester) async {
+      // 変更が重なった日と日直のない日を含める
+      app.answer(response(200, changed()));
       await app.pump(tester, size: size);
 
       await expectLater(
@@ -87,10 +88,10 @@ void main() {
       );
     });
 
-    testWidgets('変更を加えた日を押したとき ($name)', (tester) async {
-      app.answer(response(200, skipped()));
+    testWidgets('変更が重なった日を押したとき ($name)', (tester) async {
+      app.answer(response(200, changed()));
       await app.pump(tester, size: size);
-      await tester.tap(find.text('テスト 五郎').first);
+      await tester.tap(find.text('テスト 二郎').first);
       await tester.pumpAndSettle();
 
       await expectLater(
@@ -99,7 +100,41 @@ void main() {
       );
     });
 
-    testWidgets('飛ばせなかったとき ($name)', (tester) async {
+    testWidgets('日直のない日を押したとき ($name)', (tester) async {
+      app.answer(response(200, changed()));
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('日直なし').first);
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/day_sheet_no_duty_$name.png'),
+      );
+    });
+
+    testWidgets('スキップしたとき ($name)', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async {
+        app.answer(response(200, skipped()));
+        return response(201, const DaydutyRecord(id: 'r1'));
+      });
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('テスト 四郎'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/skipped_$name.png'),
+      );
+    });
+
+    testWidgets('スキップできなかったとき ($name)', (tester) async {
       when(
         () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
           groupId: 'g1',
@@ -109,9 +144,7 @@ void main() {
       await app.pump(tester, size: size);
       await tester.tap(find.text('テスト 四郎'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('今回の番を飛ばす'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('飛ばす'));
+      await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
       await tester.pumpAndSettle();
 
       await expectLater(
@@ -119,5 +152,40 @@ void main() {
         matchesGoldenFile('goldens/skip_failed_$name.png'),
       );
     });
+
+    testWidgets('入れ替える人を選ぶとき ($name)', (tester) async {
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('テスト 四郎'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('テスト 四郎をほかの日の人と入れ替える'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text('テスト 六郎'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/swap_$name.png'),
+      );
+    });
   }
+
+  testWidgets('入れ替える人を選ばずに確定を押したとき (compact)', (tester) async {
+    await app.pump(tester, size: const Size(412, 915));
+    await tester.tap(find.text('テスト 四郎'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('テスト 四郎をほかの日の人と入れ替える'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/swap_unselected_compact.png'),
+    );
+  });
 }

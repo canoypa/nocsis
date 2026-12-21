@@ -9,7 +9,9 @@ import 'package:nocsis/components/segmented_list.dart';
 import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
+import 'package:nocsis/features/console/dayduty/day_events.dart';
 import 'package:nocsis/features/console/dayduty/day_sheet.dart';
+import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -45,21 +47,20 @@ class ConsoleDayDutyPage extends ConsumerWidget {
             children: [
               SegmentedList(
                 children: [
+                  // 別の画面を開く行は、M3 のリストの項目として行全体を押す
                   ListTile(
-                    leading: const Icon(Symbols.event_available),
+                    leading: const Icon(Symbols.calendar_today),
                     title: const Text('日直のない日'),
-                    subtitle: const Text('土日など、日直を置かない日を決めます。'),
-                    trailing: const Icon(Symbols.chevron_right),
+                    subtitle: const Text('土日など、誰も日直に選ばない日を決めます。'),
                     onTap: () => context.go(
                       DaydutyNoDutyDaysPageRoute(groupId).location,
                       extra: openedInApp,
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(Symbols.event_busy),
-                    title: const Text('生徒ごとの除外日'),
-                    subtitle: const Text('生徒ごとに、日直に選ばない日を決めます。'),
-                    trailing: const Icon(Symbols.chevron_right),
+                    leading: const Icon(Symbols.perm_contact_calendar),
+                    title: const Text('日直をしない日'),
+                    subtitle: const Text('部活の大会など、生徒ごとに日直をしない日を決めます。'),
                     onTap: () => context.go(
                       DaydutyExclusionsPageRoute(groupId).location,
                       extra: openedInApp,
@@ -135,7 +136,8 @@ class _Schedule extends StatelessWidget {
   }
 }
 
-/// 1日分。日付と、その日の日直の帯。日直のいない日は帯を出さない。帯を押すと、その日の日直を変えるシートを開く
+/// 1日分。日付と、その日の日直の帯。帯の2行目には、その日の変更の最初の1つと残りの件数を出す。
+/// 日直のない日は縁だけの帯にする。帯を押すと、その日に何があったかと、日直を変える操作のシートを開く
 class _Day extends StatelessWidget {
   final String groupId;
   final DateTime date;
@@ -151,29 +153,55 @@ class _Day extends StatelessWidget {
     required this.day,
   });
 
+  Future<void> _openSheet(BuildContext context) async {
+    String? next;
+    await showHistoryBottomSheet(
+      context,
+      builder: (_) => DaySheet(
+        groupId: groupId,
+        date: date,
+        onOpen: (location) => next = location,
+      ),
+    );
+    // シートの履歴を戻し終えてから開く。シートの上には画面を積まない
+    if (next case final location? when context.mounted) {
+      context.go(location, extra: openedInApp);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final day = this.day;
     final members = day?.members ?? const [];
+    // 開いたまま日付が変わると、先頭の日はもう変えられない
+    final onTap = day?.editable == true ? () => _openSheet(context) : null;
 
     return Row(
       spacing: 16,
       children: [
-        _Date(date: date, isToday: isToday),
+        ScheduleDate(date: date, isToday: isToday),
         Expanded(
-          child: switch ((loaded, members)) {
+          child: switch ((loaded, day)) {
             (false, _) => const Skeleton(
               child: _Band(child: SkeletonBlock(width: 96, height: 16)),
             ),
-            (true, []) => const SizedBox(height: _Band.minHeight),
-            _ => _Band(
-              // 開いたまま日付が変わると、先頭の日はもう変えられない
-              onTap: day?.editable == true
-                  ? () => showHistoryBottomSheet(
-                      context,
-                      builder: (_) => DaySheet(groupId: groupId, date: date),
-                    )
-                  : null,
-              child: Text(members.map((m) => m.name).join('、')),
+            (true, null) => const SizedBox(height: _Band.minHeight),
+            (true, _?) when members.isEmpty => _Band(
+              outlined: true,
+              onTap: onTap,
+              child: Text(
+                '日直なし',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            (true, final day?) => _Band(
+              onTap: onTap,
+              child: _Names(
+                names: members.map((m) => m.name).join('、'),
+                changes: dayChangesText(day.events),
+              ),
             ),
           },
         ),
@@ -182,71 +210,64 @@ class _Day extends StatelessWidget {
   }
 }
 
-/// 日付と曜日。今日は塗る
-class _Date extends StatelessWidget {
-  static const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
+/// 帯の中身。日直の名前と、変更があればその日の変更
+class _Names extends StatelessWidget {
+  final String names;
+  final String? changes;
 
-  final DateTime date;
-  final bool isToday;
-
-  const _Date({required this.date, required this.isToday});
+  const _Names({required this.names, required this.changes});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final color = isToday ? colors.onPrimary : colors.onSurface;
-
-    return Container(
-      constraints: const BoxConstraints(minWidth: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      decoration: BoxDecoration(
-        color: isToday ? colors.primary : null,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '${date.month}/${date.day}',
-            style: theme.textTheme.labelLarge?.copyWith(color: color),
+    final changes = this.changes;
+    if (changes == null) return Text(names);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(names),
+        Text(
+          changes,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          Text(
-            _weekdays[date.weekday - 1],
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: isToday ? colors.onPrimary : colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// その日の日直を載せる帯。押せるときは、押すと開くことを › で示す
+/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾には ⋮ を置き、
+/// 押すとその場にシートが開く (先の画面へは進まない) ことを示す
 class _Band extends StatelessWidget {
   static const minHeight = 48.0;
 
   final Widget child;
   final VoidCallback? onTap;
+  final bool outlined;
 
-  const _Band({required this.child, this.onTap});
+  const _Band({required this.child, this.onTap, this.outlined = false});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final onTap = this.onTap;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-    );
+    final radius = BorderRadius.circular(12);
 
     // 押せる帯は Filled card と同じ色にし、押せない帯 (読み込み中) と見分ける
     return Material(
-      color: onTap == null
+      color: outlined
+          ? colors.surface
+          : onTap == null
           ? colors.surfaceContainer
           : colors.surfaceContainerHighest,
-      shape: shape,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: outlined
+            ? BorderSide(color: colors.outlineVariant)
+            : BorderSide.none,
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -267,7 +288,7 @@ class _Band extends StatelessWidget {
                     spacing: 16,
                     children: [
                       Expanded(child: child),
-                      Icon(Symbols.chevron_right, color: colors.onSurface),
+                      Icon(Symbols.more_vert, color: colors.onSurfaceVariant),
                     ],
                   ),
           ),

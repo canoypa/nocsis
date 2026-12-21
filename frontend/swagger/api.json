@@ -288,30 +288,23 @@
                         "description": "名前"
                       },
                       "if_skipped": {
-                        "description": "この日のこの人の番をスキップしたときの、この日の日直。変えられない日には無い。ほかにいなければ null",
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "description": "生徒の ID"
-                              },
-                              "name": {
-                                "type": "string",
-                                "description": "名前"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name"
-                            ],
-                            "additionalProperties": false
+                        "description": "この日のこの人の番をスキップしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
                           },
-                          {
-                            "type": "null"
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
                           }
-                        ]
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -411,30 +404,23 @@
                   "description": "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない"
                 },
                 "if_added": {
-                  "description": "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日だけ。ほかにいなければ null",
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "description": "生徒の ID"
-                        },
-                        "name": {
-                          "type": "string",
-                          "description": "名前"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name"
-                      ],
-                      "additionalProperties": false
+                  "description": "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日で、務める人がいるときだけ",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "生徒の ID"
                     },
-                    {
-                      "type": "null"
+                    "name": {
+                      "type": "string",
+                      "description": "名前"
                     }
-                  ]
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

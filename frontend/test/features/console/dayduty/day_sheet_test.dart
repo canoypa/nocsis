@@ -1,3 +1,4 @@
+import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -15,116 +16,110 @@ void main() {
       ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
         kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
         date: DateTime(2000),
-        member: '',
       ),
     );
+    registerFallbackValue(const DaydutyRuleInput());
   });
   setUp(() => app = DaydutyTestApp());
   tearDown(() => app.dispose());
 
-  Future<void> openDay(WidgetTester tester, String name) async {
-    await app.pump(tester, size: const Size(412, 2000));
+  Future<void> openDay(
+    WidgetTester tester,
+    String name, {
+    Size size = const Size(412, 2000),
+  }) async {
+    await app.pump(tester, size: size);
     await tester.tap(find.text(name).first);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('日を押すと、その日の日直と、飛ばしたときの次の番の日を出す', (tester) async {
+  void answerPost(
+    chopper.Response<DaydutyRecord> Function() result, {
+    DaydutyDays? after,
+  }) =>
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async {
+        if (after != null) app.answer(response(200, after));
+        return result();
+      });
+
+  ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody sentRecord() =>
+      verify(
+            () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+              groupId: 'g1',
+              body: captureAny(named: 'body'),
+            ),
+          ).captured.single
+          as ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody;
+
+  testWidgets('日を押すと、その日の日直と、日直を変える操作を出す', (tester) async {
     await openDay(tester, 'テスト 四郎');
 
-    expect(find.text('12月14日 (月)'), findsOneWidget);
-    expect(find.text('日直 テスト 四郎'), findsOneWidget);
-    expect(find.text('今回の番を飛ばす'), findsOneWidget);
-    expect(find.text('テスト 四郎 の次の番は 12月27日 になります'), findsOneWidget);
+    expect(find.text('12月14日（月）'), findsOneWidget);
+    expect(find.text('日直の変更'), findsOneWidget);
+    expect(find.text('テスト 四郎を今回だけスキップする'), findsOneWidget);
+    expect(find.text('テスト 四郎の日直をしない日に設定する'), findsOneWidget);
+    expect(find.text('この日の日直はテスト 五郎になります。'), findsNWidgets(2));
+    expect(find.text('テスト 四郎をほかの日の人と入れ替える'), findsOneWidget);
   });
 
-  testWidgets('飛ばすと、シートを開いたまま新しい日直と変更を出す', (tester) async {
+  testWidgets('スキップすると、確認せずに送ってシートを閉じ、SnackBar で取り消せる', (tester) async {
+    answerPost(
+      () => response(201, const DaydutyRecord(id: 'r1')),
+      after: skipped(),
+    );
     when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
         groupId: 'g1',
-        body: any(named: 'body'),
+        recordId: 'r1',
       ),
     ).thenAnswer((_) async {
-      app.answer(response(200, skipped()));
-      return response(201, const DaydutyRecord(id: 'r1'));
+      app.answer(response(200, schedule()));
+      return response(204);
     });
     await openDay(tester, 'テスト 四郎');
 
-    await tester.tap(find.text('今回の番を飛ばす'));
-    await tester.pumpAndSettle();
-    expect(find.text('テスト 四郎 の今回の番を飛ばします。次の番は 12月27日 です。'), findsOneWidget);
-    await tester.tap(find.text('飛ばす'));
+    await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
     await tester.pumpAndSettle();
 
-    final sent =
-        verify(
-              () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-                groupId: 'g1',
-                body: captureAny(named: 'body'),
-              ),
-            ).captured.single
-            as ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody;
-    expect(sent.toJson(), {
+    expect(sentRecord().toJson(), {
       'kind': 'skip',
       'date': '2026-12-14',
       'member': 's3',
     });
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('日直 テスト 五郎'), findsOneWidget);
-    expect(find.text('テスト 四郎 から変更しました'), findsOneWidget);
+    expect(find.text('日直の変更'), findsNothing);
+    expect(find.text('テスト 四郎をスキップしました'), findsOneWidget);
+    // 帯の2行目に、その日の変更が出る
+    expect(find.text('テスト 四郎をスキップ'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, '取り消す'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+        groupId: 'g1',
+        recordId: 'r1',
+      ),
+    ).called(1);
+    expect(find.text('テスト 四郎をスキップ'), findsNothing);
   });
 
-  testWidgets('飛ばせなければ、ダイアログの見出しの直下に知らせて留まる', (tester) async {
-    when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-        groupId: 'g1',
-        body: any(named: 'body'),
-      ),
-    ).thenAnswer((_) async => response(409));
+  testWidgets('送れなければ、シートの見出しの直下に知らせて留まる', (tester) async {
+    answerPost(() => response(500));
     await openDay(tester, 'テスト 四郎');
 
-    await tester.tap(find.text('今回の番を飛ばす'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('飛ばす'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(
-      find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
-      findsOneWidget,
-    );
-    // 開いた後に日直が変わっていたので、同じ中身では送り直せない
-    expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '飛ばす'))
-          .onPressed,
-      isNull,
-    );
-  });
-
-  testWidgets('通信などで飛ばせなければ、もう一度押せる', (tester) async {
-    when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-        groupId: 'g1',
-        body: any(named: 'body'),
-      ),
-    ).thenAnswer((_) async => response(500));
-    await openDay(tester, 'テスト 四郎');
-
-    await tester.tap(find.text('今回の番を飛ばす'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('飛ばす'));
+    await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
     await tester.pumpAndSettle();
 
     expect(
       find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
       findsOneWidget,
     );
-    expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '飛ばす'))
-          .onPressed,
-      isNotNull,
-    );
+    expect(find.text('日直の変更'), findsOneWidget);
   });
 
   testWidgets('変えられない日は押せない', (tester) async {
@@ -142,10 +137,28 @@ void main() {
     );
     await openDay(tester, 'テスト 一郎');
 
-    expect(find.text('今回の番を飛ばす'), findsNothing);
+    expect(find.text('日直の変更'), findsNothing);
   });
 
-  testWidgets('変更を取り消すと、元の日直に戻す', (tester) async {
+  testWidgets('変更が重なった日は、起きたことを番が来た順に並べ、それぞれ誰に変わったかを出す', (tester) async {
+    app.answer(response(200, changed()));
+    await app.pump(tester, size: const Size(412, 2000));
+
+    expect(find.text('テスト 一郎をスキップ、ほか2件'), findsOneWidget);
+
+    await tester.tap(find.text('テスト 二郎').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('テスト 一郎をスキップ'), findsOneWidget);
+    expect(find.text('テスト 二郎とテスト 三郎の順番を入れ替え'), findsOneWidget);
+    expect(find.text('テスト 三郎の日直をしない日（部活の大会）'), findsOneWidget);
+    expect(find.text('テスト 二郎に変更'), findsNWidgets(2));
+    expect(find.text('テスト 三郎に変更'), findsOneWidget);
+    // 取り消せるのは先生が加えた変更だけ
+    expect(find.widgetWithText(TextButton, '取り消す'), findsNWidgets(2));
+  });
+
+  testWidgets('行の「取り消す」で、加えた変更を戻す', (tester) async {
     app.answer(response(200, skipped()));
     when(
       () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
@@ -158,14 +171,145 @@ void main() {
     });
     await openDay(tester, 'テスト 五郎');
 
-    await tester.tap(find.text('取り消す'));
-    await tester.pumpAndSettle();
-    expect(find.text('12月14日の日直を テスト 四郎 に戻します。'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '取り消す').last);
+    await tester.tap(find.widgetWithText(TextButton, '取り消す'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('日直 テスト 四郎'), findsOneWidget);
-    expect(find.text('テスト 四郎 から変更しました'), findsNothing);
+    expect(find.text('スキップを取り消しました'), findsOneWidget);
+    expect(find.text('テスト 四郎をスキップ'), findsNothing);
+  });
+
+  testWidgets('日直をしない日に設定すると、その日だけの決まりを足し、SnackBar で消せる', (tester) async {
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => response(201, const DaydutyRule(id: 'x9')));
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
+        groupId: 'g1',
+        ruleId: 'x9',
+      ),
+    ).thenAnswer((_) async => response(204));
+    await openDay(tester, 'テスト 四郎');
+
+    await tester.tap(find.text('テスト 四郎の日直をしない日に設定する'));
+    await tester.pumpAndSettle();
+
+    final sent =
+        verify(
+              () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as DaydutyRuleInput;
+    expect(sent.toJson(), {
+      'member': 's3',
+      'start': {'date': '2026-12-14'},
+      'end': {'date': '2026-12-15'},
+    });
+    expect(find.text('日直をしない日に設定しました'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, '取り消す'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
+        groupId: 'g1',
+        ruleId: 'x9',
+      ),
+    ).called(1);
+  });
+
+  testWidgets('日直のない日を押すと、決まりと、日直を追加する操作を出す', (tester) async {
+    app.answer(response(200, changed()));
+    answerPost(() => response(201, const DaydutyRecord(id: 'r9')));
+    await openDay(tester, '日直なし');
+
+    expect(find.text('日直のない日（週末）'), findsOneWidget);
+    expect(find.text('この日の日直はテスト 二郎になります。'), findsOneWidget);
+
+    await tester.tap(find.text('この日に日直を追加する'));
+    await tester.pumpAndSettle();
+
+    expect(sentRecord().toJson(), {'kind': 'add', 'date': '2026-12-12'});
+    expect(find.text('日直を追加しました'), findsOneWidget);
+  });
+
+  group('入れ替え', () {
+    Future<void> openSwap(WidgetTester tester, Size size) async {
+      await openDay(tester, 'テスト 四郎', size: size);
+      await tester.tap(find.text('テスト 四郎をほかの日の人と入れ替える'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('シートを閉じて、相手を選ぶダイアログを URL で開く', (tester) async {
+      await openSwap(tester, const Size(1440, 2000));
+
+      expect(app.currentLocation, '$location/2026-12-14/swap');
+      expect(find.text('日直の変更'), findsNothing);
+      expect(find.text('12月14日（月）のテスト 四郎と順番を入れ替える人を選択してください。'), findsOneWidget);
+    });
+
+    testWidgets('パソコンでは、選ぶまで確定を押せない', (tester) async {
+      answerPost(() => response(201, const DaydutyRecord(id: 'r5')));
+      await openSwap(tester, const Size(1440, 2000));
+
+      TextButton confirm() =>
+          tester.widget(find.widgetWithText(TextButton, '入れ替える'));
+      expect(confirm().onPressed, isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text('テスト 六郎'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(confirm().onPressed, isNotNull);
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pumpAndSettle();
+
+      expect(sentRecord().toJson(), {
+        'kind': 'swap',
+        'date': '2026-12-14',
+        'member': 's3',
+        'partner': {'date': '2026-12-16', 'member': 's5'},
+      });
+      expect(app.currentLocation, location);
+      expect(find.text('テスト 四郎とテスト 六郎の順番を入れ替えました'), findsOneWidget);
+    });
+
+    testWidgets('スマホでは、選ばずに確定を押すと選ぶ所のそばに知らせる', (tester) async {
+      await openSwap(tester, const Size(412, 2000));
+
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('入れ替える人を選択してください。'), findsOneWidget);
+    });
+
+    testWidgets('日直をしない日に当たるなら、ほかの人を選ぶよう知らせる', (tester) async {
+      answerPost(() => response(422));
+      await openSwap(tester, const Size(1440, 2000));
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text('テスト 六郎'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('入れ替えると、日直をしない日に当たる人がいます。ほかの人を選択してください。'),
+        findsOneWidget,
+      );
+      expect(app.currentLocation, '$location/2026-12-14/swap');
+    });
   });
 }

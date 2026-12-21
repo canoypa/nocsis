@@ -44,6 +44,12 @@ const students = [
 chopper.Response<T> response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
+DaydutyDays$Days$Item$Members$Item$IfSkipped _ifSkipped(int i) =>
+    DaydutyDays$Days$Item$Members$Item$IfSkipped(
+      id: 's${(i + 1) % students.length}',
+      name: students[(i + 1) % students.length],
+    );
+
 /// 今日から14日分、1日1人ずつ。[members] を渡すと、その日の日直を差し替える
 DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
   days: [
@@ -56,19 +62,25 @@ DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
             DaydutyDays$Days$Item$Members$Item(
               id: members == null ? 's$i' : 's$i-$j',
               name: name,
-              // 14人なので、飛ばすと次の周で1日早まる
-              nextDateIfSkipped: DateTime(
-                today.year,
-                today.month,
-                today.day + i + students.length - 1,
-              ),
+              // スキップすると、次の人が務める
+              ifSkipped: _ifSkipped(i),
             ),
         ],
+        events: const [],
       ),
   ],
 );
 
-/// 12/14 に テスト 四郎 を飛ばした後の予定。テスト 五郎 が務め、テスト 四郎 は 12/27 に回る
+DaydutyDays$Days$Item$Events$Item$Members$Item _person(int i) =>
+    DaydutyDays$Days$Item$Events$Item$Members$Item(
+      id: 's$i',
+      name: students[i],
+    );
+
+DaydutyDays$Days$Item$Events$Item$Result _result(int i) =>
+    DaydutyDays$Days$Item$Events$Item$Result(id: 's$i', name: students[i]);
+
+/// 12/14 に テスト 四郎 をスキップした後の予定。テスト 五郎 が務める
 DaydutyDays skipped() {
   final before = schedule();
   return before.copyWith(
@@ -80,20 +92,95 @@ DaydutyDays skipped() {
                   DaydutyDays$Days$Item$Members$Item(
                     id: 's4',
                     name: 'テスト 五郎',
-                    nextDateIfSkipped: DateTime(2026, 12, 15),
+                    ifSkipped: _ifSkipped(4),
                   ),
                 ],
-                change: const DaydutyDays$Days$Item$Change(
-                  id: 'r1',
-                  previousMembers: [
-                    DaydutyDays$Days$Item$Change$PreviousMembers$Item(
-                      id: 's3',
-                      name: 'テスト 四郎',
-                    ),
-                  ],
-                ),
+                events: [
+                  DaydutyDays$Days$Item$Events$Item(
+                    kind: DaydutyDays$Days$Item$Events$ItemKind.skip,
+                    members: [_person(3)],
+                    result: _result(4),
+                    recordId: 'r1',
+                  ),
+                ],
               )
             : day,
+    ],
+  );
+}
+
+/// スキップ、入れ替え、日直をしない日が重なった日 (12/11) と、日直のない日 (12/12、12/13) のある予定。
+/// 12/11 は テスト 一郎 をスキップし、テスト 二郎 と テスト 三郎 の順番を入れ替え、テスト 三郎 はこの日が日直をしない日
+DaydutyDays changed() {
+  final before = schedule();
+  DaydutyDays$Days$Item$Events$Item event(
+    DaydutyDays$Days$Item$Events$ItemKind kind,
+    List<int> people,
+    int? result, {
+    String? recordId,
+    String? rule,
+    String? summary,
+  }) => DaydutyDays$Days$Item$Events$Item(
+    kind: kind,
+    members: [for (final i in people) _person(i)],
+    result: result == null ? null : _result(result),
+    recordId: recordId,
+    rule: rule == null
+        ? null
+        : DaydutyDays$Days$Item$Events$Item$Rule(id: rule, summary: summary),
+  );
+  return before.copyWith(
+    days: [
+      for (final (i, day) in before.days.indexed)
+        switch (i) {
+          0 => day.copyWith(
+            members: [
+              DaydutyDays$Days$Item$Members$Item(
+                id: 's1',
+                name: students[1],
+                ifSkipped: _ifSkipped(3),
+              ),
+            ],
+            events: [
+              event(
+                DaydutyDays$Days$Item$Events$ItemKind.skip,
+                [0],
+                1,
+                recordId: 'r1',
+              ),
+              event(
+                DaydutyDays$Days$Item$Events$ItemKind.swap,
+                [1, 2],
+                2,
+                recordId: 'r2',
+              ),
+              event(
+                DaydutyDays$Days$Item$Events$ItemKind.unavailable,
+                [2],
+                1,
+                rule: 'x1',
+                summary: '部活の大会',
+              ),
+            ],
+          ),
+          1 || 2 => day.copyWith(
+            members: const [],
+            events: [
+              event(
+                DaydutyDays$Days$Item$Events$ItemKind.noDuty,
+                [],
+                null,
+                rule: 'n1',
+                summary: '週末',
+              ),
+            ],
+            ifAdded: DaydutyDays$Days$Item$IfAdded(
+              id: 's$i',
+              name: students[i],
+            ),
+          ),
+          _ => day,
+        },
     ],
   );
 }
@@ -120,6 +207,9 @@ class DaydutyTestApp {
     );
     answer(response(200, schedule()));
     answerStudents(students);
+    // 日のシートは決まりの名前を読む。決まりの画面のテストは自分で差し替える
+    when(() => mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
+        .thenAnswer((_) async => response(200, const DaydutyRules(items: [])));
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
