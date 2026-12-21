@@ -34,7 +34,9 @@ import {
   replaceDaydutyRule,
 } from "../../services/dayduty_rule_service.js";
 import {
+  addDayduty,
   DaydutyMemberMismatchError,
+  DaydutyNotNoDutyDayError,
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
   deleteDaydutyRecord,
@@ -203,7 +205,7 @@ daydutRoutes.post(
   "/:groupId/dayduty/records",
   describeRoute({
     description:
-      "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。swap なら、その人の番と、partner の日の日直の番を入れ替える。どちらも日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
+      "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。swap なら、その人の番と、partner の日の日直の番を入れ替える。どちらも日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる。add なら、日直のない日に、その日だけ日直を置く",
     responses: {
       201: {
         description: "加えた変更",
@@ -220,7 +222,7 @@ daydutRoutes.post(
       404: { description: "Not Found" },
       409: {
         description:
-          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も。入れ替えると、どちらかがその人の日直をしない日に当たる",
+          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も。入れ替えると、どちらかがその人の日直をしない日に当たる。日直を置こうとした日が、日直のない日でないか、もう日直を置いている",
       },
       500: { description: "Internal Server Error" },
     },
@@ -236,22 +238,31 @@ daydutRoutes.post(
     const body = c.req.valid("json");
     const createdBy = c.get("currentUserId");
 
-    const id = await (
-      body.partner === undefined
-        ? skipDayduty(groupId, {
+    const create = () => {
+      // member と partner は、kind に合わせてあることを検証で確かめてある
+      const member = body.member as string;
+      switch (body.kind) {
+        case "skip":
+          return skipDayduty(groupId, { date: body.date, member, createdBy });
+        case "swap": {
+          const partner = body.partner as { date: string; member: string };
+          return swapDayduty(groupId, {
             date: body.date,
-            member: body.member,
+            member,
+            withDate: partner.date,
+            withMember: partner.member,
             createdBy,
-          })
-        : swapDayduty(groupId, {
-            date: body.date,
-            member: body.member,
-            withDate: body.partner.date,
-            withMember: body.partner.member,
-            createdBy,
-          })
-    ).catch((err: unknown) => {
-      if (err instanceof DaydutyMemberMismatchError) {
+          });
+        }
+        case "add":
+          return addDayduty(groupId, { date: body.date, createdBy });
+      }
+    };
+    const id = await create().catch((err: unknown) => {
+      if (
+        err instanceof DaydutyMemberMismatchError ||
+        err instanceof DaydutyNotNoDutyDayError
+      ) {
         throw new HTTPException(409, {
           message: "日直が変わっています。読み込み直してください。",
         });

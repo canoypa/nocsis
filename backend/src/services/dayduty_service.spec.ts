@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import {
+  addDayduty,
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
+  DaydutyNotNoDutyDayError,
   DaydutyRecordNotFoundError,
   DaydutySwapBlockedError,
   deleteDaydutyRecord,
@@ -505,6 +507,45 @@ describe("getDayduty", () => {
       await expect(swap("2025-01-02", "B", "2024-12-31", "A")).rejects.toThrow(
         DaydutyNotEditableError,
       );
+    });
+
+    it("日直のない日に日直を置くと、その日は続きの人が務め、取り消せること", async () => {
+      // 1/4 (土)、1/5 (日) は日直のない日
+      await group
+        .collection("dayduty_rules")
+        .add({ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" });
+
+      const id = await addDayduty(GROUP_ID, {
+        date: "2025-01-04",
+        createdBy: "teacher",
+      });
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06")),
+      ).toEqual(["C", "D", "", "A"]);
+
+      await deleteDaydutyRecord(GROUP_ID, id);
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06")),
+      ).toEqual(["C", "", "", "D"]);
+    });
+
+    it("日直のない日でない日や、もう日直を置いた日には置けないこと", async () => {
+      await group
+        .collection("dayduty_rules")
+        .add({ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" });
+      await addDayduty(GROUP_ID, { date: "2025-01-04", createdBy: "teacher" });
+
+      await expect(
+        addDayduty(GROUP_ID, { date: "2025-01-04", createdBy: "teacher" }),
+      ).rejects.toThrow(DaydutyNotNoDutyDayError);
+      await expect(
+        addDayduty(GROUP_ID, { date: "2025-01-03", createdBy: "teacher" }),
+      ).rejects.toThrow(DaydutyNotNoDutyDayError);
+      await expect(
+        addDayduty(GROUP_ID, { date: "2024-12-28", createdBy: "teacher" }),
+      ).rejects.toThrow(DaydutyNotEditableError);
     });
 
     it("ない変更は取り消せないこと", async () => {

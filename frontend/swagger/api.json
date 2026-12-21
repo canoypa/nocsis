@@ -2065,7 +2065,7 @@
     "/api/v1/groups/{groupId}/dayduty/records": {
       "post": {
         "operationId": "postApiV1GroupsByGroupIdDaydutyRecords",
-        "description": "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。swap なら、その人の番と、partner の日の日直の番を入れ替える。どちらも日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
+        "description": "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。swap なら、その人の番と、partner の日の日直の番を入れ替える。どちらも日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる。add なら、日直のない日に、その日だけ日直を置く",
         "responses": {
           "201": {
             "description": "加えた変更",
@@ -2090,7 +2090,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も。入れ替えると、どちらかがその人の日直をしない日に当たる"
+            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も。入れ替えると、どちらかがその人の日直をしない日に当たる。日直を置こうとした日が、日直のない日でないか、もう日直を置いている"
           },
           "500": {
             "description": "Internal Server Error"
@@ -2123,9 +2123,10 @@
                     "type": "string",
                     "enum": [
                       "skip",
-                      "swap"
+                      "swap",
+                      "add"
                     ],
-                    "description": "skip: その日の日直の今回の番をスキップする。swap: その日の日直と、partner の日の日直の順番を入れ替える"
+                    "description": "skip: その日の日直の今回の番をスキップする。swap: その日の日直と、partner の日の日直の順番を入れ替える。add: 日直のない日に、その日だけ日直を置く"
                   },
                   "date": {
                     "type": "string",
@@ -2135,9 +2136,9 @@
                     "example": "2026-12-14"
                   },
                   "member": {
+                    "description": "その日の日直の、生徒の ID。kind が skip か swap のとき、必ず指定する",
                     "type": "string",
-                    "minLength": 1,
-                    "description": "その日の日直の、生徒の ID"
+                    "minLength": 1
                   },
                   "partner": {
                     "description": "入れ替える相手。kind が swap のときだけ、必ず指定する",
@@ -2164,8 +2165,7 @@
                 },
                 "required": [
                   "kind",
-                  "date",
-                  "member"
+                  "date"
                 ],
                 "description": "日直に加える変更"
               }

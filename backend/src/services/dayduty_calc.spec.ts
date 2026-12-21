@@ -203,6 +203,20 @@ describe("computeDayduty", () => {
     expect(result.days[3].turns).toEqual({});
   });
 
+  it("日直のない日に日直を置くと、その日は続きの人が務めること", () => {
+    // 2026-12-05 と 12/6 は土日。12/5 にだけ日直を置いた
+    const result = computeDayduty({
+      order,
+      turns: start,
+      from: "2026-12-04",
+      to: "2026-12-07",
+      ops: [{ date: "2026-12-05", kind: "add" }],
+      rules: [{ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" }],
+    });
+
+    expect(membersOf(result)).toEqual(["A", "B", "", "C"]);
+  });
+
   it("日直のない日に除外日が重なっても、除外日の人の番を使わないこと", () => {
     const result = computeDayduty({
       order,

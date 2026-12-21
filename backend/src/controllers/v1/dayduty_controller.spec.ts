@@ -519,6 +519,50 @@ describe("Dayduty Controller", () => {
       expect(response.status).toBe(409);
     });
 
+    it("日直のない日に日直を置くと201が返され、その日に日直が付き、取り消せること", async () => {
+      const rule = await firestore
+        .collection("groups/test_group_1/dayduty_rules")
+        .add({ start: { date: day(1) }, end: { date: day(2) } });
+      onTestFinished(async () => {
+        await rule.delete();
+      });
+      const [before] = await getDays(1, 1);
+      expect(before.members).toEqual([]);
+
+      const response = await post(
+        { kind: "add", date: day(1) },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(201);
+      const { id } = (await response.json()) as { id: string };
+      const [after] = await getDays(1, 1);
+      expect(after.members).toHaveLength(1);
+
+      const again = await post(
+        { kind: "add", date: day(1) },
+        loginResult.idToken,
+      );
+      expect(again.status).toBe(409);
+
+      expect((await remove(id, loginResult.idToken)).status).toBe(204);
+      const [restored] = await getDays(1, 1);
+      expect(restored.members).toEqual([]);
+    });
+
+    it("kind に合わない生徒の指定には400が返されること", async () => {
+      const [skip, add] = await Promise.all([
+        post({ kind: "skip", date: day(1) }, loginResult.idToken),
+        post(
+          { kind: "add", date: day(1), member: "student_1" },
+          loginResult.idToken,
+        ),
+      ]);
+
+      expect(skip.status).toBe(400);
+      expect(add.status).toBe(400);
+    });
+
     it("今日より前の日を飛ばそうとすると400が返されること", async () => {
       const response = await post(
         { kind: "skip", date: day(-1), member: "student_1" },
