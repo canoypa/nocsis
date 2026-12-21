@@ -567,6 +567,36 @@ describe("Dayduty Controller", () => {
       expect(response.status).toBe(204);
     });
 
+    it("入れ替えると201が返され、2つの日の日直が入れ替わること", async () => {
+      const [first, second] = await getDays(1, 2);
+
+      const response = await post(
+        {
+          kind: "swap",
+          date: day(1),
+          member: first.members[0].id,
+          partner: { date: day(2), member: second.members[0].id },
+        },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(201);
+      const after = await getDays(1, 2);
+      expect(after.map((d) => d.members[0].id)).toEqual([
+        second.members[0].id,
+        first.members[0].id,
+      ]);
+    });
+
+    it("swap で partner がないと400が返されること", async () => {
+      const response = await post(
+        { kind: "swap", date: day(1), member: "student_1" },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(400);
+    });
+
     it("ない変更を取り消そうとすると404が返されること", async () => {
       const response = await remove("missing", loginResult.idToken);
 

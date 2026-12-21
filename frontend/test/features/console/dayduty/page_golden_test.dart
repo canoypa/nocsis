@@ -8,6 +8,7 @@ import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import '../../../helpers/app_fonts.dart';
@@ -20,7 +21,7 @@ void main() {
     await loadAppFonts();
     registerFallbackValue(
       ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-        kind: 'skip',
+        kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
         date: DateTime(2000),
         member: '',
       ),

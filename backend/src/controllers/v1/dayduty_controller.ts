@@ -42,6 +42,7 @@ import {
   getDaydutyOfDay,
   GroupNotFoundError,
   skipDayduty,
+  swapDayduty,
 } from "../../services/dayduty_service.js";
 
 export const daydutRoutes = new Hono<AuthorizedEnv>();
@@ -201,7 +202,7 @@ daydutRoutes.post(
   "/:groupId/dayduty/records",
   describeRoute({
     description:
-      "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。スキップは日付でなくその番に効き、前の日が変わって番がずれれば一緒にずれる",
+      "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。swap なら、その人の番と、partner の日の日直の番を入れ替える。どちらも日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
     responses: {
       201: {
         description: "加えた変更",
@@ -209,13 +210,16 @@ daydutRoutes.post(
           "application/json": { schema: resolver(daydutyRecordSchema) },
         },
       },
-      400: { description: "指定した日が今日より前か、もう確定している" },
+      400: {
+        description:
+          "指定した日が今日より前か、もう確定している。入れ替えで2つの日が同じ",
+      },
       401: { description: "Unauthorized" },
       403: { description: "Forbidden" },
       404: { description: "Not Found" },
       409: {
         description:
-          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)",
+          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も",
       },
       500: { description: "Internal Server Error" },
     },
@@ -228,13 +232,24 @@ daydutRoutes.post(
   validator("json", daydutyRecordCreateJsonSchema),
   async (c) => {
     const groupId = c.req.param("groupId");
-    const { date, member } = c.req.valid("json");
+    const body = c.req.valid("json");
+    const createdBy = c.get("currentUserId");
 
-    const id = await skipDayduty(groupId, {
-      date,
-      member,
-      createdBy: c.get("currentUserId"),
-    }).catch((err: unknown) => {
+    const id = await (
+      body.partner === undefined
+        ? skipDayduty(groupId, {
+            date: body.date,
+            member: body.member,
+            createdBy,
+          })
+        : swapDayduty(groupId, {
+            date: body.date,
+            member: body.member,
+            withDate: body.partner.date,
+            withMember: body.partner.member,
+            createdBy,
+          })
+    ).catch((err: unknown) => {
       if (err instanceof DaydutyMemberMismatchError) {
         throw new HTTPException(409, {
           message: "日直が変わっています。読み込み直してください。",

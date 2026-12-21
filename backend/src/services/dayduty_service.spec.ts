@@ -10,6 +10,7 @@ import {
   getDaydutyDetails,
   GroupNotFoundError,
   skipDayduty,
+  swapDayduty,
 } from "./dayduty_service.js";
 
 const GROUP_ID = "test_group_1";
@@ -398,6 +399,75 @@ describe("getDayduty", () => {
       });
 
       await expect(deleteDaydutyRecord(GROUP_ID, ref.id)).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+    });
+
+    const swap = (
+      date: string,
+      member: string,
+      withDate: string,
+      withMember: string,
+    ) =>
+      swapDayduty(GROUP_ID, {
+        date,
+        member,
+        withDate,
+        withMember,
+        createdBy: "teacher",
+      });
+
+    it("入れ替えると2人の順番が入れ替わり、両方の日に変更が付くこと", async () => {
+      const id = await swap("2025-01-02", "B", "2025-01-04", "D");
+
+      const days = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-01",
+        "2025-01-04",
+      );
+
+      expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
+        "A",
+        "D",
+        "C",
+        "B",
+      ]);
+      expect(days[1].change).toEqual({
+        id,
+        previous_members: [{ id: "B", name: "B" }],
+      });
+      expect(days[3].change?.id).toBe(id);
+      expect(days[2].change).toBeUndefined();
+    });
+
+    it("入れ替えた後に前の日をスキップすると、入れ替えた並びのまま繰り上がること", async () => {
+      await swap("2025-01-02", "B", "2025-01-04", "D");
+      await skip("2025-01-01", "A");
+
+      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04");
+      expect(namesOf(days)).toEqual(["D", "C", "B", "A"]);
+    });
+
+    it("入れ替えを取り消すと、元の順番に戻ること", async () => {
+      const id = await swap("2025-01-02", "B", "2025-01-04", "D");
+
+      await deleteDaydutyRecord(GROUP_ID, id);
+
+      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04");
+      expect(namesOf(days)).toEqual(["A", "B", "C", "D"]);
+    });
+
+    it("その日の日直でない人とは入れ替えられないこと", async () => {
+      await expect(swap("2025-01-02", "B", "2025-01-04", "C")).rejects.toThrow(
+        DaydutyMemberMismatchError,
+      );
+    });
+
+    it("同じ日どうしや今日より前の日とは入れ替えられないこと", async () => {
+      await expect(swap("2025-01-02", "B", "2025-01-02", "B")).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+      await expect(swap("2025-01-02", "B", "2024-12-31", "A")).rejects.toThrow(
         DaydutyNotEditableError,
       );
     });

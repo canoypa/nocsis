@@ -116,7 +116,10 @@ export const daydutyDaysResponseSchema = z
 
 export const daydutyRecordCreateJsonSchema = z
   .object({
-    kind: z.literal("skip").meta({ description: "飛ばす" }),
+    kind: z.enum(["skip", "swap"]).meta({
+      description:
+        "skip: その日の日直の今回の番をスキップする。swap: その日の日直と、partner の日の日直の順番を入れ替える",
+    }),
     date: z.iso.date().meta({
       description: "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
       example: "2026-12-14",
@@ -124,6 +127,25 @@ export const daydutyRecordCreateJsonSchema = z
     member: z.string().min(1).meta({
       description: "その日の日直の、生徒の ID",
     }),
+    partner: z
+      .object({
+        date: z.iso.date().meta({
+          description:
+            "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
+          example: "2026-12-16",
+        }),
+        member: z.string().min(1).meta({
+          description: "その日の日直の、生徒の ID",
+        }),
+      })
+      .optional()
+      .meta({
+        description: "入れ替える相手。kind が swap のときだけ、必ず指定する",
+      }),
+  })
+  .refine((body) => (body.kind === "swap") === (body.partner !== undefined), {
+    message: "partner は kind が swap のときだけ、必ず指定します",
+    path: ["partner"],
   })
   .meta({ description: "日直に加える変更" });
 

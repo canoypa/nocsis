@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/problem_notice.dart';
+import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import 'test_app.dart';
@@ -12,7 +13,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(
       ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-        kind: 'skip',
+        kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
         date: DateTime(2000),
         member: '',
       ),

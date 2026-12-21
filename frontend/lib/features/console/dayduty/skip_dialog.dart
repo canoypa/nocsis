@@ -35,7 +35,7 @@ class SkipDialog extends StatelessWidget {
       change: (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
         groupId: groupId,
         body: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-          kind: 'skip',
+          kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
           date: date,
           member: memberId,
         ),

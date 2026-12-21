@@ -5,29 +5,31 @@ import { DateTime } from "luxon";
 import { type Schedule, datesOf } from "../utils/schedule.js";
 
 /**
- * 先生の操作。member の `turn` 回目 (使った番を 0 から数える) の番をなしにする (スキップ)。
- * 番が来た日に効く。date は入れたときの日で、計算には使わない
+ * ある人の何回目の番か (0 から数える)。紙の当番表の名札のように、番には場所と名札がある。
+ * 入れ替えがなければ、member の turn 回目の番は、場所も名札も (turn, member)
  */
-export type DaydutyOp = {
-  date: string;
-  kind: "skip";
-  member: string;
-  turn: number;
-};
+export type DaydutyTurn = { member: string; turn: number };
+
+/**
+ * 先生の操作。date は入れたときの日で、計算には使わない
+ *
+ * - skip: 名札 (member, turn) の番をなしにする。名札がどの場所にあっても、番が来た日に効く
+ * - swap: 2つの場所 a、b の名札を入れ替える。前の日が変わって番がずれても、場所ごと全員と一緒にずれる
+ */
+export type DaydutyOp =
+  | ({ date: string; kind: "skip" } & DaydutyTurn)
+  | { date: string; kind: "swap"; a: DaydutyTurn; b: DaydutyTurn };
 
 /** 決まり。当てはまる日は、member を選ばない。member が無ければ日直を置かない */
 export type DaydutyRule = Schedule & { member?: string; summary?: string };
 
-/** ある人の何回目の番か */
-export type DaydutyTurn = { member: string; turn: number };
-
 export type DaydutyDay = {
   date: string;
   members: string[];
-  /** 日直を務めた人と、務めた番 */
-  served: DaydutyTurn[];
-  /** この日に番が来て、スキップでなしにした番 */
-  skipped: DaydutyTurn[];
+  /** 日直を務めた番の場所と名札 */
+  served: { place: DaydutyTurn; tag: DaydutyTurn }[];
+  /** この日に番が来て、スキップでなしにした番の場所と名札 */
+  skipped: { place: DaydutyTurn; tag: DaydutyTurn }[];
   /** この日に使った番の数が変わった人と、変わった後の値。まだ数がなかった人は最初の日に入る */
   turns: Record<string, number>;
 };
@@ -70,6 +72,90 @@ export const fillTurns = (
   return Object.fromEntries(order.map((m) => [m, turns[m] ?? start]));
 };
 
+export const turnKey = ({ member, turn }: DaydutyTurn) => `${turn}|${member}`;
+
+/**
+ * 当番表。入れ替えを順に当てて、人ごとに、持っている番 (場所と名札) を場所の順に並べる。
+ * 名簿にいない人の場所や名札との入れ替えは効かない
+ */
+export const daydutyBoard = (
+  order: readonly string[],
+  ops: readonly DaydutyOp[],
+) => {
+  const position = new Map(order.map((m, i) => [m, i]));
+  /** 場所の前後。周 (turn) が先、同じ周なら順番どおり */
+  const compare = (p: DaydutyTurn, q: DaydutyTurn) =>
+    p.turn - q.turn ||
+    (position.get(p.member) as number) - (position.get(q.member) as number);
+
+  const places = new Map<string, DaydutyTurn>();
+  const tagAt = new Map<string, DaydutyTurn>();
+  const tagOf = (place: DaydutyTurn) => tagAt.get(turnKey(place)) ?? place;
+  for (const op of ops) {
+    if (op.kind !== "swap") continue;
+    const ta = tagOf(op.a);
+    const tb = tagOf(op.b);
+    if (![op.a, op.b, ta, tb].every((t) => position.has(t.member))) continue;
+    tagAt.set(turnKey(op.a), tb);
+    tagAt.set(turnKey(op.b), ta);
+    places.set(turnKey(op.a), op.a);
+    places.set(turnKey(op.b), op.b);
+  }
+
+  // 人ごとの、ほかの場所から受け取った番と、手放した自分の場所
+  const received = new Map<
+    string,
+    { place: DaydutyTurn; tag: DaydutyTurn }[]
+  >();
+  for (const [key, tag] of tagAt) {
+    const place = places.get(key) as DaydutyTurn;
+    received.set(tag.member, [
+      ...(received.get(tag.member) ?? []),
+      { place, tag },
+    ]);
+  }
+  for (const list of received.values()) {
+    list.sort((a, b) => compare(a.place, b.place));
+  }
+
+  // 入れ替えた場所より後ろは、自分の場所が順に並ぶだけ。その手前までを、人ごとに一度だけ並べておく
+  const end = Math.max(-1, ...[...places.values()].map((p) => p.turn)) + 1;
+  const held = new Map<string, { place: DaydutyTurn; tag: DaydutyTurn }[]>();
+  const heldOf = (member: string) => {
+    const cached = held.get(member);
+    if (cached !== undefined) return cached;
+    const own = Array.from({ length: end }, (_, turn) => ({ member, turn }))
+      .filter((place) => !tagAt.has(turnKey(place)))
+      .map((place) => ({ place, tag: place }));
+    const list = [...own, ...(received.get(member) ?? [])].toSorted((a, b) =>
+      compare(a.place, b.place),
+    );
+    held.set(member, list);
+    return list;
+  };
+
+  /** member の n 回目 (0 から) の番 */
+  const turnOf = (
+    member: string,
+    n: number,
+  ): { place: DaydutyTurn; tag: DaydutyTurn } => {
+    const list = heldOf(member);
+    if (n < list.length) return list[n];
+    const place = { member, turn: end + n - list.length };
+    return { place, tag: place };
+  };
+
+  /** 名札が今ある場所 */
+  const placeOfTag = (tag: DaydutyTurn): DaydutyTurn => {
+    for (const [key, t] of tagAt) {
+      if (turnKey(t) === turnKey(tag)) return places.get(key) as DaydutyTurn;
+    }
+    return tag;
+  };
+
+  return { compare, turnOf, placeOfTag };
+};
+
 /**
  * from から to までの日直を決める
  *
@@ -87,19 +173,14 @@ export const computeDayduty = (input: {
   const { order, ops } = input;
   const blocked = blockedDates(input.rules, input.from, input.to);
   const turns = fillTurns(order, input.turns);
-  const position = new Map(order.map((m, i) => [m, i]));
+  const { compare, turnOf } = daydutyBoard(order, ops);
   const skips = new Set(
-    ops
-      .filter((op) => op.kind === "skip")
-      .map((op) => `${op.member}|${op.turn}`),
+    ops.flatMap((op) => (op.kind === "skip" ? [turnKey(op)] : [])),
   );
-  // 使った番の少ない順、同じなら順番どおり
-  const byTurn = (a: string, b: string) =>
-    turns[a] - turns[b] ||
-    (position.get(a) as number) - (position.get(b) as number);
-  const raise = (member: string, value: number) => {
-    if (value > turns[member]) turns[member] = value;
-  };
+  const next = (member: string) => turnOf(member, turns[member]);
+  // 次の番の場所の早い順
+  const byPlace = (a: string, b: string) =>
+    compare(next(a).place, next(b).place);
 
   const days: DaydutyDay[] = [];
   let previous: Record<string, number | undefined> = { ...input.turns };
@@ -118,33 +199,30 @@ export const computeDayduty = (input: {
 
     // 番の来た人を順に選ぶ。来た番がスキップされていれば、その番を使って次の人に回す
     const members: string[] = [];
-    const served: DaydutyTurn[] = [];
-    const skipped: DaydutyTurn[] = [];
+    const served: DaydutyDay["served"] = [];
+    const skipped: DaydutyDay["skipped"] = [];
     const available = noDuty ? [] : order.filter((m) => !isBlocked(m));
     while (members.length < MEMBERS_PER_DAY) {
-      const next = available
+      const member = available
         .filter((m) => !members.includes(m))
-        .toSorted(byTurn)[0];
-      if (next === undefined) break;
-      if (skips.has(`${next}|${turns[next]}`)) {
-        skipped.push({ member: next, turn: turns[next] });
-        turns[next] += 1;
+        .toSorted(byPlace)[0];
+      if (member === undefined) break;
+      const turn = next(member);
+      turns[member] += 1;
+      if (skips.has(turnKey(turn.tag))) {
+        skipped.push(turn);
         continue;
       }
-      members.push(next);
-      served.push({ member: next, turn: turns[next] });
+      members.push(member);
+      served.push(turn);
     }
 
+    // できない日の人は、番の来た場所を過ぎた分の番がなくなる
     const last = served.at(-1);
     if (last !== undefined) {
-      const lastTurn = last.turn;
-      const lastPosition = position.get(last.member) as number;
-      for (const m of members) turns[m] += 1;
       for (const m of order) {
         if (!isBlocked(m)) continue;
-        const passedTurn =
-          lastTurn + ((position.get(m) as number) < lastPosition ? 1 : 0);
-        raise(m, passedTurn);
+        while (compare(next(m).place, last.place) < 0) turns[m] += 1;
       }
     }
 
