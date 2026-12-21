@@ -80,9 +80,9 @@ export const daydutyDaysResponseSchema = z
               z.object({
                 id: z.string().meta({ description: "生徒の ID" }),
                 name: z.string().meta({ description: "名前" }),
-                if_skipped: memberSchema().nullable().optional().meta({
+                if_skipped: memberSchema().optional().meta({
                   description:
-                    "この日のこの人の番をスキップしたときの、この日の日直。変えられない日には無い。ほかにいなければ null",
+                    "この日のこの人の番をスキップしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
                 }),
               }),
             )
@@ -127,9 +127,9 @@ export const daydutyDaysResponseSchema = z
               description:
                 "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない",
             }),
-          if_added: memberSchema().nullable().optional().meta({
+          if_added: memberSchema().optional().meta({
             description:
-              "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日だけ。ほかにいなければ null",
+              "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日で、務める人がいるときだけ",
           }),
         }),
       )

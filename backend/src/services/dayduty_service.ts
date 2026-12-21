@@ -356,10 +356,10 @@ export type DaydutyEvent = {
 export type DaydutyDayDetail = {
   date: string;
   editable: boolean;
-  members: (DaydutyMember & { if_skipped?: DaydutyMember | null })[];
+  members: (DaydutyMember & { if_skipped?: DaydutyMember })[];
   events: DaydutyEvent[];
   /** 日直のない日に日直を置いたときの日直。変えられる日直のない日だけ */
-  if_added?: DaydutyMember | null;
+  if_added?: DaydutyMember;
 };
 
 /**
@@ -487,7 +487,7 @@ export const getDaydutyDetails = async (
       // その日に op を足したときの、その日の日直
       const memberIf = (date: string, op: DaydutyOp) => {
         const id = computeFrom(plan, date, [...ops, op]).get(date)?.members[0];
-        return id === undefined ? null : (one(id) ?? null);
+        return id === undefined ? undefined : one(id);
       };
 
       return [...membersOfRange(plan, from, to, computed)].map(
@@ -512,22 +512,25 @@ export const getDaydutyDetails = async (
           }
 
           const tagOf = new Map(day.served.map((t) => [t.tag.member, t.tag]));
-          const members = named(ids, names).map((member) => ({
-            ...member,
-            if_skipped: memberIf(
+          const members = named(ids, names).map((member) => {
+            const ifSkipped = memberIf(
               date,
               skipOp(date, tagOf.get(member.id) as DaydutyTurn),
-            ),
-          }));
+            );
+            return ifSkipped ? { ...member, if_skipped: ifSkipped } : member;
+          });
           const addable =
             isNoDutyDay(rules, date) &&
             !ops.some((op) => op.kind === "add" && op.date === date);
+          const ifAdded = addable
+            ? memberIf(date, { date, kind: "add" })
+            : undefined;
           return {
             date,
             editable: true,
             members,
             events,
-            ...(addable && { if_added: memberIf(date, { date, kind: "add" }) }),
+            ...(ifAdded && { if_added: ifAdded }),
           };
         },
       );
