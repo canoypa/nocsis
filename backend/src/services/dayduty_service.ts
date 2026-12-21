@@ -280,10 +280,10 @@ const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
 
 /**
  * その日に効いた変更のうち、最後に加えたもの。スキップはその名札の番が来た日に、入れ替えは
- * 入れ替えた場所の番が来た日に効く
+ * 入れ替えた場所の番が来た日に、置いた日直はその日に効く
  */
 const lastChangeOn = (
-  records: readonly DaydutyRecord[],
+  plan: Plan,
   date: string,
   day: ComputedDay,
 ): DaydutyRecord | undefined => {
@@ -295,8 +295,9 @@ const lastChangeOn = (
       ? tags.has(turnKey(op))
       : op.kind === "swap"
         ? places.has(turnKey(op.a)) || places.has(turnKey(op.b))
-        : op.date === date;
-  return records
+        : // 決まりが変わって日直のない日でなくなれば、置いた日直は効いていない
+          op.date === date && isNoDutyDay(plan.inputs.rules, date);
+  return plan.inputs.records
     .filter((record) => record.ops.some(applies))
     .toSorted(createdOrder)
     .at(-1);
@@ -419,7 +420,7 @@ export const getDaydutyDetails = async (
               tagOf.get(member.id) as DaydutyTurn,
             ),
           }));
-          const change = lastChangeOn(records, date, day);
+          const change = lastChangeOn(plan, date, day);
           if (change === undefined) {
             return { date, editable: true, members };
           }
