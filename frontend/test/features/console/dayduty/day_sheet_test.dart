@@ -108,6 +108,31 @@ void main() {
     expect(find.text('テスト 四郎をスキップ'), findsNothing);
   });
 
+  testWidgets('SnackBar で取り消せなければ、日直の画面の見出しの直下に知らせる', (tester) async {
+    answerPost(
+      () => response(201, const DaydutyRecord(id: 'r1')),
+      after: skipped(),
+    );
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+        groupId: 'g1',
+        recordId: 'r1',
+      ),
+    ).thenAnswer((_) async => response(500));
+    await openDay(tester, 'テスト 四郎');
+    await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(SnackBarAction, '取り消す'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
+      findsOneWidget,
+    );
+    expect(find.text('テスト 四郎をスキップ'), findsOneWidget);
+  });
+
   testWidgets('送れなければ、シートの見出しの直下に知らせて留まる', (tester) async {
     answerPost(() => response(500));
     await openDay(tester, 'テスト 四郎');

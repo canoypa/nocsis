@@ -9,6 +9,7 @@ import 'package:nocsis/features/console/dayduty/day_events.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_page.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/undo_problem_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/routes/router.dart';
 
@@ -52,6 +53,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     });
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
+    container.read(daydutyUndoProblemProvider(_groupId).notifier).clear();
     chopper.Response<T>? response;
     final succeeded = await runDialogOperation(context, () async {
       response = await sendDaydutyChange(container, _groupId, send);
@@ -273,7 +275,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
   }
 }
 
-/// 行の「取り消す」で戻したときの知らせ
+/// 行の「取り消す」で戻したときの知らせ。ここには「取り消す」を付けない。戻したことを知らせるだけの SnackBar は
+/// 操作を持たない (Gmail の「操作を元に戻しました」と同じ)。戻した変更は、同じ操作をもう一度すれば入れ直せる
 String _undoneText(DayEventKind kind) => switch (kind) {
   DayEventKind.skip => 'スキップを取り消しました',
   DayEventKind.swap => '入れ替えを取り消しました',

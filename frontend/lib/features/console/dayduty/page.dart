@@ -13,6 +13,7 @@ import 'package:nocsis/features/console/dayduty/day_events.dart';
 import 'package:nocsis/features/console/dayduty/day_sheet.dart';
 import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/undo_problem_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
@@ -38,6 +39,9 @@ class ConsoleDayDutyPage extends ConsumerWidget {
     ).contains(Permission.groupUpdate);
 
     return PageBody(
+      problem: ref.watch(daydutyUndoProblemProvider(groupId))
+          ? unexpectedProblemMessage
+          : null,
       title: '日直',
       description: '生徒を出席番号の順に毎日選び、教室ディスプレイと Slack で知らせます。',
       children: [

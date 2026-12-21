@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/undo_problem_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 
@@ -75,12 +76,20 @@ DaydutySend<Object?> deleteDaydutyRule(String groupId, String ruleId) =>
       ruleId: ruleId,
     );
 
-/// SnackBar の「取り消す」を押したときに、[send] で戻す。SnackBar は失敗を出す場所でないので、
-/// 戻せなかったときは予定を読み直して今の日直を出す
+/// SnackBar の「取り消す」を押したときに、[send] で戻す。SnackBar は失敗を出す場所でなく、シートももう閉じているので、
+/// 戻せなかったときは日直の画面の見出しの直下に知らせ、予定を読み直して今の日直を出す
 VoidCallback undoWith(
   ProviderContainer container,
   String groupId,
   DaydutySend<Object?> send,
-) =>
-    () =>
-        sendDaydutyChange(container, groupId, send, expected: const {400, 404});
+) => () async {
+  final problem = container.read(daydutyUndoProblemProvider(groupId).notifier)
+    ..clear();
+  final response = await sendDaydutyChange(
+    container,
+    groupId,
+    send,
+    expected: const {400, 404},
+  );
+  if (response == null) problem.show();
+};
