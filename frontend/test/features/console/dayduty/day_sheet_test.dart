@@ -140,6 +140,36 @@ void main() {
     expect(find.text('日直の変更'), findsNothing);
   });
 
+  testWidgets('ほかにいなければ、日直をしない日にしたときの日直は出さない', (tester) async {
+    final before = schedule();
+    app.answer(
+      response(
+        200,
+        before.copyWith(
+          days: [
+            before.days.first.copyWith(
+              members: [
+                // 1人だけなら、スキップしても同じ人の次の番が務め、日直をしない日にすると誰もいない
+                DaydutyDays$Days$Item$Members$Item(
+                  id: 's0',
+                  name: 'テスト 一郎',
+                  ifSkipped: const DaydutyDays$Days$Item$Members$Item$IfSkipped(
+                    id: 's0',
+                    name: 'テスト 一郎',
+                  ),
+                ),
+              ],
+            ),
+            ...before.days.skip(1),
+          ],
+        ),
+      ),
+    );
+    await openDay(tester, 'テスト 一郎');
+
+    expect(find.text('この日の日直はテスト 一郎になります。'), findsOneWidget);
+  });
+
   testWidgets('変更が重なった日は、起きたことを番が来た順に並べ、それぞれ誰に変わったかを出す', (tester) async {
     app.answer(response(200, changed()));
     await app.pump(tester, size: const Size(412, 2000));

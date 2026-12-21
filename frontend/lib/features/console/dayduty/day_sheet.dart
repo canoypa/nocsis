@@ -208,7 +208,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
         _ActionTile(
           icon: Symbols.perm_contact_calendar,
           title: '${member.name}の日直をしない日に設定する',
-          subtitle: becomes(member.ifSkipped?.name),
+          subtitle: becomes(member.ifUnavailable?.name),
           onTap: enabled
               ? () => _change<DaydutyRule>(
                   (client) => client.apiV1GroupsGroupIdDaydutyRulesPost(
@@ -216,8 +216,13 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                     body: DaydutyRuleInput(
                       member: member.id,
                       start: DaydutyRuleInput$Start(date: widget.date),
+                      // 時間で足すと、夏時間のある時間帯の端末で日がずれる
                       end: DaydutyRuleInput$End(
-                        date: widget.date.add(const Duration(days: 1)),
+                        date: DateTime(
+                          widget.date.year,
+                          widget.date.month,
+                          widget.date.day + 1,
+                        ),
                       ),
                     ),
                   ),

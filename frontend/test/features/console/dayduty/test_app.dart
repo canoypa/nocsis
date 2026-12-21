@@ -44,6 +44,12 @@ const students = [
 chopper.Response<T> response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
+DaydutyDays$Days$Item$Members$Item$IfUnavailable _ifUnavailable(int i) =>
+    DaydutyDays$Days$Item$Members$Item$IfUnavailable(
+      id: 's${(i + 1) % students.length}',
+      name: students[(i + 1) % students.length],
+    );
+
 DaydutyDays$Days$Item$Members$Item$IfSkipped _ifSkipped(int i) =>
     DaydutyDays$Days$Item$Members$Item$IfSkipped(
       id: 's${(i + 1) % students.length}',
@@ -62,8 +68,9 @@ DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
             DaydutyDays$Days$Item$Members$Item(
               id: members == null ? 's$i' : 's$i-$j',
               name: name,
-              // スキップすると、次の人が務める
+              // スキップしても日直をしない日にしても、次の人が務める
               ifSkipped: _ifSkipped(i),
+              ifUnavailable: _ifUnavailable(i),
             ),
         ],
         events: const [],
@@ -93,6 +100,7 @@ DaydutyDays skipped() {
                     id: 's4',
                     name: 'テスト 五郎',
                     ifSkipped: _ifSkipped(4),
+                    ifUnavailable: _ifUnavailable(4),
                   ),
                 ],
                 events: [
@@ -139,6 +147,7 @@ DaydutyDays changed() {
                 id: 's1',
                 name: students[1],
                 ifSkipped: _ifSkipped(3),
+                ifUnavailable: _ifUnavailable(3),
               ),
             ],
             events: [

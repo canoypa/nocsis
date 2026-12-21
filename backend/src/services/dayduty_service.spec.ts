@@ -236,7 +236,7 @@ describe("getDayduty", () => {
     const skip = (date: string, member: string) =>
       skipDayduty(GROUP_ID, { date, member, createdBy: "teacher" });
 
-    it("変えられる日の人には、スキップしたときのその日の日直が付くこと", async () => {
+    it("変えられる日の人には、スキップしたときと日直をしない日にしたときの、その日の日直が付くこと", async () => {
       const [day] = await getDaydutyDetails(
         GROUP_ID,
         "2025-01-02",
@@ -246,7 +246,14 @@ describe("getDayduty", () => {
       expect(day).toEqual({
         date: "2025-01-02",
         editable: true,
-        members: [{ id: "B", name: "B", if_skipped: { id: "C", name: "C" } }],
+        members: [
+          {
+            id: "B",
+            name: "B",
+            if_skipped: { id: "C", name: "C" },
+            if_unavailable: { id: "C", name: "C" },
+          },
+        ],
         events: [],
       });
     });

@@ -84,6 +84,7 @@ class ConsoleDayDutyPage extends ConsumerWidget {
               ),
               (AsyncValue(:final value), _) => _Schedule(
                 groupId: groupId,
+                canUpdate: canUpdate,
                 today: start,
                 dates: scheduleDates(start),
                 days: value,
@@ -99,6 +100,9 @@ class ConsoleDayDutyPage extends ConsumerWidget {
 /// 日付ごとに、その日の日直を並べる。読み込む前は日付だけ出す
 class _Schedule extends StatelessWidget {
   final String groupId;
+
+  /// 日直を変えられる人か。変えられなければ、帯を押せない
+  final bool canUpdate;
   final DateTime today;
   final List<DateTime> dates;
 
@@ -107,6 +111,7 @@ class _Schedule extends StatelessWidget {
 
   const _Schedule({
     required this.groupId,
+    required this.canUpdate,
     required this.today,
     required this.dates,
     required this.days,
@@ -126,6 +131,7 @@ class _Schedule extends StatelessWidget {
         for (final date in dates)
           _Day(
             groupId: groupId,
+            canUpdate: canUpdate,
             date: date,
             isToday: date == today,
             loaded: byDate != null,
@@ -140,6 +146,7 @@ class _Schedule extends StatelessWidget {
 /// 日直のない日は縁だけの帯にする。帯を押すと、その日に何があったかと、日直を変える操作のシートを開く
 class _Day extends StatelessWidget {
   final String groupId;
+  final bool canUpdate;
   final DateTime date;
   final bool isToday;
   final bool loaded;
@@ -147,6 +154,7 @@ class _Day extends StatelessWidget {
 
   const _Day({
     required this.groupId,
+    required this.canUpdate,
     required this.date,
     required this.isToday,
     required this.loaded,
@@ -174,7 +182,9 @@ class _Day extends StatelessWidget {
     final day = this.day;
     final members = day?.members ?? const [];
     // 開いたまま日付が変わると、先頭の日はもう変えられない
-    final onTap = day?.editable == true ? () => _openSheet(context) : null;
+    final onTap = canUpdate && day?.editable == true
+        ? () => _openSheet(context)
+        : null;
 
     return Row(
       spacing: 16,

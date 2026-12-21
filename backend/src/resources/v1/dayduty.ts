@@ -82,7 +82,11 @@ export const daydutyDaysResponseSchema = z
                 name: z.string().meta({ description: "名前" }),
                 if_skipped: memberSchema().optional().meta({
                   description:
-                    "この日のこの人の番をスキップしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
+                    "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
+                }),
+                if_unavailable: memberSchema().optional().meta({
+                  description:
+                    "この日をこの人の日直をしない日にしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
                 }),
               }),
             )

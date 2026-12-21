@@ -356,7 +356,10 @@ export type DaydutyEvent = {
 export type DaydutyDayDetail = {
   date: string;
   editable: boolean;
-  members: (DaydutyMember & { if_skipped?: DaydutyMember })[];
+  members: (DaydutyMember & {
+    if_skipped?: DaydutyMember;
+    if_unavailable?: DaydutyMember;
+  })[];
   events: DaydutyEvent[];
   /** 日直のない日に日直を置いたときの日直。変えられる日直のない日だけ */
   if_added?: DaydutyMember;
@@ -485,8 +488,26 @@ export const getDaydutyDetails = async (
       const one = (id: string) => named([id], names)[0];
       const isPassed = passedChecker(plan);
       // その日に op を足したときの、その日の日直
-      const memberIf = (date: string, op: DaydutyOp) => {
-        const id = computeFrom(plan, date, [...ops, op]).get(date)?.members[0];
+      // その日に op を足したとき、または rule を足したときの、その日の日直
+      const memberIf = (
+        date: string,
+        change: { op: DaydutyOp } | { rule: DaydutyRule },
+      ) => {
+        const changed =
+          "op" in change
+            ? computeFrom(plan, date, [...ops, change.op])
+            : computeFrom(
+                {
+                  ...plan,
+                  inputs: {
+                    ...plan.inputs,
+                    rules: [...rules, { id: "", ...change.rule }],
+                  },
+                },
+                date,
+                ops,
+              );
+        const id = changed.get(date)?.members[0];
         return id === undefined ? undefined : one(id);
       };
 
@@ -513,17 +534,28 @@ export const getDaydutyDetails = async (
 
           const tagOf = new Map(day.served.map((t) => [t.tag.member, t.tag]));
           const members = named(ids, names).map((member) => {
-            const ifSkipped = memberIf(
-              date,
-              skipOp(date, tagOf.get(member.id) as DaydutyTurn),
-            );
-            return ifSkipped ? { ...member, if_skipped: ifSkipped } : member;
+            const ifSkipped = memberIf(date, {
+              op: skipOp(date, tagOf.get(member.id) as DaydutyTurn),
+            });
+            // その日だけの日直をしない日。ほかにいなければ、スキップと違って同じ人に戻らない
+            const ifUnavailable = memberIf(date, {
+              rule: {
+                member: member.id,
+                start: { date },
+                end: { date: daysAfter(date, 1) },
+              },
+            });
+            return {
+              ...member,
+              ...(ifSkipped && { if_skipped: ifSkipped }),
+              ...(ifUnavailable && { if_unavailable: ifUnavailable }),
+            };
           });
           const addable =
             isNoDutyDay(rules, date) &&
             !ops.some((op) => op.kind === "add" && op.date === date);
           const ifAdded = addable
-            ? memberIf(date, { date, kind: "add" })
+            ? memberIf(date, { op: { date, kind: "add" } })
             : undefined;
           return {
             date,

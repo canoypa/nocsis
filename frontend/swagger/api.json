@@ -288,7 +288,26 @@
                         "description": "名前"
                       },
                       "if_skipped": {
-                        "description": "この日のこの人の番をスキップしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
+                        "description": "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "if_unavailable": {
+                        "description": "この日をこの人の日直をしない日にしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
                         "type": "object",
                         "properties": {
                           "id": {
