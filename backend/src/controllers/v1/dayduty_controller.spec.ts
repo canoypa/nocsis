@@ -430,10 +430,16 @@ describe("Dayduty Controller", () => {
         email: "second@example.com",
       });
       return async () => {
-        const records = await firestore
-          .collection("groups/test_group_1/dayduty_records")
-          .get();
-        await Promise.all(records.docs.map((doc) => doc.ref.delete()));
+        for (const sub of [
+          "dayduty_records",
+          "dayduty_days",
+          "dayduty_members",
+        ]) {
+          const docs = await firestore
+            .collection(`groups/test_group_1/${sub}`)
+            .get();
+          await Promise.all(docs.docs.map((doc) => doc.ref.delete()));
+        }
       };
     });
 
@@ -522,7 +528,14 @@ describe("Dayduty Controller", () => {
       expect(response.status).toBe(400);
     });
 
-    it("過ぎた日の変更を取り消そうとすると400が返されること", async () => {
+    it("スキップした番が過ぎた日にもう来ている変更を取り消そうとすると400が返されること", async () => {
+      // 昨日 student_1 の 0 回目の番が来て、スキップした
+      await firestore
+        .doc(`groups/test_group_1/dayduty_days/${day(-1)}`)
+        .set({ date: day(-1), members: [], turns: { student_1: 1 } });
+      await firestore
+        .doc("groups/test_group_1/dayduty_members/student_1")
+        .set({ turns: 1 });
       const ref = await firestore
         .collection("groups/test_group_1/dayduty_records")
         .add({
@@ -536,7 +549,7 @@ describe("Dayduty Controller", () => {
       expect(response.status).toBe(400);
     });
 
-    it("後から先の日に変更を加えた変更を取り消そうとすると409が返されること", async () => {
+    it("後から別の変更を加えていても、先の変更を取り消せること", async () => {
       const [first] = await getDays(1, 1);
       const created = await post(
         { kind: "skip", date: day(1), member: first.members[0].id },
@@ -551,7 +564,7 @@ describe("Dayduty Controller", () => {
 
       const response = await remove(id, loginResult.idToken);
 
-      expect(response.status).toBe(409);
+      expect(response.status).toBe(204);
     });
 
     it("ない変更を取り消そうとすると404が返されること", async () => {

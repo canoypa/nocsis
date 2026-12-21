@@ -5,7 +5,6 @@ import {
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
-  DaydutyRecordNotUndoableError,
   deleteDaydutyRecord,
   getDayduty,
   getDaydutyDetails,
@@ -297,9 +296,33 @@ describe("getDayduty", () => {
       });
     });
 
-    it("後から先の日に変更を加えた変更は、取り消せないこと", async () => {
+    it("スキップは日付でなくその番に効き、前の日が変わればその番と一緒にずれること", async () => {
+      // 1/3 の C をスキップした後に 1/1 の A をスキップすると、C の番は 1/2 に来る
+      await skip("2025-01-03", "C");
+      await skip("2025-01-01", "A");
+
+      const days = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-01",
+        "2025-01-04",
+      );
+
+      expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
+        "B",
+        "D",
+        "A",
+        "B",
+      ]);
+      // C のスキップは、番が来た 1/2 の変更になる
+      expect(days[1].change?.previous_members).toEqual([
+        { id: "C", name: "C" },
+      ]);
+      expect(days[2].change).toBeUndefined();
+    });
+
+    it("後から別の変更を加えていても、先の変更を取り消せること", async () => {
       const first = await skip("2025-01-02", "B");
-      // 1/2 を飛ばした後の 1/3 は D
+      // 1/2 をスキップした後の 1/3 は D
       await skip("2025-01-03", "D");
 
       const [day] = await getDaydutyDetails(
@@ -307,11 +330,13 @@ describe("getDayduty", () => {
         "2025-01-02",
         "2025-01-02",
       );
+      expect(day.change?.id).toBe(first);
 
-      expect(day.change).toBeUndefined();
-      await expect(deleteDaydutyRecord(GROUP_ID, first)).rejects.toThrow(
-        DaydutyRecordNotUndoableError,
-      );
+      await deleteDaydutyRecord(GROUP_ID, first);
+
+      // B の番が戻り、D のスキップは D の番 (1/4) に効く
+      const days = await getDayduty(GROUP_ID, "2025-01-02", "2025-01-04");
+      expect(namesOf(days)).toEqual(["B", "C", "A"]);
     });
 
     it("ほかに入れる人がいない日に続けて飛ばすと、そのたびに次の番を使うこと", async () => {
@@ -354,7 +379,18 @@ describe("getDayduty", () => {
       expect(namesOf(days)).toEqual(["B", "C"]);
     });
 
-    it("過ぎた日の変更は取り消せないこと", async () => {
+    it("スキップした番が過ぎた日にもう来ていれば、取り消せないこと", async () => {
+      // 12/31 に A の 0 回目の番をスキップし、B が務めた
+      await group
+        .collection("dayduty_days")
+        .doc("2024-12-31")
+        .set({ date: "2024-12-31", members: ["B"], turns: { A: 1, B: 1 } });
+      for (const [id, turns] of [
+        ["A", 1],
+        ["B", 1],
+      ] as const) {
+        await group.collection("dayduty_members").doc(id).set({ turns });
+      }
       const ref = await group.collection("dayduty_records").add({
         created_by: "teacher",
         created_at: new Date(),

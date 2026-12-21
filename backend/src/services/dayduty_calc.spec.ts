@@ -49,7 +49,8 @@ describe("computeDayduty", () => {
     expect(membersOf(result)).toEqual(["A", "C", "D", "A", "B"]);
   });
 
-  it("飛ばす番がもう済んでいたら、何も変わらないこと", () => {
+  it("スキップは入れた日でなく、その番が来た日に効くこと", () => {
+    // 12/2 に入れた A の 0 回目の番のスキップ。前の日が変わって A の番は 11/30 に来た
     const result = computeDayduty({
       order,
       turns: start,
@@ -59,7 +60,25 @@ describe("computeDayduty", () => {
       rules: [],
     });
 
-    expect(membersOf(result)).toEqual(["A", "B", "C", "D", "A"]);
+    expect(membersOf(result)).toEqual(["B", "C", "D", "A", "B"]);
+    expect(result.days[0].skipped).toEqual([{ member: "A", turn: 0 }]);
+  });
+
+  it("前の日をスキップして番が早まっても、スキップはその番に効くこと", () => {
+    // 12/2 の C をスキップした後に 11/30 の A をスキップした。C の番は 12/1 に来る
+    const result = computeDayduty({
+      order,
+      turns: start,
+      from: "2026-11-30",
+      to: "2026-12-03",
+      ops: [
+        { date: "2026-12-02", kind: "skip", member: "C", turn: 0 },
+        { date: "2026-11-30", kind: "skip", member: "A", turn: 0 },
+      ],
+      rules: [],
+    });
+
+    expect(membersOf(result)).toEqual(["B", "D", "A", "B"]);
   });
 
   it("名簿にいない人を飛ばしても、何も変わらないこと", () => {
@@ -194,8 +213,8 @@ describe("computeDayduty", () => {
     expect(membersOf(result)).toEqual(["", "", "A"]);
   });
 
-  it("後から日直のない日にした日の飛ばす変更は、誰の番も使わないこと", () => {
-    // 12/5 に A を飛ばした後、12/5 を日直のない日にした
+  it("スキップした日を後から日直のない日にしても、スキップは次にその番が来た日に効くこと", () => {
+    // 12/5 の A をスキップした後、12/5 を日直のない日にした
     const result = computeDayduty({
       order,
       turns: start,
@@ -205,7 +224,7 @@ describe("computeDayduty", () => {
       rules: [{ start: { date: "2026-12-05" }, end: { date: "2026-12-06" } }],
     });
 
-    expect(membersOf(result)).toEqual(["", "A"]);
+    expect(membersOf(result)).toEqual(["", "B"]);
     expect(result.days[0].turns).toEqual({});
   });
 
@@ -247,8 +266,20 @@ describe("computeDayduty", () => {
     });
 
     expect(result.days).toEqual([
-      { date: "2026-12-01", members: ["B"], turns: { B: 5, E: 5 } },
-      { date: "2026-12-02", members: ["D"], turns: { C: 5, D: 5 } },
+      {
+        date: "2026-12-01",
+        members: ["B"],
+        served: [{ member: "B", turn: 4 }],
+        skipped: [],
+        turns: { B: 5, E: 5 },
+      },
+      {
+        date: "2026-12-02",
+        members: ["D"],
+        served: [{ member: "D", turn: 4 }],
+        skipped: [{ member: "C", turn: 4 }],
+        turns: { C: 5, D: 5 },
+      },
     ]);
     expect(result.turns).toEqual({ A: 5, B: 5, C: 5, D: 5, E: 5 });
   });

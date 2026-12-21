@@ -4,7 +4,10 @@ import { DateTime } from "luxon";
 
 import { type Schedule, datesOf } from "../utils/schedule.js";
 
-/** 先生の操作。その人の `turn` 回目の番を使ったことにする */
+/**
+ * 先生の操作。member の `turn` 回目 (使った番を 0 から数える) の番をなしにする (スキップ)。
+ * 番が来た日に効く。date は入れたときの日で、計算には使わない
+ */
 export type DaydutyOp = {
   date: string;
   kind: "skip";
@@ -15,9 +18,16 @@ export type DaydutyOp = {
 /** 決まり。当てはまる日は、member を選ばない。member が無ければ日直を置かない */
 export type DaydutyRule = Schedule & { member?: string; summary?: string };
 
+/** ある人の何回目の番か */
+export type DaydutyTurn = { member: string; turn: number };
+
 export type DaydutyDay = {
   date: string;
   members: string[];
+  /** 日直を務めた人と、務めた番 */
+  served: DaydutyTurn[];
+  /** この日に番が来て、スキップでなしにした番 */
+  skipped: DaydutyTurn[];
   /** この日に使った番の数が変わった人と、変わった後の値。まだ数がなかった人は最初の日に入る */
   turns: Record<string, number>;
 };
@@ -78,7 +88,15 @@ export const computeDayduty = (input: {
   const blocked = blockedDates(input.rules, input.from, input.to);
   const turns = fillTurns(order, input.turns);
   const position = new Map(order.map((m, i) => [m, i]));
-  const opsByDate = Map.groupBy(ops, (op) => op.date);
+  const skips = new Set(
+    ops
+      .filter((op) => op.kind === "skip")
+      .map((op) => `${op.member}|${op.turn}`),
+  );
+  // 使った番の少ない順、同じなら順番どおり
+  const byTurn = (a: string, b: string) =>
+    turns[a] - turns[b] ||
+    (position.get(a) as number) - (position.get(b) as number);
   const raise = (member: string, value: number) => {
     if (value > turns[member]) turns[member] = value;
   };
@@ -92,32 +110,35 @@ export const computeDayduty = (input: {
     date = date.plus({ days: 1 })
   ) {
     const day = isoDate(date);
-    // 日直のない日は誰も選ばないので、誰の番も使わない。飛ばす変更も、務める人がいないので効かない
+    // 日直のない日は誰も選ばないので、誰の番も使わない
     const noDuty = blocked.get(undefined)?.has(day) ?? false;
-
-    for (const op of noDuty ? [] : (opsByDate.get(day) ?? [])) {
-      if (op.kind === "skip" && position.has(op.member))
-        raise(op.member, op.turn + 1);
-    }
 
     const isBlocked = (member: string) =>
       blocked.get(member)?.has(day) ?? false;
 
-    const members = noDuty
-      ? []
-      : order
-          .filter((m) => !isBlocked(m))
-          .toSorted(
-            (a, b) =>
-              turns[a] - turns[b] ||
-              (position.get(a) as number) - (position.get(b) as number),
-          )
-          .slice(0, MEMBERS_PER_DAY);
+    // 番の来た人を順に選ぶ。来た番がスキップされていれば、その番を使って次の人に回す
+    const members: string[] = [];
+    const served: DaydutyTurn[] = [];
+    const skipped: DaydutyTurn[] = [];
+    const available = noDuty ? [] : order.filter((m) => !isBlocked(m));
+    while (members.length < MEMBERS_PER_DAY) {
+      const next = available
+        .filter((m) => !members.includes(m))
+        .toSorted(byTurn)[0];
+      if (next === undefined) break;
+      if (skips.has(`${next}|${turns[next]}`)) {
+        skipped.push({ member: next, turn: turns[next] });
+        turns[next] += 1;
+        continue;
+      }
+      members.push(next);
+      served.push({ member: next, turn: turns[next] });
+    }
 
-    const last = members.at(-1);
+    const last = served.at(-1);
     if (last !== undefined) {
-      const lastTurn = turns[last];
-      const lastPosition = position.get(last) as number;
+      const lastTurn = last.turn;
+      const lastPosition = position.get(last.member) as number;
       for (const m of members) turns[m] += 1;
       for (const m of order) {
         if (!isBlocked(m)) continue;
@@ -131,7 +152,7 @@ export const computeDayduty = (input: {
       order.filter((m) => turns[m] !== previous[m]).map((m) => [m, turns[m]]),
     );
     previous = { ...turns };
-    days.push({ date: day, members, turns: changed });
+    days.push({ date: day, members, served, skipped, turns: changed });
   }
 
   return { days, turns };
