@@ -287,13 +287,26 @@
                         "type": "string",
                         "description": "名前"
                       },
-                      "next_date_if_skipped": {
-                        "description": "この日の番を飛ばしたときに、次に務める日 (YYYY-MM-DD)。変えられない日 (今日より前と確定した日) には無い。今日から 366 日後までに来なければ null",
+                      "if_skipped": {
+                        "description": "この日のこの人の番をスキップしたときの、この日の日直。変えられない日には無い。ほかにいなければ null",
                         "anyOf": [
                           {
-                            "type": "string",
-                            "format": "date",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "生徒の ID"
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "名前"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
                           },
                           {
                             "type": "null"
@@ -309,17 +322,46 @@
                   },
                   "description": "その日の日直。いない日は空"
                 },
-                "change": {
-                  "description": "この日に先生が加えた変更のうち、最後のもの。変えられない日と、後から同じ日かそれより先の日に変更を加えて取り消せないときは無い",
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "変更の記録の ID。取り消すときに使う"
-                    },
-                    "previous_members": {
-                      "type": "array",
-                      "items": {
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "add",
+                          "skip",
+                          "swap",
+                          "unavailable",
+                          "no_duty"
+                        ],
+                        "description": "add: 日直のない日に日直を置いた。skip: 番をスキップした。swap: 2人の順番を入れ替えた。unavailable: その人の日直をしない日に番が来た。no_duty: 日直のない日"
+                      },
+                      "members": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "生徒の ID"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "名前"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "skip と unavailable はその人、swap は入れ替えた2人 (順番の順)。ほかは空"
+                      },
+                      "result": {
+                        "description": "これを受けて番が回った人。最後の出来事ではその日の日直。no_duty と、回る人がいないときは無い",
                         "type": "object",
                         "properties": {
                           "id": {
@@ -337,20 +379,69 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "この変更を取り消したときの、その日の日直"
-                    }
+                      "rule": {
+                        "description": "unavailable と no_duty の、当てはまった決まり",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "日直の決まりの ID"
+                          },
+                          "summary": {
+                            "description": "決まりの名前",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "record_id": {
+                        "description": "add、skip、swap の、取り消せる変更の記録の ID。過ぎた日にもう効いた変更には無い",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "members"
+                    ],
+                    "additionalProperties": false
                   },
-                  "required": [
-                    "id",
-                    "previous_members"
-                  ],
-                  "additionalProperties": false
+                  "description": "その日に起きたことを、番が来た順に。前の日の変更で番がずれただけのときは何も入らない"
+                },
+                "if_added": {
+                  "description": "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日だけ。ほかにいなければ null",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "生徒の ID"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "名前"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
                 "date",
                 "editable",
-                "members"
+                "members",
+                "events"
               ],
               "additionalProperties": false
             },

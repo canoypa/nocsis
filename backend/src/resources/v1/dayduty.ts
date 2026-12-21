@@ -59,6 +59,12 @@ export const daydutyDaysQuerySchema = z
     },
   );
 
+const memberSchema = () =>
+  z.object({
+    id: z.string().meta({ description: "生徒の ID" }),
+    name: z.string().meta({ description: "名前" }),
+  });
+
 export const daydutyDaysResponseSchema = z
   .object({
     days: z
@@ -74,37 +80,57 @@ export const daydutyDaysResponseSchema = z
               z.object({
                 id: z.string().meta({ description: "生徒の ID" }),
                 name: z.string().meta({ description: "名前" }),
-                next_date_if_skipped: z.iso
-                  .date()
-                  .nullable()
-                  .optional()
-                  .meta({
-                    description: `この日の番を飛ばしたときに、次に務める日 (YYYY-MM-DD)。変えられない日 (今日より前と確定した日) には無い。今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後までに来なければ null`,
-                  }),
+                if_skipped: memberSchema().nullable().optional().meta({
+                  description:
+                    "この日のこの人の番をスキップしたときの、この日の日直。変えられない日には無い。ほかにいなければ null",
+                }),
               }),
             )
             .meta({ description: "その日の日直。いない日は空" }),
-          change: z
-            .object({
-              id: z.string().meta({
-                description: "変更の記録の ID。取り消すときに使う",
-              }),
-              previous_members: z
-                .array(
-                  z.object({
-                    id: z.string().meta({ description: "生徒の ID" }),
-                    name: z.string().meta({ description: "名前" }),
+          events: z
+            .array(
+              z.object({
+                kind: z
+                  .enum(["add", "skip", "swap", "unavailable", "no_duty"])
+                  .meta({
+                    description:
+                      "add: 日直のない日に日直を置いた。skip: 番をスキップした。swap: 2人の順番を入れ替えた。unavailable: その人の日直をしない日に番が来た。no_duty: 日直のない日",
                   }),
-                )
-                .meta({
-                  description: "この変更を取り消したときの、その日の日直",
+                members: z.array(memberSchema()).meta({
+                  description:
+                    "skip と unavailable はその人、swap は入れ替えた2人 (順番の順)。ほかは空",
                 }),
-            })
-            .optional()
+                result: memberSchema().optional().meta({
+                  description:
+                    "これを受けて番が回った人。最後の出来事ではその日の日直。no_duty と、回る人がいないときは無い",
+                }),
+                rule: z
+                  .object({
+                    id: z.string().meta({ description: "日直の決まりの ID" }),
+                    summary: z
+                      .string()
+                      .optional()
+                      .meta({ description: "決まりの名前" }),
+                  })
+                  .optional()
+                  .meta({
+                    description:
+                      "unavailable と no_duty の、当てはまった決まり",
+                  }),
+                record_id: z.string().optional().meta({
+                  description:
+                    "add、skip、swap の、取り消せる変更の記録の ID。過ぎた日にもう効いた変更には無い",
+                }),
+              }),
+            )
             .meta({
               description:
-                "この日に先生が加えた変更のうち、最後のもの。変えられない日と、後から同じ日かそれより先の日に変更を加えて取り消せないときは無い",
+                "その日に起きたことを、番が来た順に。前の日の変更で番がずれただけのときは何も入らない",
             }),
+          if_added: memberSchema().nullable().optional().meta({
+            description:
+              "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日だけ。ほかにいなければ null",
+          }),
         }),
       )
       .meta({ description: "最初の日から最後の日まで、1日ずつ" }),

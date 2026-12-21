@@ -293,6 +293,13 @@ describe("computeDayduty", () => {
           { place: { member: "B", turn: 4 }, tag: { member: "B", turn: 4 } },
         ],
         skipped: [],
+        steps: [
+          {
+            kind: "served",
+            place: { member: "B", turn: 4 },
+            tag: { member: "B", turn: 4 },
+          },
+        ],
         turns: { B: 5, E: 5 },
       },
       {
@@ -303,6 +310,18 @@ describe("computeDayduty", () => {
         ],
         skipped: [
           { place: { member: "C", turn: 4 }, tag: { member: "C", turn: 4 } },
+        ],
+        steps: [
+          {
+            kind: "skipped",
+            place: { member: "C", turn: 4 },
+            tag: { member: "C", turn: 4 },
+          },
+          {
+            kind: "served",
+            place: { member: "D", turn: 4 },
+            tag: { member: "D", turn: 4 },
+          },
         ],
         turns: { C: 5, D: 5 },
       },
