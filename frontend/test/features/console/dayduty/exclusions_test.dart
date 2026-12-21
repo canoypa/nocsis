@@ -48,7 +48,7 @@ void main() {
   testWidgets('日直の画面の設定から、除外日の一覧を開ける', (tester) async {
     await app.pump(tester);
 
-    await tester.tap(find.text('生徒ごとの除外日'));
+    await tester.tap(find.text('日直をしない日'));
     await tester.pumpAndSettle();
 
     expect(app.currentLocation, exclusions);
@@ -167,7 +167,7 @@ void main() {
     ).thenAnswer((_) async => response(200, rules.first));
     await app.pump(tester, path: '$exclusions/r1/edit');
 
-    expect(find.text('除外日を変更'), findsOneWidget);
+    expect(find.text('日直をしない日を変更'), findsOneWidget);
     expect(
       tester.widget<FilterChip>(find.widgetWithText(FilterChip, '水')).selected,
       isTrue,
@@ -207,7 +207,7 @@ void main() {
 
     await tester.tap(find.text('削除'));
     await tester.pumpAndSettle();
-    expect(find.text('テスト 三郎 の除外日「毎週 水曜日」を削除します。'), findsOneWidget);
+    expect(find.text('テスト 三郎の日直をしない日「毎週 水曜日」を削除します。'), findsOneWidget);
     await tester.tap(find.text('削除する'));
     await tester.pumpAndSettle();
 
