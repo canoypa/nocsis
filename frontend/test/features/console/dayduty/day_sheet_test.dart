@@ -71,6 +71,11 @@ void main() {
     return result();
   });
 
+  final problemInSheet = find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
+  );
+
   Object? sentBy(Future<chopper.Response<DaydutyRecord>> Function() post) =>
       jsonDecode(jsonEncode(verify(post).captured.single));
 
@@ -235,6 +240,58 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('日直の変更'), findsOneWidget);
+  });
+
+  testWidgets('日直をしない日に設定できなければ、シートの見出しの直下に知らせて留まる', (tester) async {
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => response(500));
+    await openDay(tester, 'テスト 四郎');
+
+    await tester.tap(find.text('テスト 四郎の日直をしない日に設定する'));
+    await tester.pumpAndSettle();
+
+    expect(problemInSheet, findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('日直を追加できなければ、シートの見出しの直下に知らせて留まる', (tester) async {
+    app.answer(response(200, changed()));
+    answerPost(add, () => response(500));
+    await openDay(tester, '日直なし');
+
+    await tester.tap(find.text('この日に日直を追加する'));
+    await tester.pumpAndSettle();
+
+    expect(problemInSheet, findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('行の「取り消す」で戻せなければ、シートの見出しの直下に知らせ、変更の行を残す', (tester) async {
+    app.answer(response(200, skipped()));
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+        groupId: 'g1',
+        recordId: 'r1',
+      ),
+    ).thenAnswer((_) async => response(500));
+    await openDay(tester, 'テスト 五郎');
+
+    await tester.tap(find.widgetWithText(TextButton, '取り消す'));
+    await tester.pumpAndSettle();
+
+    expect(problemInSheet, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('テスト 四郎をスキップ'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('変える操作が1つもない日は、操作の見出しを出さない', (tester) async {
