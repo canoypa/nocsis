@@ -156,6 +156,37 @@ describe("finalizeDayduty", () => {
     expect(await membersOf()).toEqual(["A", "B", "D", "B", "C"]);
   });
 
+  it("続けて入れ替えた番は、加えた順に効かせて確定すること", async () => {
+    // B と C を入れ替え、続けて C の場所 (今は B) と D を入れ替える
+    // 記録の ID の順は、加えた順の逆にする
+    for (const [id, created, a, b] of [
+      ["z", "2024-12-30T00:00:00Z", "B", "C"],
+      ["a", "2024-12-30T01:00:00Z", "C", "D"],
+    ] as const) {
+      await group
+        .collection("dayduty_records")
+        .doc(id)
+        .set({
+          created_by: "teacher",
+          created_at: new Date(created),
+          ops: [
+            {
+              date: "2025-01-02",
+              kind: "swap",
+              a: { member: a, turn: 0 },
+              b: { member: b, turn: 0 },
+            },
+          ],
+        });
+    }
+
+    for (const day of ["01", "02", "03", "04"]) {
+      await finalizeDayduty(GROUP_ID, `2025-01-${day}`);
+    }
+
+    expect((await membersOf()).join("")).toBe("ACDB");
+  });
+
   it("名簿に入った人は、最初に確定した日にいる人の最大の数で書くこと", async () => {
     await finalizeDayduty(GROUP_ID, "2026-11-30");
     await addStudent("E", 5);
