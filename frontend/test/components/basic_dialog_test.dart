@@ -41,6 +41,54 @@ void main() {
     expect(find.text(unexpectedProblemMessage), findsNothing);
   });
 
+  testWidgets('一度収まらなくなっても、元の高さに戻れば、中身はスクロールしない', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<double> pumpWithHeight(double height) async {
+      tester.view.physicalSize = Size(800, height);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: BasicDialog(
+              title: '見出し',
+              content: SizedBox(height: 280, child: Text('中身')),
+              actions: [],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .maxScrollExtent;
+    }
+
+    await pumpWithHeight(1000);
+    // ダイアログがちょうど入る画面の高さ。上下に 24 ずつ空く
+    final surface = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(Material),
+    );
+    final fits = tester.getSize(surface.first).height + 48;
+    expect(await pumpWithHeight(fits), 0);
+    expect(await pumpWithHeight(fits - 100), greaterThan(0));
+
+    expect(await pumpWithHeight(fits), 0);
+  });
+
+  testWidgets('文字を拡大しても、中身の左端を見出しとそろえる', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(tester, problem: false);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getTopLeft(find.byType(TextField)).dx,
+      tester.getTopLeft(find.text('見出し')).dx,
+    );
+  });
+
   testWidgets('失敗を出しても、入力中の文字は残る', (tester) async {
     await pump(tester, problem: false);
     await tester.enterText(find.byType(TextField), '先生 花');
