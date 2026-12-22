@@ -32,7 +32,10 @@ export type DaydutyDay = {
   served: { place: DaydutyTurn; tag: DaydutyTurn }[];
   /** この日に番が来て、スキップでなしにした番の場所と名札 */
   skipped: { place: DaydutyTurn; tag: DaydutyTurn }[];
-  /** この日に来た番を、場所の順に。日直をしない日 (unavailable) でなくなった番も入る */
+  /**
+   * この日に来た番を、場所の順に。日直をしない日 (unavailable) でなくなった番も入る。
+   * 誰も務められない日は、全員の次の番が unavailable で入る。このときは番を使わず、次の日に残る
+   */
   steps: DaydutyStep[];
   /** この日に使った番の数が変わった人と、変わった後の値。まだ数がなかった人は最初の日に入る */
   turns: Record<string, number>;
@@ -271,6 +274,8 @@ export const computeDayduty = (input: {
           turns[m] += 1;
         }
       }
+    } else if (!noDuty) {
+      unavailable.push(...order.map(next));
     }
     const steps: DaydutyStep[] = [
       ...served.map((t) => ({ ...t, kind: "served" as const })),
