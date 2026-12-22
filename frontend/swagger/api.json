@@ -459,6 +459,227 @@
         "additionalProperties": false,
         "description": "日付の範囲の日直"
       },
+      "DaydutySchedule": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "description": "日付 (YYYY-MM-DD)"
+                      },
+                      "editable": {
+                        "type": "boolean",
+                        "description": "先生が日直を変えられる日か。今日より前と確定した日は変えられない"
+                      },
+                      "members": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "生徒の ID"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "名前"
+                            },
+                            "if_skipped": {
+                              "description": "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "生徒の ID"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "名前"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "if_unavailable": {
+                              "description": "この日をこの人の日直をしない日にしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "生徒の ID"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "名前"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "その日の日直。いない日は空"
+                      },
+                      "events": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "add",
+                                "skip",
+                                "swap",
+                                "unavailable",
+                                "no_duty"
+                              ],
+                              "description": "add: 日直のない日に日直を置いた。skip: 番をスキップした。swap: 2人の順番を入れ替えた。unavailable: その人の日直をしない日に番が来た。no_duty: 日直のない日"
+                            },
+                            "members": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "description": "生徒の ID"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "description": "名前"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "skip と unavailable はその人、swap は入れ替えた2人 (順番の順)。ほかは空"
+                            },
+                            "result": {
+                              "description": "これを受けて番が回った人。最後の出来事ではその日の日直。no_duty と、回る人がいないときは無い",
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "生徒の ID"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "名前"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "rule": {
+                              "description": "unavailable と no_duty の、当てはまった決まり",
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "description": "日直の決まりの ID"
+                                },
+                                "summary": {
+                                  "description": "決まりの名前",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "record_id": {
+                              "description": "add、skip、swap の、取り消せる変更の記録の ID。過ぎた日にもう効いた変更には無い",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "members"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない"
+                      },
+                      "if_added": {
+                        "description": "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日で、務める人がいるときだけ",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "editable",
+                      "members",
+                      "events"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "この行の日を1日ずつ。ふつうは1日。7日以上続く日直のない日は、全部で1行にする"
+                },
+                "open_ended": {
+                  "type": "boolean",
+                  "description": "今日から 366 日後まで日直のない日が続いていて、終わりの日が分からない行か"
+                }
+              },
+              "required": [
+                "days",
+                "open_ended"
+              ],
+              "additionalProperties": false
+            },
+            "description": "予定の行を、今日から日付の順に。今日から 366 日後まで数えても count 日分に届かなければ、そこまで"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "今日からの日直の予定"
+      },
       "DaydutyRecord": {
         "type": "object",
         "properties": {
@@ -2237,6 +2458,67 @@
             },
             "required": true,
             "description": "範囲の終わりの日 (YYYY-MM-DD、この日を含む)。from から 100 日分まで。今日から 366 日後より先は指定できない"
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/schedule": {
+      "get": {
+        "operationId": "getApiV1GroupsByGroupIdDaydutySchedule",
+        "description": "今日からの日直の予定を取得する",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutySchedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "query",
+            "name": "count",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31,
+              "example": 14
+            },
+            "required": true,
+            "description": "今日から何日分を返すか。1行にまとめた日直のない日は数えない。31 まで"
           }
         ]
       }
