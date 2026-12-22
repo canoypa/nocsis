@@ -34,11 +34,7 @@ class SkipDialog extends StatelessWidget {
       confirmLabel: '飛ばす',
       change: (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
         groupId: groupId,
-        body: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-          kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
-          date: date,
-          member: memberId,
-        ),
+        body: DaydutySkip(kind: 'skip', date: date, member: memberId),
       ),
     );
   }

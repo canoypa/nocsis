@@ -377,6 +377,104 @@
         "additionalProperties": false,
         "description": "日直に加えた変更"
       },
+      "DaydutySkip": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "skip"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+            "example": "2026-12-14"
+          },
+          "member": {
+            "type": "string",
+            "minLength": 1,
+            "description": "その日の日直の、生徒の ID"
+          }
+        },
+        "required": [
+          "kind",
+          "date",
+          "member"
+        ],
+        "description": "その日の日直の今回の番をスキップする"
+      },
+      "DaydutySwap": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "swap"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+            "example": "2026-12-14"
+          },
+          "member": {
+            "type": "string",
+            "minLength": 1,
+            "description": "その日の日直の、生徒の ID"
+          },
+          "partner": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                "description": "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
+                "example": "2026-12-16"
+              },
+              "member": {
+                "type": "string",
+                "minLength": 1,
+                "description": "その日の日直の、生徒の ID"
+              }
+            },
+            "required": [
+              "date",
+              "member"
+            ],
+            "description": "入れ替える相手"
+          }
+        },
+        "required": [
+          "kind",
+          "date",
+          "member",
+          "partner"
+        ],
+        "description": "その日の日直と、partner の日の日直の順番を入れ替える"
+      },
+      "DaydutyAdd": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "add"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+            "example": "2026-12-14"
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ],
+        "description": "日直のない日に、その日だけ日直を置く"
+      },
       "DaydutyRule": {
         "type": "object",
         "properties": {
@@ -2117,55 +2215,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "skip",
-                      "swap",
-                      "add"
-                    ],
-                    "description": "skip: その日の日直の今回の番をスキップする。swap: その日の日直と、partner の日の日直の順番を入れ替える。add: 日直のない日に、その日だけ日直を置く"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DaydutySkip"
                   },
-                  "date": {
-                    "type": "string",
-                    "format": "date",
-                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                    "description": "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
-                    "example": "2026-12-14"
+                  {
+                    "$ref": "#/components/schemas/DaydutySwap"
                   },
-                  "member": {
-                    "description": "その日の日直の、生徒の ID。kind が skip か swap のとき、必ず指定する",
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "partner": {
-                    "description": "入れ替える相手。kind が swap のときだけ、必ず指定する",
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string",
-                        "format": "date",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                        "description": "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
-                        "example": "2026-12-16"
-                      },
-                      "member": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "その日の日直の、生徒の ID"
-                      }
-                    },
-                    "required": [
-                      "date",
-                      "member"
-                    ]
+                  {
+                    "$ref": "#/components/schemas/DaydutyAdd"
                   }
-                },
-                "required": [
-                  "kind",
-                  "date"
                 ],
                 "description": "日直に加える変更"
               }

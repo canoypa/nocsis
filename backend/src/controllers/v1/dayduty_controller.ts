@@ -239,21 +239,21 @@ daydutRoutes.post(
     const createdBy = c.get("currentUserId");
 
     const create = () => {
-      // member と partner は、kind に合わせてあることを検証で確かめてある
-      const member = body.member as string;
       switch (body.kind) {
         case "skip":
-          return skipDayduty(groupId, { date: body.date, member, createdBy });
-        case "swap": {
-          const partner = body.partner as { date: string; member: string };
-          return swapDayduty(groupId, {
+          return skipDayduty(groupId, {
             date: body.date,
-            member,
-            withDate: partner.date,
-            withMember: partner.member,
+            member: body.member,
             createdBy,
           });
-        }
+        case "swap":
+          return swapDayduty(groupId, {
+            date: body.date,
+            member: body.member,
+            withDate: body.partner.date,
+            withMember: body.partner.member,
+            createdBy,
+          });
         case "add":
           return addDayduty(groupId, { date: body.date, createdBy });
       }
