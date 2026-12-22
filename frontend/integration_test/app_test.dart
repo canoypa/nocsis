@@ -246,7 +246,10 @@ void main() {
     // スキップしてもほかにいないので、同じ人が務め、帯の2行目にスキップが出る
     final changed = find.text('テスト 太郎をスキップ');
     await pumpUntilFound(tester, changed);
-    await tester.tap(find.widgetWithText(SnackBarAction, '取り消す'));
+    // シートはブラウザの履歴を戻してから閉じるので、知らせが出てもしばらく上に残る。そのあいだに押すと、シートの外を押したことになる
+    final undo = find.widgetWithText(SnackBarAction, '取り消す').hitTestable();
+    await pumpUntilFound(tester, undo);
+    await tester.tap(undo);
 
     await pumpUntilGone(tester, changed);
   });
