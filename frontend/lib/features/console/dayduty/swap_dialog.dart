@@ -32,7 +32,7 @@ class DaydutySwapDialog extends ConsumerStatefulWidget {
 }
 
 class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
-  DaydutyDays$Days$Item? _selected;
+  ScheduleDay? _selected;
   bool _submitting = false;
   bool _failed = false;
 
@@ -42,7 +42,9 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
   /// 誤りを出した回数。同じ誤りをもう一度出すときも、見える所まで動かす
   int _errorCount = 0;
 
-  Future<void> _submit(DaydutyDays$Days$Item$Members$Item member) async {
+  Future<void> _submit(
+    DaydutySchedule$Rows$Item$Days$Item$Members$Item member,
+  ) async {
     final selected = _selected;
     if (selected == null) {
       setState(() {
@@ -124,12 +126,12 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
     final groupId = ref.watch(currentGroupIdProvider);
     final start = ref.watch(scheduleStartProvider);
     final schedule = ref.watch(scheduleProvider(groupId));
-    final days = schedule.value;
-    final source = days == null ? null : dayOf(days, widget.date);
+    final rows = schedule.value;
+    final source = rows == null ? null : dayOf(rows, widget.date);
     final member = source?.members.firstOrNull;
 
-    if (schedule.hasError && days == null ||
-        days != null && (member == null || !source!.editable)) {
+    if (schedule.hasError && rows == null ||
+        rows != null && (member == null || !source!.editable)) {
       return const BasicDialogNotice(
         title: _title,
         text: unexpectedProblemMessage,
@@ -141,7 +143,7 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
         : '${monthDayWeekday(widget.date)}の${member.name}と順番を入れ替える人を選択してください。';
     final list = _Candidates(
       today: start,
-      days: days,
+      rows: rows,
       source: widget.date,
       sourceMemberId: member?.id,
       selected: _selected,
@@ -283,15 +285,15 @@ class _FieldErrorState extends State<_FieldError> {
 /// 予定と同じ日付と帯で、入れ替える相手の日を1つ選ぶ。元の日と、同じ人が務める日は選べない
 class _Candidates extends StatelessWidget {
   final DateTime today;
-  final List<DaydutyDays$Days$Item>? days;
+  final List<ScheduleRow>? rows;
   final DateTime source;
   final String? sourceMemberId;
-  final DaydutyDays$Days$Item? selected;
-  final ValueChanged<DaydutyDays$Days$Item>? onSelected;
+  final ScheduleDay? selected;
+  final ValueChanged<ScheduleDay>? onSelected;
 
   const _Candidates({
     required this.today,
-    required this.days,
+    required this.rows,
     required this.source,
     required this.sourceMemberId,
     required this.selected,
@@ -300,29 +302,28 @@ class _Candidates extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = this.days;
+    final rows = this.rows;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     // 日付、まとめた行の終わりの日、その日の日直
-    final rows = <(DateTime, String?, DaydutyDays$Days$Item?)>[
-      if (days == null)
+    final candidates = <(DateTime, String?, ScheduleDay?)>[
+      if (rows == null)
         for (final date in scheduleDates(today)) (date, null, null)
       else
-        for (final row in scheduleRows(days))
-          (row.firstDate, row.untilText, row.days.first),
+        for (final row in rows) (row.firstDate, row.untilText, row.days.first),
     ];
 
     return RadioGroup<DateTime>(
       groupValue: selected == null ? null : dateOnly(selected!.date),
       onChanged: (date) {
-        final day = date == null || days == null ? null : dayOf(days, date);
+        final day = date == null || rows == null ? null : dayOf(rows, date);
         if (day != null) onSelected?.call(day);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          for (final (date, untilText, day) in rows)
+          for (final (date, untilText, day) in candidates)
             Row(
               spacing: 16,
               children: [

@@ -90,7 +90,7 @@ class ConsoleDayDutyPage extends ConsumerWidget {
                 groupId: groupId,
                 canUpdate: canUpdate,
                 today: start,
-                days: value,
+                rows: value,
               ),
             },
           ],
@@ -109,13 +109,13 @@ class _Schedule extends StatefulWidget {
   final DateTime today;
 
   /// まだ読み込んでいなければ null
-  final List<DaydutyDays$Days$Item>? days;
+  final List<ScheduleRow>? rows;
 
   const _Schedule({
     required this.groupId,
     required this.canUpdate,
     required this.today,
-    required this.days,
+    required this.rows,
   });
 
   @override
@@ -129,21 +129,21 @@ class _ScheduleState extends State<_Schedule> {
 
   @override
   Widget build(BuildContext context) {
-    final days = widget.days;
+    final rows = widget.rows;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        if (days == null)
+        if (rows == null)
           for (final date in scheduleDates(widget.today)) _day(date, null)
         else
-          for (final row in scheduleRows(days)) ..._row(row),
+          for (final row in rows) ..._row(row),
       ],
     );
   }
 
-  Widget _day(DateTime date, DaydutyDays$Days$Item? day) => _Day(
+  Widget _day(DateTime date, ScheduleDay? day) => _Day(
     date: date,
     isToday: date == widget.today,
     day: day,
@@ -224,7 +224,7 @@ class _NoDutyDays extends StatelessWidget {
               onTap: onTap,
               icon: opened ? Symbols.expand_less : Symbols.expand_more,
               child: _NoDutyText(
-                '日直なし（${row.days.length}日${row.isEndUnknown ? '以上' : '間'}）',
+                '日直なし（${row.days.length}日${row.openEnded ? '以上' : '間'}）',
               ),
             ),
           ),
@@ -258,7 +258,7 @@ class _Day extends StatelessWidget {
   final bool isToday;
 
   /// まだ読み込んでいなければ null
-  final DaydutyDays$Days$Item? day;
+  final ScheduleDay? day;
   final VoidCallback? onTap;
 
   const _Day({

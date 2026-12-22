@@ -86,8 +86,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final days = ref.watch(scheduleProvider(_groupId)).value;
-    final day = days == null ? null : dayOf(days, widget.date);
+    final schedule = ref.watch(scheduleProvider(_groupId)).value;
+    final day = schedule == null ? null : dayOf(schedule, widget.date);
     final rules = ref.watch(daydutyRulesProvider(_groupId)).value;
     final members = day?.members ?? const [];
     final events = day?.events ?? const [];
@@ -185,7 +185,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
   }
 
   /// 操作の名前には目的語を入れ、補足にはその操作でこの日の日直が誰になるかを書く
-  List<Widget> _actions(DaydutyDays$Days$Item day) {
+  List<Widget> _actions(ScheduleDay day) {
     String? becomes(String? name) => name == null ? null : 'この日の日直は$nameになります。';
     final enabled = !_sending;
 

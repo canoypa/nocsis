@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
-typedef DayEvent = DaydutyDays$Days$Item$Events$Item;
-typedef DayEventKind = DaydutyDays$Days$Item$Events$ItemKind;
+typedef DayEvent = DaydutySchedule$Rows$Item$Days$Item$Events$Item;
+typedef DayEventKind = DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind;
 
 /// その日に起きたことの言い方。記録なので体言止めにする。シートの行と一覧の帯で同じ言葉を使う。
 /// 日直のない日 [noDutyLabel] は、決まりの名前か、名前がなければ繰り返しの中身

@@ -42,34 +42,14 @@ void main() {
   group('日直のない日が続くとき', () {
     const size = Size(1440, 3000);
 
-    testWidgets('6日までは1日ずつ出す', (tester) async {
-      app.answer(response(200, longBreak(breakDays: 6)));
-      await app.pump(tester, size: size);
-
-      expect(find.text('日直なし'), findsNWidgets(6));
-      expect(find.textContaining('日間'), findsNothing);
-    });
-
-    testWidgets('7日以上は1行にまとめる', (tester) async {
-      app.answer(response(200, longBreak(breakDays: 7)));
-      await app.pump(tester, size: size);
-
-      expect(find.text('日直なし（7日間）'), findsOneWidget);
-      expect(find.text('〜12/22'), findsOneWidget);
-      expect(find.text('日直なし'), findsNothing);
-      expect(find.text('12/17'), findsNothing);
-    });
-
-    testWidgets('まとめた行を除いて14日分を出す', (tester) async {
+    testWidgets('まとめた行に、期間と日数を出す', (tester) async {
       app.answer(response(200, longBreak()));
       await app.pump(tester, size: size);
 
-      // 休みの前の5日と、休み明けの9日
-      for (final name in students) {
-        expect(find.text(name), findsOneWidget);
-      }
-      expect(find.text('1/16'), findsOneWidget);
-      expect(find.text('1/17'), findsNothing);
+      expect(find.text('12/16'), findsOneWidget);
+      expect(find.text('〜1/7'), findsOneWidget);
+      expect(find.text('日直なし（23日間）'), findsOneWidget);
+      expect(find.text('日直なし'), findsNothing);
     });
 
     testWidgets('まとめた行を押すと中の日を出し、もう一度押すと1行に戻す', (tester) async {
@@ -85,8 +65,8 @@ void main() {
       expect(find.text('日直なし'), findsNothing);
     });
 
-    testWidgets('途中に日直を追加した日があれば、その日を出し、7日以上続く側だけをまとめる', (tester) async {
-      app.answer(response(200, longBreak(dutyOn: {DateTime(2027, 1, 4)})));
+    testWidgets('途中に日直を追加した日があれば、前後に分かれた行を出す', (tester) async {
+      app.answer(response(200, longBreak(breakRows: [19, added, 1, 1, 1])));
       await app.pump(tester, size: size);
 
       expect(find.text('日直なし（19日間）'), findsOneWidget);
@@ -104,7 +84,7 @@ void main() {
           body: any(named: 'body'),
         ),
       ).thenAnswer((_) async {
-        app.answer(response(200, longBreak(dutyOn: {DateTime(2026, 12, 26)})));
+        app.answer(response(200, longBreak(breakRows: [10, added, 12])));
         return response(201, const DaydutyRecord(id: 'r1'));
       });
       await app.pump(tester, size: size);
@@ -129,11 +109,13 @@ void main() {
     });
   });
 
-  testWidgets('読み込める範囲の終わりまで日直のない日が続けば、終わりの日を決めつけない', (tester) async {
-    app.answer(response(200, longBreak(from: today, breakDays: 200)));
+  testWidgets('日直のない日がいつまで続くか分からなければ、終わりの日を出さない', (tester) async {
+    app.answer(
+      response(200, longBreak(from: today, breakRows: [367], openEnded: true)),
+    );
     await app.pump(tester);
 
-    expect(find.text('日直なし（100日以上）'), findsOneWidget);
+    expect(find.text('日直なし（367日以上）'), findsOneWidget);
     expect(find.text('〜'), findsOneWidget);
   });
 

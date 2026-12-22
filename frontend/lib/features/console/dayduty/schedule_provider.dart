@@ -6,16 +6,25 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'schedule_provider.g.dart';
 
+/// 予定の1行。ふつうは1日分で、長く続く日直のない日は全部で1行にまとまっている
+typedef ScheduleRow = DaydutySchedule$Rows$Item;
+typedef ScheduleDay = DaydutySchedule$Rows$Item$Days$Item;
+
+extension ScheduleRowDates on ScheduleRow {
+  bool get isMerged => days.length > 1;
+
+  DateTime get firstDate => dateOnly(days.first.date);
+
+  /// まとめた行の終わりの日。「〜1/7」。まとめていなければ null
+  String? get untilText {
+    if (!isMerged) return null;
+    final last = days.last.date;
+    return openEnded ? '〜' : '〜${last.month}/${last.day}';
+  }
+}
+
 /// 予定に出す日数。1行にまとめた日直のない日は数えない
 const scheduleDays = 14;
-
-/// 日直のない日がこの日数以上続けば、予定の1行にまとめる
-const _mergedDays = 7;
-
-/// 読み込む日数。[scheduleDays] 日分に足りなければ、次の日数で読み直す。長く読むほど backend の計算が
-/// 増えるので、ふだんは [scheduleDays] 日目から始まる長い休みに気づける分だけ読む。最後は API が
-/// 一度に返せる上限
-const _loadedDays = [scheduleDays + _mergedDays - 1, 60, 100];
 
 /// 予定の最初の日。日直を決める日本の今日
 @riverpod
@@ -28,72 +37,23 @@ DateTime scheduleStart(Ref ref) {
 
 /// 読み込む前に出しておく日付
 List<DateTime> scheduleDates(DateTime start) => [
-  for (var i = 0; i < scheduleDays; i++) _daysAfter(start, i),
+  for (var i = 0; i < scheduleDays; i++)
+    DateTime(start.year, start.month, start.day + i),
 ];
 
-DateTime _daysAfter(DateTime date, int days) =>
-    DateTime(date.year, date.month, date.day + days);
-
-/// 予定の1行。ふつうは1日分で、長く続く日直のない日は全部で1行にする
-class ScheduleRow {
-  final List<DaydutyDays$Days$Item> days;
-
-  /// 読み込んだ範囲の終わりまで日直のない日が続いていて、いつ終わるか分からない
-  final bool isEndUnknown;
-
-  const ScheduleRow(this.days, {this.isEndUnknown = false});
-
-  bool get isMerged => days.length > 1;
-
-  DateTime get firstDate => dateOnly(days.first.date);
-
-  /// まとめた行の終わりの日。「〜1/7」。まとめていなければ null
-  String? get untilText {
-    if (!isMerged) return null;
-    final last = days.last.date;
-    return isEndUnknown ? '〜' : '〜${last.month}/${last.day}';
-  }
-}
-
-/// [days] を [scheduleDays] 日分の行にする。[days] が足りなければ、ある分だけ返す
-List<ScheduleRow> scheduleRows(List<DaydutyDays$Days$Item> days) {
-  final rows = <ScheduleRow>[];
-  var shown = 0;
-  var i = 0;
-  while (i < days.length && shown < scheduleDays) {
-    final noDuty = days.skip(i).takeWhile((d) => d.members.isEmpty).toList();
-    if (noDuty.length >= _mergedDays) {
-      i += noDuty.length;
-      rows.add(ScheduleRow(noDuty, isEndUnknown: i == days.length));
-    } else {
-      rows.add(ScheduleRow([days[i]]));
-      shown++;
-      i++;
-    }
-  }
-  return rows;
-}
-
-/// 今日からの日直。[scheduleDays] 日分の行を作れるだけ読む
+/// 今日から [scheduleDays] 日分の予定
 @riverpod
-Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
-  final start = ref.watch(scheduleStartProvider);
+Future<List<ScheduleRow>> schedule(Ref ref, String groupId) async {
   final client = await ref.watch(apiClientProvider.future);
-  var days = <DaydutyDays$Days$Item>[];
-  for (final count in _loadedDays) {
-    final response = await client.apiV1GroupsGroupIdDaydutyDaysGet(
-      groupId: groupId,
-      from: scheduleDateParam(start),
-      to: scheduleDateParam(_daysAfter(start, count - 1)),
-    );
-    if (!response.isSuccessful || response.body == null) {
-      throw UnexpectedResponse(response);
-    }
-    days = response.body!.days;
-    final single = scheduleRows(days).where((row) => !row.isMerged);
-    if (single.length >= scheduleDays) break;
+  final response = await client.apiV1GroupsGroupIdDaydutyScheduleGet(
+    groupId: groupId,
+    count: scheduleDays,
+  );
+
+  if (response.isSuccessful && response.body != null) {
+    return response.body!.rows;
   }
-  return days;
+  throw UnexpectedResponse(response);
 }
 
 /// URL に入れる日付 (YYYY-MM-DD)
@@ -121,8 +81,8 @@ String monthDayWeekday(DateTime date) =>
     '${monthDay(date)}（${_weekdays[date.weekday - 1]}）';
 
 /// 1日分の日直を、その日の日付で探す。予定に無ければ null
-DaydutyDays$Days$Item? dayOf(List<DaydutyDays$Days$Item> days, DateTime date) {
-  for (final day in days) {
+ScheduleDay? dayOf(List<ScheduleRow> rows, DateTime date) {
+  for (final day in rows.expand((row) => row.days)) {
     if (dateOnly(day.date) == date) return day;
   }
   return null;

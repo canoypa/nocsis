@@ -68,8 +68,7 @@ void main() {
           200,
           longBreak(
             from: DateTime(2026, 12, 12),
-            breakDays: 14,
-            dutyOn: {DateTime(2026, 12, 21)},
+            breakRows: [9, added, 1, 1, 1, 1],
           ),
         ),
       );
@@ -102,7 +101,9 @@ void main() {
     });
 
     testWidgets('予定を読み込んでいるとき ($name)', (tester) async {
-      app.answerWith(() => Completer<chopper.Response<DaydutyDays>>().future);
+      app.answerWith(
+        () => Completer<chopper.Response<DaydutySchedule>>().future,
+      );
       await app.pump(tester, size: size, settle: false);
       await tester.pump(const Duration(milliseconds: 500));
 

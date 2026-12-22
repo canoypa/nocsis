@@ -65,7 +65,7 @@ void main() {
   void answerPost(
     Future<chopper.Response<DaydutyRecord>> Function() post,
     chopper.Response<DaydutyRecord> Function() result, {
-    DaydutyDays? after,
+    DaydutySchedule? after,
   }) => when(post).thenAnswer((_) async {
     if (after != null) app.answer(response(200, after));
     return result();
@@ -299,15 +299,13 @@ void main() {
     app.answer(
       response(
         200,
-        before.copyWith(
-          days: [
-            before.days.first.copyWith(
-              members: const [],
-              events: changed().days.first.events.skip(2).toList(),
-            ),
-            ...before.days.skip(1),
-          ],
-        ),
+        before.withDays([
+          before.days.first.copyWith(
+            members: const [],
+            events: changed().days.first.events.skip(2).toList(),
+          ),
+          ...before.days.skip(1),
+        ]),
       ),
     );
     await openDay(tester, '日直なし');
@@ -321,12 +319,10 @@ void main() {
     app.answer(
       response(
         200,
-        before.copyWith(
-          days: [
-            before.days.first.copyWith(editable: false),
-            ...before.days.skip(1),
-          ],
-        ),
+        before.withDays([
+          before.days.first.copyWith(editable: false),
+          ...before.days.skip(1),
+        ]),
       ),
     );
     await openDay(tester, 'テスト 一郎');
@@ -339,24 +335,23 @@ void main() {
     app.answer(
       response(
         200,
-        before.copyWith(
-          days: [
-            before.days.first.copyWith(
-              members: [
-                // 1人だけなら、スキップしても同じ人の次の番が務め、日直をしない日にすると誰もいない
-                DaydutyDays$Days$Item$Members$Item(
-                  id: 's0',
-                  name: 'テスト 一郎',
-                  ifSkipped: const DaydutyDays$Days$Item$Members$Item$IfSkipped(
-                    id: 's0',
-                    name: 'テスト 一郎',
-                  ),
-                ),
-              ],
-            ),
-            ...before.days.skip(1),
-          ],
-        ),
+        before.withDays([
+          before.days.first.copyWith(
+            members: [
+              // 1人だけなら、スキップしても同じ人の次の番が務め、日直をしない日にすると誰もいない
+              DaydutySchedule$Rows$Item$Days$Item$Members$Item(
+                id: 's0',
+                name: 'テスト 一郎',
+                ifSkipped:
+                    const DaydutySchedule$Rows$Item$Days$Item$Members$Item$IfSkipped(
+                      id: 's0',
+                      name: 'テスト 一郎',
+                    ),
+              ),
+            ],
+          ),
+          ...before.days.skip(1),
+        ]),
       ),
     );
     await openDay(tester, 'テスト 一郎');
@@ -466,14 +461,11 @@ void main() {
   });
 
   testWidgets('シートを開いている間に、まとめた行がなくなっても、入れ替えを開ける', (tester) async {
-    app.answer(response(200, longBreak(breakDays: 8)));
+    app.answer(response(200, longBreak(breakRows: [8])));
     // ほかの先生が先に追加していて、残りの日直のない日が7日より短く分かれる
     when(add).thenAnswer((_) async {
       app.answer(
-        response(
-          200,
-          longBreak(breakDays: 8, dutyOn: {DateTime(2026, 12, 19)}),
-        ),
+        response(200, longBreak(breakRows: [1, 1, 1, added, 1, 1, 1, 1])),
       );
       return response(409);
     });
@@ -584,12 +576,10 @@ void main() {
       app.answer(
         response(
           200,
-          before.copyWith(
-            days: [
-              for (final (i, day) in before.days.indexed)
-                day.copyWith(members: before.days[i % 3].members),
-            ],
-          ),
+          before.withDays([
+            for (final (i, day) in before.days.indexed)
+              day.copyWith(members: before.days[i % 3].members),
+          ]),
         ),
       );
       await app.pump(
