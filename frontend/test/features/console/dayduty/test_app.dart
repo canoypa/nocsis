@@ -44,6 +44,18 @@ const students = [
 chopper.Response<T> response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
+DaydutyDays$Days$Item$Members$Item$IfUnavailable _ifUnavailable(int i) =>
+    DaydutyDays$Days$Item$Members$Item$IfUnavailable(
+      id: 's${(i + 1) % students.length}',
+      name: students[(i + 1) % students.length],
+    );
+
+DaydutyDays$Days$Item$Members$Item$IfSkipped _ifSkipped(int i) =>
+    DaydutyDays$Days$Item$Members$Item$IfSkipped(
+      id: 's${(i + 1) % students.length}',
+      name: students[(i + 1) % students.length],
+    );
+
 /// 今日から14日分、1日1人ずつ。[members] を渡すと、その日の日直を差し替える
 DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
   days: [
@@ -56,12 +68,9 @@ DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
             DaydutyDays$Days$Item$Members$Item(
               id: members == null ? 's$i' : 's$i-$j',
               name: name,
-              // 14人なので、飛ばすと次の周で1日早まる
-              nextDateIfSkipped: DateTime(
-                today.year,
-                today.month,
-                today.day + i + students.length - 1,
-              ),
+              // スキップしても日直をしない日にしても、次の人が務める
+              ifSkipped: _ifSkipped(i),
+              ifUnavailable: _ifUnavailable(i),
             ),
         ],
         events: const [],
@@ -78,7 +87,7 @@ DaydutyDays$Days$Item$Events$Item$Members$Item _person(int i) =>
 DaydutyDays$Days$Item$Events$Item$Result _result(int i) =>
     DaydutyDays$Days$Item$Events$Item$Result(id: 's$i', name: students[i]);
 
-/// 12/14 に テスト 四郎 を飛ばした後の予定。テスト 五郎 が務め、テスト 四郎 は 12/27 に回る
+/// 12/14 に テスト 四郎 をスキップした後の予定。テスト 五郎 が務める
 DaydutyDays skipped() {
   final before = schedule();
   return before.copyWith(
@@ -90,7 +99,8 @@ DaydutyDays skipped() {
                   DaydutyDays$Days$Item$Members$Item(
                     id: 's4',
                     name: 'テスト 五郎',
-                    nextDateIfSkipped: DateTime(2026, 12, 15),
+                    ifSkipped: _ifSkipped(4),
+                    ifUnavailable: _ifUnavailable(4),
                   ),
                 ],
                 events: [
@@ -101,15 +111,6 @@ DaydutyDays skipped() {
                     recordId: 'r1',
                   ),
                 ],
-                change: const DaydutyDays$Days$Item$Change(
-                  id: 'r1',
-                  previousMembers: [
-                    DaydutyDays$Days$Item$Change$PreviousMembers$Item(
-                      id: 's3',
-                      name: 'テスト 四郎',
-                    ),
-                  ],
-                ),
               )
             : day,
     ],
@@ -142,7 +143,12 @@ DaydutyDays changed() {
         switch (i) {
           0 => day.copyWith(
             members: [
-              DaydutyDays$Days$Item$Members$Item(id: 's1', name: students[1]),
+              DaydutyDays$Days$Item$Members$Item(
+                id: 's1',
+                name: students[1],
+                ifSkipped: _ifSkipped(3),
+                ifUnavailable: _ifUnavailable(3),
+              ),
             ],
             events: [
               event(
@@ -177,6 +183,10 @@ DaydutyDays changed() {
                 summary: '週末',
               ),
             ],
+            ifAdded: DaydutyDays$Days$Item$IfAdded(
+              id: 's$i',
+              name: students[i],
+            ),
           ),
           _ => day,
         },
