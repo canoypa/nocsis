@@ -23,6 +23,8 @@ import {
   daydutyRuleJsonSchema,
   daydutyRuleSchema,
   daydutyRulesSchema,
+  daydutyScheduleQuerySchema,
+  daydutyScheduleResponseSchema,
   daydutySkipCreateJsonSchema,
   daydutySwapCreateJsonSchema,
 } from "../../resources/v1/dayduty.js";
@@ -44,6 +46,7 @@ import {
   deleteDaydutyRecord,
   getDaydutyDetails,
   getDaydutyOfDay,
+  getDaydutySchedule,
   GroupNotFoundError,
   skipDayduty,
   swapDayduty,
@@ -59,6 +62,7 @@ const paramSchema = z
   .meta({ description: "日直情報を取得する際のパラメータ" });
 type DaydutyResponse = z.infer<typeof daydutyResponseSchema>;
 type DaydutyDaysResponse = z.infer<typeof daydutyDaysResponseSchema>;
+type DaydutyScheduleResponse = z.infer<typeof daydutyScheduleResponseSchema>;
 
 // binding が残ったまま、グループが消えていることがある
 const groupNotFound = (err: unknown): never => {
@@ -185,6 +189,55 @@ daydutRoutes.get(
 
     return c.json<DaydutyDaysResponse>(
       daydutyDaysResponseSchema.parse({ days }),
+      200,
+    );
+  },
+);
+
+daydutRoutes.get(
+  "/:groupId/dayduty/schedule",
+  describeRoute({
+    description: "今日からの日直の予定を取得する",
+    responses: {
+      200: {
+        description: "Successful response",
+        content: {
+          "application/json": {
+            schema: resolver(daydutyScheduleResponseSchema),
+          },
+        },
+      },
+      400: {
+        description: "Bad Request",
+      },
+      401: {
+        description: "Unauthorized",
+      },
+      403: {
+        description: "Forbidden",
+      },
+      404: {
+        description: "Not Found",
+      },
+      500: {
+        description: "Internal Server Error",
+      },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("member.read", groupOf("groupId")),
+  // 権限の無い相手に、クエリの検証結果 (400) を先に返さない
+  validator("query", daydutyScheduleQuerySchema),
+  async (c) => {
+    const rows = await getDaydutySchedule(
+      c.req.param("groupId"),
+      c.req.valid("query").count,
+    ).catch(groupNotFound);
+
+    return c.json<DaydutyScheduleResponse>(
+      daydutyScheduleResponseSchema.parse({ rows }),
       200,
     );
   },

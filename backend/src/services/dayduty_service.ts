@@ -617,6 +617,71 @@ export const getDaydutyDetails = async (
     { readOnly: true },
   );
 
+/** 日直のない日がこの日数以上続けば、予定の1行にまとめる */
+const MERGED_DAYS_MIN = 7;
+
+/** 予定の1行。ふつうは1日分で、長く続く日直のない日は全部で1行 */
+export type DaydutyScheduleRow = {
+  days: DaydutyDayDetail[];
+  /** 数えられる最後の日まで日直のない日が続いていて、終わりが分からない */
+  open_ended: boolean;
+};
+
+/** 日付ごとの日直を行に分ける。まとめた行を除いて count 日分になるまで */
+const rowsOf = (
+  members: ReadonlyMap<string, string[]>,
+  count: number,
+): string[][] => {
+  const dates = [...members.keys()];
+  const rows: string[][] = [];
+  let shown = 0;
+  let i = 0;
+  while (i < dates.length && shown < count) {
+    let end = i;
+    while (end < dates.length && members.get(dates[end])?.length === 0) end++;
+    if (end - i >= MERGED_DAYS_MIN) {
+      rows.push(dates.slice(i, end));
+      i = end;
+    } else {
+      rows.push([dates[i]]);
+      shown++;
+      i++;
+    }
+  }
+  return rows;
+};
+
+/**
+ * 今日からの日直の予定。長く続く日直のない日を1行にまとめ、それを除いて count 日分を返す。
+ * 変えられる最後の日まで数えてもそろわなければ、そこまでを返す
+ */
+export const getDaydutySchedule = async (
+  groupId: string,
+  count: number,
+): Promise<DaydutyScheduleRow[]> =>
+  firestore.runTransaction(
+    async (tx) => {
+      const from = todayOf();
+      const to = lastEditable();
+      const plan = await loadPlan(groupId, from, to, transactionReader(tx));
+      const computed = computeFrom(plan, to, opsOf(plan.inputs.records));
+      const members = membersOfRange(plan, from, to, computed);
+      const rows = rowsOf(members, count);
+      const details = new Map(
+        detailsOf(
+          plan,
+          new Map(rows.flat().map((date) => [date, members.get(date) ?? []])),
+          computed,
+        ).map((day) => [day.date, day]),
+      );
+      return rows.map((dates) => ({
+        days: dates.map((date) => details.get(date) as DaydutyDayDetail),
+        open_ended: dates.length > 1 && dates.at(-1) === to,
+      }));
+    },
+    { readOnly: true },
+  );
+
 /** 変えられない日の日直を変えようとした */
 export class DaydutyNotEditableError extends Error {}
 /** その日の日直でない人を飛ばそうとした。読んだ後に日直が変わった */

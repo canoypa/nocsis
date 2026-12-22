@@ -383,6 +383,200 @@ describe("Dayduty Controller", () => {
     });
   });
 
+  describe("GET /:groupId/dayduty/schedule", () => {
+    // 日付の境目をまたいで流れても、backend が読む今日とそろうよう、使うたびに読む
+    const day = (days: number) =>
+      DateTime.now().setZone("Asia/Tokyo").plus({ days }).toISODate() as string;
+
+    const get = (query: string, idToken?: string) =>
+      app.request(`/api/v1/groups/test_group_1/dayduty/schedule?${query}`, {
+        method: "GET",
+        headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
+      });
+
+    /** 今日の from 日後から count 日間を、日直のない日にする */
+    const noDuty = (from: number, count: number) =>
+      firestore.collection("groups/test_group_1/dayduty_rules").add({
+        start: { date: day(from) },
+        end: { date: day(from + count) },
+      });
+
+    const rowsOf = async (count: number) => {
+      const response = await get(`count=${count}`, loginResult.idToken);
+      expect(response.status).toBe(200);
+      return (
+        (await response.json()) as {
+          rows: {
+            days: {
+              date: string;
+              members: { id: string }[];
+              if_added?: { id: string };
+            }[];
+            open_ended: boolean;
+          }[];
+        }
+      ).rows;
+    };
+
+    /** 行ごとの、最初の日と最後の日 */
+    const rangesOf = (rows: Awaited<ReturnType<typeof rowsOf>>) =>
+      rows.map(({ days }) => [days[0].date, days[days.length - 1].date]);
+
+    beforeEach(() => async () => {
+      for (const sub of ["dayduty_records", "dayduty_rules"]) {
+        await firestore.recursiveDelete(
+          firestore.collection(`groups/test_group_1/${sub}`),
+        );
+      }
+    });
+
+    it("認証なしでは401が返されること", async () => {
+      const response = await get("count=14");
+
+      expect(response.status).toBe(401);
+    });
+
+    it("グループに参加していないと、グループがあることを明かさず404が返されること", async () => {
+      const outsider = await auth.createUser({
+        uid: `test_outsider_${Date.now()}`,
+      });
+      onTestFinished(() => auth.deleteUser(outsider.uid));
+      const outsiderLogin = await login(outsider);
+
+      const response = await get("count=14", outsiderLogin.idToken);
+
+      expect(response.status).toBe(404);
+    });
+
+    it("付与が残ったままグループが消えていると404が返されること", async () => {
+      await firestore.collection("groups").doc("test_group_1").delete();
+
+      const response = await get("count=14", loginResult.idToken);
+
+      expect(response.status).toBe(404);
+    });
+
+    it("メンバーを見る権限が無いロールでは403が返されること", async () => {
+      const viewer = await auth.createUser({
+        uid: `test_viewer_${Date.now()}`,
+      });
+      onTestFinished(() => auth.deleteUser(viewer.uid));
+      const viewerLogin = await login(viewer);
+      await grantGroup(viewer.uid, "test_group_1", "roles/group.viewer");
+
+      const response = await get("count=14", viewerLogin.idToken);
+
+      expect(response.status).toBe(403);
+    });
+
+    it.each(["", "count=0", "count=32", "count=1.5", "count=a"])(
+      "「%s」では400が返されること",
+      async (query) => {
+        const response = await get(query, loginResult.idToken);
+
+        expect(response.status).toBe(400);
+      },
+    );
+
+    it("今日から count 日分が、1日1行で返されること", async () => {
+      const rows = await rowsOf(3);
+
+      expect(rangesOf(rows)).toEqual([
+        [day(0), day(0)],
+        [day(1), day(1)],
+        [day(2), day(2)],
+      ]);
+      expect(rows.map(({ days }) => days[0].members)).toEqual([
+        [expect.objectContaining({ id: "student_1" })],
+        [expect.objectContaining({ id: "student_1" })],
+        [expect.objectContaining({ id: "student_1" })],
+      ]);
+    });
+
+    it("6日続く日直のない日は、1日ずつ数えて返されること", async () => {
+      await noDuty(1, 6);
+
+      const rows = await rowsOf(8);
+
+      expect(rows.map(({ days }) => days.length)).toEqual(Array(8).fill(1));
+      expect(rows.at(-1)?.days[0].date).toBe(day(7));
+    });
+
+    it("7日続く日直のない日は1行にまとめ、それを除いて count 日分が返されること", async () => {
+      await noDuty(1, 7);
+
+      const rows = await rowsOf(3);
+
+      expect(rangesOf(rows)).toEqual([
+        [day(0), day(0)],
+        [day(1), day(7)],
+        [day(8), day(8)],
+        [day(9), day(9)],
+      ]);
+      expect(rows.map((row) => row.open_ended)).toEqual(Array(4).fill(false));
+      // まとめた行の中の日にも、日直を追加できる
+      expect(rows[1].days.map((d) => d.if_added?.id)).toEqual(
+        Array(7).fill("student_1"),
+      );
+    });
+
+    it("最後の日から始まる長い休みは、次の日直がそろっていれば返されないこと", async () => {
+      await noDuty(3, 30);
+
+      expect(rangesOf(await rowsOf(3))).toEqual([
+        [day(0), day(0)],
+        [day(1), day(1)],
+        [day(2), day(2)],
+      ]);
+    });
+
+    it("100日を超える休みでも、その先まで count 日分が返されること", async () => {
+      await noDuty(1, 200);
+
+      expect(rangesOf(await rowsOf(3))).toEqual([
+        [day(0), day(0)],
+        [day(1), day(200)],
+        [day(201), day(201)],
+        [day(202), day(202)],
+      ]);
+    });
+
+    it("途中に日直を追加した日があれば、その前後に分けて返されること", async () => {
+      await noDuty(1, 14);
+      const response = await app.request(
+        "/api/v1/groups/test_group_1/dayduty/additions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${loginResult.idToken}`,
+          },
+          body: JSON.stringify({ date: day(9) }),
+        },
+      );
+      expect(response.status).toBe(201);
+
+      expect(rangesOf(await rowsOf(3))).toEqual([
+        [day(0), day(0)],
+        [day(1), day(8)],
+        [day(9), day(9)],
+        [day(10), day(10)],
+      ]);
+    });
+
+    it("日直のない日がいつまでも続けば、366日先までで止め、終わりが分からないと返されること", async () => {
+      await noDuty(1, 1000);
+
+      const rows = await rowsOf(3);
+
+      expect(rangesOf(rows)).toEqual([
+        [day(0), day(0)],
+        [day(1), day(366)],
+      ]);
+      expect(rows.map((row) => row.open_ended)).toEqual([false, true]);
+    });
+  });
+
   describe("日直の変更", () => {
     // 日付の境目をまたいで流れても、backend が読む今日とそろうよう、使うたびに読む
     const day = (days: number) =>
