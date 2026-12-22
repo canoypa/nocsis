@@ -41,6 +41,14 @@ final Map<String, Object Function()> _bodies = {
   'GoogleAccountPutJson': () =>
       const GoogleAccountPutJson(accessToken: 'token'),
   'DaydutyRuleInput': () => const DaydutyRuleInput(member: 's1'),
+  'DaydutySkip': () =>
+      DaydutySkip(kind: 'skip', date: DateTime(2026, 12, 14), member: 's1'),
+  'DaydutySwap': () => DaydutySwap(
+    kind: 'swap',
+    date: DateTime(2026, 12, 14),
+    member: 's1',
+    partner: DaydutySwap$Partner(date: DateTime(2026, 12, 16), member: 's2'),
+  ),
   'ClientError': () => const ClientError(
     message: 'message',
     stack: 'stack',
@@ -57,8 +65,12 @@ Set<String> _requestBodySchemaNames() => {
         'content': final Map<String, dynamic> content,
       })
         for (final media in content.values)
-          if (media case {'schema': {r'$ref': final String ref}})
-            ref.split('/').last,
+          if (media case {'schema': final Map<String, dynamic> schema})
+            // 形が分かれる本文は、候補をそれぞれ確かめる
+            for (final candidate
+                in schema['oneOf'] as List<dynamic>? ?? [schema])
+              if (candidate case {r'$ref': final String ref})
+                ref.split('/').last,
 };
 
 /// 本文の形のずれ (型、null、必須の項目、知らない項目) だけを見る。
@@ -81,6 +93,9 @@ List<String> _violations(
           _violations(value, branch as Map<String, dynamic>, at).isEmpty,
     );
     return ok ? [] : ['$at がどの候補の形にも合わない'];
+  }
+  if (schema case {'const': final Object expected} when value != expected) {
+    return ['$at が $expected でない'];
   }
   final types = switch (schema['type']) {
     final String type => [type],

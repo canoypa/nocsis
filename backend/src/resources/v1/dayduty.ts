@@ -114,39 +114,48 @@ export const daydutyDaysResponseSchema = z
     description: "日付の範囲の日直",
   });
 
+const recordDate = () =>
+  z.iso.date().meta({
+    description: "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+    example: "2026-12-14",
+  });
+
+const recordMember = () =>
+  z.string().min(1).meta({ description: "その日の日直の、生徒の ID" });
+
 export const daydutyRecordCreateJsonSchema = z
-  .object({
-    kind: z.enum(["skip", "swap"]).meta({
-      description:
-        "skip: その日の日直の今回の番をスキップする。swap: その日の日直と、partner の日の日直の順番を入れ替える",
-    }),
-    date: z.iso.date().meta({
-      description: "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
-      example: "2026-12-14",
-    }),
-    member: z.string().min(1).meta({
-      description: "その日の日直の、生徒の ID",
-    }),
-    partner: z
+  .discriminatedUnion("kind", [
+    z
       .object({
-        date: z.iso.date().meta({
-          description:
-            "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
-          example: "2026-12-16",
-        }),
-        member: z.string().min(1).meta({
-          description: "その日の日直の、生徒の ID",
-        }),
+        kind: z.literal("skip"),
+        date: recordDate(),
+        member: recordMember(),
       })
-      .optional()
       .meta({
-        description: "入れ替える相手。kind が swap のときだけ、必ず指定する",
+        $id: "DaydutySkip",
+        description: "その日の日直の今回の番をスキップする",
       }),
-  })
-  .refine((body) => (body.kind === "swap") === (body.partner !== undefined), {
-    message: "partner は kind が swap のときだけ、必ず指定します",
-    path: ["partner"],
-  })
+    z
+      .object({
+        kind: z.literal("swap"),
+        date: recordDate(),
+        member: recordMember(),
+        partner: z
+          .object({
+            date: z.iso.date().meta({
+              description:
+                "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
+              example: "2026-12-16",
+            }),
+            member: recordMember(),
+          })
+          .meta({ description: "入れ替える相手" }),
+      })
+      .meta({
+        $id: "DaydutySwap",
+        description: "その日の日直と、partner の日の日直の順番を入れ替える",
+      }),
+  ])
   .meta({ description: "日直に加える変更" });
 
 export const daydutyRecordSchema = z

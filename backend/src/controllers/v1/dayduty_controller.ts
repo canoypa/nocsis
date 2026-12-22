@@ -237,7 +237,7 @@ daydutRoutes.post(
     const createdBy = c.get("currentUserId");
 
     const id = await (
-      body.partner === undefined
+      body.kind === "skip"
         ? skipDayduty(groupId, {
             date: body.date,
             member: body.member,
