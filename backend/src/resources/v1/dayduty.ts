@@ -80,6 +80,13 @@ export const daydutyDaysResponseSchema = z
               z.object({
                 id: z.string().meta({ description: "生徒の ID" }),
                 name: z.string().meta({ description: "名前" }),
+                next_date_if_skipped: z.iso
+                  .date()
+                  .nullable()
+                  .optional()
+                  .meta({
+                    description: `この日の番を飛ばしたときに、次に務める日 (YYYY-MM-DD)。変えられない日 (今日より前と確定した日) には無い。今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後までに来なければ null`,
+                  }),
                 if_skipped: memberSchema().optional().meta({
                   description:
                     "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
@@ -91,6 +98,27 @@ export const daydutyDaysResponseSchema = z
               }),
             )
             .meta({ description: "その日の日直。いない日は空" }),
+          change: z
+            .object({
+              id: z.string().meta({
+                description: "変更の記録の ID。取り消すときに使う",
+              }),
+              previous_members: z
+                .array(
+                  z.object({
+                    id: z.string().meta({ description: "生徒の ID" }),
+                    name: z.string().meta({ description: "名前" }),
+                  }),
+                )
+                .meta({
+                  description: "この変更を取り消したときの、その日の日直",
+                }),
+            })
+            .optional()
+            .meta({
+              description:
+                "この日に先生が加えた変更のうち、最後のもの。変えられない日と、後から同じ日かそれより先の日に変更を加えて取り消せないときは無い",
+            }),
           events: z
             .array(
               z.object({

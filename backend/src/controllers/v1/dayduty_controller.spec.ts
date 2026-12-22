@@ -649,6 +649,36 @@ describe("Dayduty Controller", () => {
       ]);
     });
 
+    it("入れ替えられないとき、日直が変わっていれば409、日直をしない日に当たれば422が返されること", async () => {
+      const [first, second] = await getDays(1, 2);
+      const swap = (partner: string) =>
+        post(
+          "swaps",
+          {
+            date: day(1),
+            member: first.members[0].id,
+            partner: { date: day(2), member: partner },
+          },
+          loginResult.idToken,
+        );
+
+      // 2日目の日直でない人
+      expect((await swap(first.members[0].id)).status).toBe(409);
+
+      // 2日目の人は、1日目に日直をしない
+      const rule = await firestore
+        .collection("groups/test_group_1/dayduty_rules")
+        .add({
+          member: second.members[0].id,
+          start: { date: day(1) },
+          end: { date: day(2) },
+        });
+      const blocked = await swap(second.members[0].id);
+      await rule.delete();
+
+      expect(blocked.status).toBe(422);
+    });
+
     it("入れ替える相手がないと400が返されること", async () => {
       const response = await post(
         "swaps",

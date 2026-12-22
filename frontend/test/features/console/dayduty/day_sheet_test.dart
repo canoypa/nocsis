@@ -217,9 +217,13 @@ void main() {
     await tester.tap(find.text('テスト 二郎').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('テスト 一郎をスキップ'), findsOneWidget);
-    expect(find.text('テスト 二郎とテスト 三郎の順番を入れ替え'), findsOneWidget);
-    expect(find.text('テスト 三郎の日直をしない日（部活の大会）'), findsOneWidget);
+    final rows = [
+      'テスト 一郎をスキップ',
+      'テスト 二郎とテスト 三郎の順番を入れ替え',
+      'テスト 三郎の日直をしない日（部活の大会）',
+    ];
+    final tops = [for (final row in rows) tester.getTopLeft(find.text(row)).dy];
+    expect(tops, orderedEquals([...tops]..sort()));
     expect(find.text('テスト 二郎に変更'), findsNWidgets(2));
     expect(find.text('テスト 三郎に変更'), findsOneWidget);
     // 取り消せるのは先生が加えた変更だけ
@@ -305,6 +309,27 @@ void main() {
     expect(find.text('日直を追加しました'), findsOneWidget);
   });
 
+  testWidgets('日直をしない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
+    app.answer(response(200, changed()));
+    await openDay(tester, 'テスト 二郎');
+
+    await tester.tap(find.text('テスト 三郎の日直をしない日（部活の大会）'));
+    await tester.pumpAndSettle();
+
+    expect(app.currentLocation, '$location/exclusions/x1/edit');
+    expect(find.text('12月11日（金）'), findsNothing);
+  });
+
+  testWidgets('日直のない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
+    app.answer(response(200, changed()));
+    await openDay(tester, '日直なし');
+
+    await tester.tap(find.text('日直のない日（週末）'));
+    await tester.pumpAndSettle();
+
+    expect(app.currentLocation, '$location/no_duty_days/n1/edit');
+  });
+
   group('入れ替え', () {
     Future<void> openSwap(WidgetTester tester, Size size) async {
       await openDay(tester, 'テスト 四郎', size: size);
@@ -377,6 +402,34 @@ void main() {
         findsOneWidget,
       );
       expect(app.currentLocation, '$location/2026-12-14/swap');
+    });
+
+    testWidgets('ほかの理由で入れ替えられなければ、ダイアログの見出しの直下に知らせて留まる', (tester) async {
+      answerPost(swap, () => response(409));
+      await openSwap(tester, const Size(1440, 2000));
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text('テスト 六郎'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
+        findsOneWidget,
+      );
+      expect(app.currentLocation, '$location/2026-12-14/swap');
+    });
+
+    testWidgets('日付でない URL を開くと、問題が起きたと出す', (tester) async {
+      await app.pump(tester, path: '$location/2026-13-40/swap');
+
+      expect(find.text('順番の入れ替え'), findsOneWidget);
+      expect(find.text(unexpectedProblemMessage), findsOneWidget);
     });
   });
 }

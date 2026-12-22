@@ -210,48 +210,180 @@ void main() {
     await pumpUntilFound(tester, find.text('℃'));
   });
 
-  // seed の生徒の今日の日直は教室画面のテストが読むので、明日をスキップし、最後に取り消す
-  e2eTest('日直の画面で、明日の日直を今回だけスキップして取り消せる', (tester) async {
-    addTearDown(() async {
-      // 途中で落ちても、加えた変更を残さない
-      final client = await container.read(apiClientProvider.future);
-      final now = DateTime.now().toUtc().add(const Duration(hours: 9));
-      final tomorrow = DateTime(now.year, now.month, now.day + 1);
-      final day = DateFormat('yyyy-MM-dd').format(tomorrow);
-      final days = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
+  /// 日直を変えるテストが使う日。seed の生徒の今日の日直は教室画面のテストが読むので、明日を変える
+  DateTime tomorrow() {
+    final now = DateTime.now().toUtc().add(const Duration(hours: 9));
+    return DateTime(now.year, now.month, now.day + 1);
+  }
+
+  /// 途中で落ちても、加えた変更と決まりを残さない
+  Future<void> clearDayduty() async {
+    final client = await container.read(apiClientProvider.future);
+    final format = DateFormat('yyyy-MM-dd');
+    final start = tomorrow();
+    final days = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
+      groupId: _groupId,
+      from: format.format(start),
+      to: format.format(DateTime(start.year, start.month, start.day + 13)),
+    )).body?.days;
+    final recordIds = {
+      for (final day in days ?? const <DaydutyDays$Days$Item>[])
+        for (final event in day.events) ?event.recordId,
+    };
+    for (final recordId in recordIds) {
+      await client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
         groupId: _groupId,
-        from: day,
-        to: day,
-      )).body?.days;
-      for (final event in days?.single.events ?? const []) {
-        if (event.recordId case final recordId?) {
-          await client.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
-            groupId: _groupId,
-            recordId: recordId,
-          );
-        }
-      }
-    });
+        recordId: recordId,
+      );
+    }
+    final rules = (await client.apiV1GroupsGroupIdDaydutyRulesGet(
+      groupId: _groupId,
+    )).body?.items;
+    for (final rule in rules ?? const <DaydutyRule>[]) {
+      await client.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
+        groupId: _groupId,
+        ruleId: rule.id,
+      );
+    }
+  }
+
+  /// SnackBar の「取り消す」を押す。シートはブラウザの履歴を戻してから閉じるので、知らせが出てもしばらく上に残る。
+  /// そのあいだに押すと、シートの外を押したことになる
+  Future<void> pressUndo(WidgetTester tester) async {
+    final undo = find.widgetWithText(SnackBarAction, '取り消す').hitTestable();
+    await pumpUntilFound(tester, undo);
+    await tester.tap(undo);
+  }
+
+  /// 日直の画面を開き、明日のシートを開く。seed の生徒は1人なので、毎日同じ人が務め、2つ目の帯が明日
+  Future<void> openTomorrow(WidgetTester tester) async {
     await pumpApp(tester);
     container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
-
-    // seed の生徒は1人なので、毎日同じ人が務める。2つ目の帯が明日
-    final student = find.text('テスト 太郎');
+    final student = find.text(_student);
     await pumpUntilFound(tester, student);
     await tester.tap(student.at(1));
-    final skip = find.text('テスト 太郎を今回だけスキップする');
+  }
+
+  e2eTest('日直の画面で、明日の日直を今回だけスキップして取り消せる', (tester) async {
+    addTearDown(clearDayduty);
+    await openTomorrow(tester);
+    final skip = find.text('$_studentを今回だけスキップする');
     await pumpUntilFound(tester, skip);
     await tester.tap(skip);
 
     // スキップしてもほかにいないので、同じ人が務め、帯の2行目にスキップが出る
-    final changed = find.text('テスト 太郎をスキップ');
+    final changed = find.text('$_studentをスキップ');
     await pumpUntilFound(tester, changed);
-    // シートはブラウザの履歴を戻してから閉じるので、知らせが出てもしばらく上に残る。そのあいだに押すと、シートの外を押したことになる
-    final undo = find.widgetWithText(SnackBarAction, '取り消す').hitTestable();
-    await pumpUntilFound(tester, undo);
-    await tester.tap(undo);
+    await pressUndo(tester);
 
     await pumpUntilGone(tester, changed);
+  });
+
+  e2eTest('日直の画面で、明日を日直をしない日に設定して取り消せる', (tester) async {
+    addTearDown(clearDayduty);
+    await openTomorrow(tester);
+    final set = find.text('$_studentの日直をしない日に設定する');
+    await pumpUntilFound(tester, set);
+    await tester.tap(set);
+
+    // ほかにいないので、誰も務めない
+    final nobody = find.text('日直なし');
+    await pumpUntilFound(tester, nobody);
+    await pressUndo(tester);
+
+    await pumpUntilGone(tester, nobody);
+  });
+
+  e2eTest('日直の画面で、日直のない日の明日に日直を追加して取り消せる', (tester) async {
+    addTearDown(clearDayduty);
+    final client = await container.read(apiClientProvider.future);
+    final date = tomorrow();
+    final rule = await client.apiV1GroupsGroupIdDaydutyRulesPost(
+      groupId: _groupId,
+      body: DaydutyRuleInput(
+        start: DaydutyRuleInput$Start(date: date),
+        end: DaydutyRuleInput$End(
+          date: DateTime(date.year, date.month, date.day + 1),
+        ),
+      ),
+    );
+    expect(rule.statusCode, 201);
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
+
+    final nobody = find.text('日直なし');
+    await pumpUntilFound(tester, nobody);
+    await tester.tap(nobody);
+    final add = find.text('この日に日直を追加する');
+    await pumpUntilFound(tester, add);
+    await tester.tap(add);
+
+    final added = find.text('日直を追加');
+    await pumpUntilFound(tester, added);
+    await pressUndo(tester);
+
+    await pumpUntilFound(tester, nobody);
+  });
+
+  e2eTest('日直の画面で、明日の日直をほかの日の人と入れ替えて取り消せる', (tester) async {
+    // 入れ替えるには2人いるので、1人足して試し、最後に消す
+    final partner = 'E2E 入れ替え ${DateTime.now().millisecondsSinceEpoch}';
+    final client = await container.read(apiClientProvider.future);
+    addTearDown(() async {
+      await clearDayduty();
+      final members = (await client.apiV1GroupsGroupIdMembersGet(
+        groupId: _groupId,
+      )).body!.items;
+      await client.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: _groupId,
+        body: MembersDeleteJson(
+          ids: [
+            for (final m in members)
+              if (m.name == partner) m.id,
+          ],
+        ),
+      );
+    });
+    final created = await client.apiV1GroupsGroupIdMembersPost(
+      groupId: _groupId,
+      body: MembersCreateJson(names: [partner]),
+    );
+    expect(created.statusCode, 201);
+    final date = tomorrow();
+    final day = DateFormat('yyyy-MM-dd').format(date);
+    final name = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
+      groupId: _groupId,
+      from: day,
+      to: day,
+    )).body!.days.single.members.single.name;
+    final other = name == partner ? _student : partner;
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
+
+    // 2人が交互に務めるので、明日の人の最初の帯が明日
+    final band = find.text(name);
+    await pumpUntilFound(tester, band);
+    await tester.tap(band.first);
+    final open = find.text('$nameをほかの日の人と入れ替える').hitTestable();
+    await pumpUntilFound(tester, open);
+    await tester.tap(open);
+    final candidate = find
+        .descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text(other),
+        )
+        .hitTestable();
+    await pumpUntilFound(tester, candidate);
+    await tester.tap(candidate.first);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+
+    final swapped = find.textContaining('の順番を入れ替え');
+    await pumpUntilGone(tester, find.byType(RadioGroup<DateTime>));
+    await pumpUntilFound(tester, swapped);
+    await pressUndo(tester);
+
+    await pumpUntilGone(tester, swapped);
   });
 
   e2eTest('日直のない日を追加して削除できる', (tester) async {

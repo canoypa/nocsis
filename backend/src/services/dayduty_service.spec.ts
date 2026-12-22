@@ -250,6 +250,8 @@ describe("getDayduty", () => {
           {
             id: "B",
             name: "B",
+            // スキップすると C、D、A が1日ずつ早まり、B は 1/6 でなく 1/5
+            next_date_if_skipped: "2025-01-05",
             if_skipped: { id: "C", name: "C" },
             if_unavailable: { id: "C", name: "C" },
           },
@@ -298,6 +300,11 @@ describe("getDayduty", () => {
       ]);
       // 前の日の変更で番がずれただけの日には、何も出さない
       expect(days[1].events).toEqual([]);
+      expect(days[0].change).toEqual({
+        id,
+        previous_members: [{ id: "B", name: "B" }],
+      });
+      expect(days[1].change).toBeUndefined();
     });
 
     it("同じ日に続けて飛ばすと、スキップが番の順に並び、それぞれ次の人に回ること", async () => {
@@ -325,6 +332,10 @@ describe("getDayduty", () => {
           record_id: id,
         },
       ]);
+      expect(day.change).toEqual({
+        id,
+        previous_members: [{ id: "C", name: "C" }],
+      });
     });
 
     it("スキップは日付でなくその番に効き、前の日が変わればその番と一緒にずれること", async () => {
@@ -470,6 +481,12 @@ describe("getDayduty", () => {
         { ...swapped, result: { id: "B", name: "B" } },
       ]);
       expect(days[2].events).toEqual([]);
+      expect(days[1].change).toEqual({
+        id,
+        previous_members: [{ id: "B", name: "B" }],
+      });
+      expect(days[3].change?.id).toBe(id);
+      expect(days[2].change).toBeUndefined();
     });
 
     it("入れ替えた後に前の日をスキップすると、入れ替えた並びのまま繰り上がること", async () => {
@@ -599,6 +616,58 @@ describe("getDayduty", () => {
           rule: { id: rule.id, summary: "部活" },
         },
       ]);
+    });
+
+    it("過ぎた日の出来事には、取り消すための記録の ID が付かないこと", async () => {
+      // 1/1 は確定し、A が務めた。1/2 の確定はまだ
+      await group
+        .collection("dayduty_days")
+        .doc("2025-01-01")
+        .set({ date: "2025-01-01", members: ["A"], turns: { A: 1 } });
+      for (const [id, turns] of [
+        ["A", 1],
+        ["B", 0],
+        ["C", 0],
+        ["D", 0],
+      ] as const) {
+        await group.collection("dayduty_members").doc(id).set({ turns });
+      }
+      await skip("2025-01-02", "B");
+      vi.setSystemTime(new Date("2025-01-02T23:00:00Z"));
+
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-02",
+      );
+
+      expect(day.editable).toBe(false);
+      expect(day.events).toEqual([
+        {
+          kind: "skip",
+          members: [{ id: "B", name: "B" }],
+          result: { id: "C", name: "C" },
+        },
+      ]);
+    });
+
+    it("ほかに務める人がいないと、スキップしても同じ人が務め、日直をしない日にすると誰も付かないこと", async () => {
+      // 2025-01-02 は木曜。B のほかは選べない
+      for (const member of ["A", "C", "D"]) {
+        await group
+          .collection("dayduty_rules")
+          .add({ member, recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH" });
+      }
+
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-02",
+      );
+
+      expect(day.members[0].id).toBe("B");
+      expect(day.members[0].if_skipped).toEqual({ id: "B", name: "B" });
+      expect(day.members[0]).not.toHaveProperty("if_unavailable");
     });
 
     it("スキップ、入れ替え、日直をしない日が重なった日は、番が来た順に並ぶこと", async () => {
