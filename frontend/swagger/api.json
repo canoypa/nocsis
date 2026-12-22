@@ -377,13 +377,9 @@
         "additionalProperties": false,
         "description": "日直に加えた変更"
       },
-      "DaydutySkip": {
+      "DaydutySkipCreateJson": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string",
-            "const": "skip"
-          },
           "date": {
             "type": "string",
             "format": "date",
@@ -398,19 +394,14 @@
           }
         },
         "required": [
-          "kind",
           "date",
           "member"
         ],
-        "description": "その日の日直の今回の番をスキップする"
+        "description": "日直の今回の番をスキップするのに使う JSON データ"
       },
-      "DaydutySwap": {
+      "DaydutySwapCreateJson": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string",
-            "const": "swap"
-          },
           "date": {
             "type": "string",
             "format": "date",
@@ -447,12 +438,11 @@
           }
         },
         "required": [
-          "kind",
           "date",
           "member",
           "partner"
         ],
-        "description": "その日の日直と、partner の日の日直の順番を入れ替える"
+        "description": "2つの日の日直の順番を入れ替えるのに使う JSON データ"
       },
       "DaydutyRule": {
         "type": "object",
@@ -2139,10 +2129,10 @@
         ]
       }
     },
-    "/api/v1/groups/{groupId}/dayduty/records": {
+    "/api/v1/groups/{groupId}/dayduty/skips": {
       "post": {
-        "operationId": "postApiV1GroupsByGroupIdDaydutyRecords",
-        "description": "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。swap なら、その人の番と、partner の日の日直の番を入れ替える。どちらも日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
+        "operationId": "postApiV1GroupsByGroupIdDaydutySkips",
+        "description": "日直の今回の番をスキップする。日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
         "responses": {
           "201": {
             "description": "加えた変更",
@@ -2155,7 +2145,7 @@
             }
           },
           "400": {
-            "description": "指定した日が今日より前か、もう確定している。入れ替えで2つの日が同じ"
+            "description": "指定した日が今日より前か、もう確定している"
           },
           "401": {
             "description": "Unauthorized"
@@ -2167,7 +2157,7 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えでは相手も。入れ替えると、どちらかがその人の日直をしない日に当たる"
+            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)"
           },
           "500": {
             "description": "Internal Server Error"
@@ -2194,15 +2184,69 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/DaydutySkip"
-                  },
-                  {
-                    "$ref": "#/components/schemas/DaydutySwap"
-                  }
-                ],
-                "description": "日直に加える変更"
+                "$ref": "#/components/schemas/DaydutySkipCreateJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/swaps": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdDaydutySwaps",
+        "description": "2つの日の日直の順番を入れ替える。日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
+        "responses": {
+          "201": {
+            "description": "加えた変更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "指定した日が今日より前か、もう確定している。2つの日が同じ"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えると、どちらかがその人の日直をしない日に当たる"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DaydutySwapCreateJson"
               }
             }
           }
