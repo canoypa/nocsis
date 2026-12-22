@@ -472,20 +472,15 @@ void main() {
       expect(find.text('テスト 四郎とテスト 六郎の順番を入れ替えました'), findsOneWidget);
     });
 
-    testWidgets('スマホでは、選ばずに確定を押すと選ぶ所のそばに知らせる', (tester) async {
-      await openSwap(tester, const Size(412, 2000));
-
-      expect(find.byType(Dialog), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('入れ替える人を選択してください。'), findsOneWidget);
-    });
-
-    testWidgets('日直をしない日に当たるなら、ほかの人を選ぶよう知らせる', (tester) async {
-      answerPost(swap, () => response(422));
+    testWidgets('入れ替えた後、SnackBar で取り消せる', (tester) async {
+      answerPost(swap, () => response(201, const DaydutyRecord(id: 'r5')));
+      Future<chopper.Response<dynamic>> undo() =>
+          app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+            groupId: 'g1',
+            recordId: 'r5',
+          );
+      when(undo).thenAnswer((_) async => response(204));
       await openSwap(tester, const Size(1440, 2000));
-
       await tester.tap(
         find.descendant(
           of: find.byType(RadioGroup<DateTime>),
@@ -496,8 +491,74 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.widgetWithText(SnackBarAction, '取り消す'));
+      await tester.pumpAndSettle();
+
+      verify(undo).called(1);
+    });
+
+    testWidgets('同じ人が務めるほかの日は選べない', (tester) async {
+      // 3人で回すと、12/14 の テスト 一郎 は 12/17 にも務める
+      final before = schedule();
+      app.answer(
+        response(
+          200,
+          before.copyWith(
+            days: [
+              for (final (i, day) in before.days.indexed)
+                day.copyWith(members: before.days[i % 3].members),
+            ],
+          ),
+        ),
+      );
+      await app.pump(
+        tester,
+        size: const Size(1440, 2000),
+        path: '$location/2026-12-14/swap',
+      );
+
+      Finder radios(String name) => find.descendant(
+        of: find.ancestor(
+          of: find.descendant(
+            of: find.byType(RadioGroup<DateTime>),
+            matching: find.text(name),
+          ),
+          matching: find.byType(InkWell),
+        ),
+        matching: find.byType(Radio<DateTime>),
+      );
+      expect(radios('テスト 一郎'), findsNothing);
+      expect(radios('テスト 二郎'), findsWidgets);
+    });
+
+    testWidgets('スマホでは、選ばずに確定を押すと選ぶ所のそばに知らせる', (tester) async {
+      await openSwap(tester, const Size(412, 2000));
+
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('入れ替える人を選択してください。'), findsOneWidget);
+    });
+
+    testWidgets('日直をしない日に当たるなら、下まで送っていても見える所に、ほかの人を選ぶよう知らせる', (tester) async {
+      answerPost(swap, () => response(422));
+      await app.pump(
+        tester,
+        size: const Size(1440, 768),
+        path: '$location/2026-12-14/swap',
+      );
+
+      final last = find.byType(Radio<DateTime>).last;
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pumpAndSettle();
+
       expect(
-        find.text('入れ替えると、日直をしない日に当たる人がいます。ほかの人を選択してください。'),
+        find.text('入れ替えると、日直をしない日に当たる人がいます。ほかの人を選択してください。').hitTestable(),
         findsOneWidget,
       );
       expect(app.currentLocation, '$location/2026-12-14/swap');
