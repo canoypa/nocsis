@@ -26,8 +26,7 @@ void main() {
   testWidgets('日を押すと、その日の日直と、飛ばしたときの次の番の日を出す', (tester) async {
     await openDay(tester, 'テスト 四郎');
 
-    expect(find.text('12月14日 (月)'), findsOneWidget);
-    expect(find.text('日直 テスト 四郎'), findsOneWidget);
+    expect(find.text('12月14日（月）'), findsOneWidget);
     expect(find.text('今回の番を飛ばす'), findsOneWidget);
     expect(find.text('テスト 四郎 の次の番は 12月27日 になります'), findsOneWidget);
   });
@@ -60,7 +59,7 @@ void main() {
             as DaydutySkipCreateJson;
     expect(sent.toJson(), {'date': '2026-12-14', 'member': 's3'});
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('日直 テスト 五郎'), findsOneWidget);
+    expect(find.text('テスト 五郎に変更'), findsOneWidget);
     expect(find.text('テスト 四郎 から変更しました'), findsOneWidget);
   });
 
@@ -156,7 +155,48 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('日直 テスト 四郎'), findsOneWidget);
+    expect(find.text('テスト 五郎に変更'), findsNothing);
     expect(find.text('テスト 四郎 から変更しました'), findsNothing);
+  });
+
+  testWidgets('変更が重なった日は、起きたことを番が来た順に並べ、それぞれ誰に変わったかを出す', (tester) async {
+    app.answer(response(200, changed()));
+    await app.pump(tester, size: const Size(412, 2000));
+
+    expect(find.text('テスト 一郎をスキップ、ほか2件'), findsOneWidget);
+
+    await tester.tap(find.text('テスト 二郎').first);
+    await tester.pumpAndSettle();
+
+    final rows = [
+      'テスト 一郎をスキップ',
+      'テスト 二郎とテスト 三郎の順番を入れ替え',
+      'テスト 三郎の日直をしない日（部活の大会）',
+    ];
+    final tops = [for (final row in rows) tester.getTopLeft(find.text(row)).dy];
+    expect(tops, orderedEquals([...tops]..sort()));
+    expect(find.text('テスト 二郎に変更'), findsNWidgets(2));
+    expect(find.text('テスト 三郎に変更'), findsOneWidget);
+  });
+
+  testWidgets('日直をしない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
+    app.answer(response(200, changed()));
+    await openDay(tester, 'テスト 二郎');
+
+    await tester.tap(find.text('テスト 三郎の日直をしない日（部活の大会）'));
+    await tester.pumpAndSettle();
+
+    expect(app.currentLocation, '$location/exclusions/x1/edit');
+    expect(find.text('12月11日（金）'), findsNothing);
+  });
+
+  testWidgets('日直のない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
+    app.answer(response(200, changed()));
+    await openDay(tester, '日直なし');
+
+    await tester.tap(find.text('日直のない日（週末）'));
+    await tester.pumpAndSettle();
+
+    expect(app.currentLocation, '$location/no_duty_days/n1/edit');
   });
 }

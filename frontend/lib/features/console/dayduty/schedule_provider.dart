@@ -50,9 +50,9 @@ const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
 /// 「12月14日」
 String monthDay(DateTime date) => '${date.month}月${date.day}日';
 
-/// 「12月14日 (月)」
+/// 「12月14日（月）」。区切りの括弧は全角で、前後に空けない
 String monthDayWeekday(DateTime date) =>
-    '${monthDay(date)} (${_weekdays[date.weekday - 1]})';
+    '${monthDay(date)}（${_weekdays[date.weekday - 1]}）';
 
 /// 1日分の日直を、その日の日付で探す。予定に無ければ null
 DaydutyDays$Days$Item? dayOf(List<DaydutyDays$Days$Item> days, DateTime date) {
