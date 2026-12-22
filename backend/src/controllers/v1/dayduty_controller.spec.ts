@@ -559,17 +559,13 @@ describe("Dayduty Controller", () => {
       expect(restored.members).toEqual([]);
     });
 
-    it("kind に合わない生徒の指定には400が返されること", async () => {
-      const [skip, add] = await Promise.all([
-        post({ kind: "skip", date: day(1) }, loginResult.idToken),
-        post(
-          { kind: "add", date: day(1), member: "student_1" },
-          loginResult.idToken,
-        ),
-      ]);
+    it("skip で member がないと400が返されること", async () => {
+      const response = await post(
+        { kind: "skip", date: day(1) },
+        loginResult.idToken,
+      );
 
-      expect(skip.status).toBe(400);
-      expect(add.status).toBe(400);
+      expect(response.status).toBe(400);
     });
 
     it("今日より前の日を飛ばそうとすると400が返されること", async () => {

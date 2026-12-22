@@ -65,11 +65,11 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
           groupId,
           (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
             groupId: groupId,
-            body: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-              kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.swap,
+            body: DaydutySwap(
+              kind: 'swap',
               date: widget.date,
               member: member.id,
-              partner: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody$Partner(
+              partner: DaydutySwap$Partner(
                 date: selected.date,
                 member: partner.id,
               ),

@@ -193,9 +193,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ? () => _change<DaydutyRecord>(
                   (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
                     groupId: _groupId,
-                    body: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-                      kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind
-                          .skip,
+                    body: DaydutySkip(
+                      kind: 'skip',
                       date: widget.date,
                       member: member.id,
                     ),
@@ -258,11 +257,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ? () => _change<DaydutyRecord>(
                   (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
                     groupId: _groupId,
-                    body: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-                      kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind
-                          .add,
-                      date: widget.date,
-                    ),
+                    body: DaydutyAdd(kind: 'add', date: widget.date),
                   ),
                   done: (_) => '日直を追加しました',
                   undo: (record) => record == null

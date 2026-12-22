@@ -87,6 +87,20 @@ describe("computeDayduty", () => {
     expect(membersOf(result)).toEqual(["B", "D", "A", "B"]);
   });
 
+  it("番が入れた日より遅れても、スキップはその番に効くこと", () => {
+    // 前の日をスキップしていたとき、12/1 に来ていた C をスキップした。前の日のスキップを取り消し、C の番は 12/2 に来る
+    const result = computeDayduty({
+      order,
+      turns: start,
+      from: "2026-11-30",
+      to: "2026-12-03",
+      ops: [{ date: "2026-12-01", kind: "skip", member: "C", turn: 0 }],
+      rules: [],
+    });
+
+    expect(membersOf(result)).toEqual(["A", "B", "D", "A"]);
+  });
+
   it("名簿にいない人を飛ばしても、何も変わらないこと", () => {
     const result = computeDayduty({
       order,
@@ -414,6 +428,70 @@ describe("computeDayduty", () => {
         { place: { member: "C", turn: 0 }, tag: { member: "B", turn: 0 } },
       ]);
     });
+
+    it("別の周の番と入れ替えても、2つの日だけが入れ替わること", () => {
+      // 12/1 の A と、次の周の 12/7 の B
+      const result = computeDayduty({
+        order: order5,
+        turns: {},
+        from: "2026-12-01",
+        to: "2026-12-10",
+        ops: [
+          {
+            date: "2026-12-01",
+            kind: "swap",
+            a: { member: "A", turn: 0 },
+            b: { member: "B", turn: 1 },
+          },
+        ],
+        rules: [],
+      });
+      expect(membersOf(result).join("")).toBe("BBCDEAACDE");
+    });
+
+    it("同じ人の別の周の番どうしを入れ替えても、日直は変わらないこと", () => {
+      const result = computeDayduty({
+        order: order5,
+        turns: {},
+        from: "2026-12-01",
+        to: "2026-12-10",
+        ops: [
+          {
+            date: "2026-12-01",
+            kind: "swap",
+            a: { member: "A", turn: 0 },
+            b: { member: "A", turn: 1 },
+          },
+        ],
+        rules: [],
+      });
+      expect(membersOf(result).join("")).toBe("ABCDEABCDE");
+    });
+
+    it.each([
+      { order: ["A", "B"], b: { member: "B", turn: 0 }, expected: "BAAB" },
+      { order: ["A"], b: { member: "A", turn: 1 }, expected: "AAAA" },
+    ])(
+      "生徒が $order.length 人でも入れ替えられること",
+      ({ order, b, expected }) => {
+        const result = computeDayduty({
+          order,
+          turns: {},
+          from: "2026-12-01",
+          to: "2026-12-04",
+          ops: [
+            {
+              date: "2026-12-01",
+              kind: "swap",
+              a: { member: "A", turn: 0 },
+              b,
+            },
+          ],
+          rules: [],
+        });
+        expect(membersOf(result).join("")).toBe(expected);
+      },
+    );
 
     it("入れ替えた人が名簿から抜けても、残った人の番は変わらないこと", () => {
       // 12/2 の B と 12/3 の C を入れ替えた後、C が抜けた。C の名札の場所は誰も務めず、

@@ -1,9 +1,10 @@
+import 'dart:convert';
+
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/problem_notice.dart';
-import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import 'test_app.dart';
@@ -13,10 +14,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(
-      ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-        kind: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBodyKind.skip,
-        date: DateTime(2000),
-      ),
+      DaydutySkip(kind: 'skip', date: DateTime(2000), member: ''),
     );
     registerFallbackValue(const DaydutyRuleInput());
   });
@@ -47,14 +45,16 @@ void main() {
         return result();
       });
 
-  ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody sentRecord() =>
+  Object? sentRecord() => jsonDecode(
+    jsonEncode(
       verify(
-            () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-              groupId: 'g1',
-              body: captureAny(named: 'body'),
-            ),
-          ).captured.single
-          as ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody;
+        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+          groupId: 'g1',
+          body: captureAny(named: 'body'),
+        ),
+      ).captured.single,
+    ),
+  );
 
   testWidgets('日を押すと、その日の日直と、日直を変える操作を出す', (tester) async {
     await openDay(tester, 'テスト 四郎');
@@ -86,7 +86,15 @@ void main() {
     await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
     await tester.pumpAndSettle();
 
-    expect(sentRecord().toJson(), {
+    final sent =
+        verify(
+              () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+                groupId: 'g1',
+                body: captureAny(named: 'body'),
+              ),
+            ).captured.single
+            as DaydutySkip;
+    expect(sent.toJson(), {
       'kind': 'skip',
       'date': '2026-12-14',
       'member': 's3',
@@ -288,7 +296,7 @@ void main() {
     await tester.tap(find.text('この日に日直を追加する'));
     await tester.pumpAndSettle();
 
-    expect(sentRecord().toJson(), {'kind': 'add', 'date': '2026-12-12'});
+    expect(sentRecord(), {'kind': 'add', 'date': '2026-12-12'});
     expect(find.text('日直を追加しました'), findsOneWidget);
   });
 
@@ -326,7 +334,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
       await tester.pumpAndSettle();
 
-      expect(sentRecord().toJson(), {
+      expect(sentRecord(), {
         'kind': 'swap',
         'date': '2026-12-14',
         'member': 's3',
