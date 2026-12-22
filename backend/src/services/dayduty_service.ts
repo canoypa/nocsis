@@ -245,25 +245,6 @@ const skipOp = (date: string, tag: DaydutyTurn): DaydutyOp => ({
   turn: tag.turn,
 });
 
-/** date に member の番をスキップしたら、次に務める日。今日から上限の日までに来なければ null */
-const nextDateIfSkipped = (
-  plan: Plan,
-  date: string,
-  member: string,
-  tag: DaydutyTurn,
-): string | null => {
-  const last = lastEditable();
-  const ops = [...opsOf(plan.inputs.records), skipOp(date, tag)];
-  // ふつうは1周 (生徒の数の日数) ほどで来るので、短く数えて見つからなければ延ばす
-  for (let days = 64; ; days *= 2) {
-    const until = daysAfter(date, days) < last ? daysAfter(date, days) : last;
-    for (const [day, { members }] of computeFrom(plan, until, ops)) {
-      if (day > date && members.includes(member)) return day;
-    }
-    if (until === last) return null;
-  }
-};
-
 /** 変えられる最後の日 */
 const lastEditable = () =>
   isoDate(
@@ -282,31 +263,6 @@ const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
         : a.id > b.id
           ? 1
           : 0;
-
-/**
- * その日に効いた変更のうち、最後に加えたもの。スキップはその名札の番が来た日に、入れ替えは
- * 入れ替えた場所の番が来た日に、置いた日直はその日に効く
- */
-const lastChangeOn = (
-  plan: Plan,
-  date: string,
-  day: ComputedDay,
-): DaydutyRecord | undefined => {
-  const turns = [...day.served, ...day.skipped];
-  const tags = new Set(day.skipped.map((t) => turnKey(t.tag)));
-  const places = new Set(turns.map((t) => turnKey(t.place)));
-  const applies = (op: DaydutyOp) =>
-    op.kind === "skip"
-      ? tags.has(turnKey(op))
-      : op.kind === "swap"
-        ? places.has(turnKey(op.a)) || places.has(turnKey(op.b))
-        : // 決まりが変わって日直のない日でなくなれば、置いた日直は効いていない
-          op.date === date && isNoDutyDay(plan.inputs.rules, date);
-  return plan.inputs.records
-    .filter((record) => record.ops.some(applies))
-    .toSorted(createdOrder)
-    .at(-1);
-};
 
 /**
  * 変更が、変えられる日より前にもう効いたか。スキップした名札や入れ替えた場所の番が、帳簿に書いた日か
@@ -401,11 +357,9 @@ export type DaydutyDayDetail = {
   date: string;
   editable: boolean;
   members: (DaydutyMember & {
-    next_date_if_skipped?: string | null;
     if_skipped?: DaydutyMember;
     if_unavailable?: DaydutyMember;
   })[];
-  change?: { id: string; previous_members: DaydutyMember[] };
   events: DaydutyEvent[];
   /** 日直のない日に日直を置いたときの日直。変えられる日直のない日だけ */
   if_added?: DaydutyMember;
@@ -592,24 +546,10 @@ export const getDaydutyDetails = async (
             });
             return {
               ...member,
-              next_date_if_skipped: nextDateIfSkipped(
-                plan,
-                date,
-                member.id,
-                tagOf.get(member.id) as DaydutyTurn,
-              ),
               ...(ifSkipped && { if_skipped: ifSkipped }),
               ...(ifUnavailable && { if_unavailable: ifUnavailable }),
             };
           });
-          const change = lastChangeOn(plan, date, day);
-          const previous =
-            change &&
-            computeFrom(
-              plan,
-              date,
-              opsOf(records.filter((record) => record !== change)),
-            ).get(date)?.members;
           const addable =
             isNoDutyDay(rules, date) &&
             !ops.some((op) => op.kind === "add" && op.date === date);
@@ -620,12 +560,6 @@ export const getDaydutyDetails = async (
             date,
             editable: true,
             members,
-            ...(change && {
-              change: {
-                id: change.id,
-                previous_members: named(previous ?? [], names),
-              },
-            }),
             events,
             ...(ifAdded && { if_added: ifAdded }),
           };
