@@ -39,10 +39,16 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
   /// 選ぶ所のそばに出す誤り
   String? _error;
 
+  /// 誤りを出した回数。同じ誤りをもう一度出すときも、見える所まで動かす
+  int _errorCount = 0;
+
   Future<void> _submit(DaydutyDays$Days$Item$Members$Item member) async {
     final selected = _selected;
     if (selected == null) {
-      setState(() => _error = '入れ替える人を選択してください。');
+      setState(() {
+        _error = '入れ替える人を選択してください。';
+        _errorCount++;
+      });
       return;
     }
     final partner = selected.members.first;
@@ -52,7 +58,12 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
       _error = null;
     });
     final groupId = ref.read(currentGroupIdProvider);
-    final container = ProviderScope.containerOf(context, listen: false);
+    // SnackBar の「取り消す」はダイアログを閉じた後に押す。ダイアログの ProviderScope は閉じると破棄されるので、
+    // アプリの container を使う
+    final container = ProviderScope.containerOf(
+      Navigator.of(context, rootNavigator: true).context,
+      listen: false,
+    );
     final messenger = ScaffoldMessenger.of(context);
     final operations = container.read(pendingOperationsProvider);
     final exitRequests = operations.exitRequests;
@@ -89,6 +100,7 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
         // 日直をしない日に当たるのは選び直せば通るので選ぶ所に、ほかは見出しの直下に出す
         if (blocked) {
           _error = '入れ替えると、日直をしない日に当たる人がいます。ほかの人を選択してください。';
+          _errorCount++;
         } else {
           _failed = true;
         }
@@ -132,6 +144,7 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
       today: start,
       days: days,
       source: widget.date,
+      sourceMemberId: member?.id,
       selected: _selected,
       onSelected: _submitting
           ? null
@@ -141,7 +154,9 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
             }),
     );
     final error = _error;
-    final errorText = error == null ? null : _FieldError(error);
+    final errorText = error == null
+        ? null
+        : _FieldError(error, key: ValueKey(_errorCount));
     final submit = member == null || _submitting ? null : () => _submit(member);
 
     if (context.windowSizeClass < .medium) {
@@ -222,11 +237,24 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
   }
 }
 
-/// 選ぶ所のそばに出す誤り。入力欄のエラーと同じアイコンと色
-class _FieldError extends StatelessWidget {
+/// 選ぶ所のそばに出す誤り。入力欄のエラーと同じアイコンと色。候補を下まで送っていても見えるよう、出したら動かす
+class _FieldError extends StatefulWidget {
   final String text;
 
-  const _FieldError(this.text);
+  const _FieldError(this.text, {super.key});
+
+  @override
+  State<_FieldError> createState() => _FieldErrorState();
+}
+
+class _FieldErrorState extends State<_FieldError> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Scrollable.ensureVisible(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +268,7 @@ class _FieldError extends StatelessWidget {
           Icon(Symbols.error, color: color, size: 20),
           Expanded(
             child: Text(
-              text,
+              widget.text,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: color),
             ),
@@ -251,12 +279,13 @@ class _FieldError extends StatelessWidget {
   }
 }
 
-/// 予定と同じ日付と帯で、入れ替える相手の日を1つ選ぶ。元の日は選べない
+/// 予定と同じ日付と帯で、入れ替える相手の日を1つ選ぶ。元の日と、同じ人が務める日は選べない
 class _Candidates extends StatelessWidget {
   final List<DateTime> dates;
   final DateTime today;
   final List<DaydutyDays$Days$Item>? days;
   final DateTime source;
+  final String? sourceMemberId;
   final DaydutyDays$Days$Item? selected;
   final ValueChanged<DaydutyDays$Days$Item>? onSelected;
 
@@ -265,6 +294,7 @@ class _Candidates extends StatelessWidget {
     required this.today,
     required this.days,
     required this.source,
+    required this.sourceMemberId,
     required this.selected,
     required this.onSelected,
   });
@@ -297,7 +327,10 @@ class _Candidates extends StatelessWidget {
                       name: day.members.map((m) => m.name).join('、'),
                       selected: selected?.date == day.date,
                       enabled:
-                          date != source && day.editable && onSelected != null,
+                          date != source &&
+                          day.members.first.id != sourceMemberId &&
+                          day.editable &&
+                          onSelected != null,
                       colors: colors,
                       textStyle: theme.textTheme.bodyLarge,
                     ),
@@ -331,7 +364,7 @@ class _Candidate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 選べない元の日は、無効の状態 (38%) にする
+    // 選べない日は、無効の状態 (38%) にする
     return Opacity(
       opacity: enabled ? 1 : 0.38,
       child: Material(

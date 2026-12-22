@@ -14,7 +14,8 @@ typedef DaydutySend<T> = Future<chopper.Response<T>> Function(Api client);
 /// 日直の変更を送り、成功すれば予定 (と決まり) を読み直してから返事を返す。失敗なら null。
 /// 読み直せなくても変更は済んでいるので、成功として返す。予定の場所が読めなかったことを出す
 ///
-/// 409 は、開いた後にほかの人が日直を変えたときに返る。読み直して今の日直を出す
+/// 失敗しても読み直す。409 は、開いた後にほかの人が日直を変えたときに返る。返事が途切れたときは、変更が済んでいる
+/// ことがある。どちらも古い日直のままだと、同じ変更を重ねて入れてしまう
 Future<chopper.Response<T>?> sendDaydutyChange<T>(
   ProviderContainer container,
   String groupId,
@@ -23,21 +24,23 @@ Future<chopper.Response<T>?> sendDaydutyChange<T>(
   ValueChanged<int>? onRejected,
 }) async {
   final schedule = scheduleProvider(groupId);
+  void reload() => container
+    ..invalidate(schedule)
+    ..invalidate(daydutyRulesProvider(groupId));
   try {
     final client = await container.read(apiClientProvider.future);
     final response = await send(client);
     if (!succeededOrReport(response, expected: expected)) {
       onRejected?.call(response.statusCode);
-      container.invalidate(schedule);
+      reload();
       return null;
     }
-    container
-      ..invalidate(schedule)
-      ..invalidate(daydutyRulesProvider(groupId));
+    reload();
     await container.read(schedule.future).then((_) {}, onError: (_) {});
     return response;
   } catch (error, stack) {
     reportUnexpected(error, stack);
+    reload();
     return null;
   }
 }
@@ -83,13 +86,14 @@ VoidCallback undoWith(
   String groupId,
   DaydutySend<Object?> send,
 ) => () async {
-  final problem = container.read(daydutyUndoProblemProvider(groupId).notifier)
-    ..clear();
+  final problem = daydutyUndoProblemProvider(groupId).notifier;
+  container.read(problem).clear();
   final response = await sendDaydutyChange(
     container,
     groupId,
     send,
     expected: const {400, 404},
   );
-  if (response == null) problem.show();
+  // 送っている間に日直の画面を離れると notifier は破棄されるので、読み直してから知らせる
+  if (response == null) container.read(problem).show();
 };
