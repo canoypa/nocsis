@@ -203,6 +203,10 @@ export const daydutySwapCreateJsonSchema = z
       })
       .meta({ description: "入れ替える相手" }),
   })
+  .refine(({ member, partner }) => member !== partner.member, {
+    path: ["partner", "member"],
+    message: "同じ人どうしは入れ替えられません",
+  })
   .meta({
     $id: "DaydutySwapCreateJson",
     description: "2つの日の日直の順番を入れ替えるのに使う JSON データ",
