@@ -64,6 +64,7 @@ DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
               ),
             ),
         ],
+        events: const [],
       ),
   ],
 );
