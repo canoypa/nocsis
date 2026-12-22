@@ -97,6 +97,10 @@ class _DaySheetState extends ConsumerState<DaySheet> {
       return rule == null ? event.rule?.summary : ruleLabel(rule);
     }
 
+    final actions = day != null && day.editable
+        ? _actions(day)
+        : const <Widget>[];
+
     final rows = [
       for (final event in events)
         _TimelineRow(
@@ -116,6 +120,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
             null => null,
           },
           onTap: switch ((event.kind, event.rule?.id)) {
+            // 送っている間に行き先を決めると、失敗して留まった後でシートを閉じたときに移ってしまう
+            _ when _sending => null,
             (DayEventKind.unavailable, final ruleId?) => () => _open(
               EditDaydutyExclusionPageRoute(_groupId, ruleId).location,
             ),
@@ -159,7 +165,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 ],
               ),
             ),
-            if (day != null && day.editable) ...[
+            if (actions.isNotEmpty) ...[
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -170,7 +176,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   ),
                 ),
               ),
-              ..._actions(day),
+              ...actions,
             ],
           ],
         ),
