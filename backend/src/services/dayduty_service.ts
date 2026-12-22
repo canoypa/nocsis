@@ -19,6 +19,7 @@ import {
   computeDayduty,
   type DaydutyOp,
   type DaydutyRule,
+  type DaydutyTurn,
   fillTurns,
   isoDate,
 } from "./dayduty_calc.js";
@@ -180,14 +181,20 @@ const loadPlan = async (
 const opsOf = (records: readonly DaydutyRecord[]) =>
   records.flatMap((record) => record.ops);
 
-/** 数え始めの日から until までを数える。日ごとの日直と、その日を始める時点の使った番の数を返す */
+type ComputedDay = {
+  members: string[];
+  served: DaydutyTurn[];
+  skipped: DaydutyTurn[];
+};
+
+/** 数え始めの日から until までを数える。日ごとの日直と、務めた番・スキップでなしにした番を返す */
 const computeFrom = (
   plan: Plan,
   until: string,
   ops: readonly DaydutyOp[],
-): Map<string, { members: string[]; turnsBefore: Turns }> => {
+): Map<string, ComputedDay> => {
   const order = plan.inputs.order.map((m) => m.id);
-  const result = new Map<string, { members: string[]; turnsBefore: Turns }>();
+  const result = new Map<string, ComputedDay>();
   if (until < plan.start.from) return result;
 
   const { days } = computeDayduty({
@@ -198,10 +205,12 @@ const computeFrom = (
     ops,
     rules: plan.inputs.rules,
   });
-  const turns = fillTurns(order, plan.start.turns);
   for (const day of days) {
-    result.set(day.date, { members: day.members, turnsBefore: { ...turns } });
-    Object.assign(turns, day.turns);
+    result.set(day.date, {
+      members: day.members,
+      served: day.served,
+      skipped: day.skipped,
+    });
   }
   return result;
 };
@@ -223,40 +232,25 @@ const membersOfRange = (
   return members;
 };
 
-/**
- * その日を飛ばす操作。turn は、その人がその日に使う番。同じ日にもう飛ばしていれば、その次の番
- */
-const skipOp = (
-  date: string,
-  member: string,
-  turnsBefore: Turns,
-  ops: readonly DaydutyOp[],
-): DaydutyOp => ({
+/** date に member が務める番をスキップする操作 */
+const skipOp = (date: string, member: string, turn: number): DaydutyOp => ({
   date,
   kind: "skip",
   member,
-  turn: Math.max(
-    turnsBefore[member],
-    ...ops
-      .filter((op) => op.date === date && op.member === member)
-      .map((op) => op.turn + 1),
-  ),
+  turn,
 });
 
-/** date にその人の番を飛ばしたら、次に務める日。今日から上限の日までに来なければ null */
+const turnKey = ({ member, turn }: DaydutyTurn) => `${member}|${turn}`;
+
+/** date に member の番をスキップしたら、次に務める日。今日から上限の日までに来なければ null */
 const nextDateIfSkipped = (
   plan: Plan,
   date: string,
   member: string,
-  turnsBefore: Turns,
+  turn: number,
 ): string | null => {
-  const last = isoDate(
-    DateTime.fromISO(todayOf(), { zone: "utc" }).plus({
-      days: DAYDUTY_DAYS_AHEAD_MAX,
-    }),
-  );
-  const recorded = opsOf(plan.inputs.records);
-  const ops = [...recorded, skipOp(date, member, turnsBefore, recorded)];
+  const last = lastEditable();
+  const ops = [...opsOf(plan.inputs.records), skipOp(date, member, turn)];
   // ふつうは1周 (生徒の数の日数) ほどで来るので、短く数えて見つからなければ延ばす
   for (let days = 64; ; days *= 2) {
     const until = daysAfter(date, days) < last ? daysAfter(date, days) : last;
@@ -266,6 +260,14 @@ const nextDateIfSkipped = (
     if (until === last) return null;
   }
 };
+
+/** 変えられる最後の日 */
+const lastEditable = () =>
+  isoDate(
+    DateTime.fromISO(todayOf(), { zone: "utc" }).plus({
+      days: DAYDUTY_DAYS_AHEAD_MAX,
+    }),
+  );
 
 const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
   a.createdAt < b.createdAt
@@ -278,29 +280,39 @@ const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
           ? 1
           : 0;
 
-/** その日に加えた変更のうち、最後のもの */
+/** その日に効いた変更のうち、最後に加えたもの。スキップはその番が来た日に効く */
 const lastChangeOn = (
   records: readonly DaydutyRecord[],
-  date: string,
-): DaydutyRecord | undefined =>
-  records
-    .filter((record) => record.ops.some((op) => op.date === date))
+  day: ComputedDay,
+): DaydutyRecord | undefined => {
+  const skipped = new Set(day.skipped.map(turnKey));
+  return records
+    .filter((record) => record.ops.some((op) => skipped.has(turnKey(op))))
     .toSorted(createdOrder)
     .at(-1);
+};
 
 /**
- * 取り消せる変更か。後から、同じ日かそれより先の日に変更を加えていれば取り消せない。
- * 後の変更は、この変更の後の日直を見て加えたので、この変更だけを外すと、務めない日の番を使ったことになる
+ * 変更が、変えられる日より前にもう効いたか。スキップした番が、帳簿に書いた日か今日より前の日に来ていれば効いた
  */
-const isUndoable = (
-  record: DaydutyRecord,
-  records: readonly DaydutyRecord[],
-): boolean => {
-  const first = record.ops.map((op) => op.date).toSorted()[0];
-  return records.every(
-    (other) =>
-      createdOrder(other, record) <= 0 ||
-      other.ops.every((op) => op.date < first),
+const isPassed = (plan: Plan, record: DaydutyRecord): boolean => {
+  const turnsAtStart = fillTurns(
+    plan.inputs.order.map((m) => m.id),
+    plan.start.turns,
+  );
+  const before = computeFrom(
+    plan,
+    daysAfter(plan.editableFrom, -1),
+    opsOf(plan.inputs.records),
+  );
+  const skippedBefore = new Set(
+    [...before.values()].flatMap((day) => day.skipped.map(turnKey)),
+  );
+  return record.ops.some(
+    (op) =>
+      // 帳簿を書いた時点でもう使った番
+      (op.member in turnsAtStart && op.turn < turnsAtStart[op.member]) ||
+      skippedBefore.has(turnKey(op)),
   );
 };
 
@@ -369,17 +381,18 @@ export const getDaydutyDetails = async (
             return { date, editable: false, members: named(ids, names) };
           }
 
+          const turnOf = new Map(day.served.map((t) => [t.member, t.turn]));
           const members = named(ids, names).map((member) => ({
             ...member,
             next_date_if_skipped: nextDateIfSkipped(
               plan,
               date,
               member.id,
-              day.turnsBefore,
+              turnOf.get(member.id) as number,
             ),
           }));
-          const change = lastChangeOn(records, date);
-          if (change === undefined || !isUndoable(change, records)) {
+          const change = lastChangeOn(records, day);
+          if (change === undefined) {
             return { date, editable: true, members };
           }
 
@@ -408,8 +421,6 @@ export class DaydutyNotEditableError extends Error {}
 /** その日の日直でない人を飛ばそうとした。読んだ後に日直が変わった */
 export class DaydutyMemberMismatchError extends Error {}
 export class DaydutyRecordNotFoundError extends Error {}
-/** 後から加えた変更があり、取り消せない */
-export class DaydutyRecordNotUndoableError extends Error {}
 
 /**
  * date の日直のうち member の番を飛ばす。記録の ID を返す
@@ -421,16 +432,12 @@ export const skipDayduty = async (
   firestore.runTransaction(async (tx) => {
     const { date, member } = input;
     const plan = await loadPlan(groupId, date, date, transactionReader(tx));
-    const last = isoDate(
-      DateTime.fromISO(todayOf(), { zone: "utc" }).plus({
-        days: DAYDUTY_DAYS_AHEAD_MAX,
-      }),
-    );
-    if (date < plan.editableFrom || date > last) {
+    if (date < plan.editableFrom || date > lastEditable()) {
       throw new DaydutyNotEditableError(`${date} は変えられません`);
     }
     const day = computeFrom(plan, date, opsOf(plan.inputs.records)).get(date);
-    if (day === undefined || !day.members.includes(member)) {
+    const turn = day?.served.find((t) => t.member === member)?.turn;
+    if (turn === undefined) {
       throw new DaydutyMemberMismatchError(
         `${member} は ${date} の日直ではありません`,
       );
@@ -440,13 +447,14 @@ export const skipDayduty = async (
     tx.create(ref, {
       created_by: input.createdBy,
       created_at: FieldValue.serverTimestamp(),
-      ops: [skipOp(date, member, day.turnsBefore, opsOf(plan.inputs.records))],
+      ops: [skipOp(date, member, turn)],
     });
     return ref.id;
   });
 
 /**
- * 先生が加えた変更を取り消す。過ぎた日や確定した日の変更は取り消せない
+ * 先生が加えた変更を取り消す。入れた順に関係なく取り消せる。スキップした番が、過ぎた日や確定した日に
+ * もう来ていれば取り消せない
  */
 export const deleteDaydutyRecord = async (
   groupId: string,
@@ -460,13 +468,8 @@ export const deleteDaydutyRecord = async (
     if (record === undefined) {
       throw new DaydutyRecordNotFoundError(`record ${recordId} does not exist`);
     }
-    if (record.ops.some((op) => op.date < plan.editableFrom)) {
+    if (isPassed(plan, record)) {
       throw new DaydutyNotEditableError(`record ${recordId} は取り消せません`);
-    }
-    if (!isUndoable(record, records)) {
-      throw new DaydutyRecordNotUndoableError(
-        `record ${recordId} の後に変更があります`,
-      );
     }
     tx.delete(groupRef(groupId).collection("dayduty_records").doc(recordId));
   });
