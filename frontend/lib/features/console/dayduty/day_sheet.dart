@@ -314,7 +314,6 @@ class _ActionTile extends StatelessWidget {
 /// 縦の線でつないだ1行。丸の中のアイコンは何が起きたか、塗った丸はその日の日直
 class _TimelineRow extends StatelessWidget {
   static const _railWidth = 40.0;
-  static const _circle = 32.0;
 
   /// 日直の行では null
   final IconData? icon;
@@ -356,60 +355,38 @@ class _TimelineRow extends StatelessWidget {
     final subtitle = this.subtitle;
     final trailing = this.trailing;
     final icon = this.icon;
-    // 丸の中心を、1行目の文字の中心にそろえる
-    const center = 8.0 + 12.0;
+    Widget line({required bool visible}) => Expanded(
+      child: SizedBox(
+        width: 2,
+        child: visible ? ColoredBox(color: colors.outlineVariant) : null,
+      ),
+    );
 
     final rail = SizedBox(
       width: _railWidth,
-      child: Stack(
+      child: Column(
         children: [
-          if (!first)
-            Positioned(
-              left: _railWidth / 2 - 0.5,
-              width: 1,
-              top: 0,
-              height: center,
-              child: ColoredBox(color: colors.outlineVariant),
+          line(visible: !first),
+          if (icon == null)
+            Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                shape: BoxShape.circle,
+              ),
+            )
+          else
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              child: Icon(icon, size: 18, color: colors.onSurfaceVariant),
             ),
-          if (!last)
-            Positioned(
-              left: _railWidth / 2 - 0.5,
-              width: 1,
-              top: center,
-              bottom: 0,
-              child: ColoredBox(color: colors.outlineVariant),
-            ),
-          Positioned(
-            top: center - _circle / 2,
-            left: (_railWidth - _circle) / 2,
-            width: _circle,
-            height: _circle,
-            child: Center(
-              child: icon == null
-                  ? Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    )
-                  : Container(
-                      width: _circle,
-                      height: _circle,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.outlineVariant),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 18,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-            ),
-          ),
+          line(visible: !last),
         ],
       ),
     );
@@ -417,8 +394,9 @@ class _TimelineRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: IntrinsicHeight(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+        child: Container(
+          constraints: BoxConstraints(minHeight: subtitle == null ? 56 : 64),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
@@ -428,6 +406,7 @@ class _TimelineRow extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: theme.textTheme.bodyLarge),
