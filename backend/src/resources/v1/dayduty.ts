@@ -114,18 +114,41 @@ export const daydutyDaysResponseSchema = z
     description: "日付の範囲の日直",
   });
 
-export const daydutyRecordCreateJsonSchema = z
+const recordDate = () =>
+  z.iso.date().meta({
+    description: "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+    example: "2026-12-14",
+  });
+
+const recordMember = () =>
+  z.string().min(1).meta({ description: "その日の日直の、生徒の ID" });
+
+export const daydutySkipCreateJsonSchema = z
+  .object({ date: recordDate(), member: recordMember() })
+  .meta({
+    $id: "DaydutySkipCreateJson",
+    description: "日直の今回の番をスキップするのに使う JSON データ",
+  });
+
+export const daydutySwapCreateJsonSchema = z
   .object({
-    kind: z.literal("skip").meta({ description: "飛ばす" }),
-    date: z.iso.date().meta({
-      description: "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
-      example: "2026-12-14",
-    }),
-    member: z.string().min(1).meta({
-      description: "その日の日直の、生徒の ID",
-    }),
+    date: recordDate(),
+    member: recordMember(),
+    partner: z
+      .object({
+        date: z.iso.date().meta({
+          description:
+            "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
+          example: "2026-12-16",
+        }),
+        member: recordMember(),
+      })
+      .meta({ description: "入れ替える相手" }),
   })
-  .meta({ description: "日直に加える変更" });
+  .meta({
+    $id: "DaydutySwapCreateJson",
+    description: "2つの日の日直の順番を入れ替えるのに使う JSON データ",
+  });
 
 export const daydutyRecordSchema = z
   .object({

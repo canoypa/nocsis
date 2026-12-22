@@ -17,12 +17,13 @@ import {
   daydutyDaysQuerySchema,
   daydutyDaysResponseSchema,
   daydutyQuerySchema,
-  daydutyRecordCreateJsonSchema,
   daydutyRecordSchema,
   daydutyResponseSchema,
   daydutyRuleJsonSchema,
   daydutyRuleSchema,
   daydutyRulesSchema,
+  daydutySkipCreateJsonSchema,
+  daydutySwapCreateJsonSchema,
 } from "../../resources/v1/dayduty.js";
 import { isoDate } from "../../services/dayduty_calc.js";
 import {
@@ -42,6 +43,8 @@ import {
   getDaydutyOfDay,
   GroupNotFoundError,
   skipDayduty,
+  swapDayduty,
+  DaydutySwapBlockedError,
 } from "../../services/dayduty_service.js";
 
 export const daydutRoutes = new Hono<AuthorizedEnv>();
@@ -197,11 +200,20 @@ const notEditable = (err: unknown): never => {
   return groupNotFound(err);
 };
 
+const notChangeable = (err: unknown): never => {
+  if (err instanceof DaydutyMemberMismatchError) {
+    throw new HTTPException(409, {
+      message: "日直が変わっています。読み込み直してください。",
+    });
+  }
+  return notEditable(err);
+};
+
 daydutRoutes.post(
-  "/:groupId/dayduty/records",
+  "/:groupId/dayduty/skips",
   describeRoute({
     description:
-      "日直に変更を加える。kind が skip なら、指定した日の日直のうち指定した人の今回の番をスキップする。スキップは日付でなくその番に効き、前の日が変わって番がずれれば一緒にずれる",
+      "日直の今回の番をスキップする。日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
     responses: {
       201: {
         description: "加えた変更",
@@ -225,22 +237,70 @@ daydutRoutes.post(
   authentication,
   authorize("group.update", groupOf("groupId")),
   // 権限の無い相手に、本文の検証結果 (400) を先に返さない
-  validator("json", daydutyRecordCreateJsonSchema),
+  validator("json", daydutySkipCreateJsonSchema),
   async (c) => {
     const groupId = c.req.param("groupId");
-    const { date, member } = c.req.valid("json");
+    const body = c.req.valid("json");
 
     const id = await skipDayduty(groupId, {
-      date,
-      member,
+      date: body.date,
+      member: body.member,
+      createdBy: c.get("currentUserId"),
+    }).catch(notChangeable);
+
+    return c.json<z.infer<typeof daydutyRecordSchema>>({ id }, 201);
+  },
+);
+
+daydutRoutes.post(
+  "/:groupId/dayduty/swaps",
+  describeRoute({
+    description:
+      "2つの日の日直の順番を入れ替える。日付でなく番に効き、前の日が変わって番がずれれば一緒にずれる",
+    responses: {
+      201: {
+        description: "加えた変更",
+        content: {
+          "application/json": { schema: resolver(daydutyRecordSchema) },
+        },
+      },
+      400: {
+        description:
+          "指定した日が今日より前か、もう確定している。2つの日が同じ",
+      },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      409: {
+        description:
+          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えると、どちらかがその人の日直をしない日に当たる",
+      },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", daydutySwapCreateJsonSchema),
+  async (c) => {
+    const groupId = c.req.param("groupId");
+    const body = c.req.valid("json");
+
+    const id = await swapDayduty(groupId, {
+      date: body.date,
+      member: body.member,
+      withDate: body.partner.date,
+      withMember: body.partner.member,
       createdBy: c.get("currentUserId"),
     }).catch((err: unknown) => {
-      if (err instanceof DaydutyMemberMismatchError) {
+      if (err instanceof DaydutySwapBlockedError) {
         throw new HTTPException(409, {
-          message: "日直が変わっています。読み込み直してください。",
+          message: "入れ替えると、日直をしない日に当たる人がいます。",
         });
       }
-      return notEditable(err);
+      return notChangeable(err);
     });
 
     return c.json<z.infer<typeof daydutyRecordSchema>>({ id }, 201);

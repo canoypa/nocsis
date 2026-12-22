@@ -41,6 +41,16 @@ final Map<String, Object Function()> _bodies = {
   'GoogleAccountPutJson': () =>
       const GoogleAccountPutJson(accessToken: 'token'),
   'DaydutyRuleInput': () => const DaydutyRuleInput(member: 's1'),
+  'DaydutySkipCreateJson': () =>
+      DaydutySkipCreateJson(date: DateTime(2026, 12, 14), member: 's1'),
+  'DaydutySwapCreateJson': () => DaydutySwapCreateJson(
+    date: DateTime(2026, 12, 14),
+    member: 's1',
+    partner: DaydutySwapCreateJson$Partner(
+      date: DateTime(2026, 12, 16),
+      member: 's2',
+    ),
+  ),
   'ClientError': () => const ClientError(
     message: 'message',
     stack: 'stack',

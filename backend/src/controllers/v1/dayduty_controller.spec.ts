@@ -388,8 +388,8 @@ describe("Dayduty Controller", () => {
     const day = (days: number) =>
       DateTime.now().setZone("Asia/Tokyo").plus({ days }).toISODate();
 
-    const post = (body: unknown, idToken?: string) =>
-      app.request("/api/v1/groups/test_group_1/dayduty/records", {
+    const post = (change: "skips" | "swaps", body: unknown, idToken?: string) =>
+      app.request(`/api/v1/groups/test_group_1/dayduty/${change}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -448,7 +448,8 @@ describe("Dayduty Controller", () => {
       const skipped = before.members[0].id;
 
       const response = await post(
-        { kind: "skip", date: day(1), member: skipped },
+        "skips",
+        { date: day(1), member: skipped },
         loginResult.idToken,
       );
 
@@ -477,8 +478,7 @@ describe("Dayduty Controller", () => {
     });
 
     it("認証なしでは401が返されること", async () => {
-      const response = await post({
-        kind: "skip",
+      const response = await post("skips", {
         date: day(1),
         member: "student_1",
       });
@@ -496,7 +496,8 @@ describe("Dayduty Controller", () => {
 
       const [created, removed] = await Promise.all([
         post(
-          { kind: "skip", date: day(1), member: "student_1" },
+          "skips",
+          { date: day(1), member: "student_1" },
           displayLogin.idToken,
         ),
         remove("any", displayLogin.idToken),
@@ -512,7 +513,8 @@ describe("Dayduty Controller", () => {
         first.members[0].id === "student_1" ? "student_2" : "student_1";
 
       const response = await post(
-        { kind: "skip", date: day(1), member: other },
+        "skips",
+        { date: day(1), member: other },
         loginResult.idToken,
       );
 
@@ -521,7 +523,8 @@ describe("Dayduty Controller", () => {
 
     it("今日より前の日を飛ばそうとすると400が返されること", async () => {
       const response = await post(
-        { kind: "skip", date: day(-1), member: "student_1" },
+        "skips",
+        { date: day(-1), member: "student_1" },
         loginResult.idToken,
       );
 
@@ -552,19 +555,52 @@ describe("Dayduty Controller", () => {
     it("後から別の変更を加えていても、先の変更を取り消せること", async () => {
       const [first] = await getDays(1, 1);
       const created = await post(
-        { kind: "skip", date: day(1), member: first.members[0].id },
+        "skips",
+        { date: day(1), member: first.members[0].id },
         loginResult.idToken,
       );
       const { id } = (await created.json()) as { id: string };
       const [second] = await getDays(2, 2);
       await post(
-        { kind: "skip", date: day(2), member: second.members[0].id },
+        "skips",
+        { date: day(2), member: second.members[0].id },
         loginResult.idToken,
       );
 
       const response = await remove(id, loginResult.idToken);
 
       expect(response.status).toBe(204);
+    });
+
+    it("入れ替えると201が返され、2つの日の日直が入れ替わること", async () => {
+      const [first, second] = await getDays(1, 2);
+
+      const response = await post(
+        "swaps",
+        {
+          date: day(1),
+          member: first.members[0].id,
+          partner: { date: day(2), member: second.members[0].id },
+        },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(201);
+      const after = await getDays(1, 2);
+      expect(after.map((d) => d.members[0].id)).toEqual([
+        second.members[0].id,
+        first.members[0].id,
+      ]);
+    });
+
+    it("入れ替える相手がないと400が返されること", async () => {
+      const response = await post(
+        "swaps",
+        { date: day(1), member: "student_1" },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(400);
     });
 
     it("ない変更を取り消そうとすると404が返されること", async () => {

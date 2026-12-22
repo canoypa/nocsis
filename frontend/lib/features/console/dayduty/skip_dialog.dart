@@ -32,13 +32,9 @@ class SkipDialog extends StatelessWidget {
           ? '$memberName の今回の番を飛ばします。'
           : '$memberName の今回の番を飛ばします。次の番は ${monthDay(next)} です。',
       confirmLabel: '飛ばす',
-      change: (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
+      change: (client) => client.apiV1GroupsGroupIdDaydutySkipsPost(
         groupId: groupId,
-        body: ApiV1GroupsGroupIdDaydutyRecordsPost$RequestBody(
-          kind: 'skip',
-          date: date,
-          member: memberId,
-        ),
+        body: DaydutySkipCreateJson(date: date, member: memberId),
       ),
     );
   }

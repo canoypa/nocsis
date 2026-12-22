@@ -5,11 +5,13 @@ import {
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
+  DaydutySwapBlockedError,
   deleteDaydutyRecord,
   getDayduty,
   getDaydutyDetails,
   GroupNotFoundError,
   skipDayduty,
+  swapDayduty,
 } from "./dayduty_service.js";
 
 const GROUP_ID = "test_group_1";
@@ -401,6 +403,196 @@ describe("getDayduty", () => {
         DaydutyNotEditableError,
       );
     });
+
+    const swap = (
+      date: string,
+      member: string,
+      withDate: string,
+      withMember: string,
+    ) =>
+      swapDayduty(GROUP_ID, {
+        date,
+        member,
+        withDate,
+        withMember,
+        createdBy: "teacher",
+      });
+
+    it("入れ替えると2人の順番が入れ替わり、両方の日に変更が付くこと", async () => {
+      const id = await swap("2025-01-02", "B", "2025-01-04", "D");
+
+      const days = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-01",
+        "2025-01-04",
+      );
+
+      expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
+        "A",
+        "D",
+        "C",
+        "B",
+      ]);
+      expect(days[1].change).toEqual({
+        id,
+        previous_members: [{ id: "B", name: "B" }],
+      });
+      expect(days[3].change?.id).toBe(id);
+      expect(days[2].change).toBeUndefined();
+    });
+
+    it("入れ替えた後に前の日をスキップすると、入れ替えた並びのまま繰り上がること", async () => {
+      await swap("2025-01-02", "B", "2025-01-04", "D");
+      await skip("2025-01-01", "A");
+
+      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04");
+      expect(namesOf(days)).toEqual(["D", "C", "B", "A"]);
+    });
+
+    it("入れ替えを取り消すと、元の順番に戻ること", async () => {
+      const id = await swap("2025-01-02", "B", "2025-01-04", "D");
+
+      await deleteDaydutyRecord(GROUP_ID, id);
+
+      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04");
+      expect(namesOf(days)).toEqual(["A", "B", "C", "D"]);
+    });
+
+    it("その日の日直でない人とは入れ替えられないこと", async () => {
+      await expect(swap("2025-01-02", "B", "2025-01-04", "C")).rejects.toThrow(
+        DaydutyMemberMismatchError,
+      );
+    });
+
+    it("入れ替えた先がその人の日直をしない日なら、入れ替えられないこと", async () => {
+      // D は 1/2 (木) にできない
+      await group
+        .collection("dayduty_rules")
+        .add({ member: "D", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH" });
+
+      await expect(swap("2025-01-02", "B", "2025-01-04", "D")).rejects.toThrow(
+        DaydutySwapBlockedError,
+      );
+    });
+
+    it("スキップした番が、確定していない過ぎた日にもう来ていれば、取り消せないこと", async () => {
+      // 1/1 は確定し、A が務めた
+      await group
+        .collection("dayduty_days")
+        .doc("2025-01-01")
+        .set({ date: "2025-01-01", members: ["A"], turns: { A: 1 } });
+      for (const [id, turns] of [
+        ["A", 1],
+        ["B", 0],
+        ["C", 0],
+        ["D", 0],
+      ] as const) {
+        await group.collection("dayduty_members").doc(id).set({ turns });
+      }
+      const id = await skip("2025-01-02", "B");
+      // 1/2 が過ぎた。1/2 の確定はまだ
+      vi.setSystemTime(new Date("2025-01-02T23:00:00Z"));
+
+      await expect(deleteDaydutyRecord(GROUP_ID, id)).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+    });
+
+    it("同じ日どうしや今日より前の日とは入れ替えられないこと", async () => {
+      await expect(swap("2025-01-02", "B", "2025-01-02", "B")).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+      await expect(swap("2025-01-02", "B", "2024-12-31", "A")).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+    });
+
+    /** 1/1 から順に、その日の日直と、変わった人の使った番の数を帳簿に書く */
+    const finalize = async (
+      days: {
+        date: string;
+        members: string[];
+        turns: Record<string, number>;
+      }[],
+    ) => {
+      const turns: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 };
+      for (const day of days) {
+        await group.collection("dayduty_days").doc(day.date).set(day);
+        Object.assign(turns, day.turns);
+      }
+      for (const [id, value] of Object.entries(turns)) {
+        await group.collection("dayduty_members").doc(id).set({ turns: value });
+      }
+    };
+
+    it("今日の日直を次の周の人と入れ替え、今日を確定しても、残りの順番が変わらないこと", async () => {
+      // 1/1 は今日の A、1/6 は次の周の B
+      await swap("2025-01-01", "A", "2025-01-06", "B");
+      const expected = ["B", "B", "C", "D", "A", "A"];
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-01", "2025-01-06")),
+      ).toEqual(expected);
+
+      await finalize([{ date: "2025-01-01", members: ["B"], turns: { B: 1 } }]);
+      vi.setSystemTime(new Date("2025-01-01T23:00:00Z"));
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-01", "2025-01-06")),
+      ).toEqual(expected);
+    });
+
+    it("変えられる最後の日までは変えられ、その次の日は変えられないこと", async () => {
+      // 今日の 366 日先は 2026-01-02 の C
+      await expect(skip("2026-01-03", "D")).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+      await expect(swap("2026-01-02", "C", "2026-01-03", "D")).rejects.toThrow(
+        DaydutyNotEditableError,
+      );
+
+      await swap("2026-01-01", "B", "2026-01-02", "C");
+      await skip("2026-01-02", "B");
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2026-01-01", "2026-01-02")),
+      ).toEqual(["C", "D"]);
+    });
+
+    it("後から別の変更を加えていても、入れ替えを取り消せること", async () => {
+      const id = await swap("2025-01-02", "B", "2025-01-04", "D");
+      await skip("2025-01-03", "C");
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04")),
+      ).toEqual(["A", "D", "B", "A"]);
+
+      await deleteDaydutyRecord(GROUP_ID, id);
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04")),
+      ).toEqual(["A", "B", "D", "A"]);
+    });
+
+    it.each([
+      { name: "確定した", finalized: true },
+      { name: "確定していない", finalized: false },
+    ])(
+      "入れ替えた日の片方が$name過ぎた日なら、入れ替えを取り消せないこと",
+      async ({ finalized }) => {
+        const id = await swap("2025-01-02", "B", "2025-01-04", "D");
+        await finalize([
+          { date: "2025-01-01", members: ["A"], turns: { A: 1 } },
+          ...(finalized
+            ? [{ date: "2025-01-02", members: ["D"], turns: { D: 1 } }]
+            : []),
+        ]);
+        // 今日は 1/3。もう片方の 1/4 はまだ来ていない
+        vi.setSystemTime(new Date("2025-01-02T23:00:00Z"));
+
+        await expect(deleteDaydutyRecord(GROUP_ID, id)).rejects.toThrow(
+          DaydutyNotEditableError,
+        );
+      },
+    );
 
     it("ない変更は取り消せないこと", async () => {
       await expect(deleteDaydutyRecord(GROUP_ID, "missing")).rejects.toThrow(
