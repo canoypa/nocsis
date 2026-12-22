@@ -642,6 +642,53 @@ void main() {
       expect(app.currentLocation, '$location/2026-12-14/swap');
     });
 
+    // 相手を選んで送り、返事を待つ間にダイアログを閉じようとする
+    Future<Completer<chopper.Response<DaydutyRecord>>> closeWhileSending(
+      WidgetTester tester,
+    ) async {
+      final sent = Completer<chopper.Response<DaydutyRecord>>();
+      when(swap).thenAnswer((_) => sent.future);
+      await openSwap(tester, const Size(1440, 2000));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text('テスト 六郎'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+      await tester.pumpAndSettle();
+      expect(find.text('順番の入れ替え'), findsOneWidget);
+      return sent;
+    }
+
+    testWidgets('返事を待つ間にキャンセルを押したら、入れ替えられてから閉じ、取り消せる', (tester) async {
+      final sent = await closeWhileSending(tester);
+
+      sent.complete(response(201, const DaydutyRecord(id: 'r5')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('順番の入れ替え'), findsNothing);
+      expect(app.currentLocation, location);
+      expect(find.widgetWithText(SnackBarAction, '取り消す'), findsOneWidget);
+      verify(swap).called(1);
+    });
+
+    testWidgets('返事を待つ間にキャンセルを押しても、入れ替えられなければ閉じずに知らせる', (tester) async {
+      final sent = await closeWhileSending(tester);
+
+      sent.complete(response(500));
+      await tester.pumpAndSettle();
+
+      expect(find.text('順番の入れ替え'), findsOneWidget);
+      expect(
+        find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('日付でない URL を開くと、問題が起きたと出す', (tester) async {
       await app.pump(tester, path: '$location/2026-13-40/swap');
 
