@@ -651,32 +651,50 @@ describe("Dayduty Controller", () => {
 
     it("入れ替えられないとき、日直が変わっていれば409、日直をしない日に当たれば422が返されること", async () => {
       const [first, second] = await getDays(1, 2);
-      const swap = (partner: string) =>
+      const swap = (member: string, partner: string) =>
         post(
           "swaps",
           {
             date: day(1),
-            member: first.members[0].id,
+            member,
             partner: { date: day(2), member: partner },
           },
           loginResult.idToken,
         );
+      const [a, b] = [first.members[0].id, second.members[0].id];
 
-      // 2日目の日直でない人
-      expect((await swap(first.members[0].id)).status).toBe(409);
+      // どちらの日も、その日の日直でない人
+      expect((await swap(b, a)).status).toBe(409);
 
       // 2日目の人は、1日目に日直をしない
       const rule = await firestore
         .collection("groups/test_group_1/dayduty_rules")
         .add({
-          member: second.members[0].id,
+          member: b,
           start: { date: day(1) },
           end: { date: day(2) },
         });
-      const blocked = await swap(second.members[0].id);
+      const blocked = await swap(a, b);
       await rule.delete();
 
       expect(blocked.status).toBe(422);
+    });
+
+    it("同じ人どうしを入れ替えようとすると400が返されること", async () => {
+      const [first, , third] = await getDays(1, 3);
+      expect(third.members[0].id).toBe(first.members[0].id);
+
+      const response = await post(
+        "swaps",
+        {
+          date: day(1),
+          member: first.members[0].id,
+          partner: { date: day(3), member: third.members[0].id },
+        },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(400);
     });
 
     it("入れ替える相手がないと400が返されること", async () => {
