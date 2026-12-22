@@ -19,7 +19,7 @@ void main() {
   setUpAll(() async {
     await loadAppFonts();
     registerFallbackValue(
-      DaydutySkip(kind: 'skip', date: DateTime(2000), member: ''),
+      DaydutySkipCreateJson(date: DateTime(2000), member: ''),
     );
   });
   setUp(() => app = DaydutyTestApp());
@@ -110,7 +110,7 @@ void main() {
 
     testWidgets('スキップしたとき ($name)', (tester) async {
       when(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
           groupId: 'g1',
           body: any(named: 'body'),
         ),
@@ -132,7 +132,7 @@ void main() {
 
     testWidgets('スキップできなかったとき ($name)', (tester) async {
       when(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
           groupId: 'g1',
           body: any(named: 'body'),
         ),

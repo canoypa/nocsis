@@ -14,8 +14,19 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(
-      DaydutySkip(kind: 'skip', date: DateTime(2000), member: ''),
+      DaydutySkipCreateJson(date: DateTime(2000), member: ''),
     );
+    registerFallbackValue(
+      DaydutySwapCreateJson(
+        date: DateTime(2000),
+        member: '',
+        partner: DaydutySwapCreateJson$Partner(
+          date: DateTime(2000),
+          member: '',
+        ),
+      ),
+    );
+    registerFallbackValue(DaydutyAdditionCreateJson(date: DateTime(2000)));
     registerFallbackValue(const DaydutyRuleInput());
   });
   setUp(() => app = DaydutyTestApp());
@@ -31,30 +42,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // 送る API。本文は、答えを決めるときは何でも受け、確かめるときは取り出す
+  Future<chopper.Response<DaydutyRecord>> skip() =>
+      app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
+        groupId: 'g1',
+        body: captureAny(named: 'body'),
+      );
+  Future<chopper.Response<DaydutyRecord>> swap() =>
+      app.mockApi.apiV1GroupsGroupIdDaydutySwapsPost(
+        groupId: 'g1',
+        body: captureAny(named: 'body'),
+      );
+  Future<chopper.Response<DaydutyRecord>> add() =>
+      app.mockApi.apiV1GroupsGroupIdDaydutyAdditionsPost(
+        groupId: 'g1',
+        body: captureAny(named: 'body'),
+      );
+
   void answerPost(
+    Future<chopper.Response<DaydutyRecord>> Function() post,
     chopper.Response<DaydutyRecord> Function() result, {
     DaydutyDays? after,
-  }) =>
-      when(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-          groupId: 'g1',
-          body: any(named: 'body'),
-        ),
-      ).thenAnswer((_) async {
-        if (after != null) app.answer(response(200, after));
-        return result();
-      });
+  }) => when(post).thenAnswer((_) async {
+    if (after != null) app.answer(response(200, after));
+    return result();
+  });
 
-  Object? sentRecord() => jsonDecode(
-    jsonEncode(
-      verify(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-          groupId: 'g1',
-          body: captureAny(named: 'body'),
-        ),
-      ).captured.single,
-    ),
-  );
+  Object? sentBy(Future<chopper.Response<DaydutyRecord>> Function() post) =>
+      jsonDecode(jsonEncode(verify(post).captured.single));
 
   testWidgets('日を押すと、その日の日直と、日直を変える操作を出す', (tester) async {
     await openDay(tester, 'テスト 四郎');
@@ -69,6 +84,7 @@ void main() {
 
   testWidgets('スキップすると、確認せずに送ってシートを閉じ、SnackBar で取り消せる', (tester) async {
     answerPost(
+      skip,
       () => response(201, const DaydutyRecord(id: 'r1')),
       after: skipped(),
     );
@@ -86,19 +102,7 @@ void main() {
     await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
     await tester.pumpAndSettle();
 
-    final sent =
-        verify(
-              () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
-                groupId: 'g1',
-                body: captureAny(named: 'body'),
-              ),
-            ).captured.single
-            as DaydutySkip;
-    expect(sent.toJson(), {
-      'kind': 'skip',
-      'date': '2026-12-14',
-      'member': 's3',
-    });
+    expect(sentBy(skip), {'date': '2026-12-14', 'member': 's3'});
     expect(find.text('日直の変更'), findsNothing);
     expect(find.text('テスト 四郎をスキップしました'), findsOneWidget);
     // 帯の2行目に、その日の変更が出る
@@ -118,6 +122,7 @@ void main() {
 
   testWidgets('SnackBar で取り消せなければ、日直の画面の見出しの直下に知らせる', (tester) async {
     answerPost(
+      skip,
       () => response(201, const DaydutyRecord(id: 'r1')),
       after: skipped(),
     );
@@ -142,7 +147,7 @@ void main() {
   });
 
   testWidgets('送れなければ、シートの見出しの直下に知らせて留まる', (tester) async {
-    answerPost(() => response(500));
+    answerPost(skip, () => response(500));
     await openDay(tester, 'テスト 四郎');
 
     await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
@@ -287,7 +292,7 @@ void main() {
 
   testWidgets('日直のない日を押すと、決まりと、日直を追加する操作を出す', (tester) async {
     app.answer(response(200, changed()));
-    answerPost(() => response(201, const DaydutyRecord(id: 'r9')));
+    answerPost(add, () => response(201, const DaydutyRecord(id: 'r9')));
     await openDay(tester, '日直なし');
 
     expect(find.text('日直のない日（週末）'), findsOneWidget);
@@ -296,7 +301,7 @@ void main() {
     await tester.tap(find.text('この日に日直を追加する'));
     await tester.pumpAndSettle();
 
-    expect(sentRecord(), {'kind': 'add', 'date': '2026-12-12'});
+    expect(sentBy(add), {'date': '2026-12-12'});
     expect(find.text('日直を追加しました'), findsOneWidget);
   });
 
@@ -316,7 +321,7 @@ void main() {
     });
 
     testWidgets('パソコンでは、選ぶまで確定を押せない', (tester) async {
-      answerPost(() => response(201, const DaydutyRecord(id: 'r5')));
+      answerPost(swap, () => response(201, const DaydutyRecord(id: 'r5')));
       await openSwap(tester, const Size(1440, 2000));
 
       TextButton confirm() =>
@@ -334,8 +339,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
       await tester.pumpAndSettle();
 
-      expect(sentRecord(), {
-        'kind': 'swap',
+      expect(sentBy(swap), {
         'date': '2026-12-14',
         'member': 's3',
         'partner': {'date': '2026-12-16', 'member': 's5'},
@@ -355,7 +359,7 @@ void main() {
     });
 
     testWidgets('日直をしない日に当たるなら、ほかの人を選ぶよう知らせる', (tester) async {
-      answerPost(() => response(422));
+      answerPost(swap, () => response(422));
       await openSwap(tester, const Size(1440, 2000));
 
       await tester.tap(

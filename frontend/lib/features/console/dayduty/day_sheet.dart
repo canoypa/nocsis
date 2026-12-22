@@ -191,10 +191,9 @@ class _DaySheetState extends ConsumerState<DaySheet> {
           subtitle: becomes(member.ifSkipped?.name),
           onTap: enabled
               ? () => _change<DaydutyRecord>(
-                  (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
+                  (client) => client.apiV1GroupsGroupIdDaydutySkipsPost(
                     groupId: _groupId,
-                    body: DaydutySkip(
-                      kind: 'skip',
+                    body: DaydutySkipCreateJson(
                       date: widget.date,
                       member: member.id,
                     ),
@@ -255,9 +254,9 @@ class _DaySheetState extends ConsumerState<DaySheet> {
           subtitle: becomes(day.ifAdded?.name),
           onTap: enabled
               ? () => _change<DaydutyRecord>(
-                  (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
+                  (client) => client.apiV1GroupsGroupIdDaydutyAdditionsPost(
                     groupId: _groupId,
-                    body: DaydutyAdd(kind: 'add', date: widget.date),
+                    body: DaydutyAdditionCreateJson(date: widget.date),
                   ),
                   done: (_) => '日直を追加しました',
                   undo: (record) => record == null

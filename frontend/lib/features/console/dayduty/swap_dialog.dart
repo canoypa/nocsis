@@ -63,13 +63,12 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
         final response = await sendDaydutyChange(
           container,
           groupId,
-          (client) => client.apiV1GroupsGroupIdDaydutyRecordsPost(
+          (client) => client.apiV1GroupsGroupIdDaydutySwapsPost(
             groupId: groupId,
-            body: DaydutySwap(
-              kind: 'swap',
+            body: DaydutySwapCreateJson(
               date: widget.date,
               member: member.id,
-              partner: DaydutySwap$Partner(
+              partner: DaydutySwapCreateJson$Partner(
                 date: selected.date,
                 member: partner.id,
               ),

@@ -153,44 +153,39 @@ const recordDate = () =>
 const recordMember = () =>
   z.string().min(1).meta({ description: "その日の日直の、生徒の ID" });
 
-export const daydutyRecordCreateJsonSchema = z
-  .discriminatedUnion("kind", [
-    z
+export const daydutySkipCreateJsonSchema = z
+  .object({ date: recordDate(), member: recordMember() })
+  .meta({
+    $id: "DaydutySkipCreateJson",
+    description: "日直の今回の番をスキップするのに使う JSON データ",
+  });
+
+export const daydutySwapCreateJsonSchema = z
+  .object({
+    date: recordDate(),
+    member: recordMember(),
+    partner: z
       .object({
-        kind: z.literal("skip"),
-        date: recordDate(),
+        date: z.iso.date().meta({
+          description:
+            "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
+          example: "2026-12-16",
+        }),
         member: recordMember(),
       })
-      .meta({
-        $id: "DaydutySkip",
-        description: "その日の日直の今回の番をスキップする",
-      }),
-    z
-      .object({
-        kind: z.literal("swap"),
-        date: recordDate(),
-        member: recordMember(),
-        partner: z
-          .object({
-            date: z.iso.date().meta({
-              description:
-                "入れ替える相手の日 (YYYY-MM-DD)。date と別の、変えられる日",
-              example: "2026-12-16",
-            }),
-            member: recordMember(),
-          })
-          .meta({ description: "入れ替える相手" }),
-      })
-      .meta({
-        $id: "DaydutySwap",
-        description: "その日の日直と、partner の日の日直の順番を入れ替える",
-      }),
-    z.object({ kind: z.literal("add"), date: recordDate() }).meta({
-      $id: "DaydutyAdd",
-      description: "日直のない日に、その日だけ日直を置く",
-    }),
-  ])
-  .meta({ description: "日直に加える変更" });
+      .meta({ description: "入れ替える相手" }),
+  })
+  .meta({
+    $id: "DaydutySwapCreateJson",
+    description: "2つの日の日直の順番を入れ替えるのに使う JSON データ",
+  });
+
+export const daydutyAdditionCreateJsonSchema = z
+  .object({ date: recordDate() })
+  .meta({
+    $id: "DaydutyAdditionCreateJson",
+    description: "日直のない日に日直を置くのに使う JSON データ",
+  });
 
 export const daydutyRecordSchema = z
   .object({
