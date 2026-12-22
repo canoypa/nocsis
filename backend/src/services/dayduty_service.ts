@@ -4,6 +4,7 @@ import type {
   DocumentReference,
   DocumentSnapshot,
   Query,
+  QueryDocumentSnapshot,
   QuerySnapshot,
   Timestamp,
   Transaction,
@@ -82,6 +83,33 @@ type DaydutyRecord = {
   ops: DaydutyOp[];
 };
 
+const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
+  a.createdAt < b.createdAt
+    ? -1
+    : a.createdAt > b.createdAt
+      ? 1
+      : a.id < b.id
+        ? -1
+        : a.id > b.id
+          ? 1
+          : 0;
+
+/**
+ * 日直に加えた変更を、加えた順に並べる。同じ場所を続けて入れ替えると結果が順番で変わるので、
+ * 計算には必ずこの順で渡す
+ */
+export const recordsInOrder = (
+  docs: readonly QueryDocumentSnapshot[],
+): DaydutyRecord[] =>
+  docs
+    .map((doc) => ({
+      id: doc.id,
+      createdAt:
+        (doc.get("created_at") as Timestamp | undefined)?.valueOf() ?? "",
+      ops: (doc.get("ops") ?? []) as DaydutyOp[],
+    }))
+    .toSorted(createdOrder);
+
 /**
  * 計算に使うものをまとめて読む
  */
@@ -116,12 +144,7 @@ const loadInputs = async (
   return {
     order,
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
-    records: records.docs.map((doc): DaydutyRecord => ({
-      id: doc.id,
-      createdAt:
-        (doc.get("created_at") as Timestamp | undefined)?.valueOf() ?? "",
-      ops: (doc.get("ops") ?? []) as DaydutyOp[],
-    })),
+    records: recordsInOrder(records.docs),
     rules: rules.docs.map((doc) => ({
       id: doc.id,
       ...(doc.data() as DaydutyRule),
@@ -272,17 +295,6 @@ const lastEditable = () =>
     }),
   );
 
-const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
-  a.createdAt < b.createdAt
-    ? -1
-    : a.createdAt > b.createdAt
-      ? 1
-      : a.id < b.id
-        ? -1
-        : a.id > b.id
-          ? 1
-          : 0;
-
 /**
  * その日に効いた変更のうち、最後に加えたもの。スキップはその名札の番が来た日に、入れ替えは
  * 入れ替えた場所の番が来た日に、置いた日直はその日に効く
@@ -304,7 +316,6 @@ const lastChangeOn = (
           op.date === date && isNoDutyDay(plan.inputs.rules, date);
   return plan.inputs.records
     .filter((record) => record.ops.some(applies))
-    .toSorted(createdOrder)
     .at(-1);
 };
 
@@ -426,7 +437,6 @@ const eventsOf = (
   const latest = (applies: (op: DaydutyOp) => boolean) =>
     records
       .filter((record) => record.ops.some(applies) && !isPassed(record))
-      .toSorted(createdOrder)
       .at(-1)?.id;
   const ruleOf = (member: string | undefined) => {
     const rule = rules.find(

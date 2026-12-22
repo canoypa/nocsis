@@ -506,6 +506,34 @@ describe("getDayduty", () => {
       expect(namesOf(days)).toEqual(["A", "B", "C", "D"]);
     });
 
+    it("続けて入れ替えると、加えた順に効くこと", async () => {
+      // B と C を入れ替え、続けて C の場所 (今は B) と D を入れ替える
+      // 記録の ID の順は、加えた順の逆にする
+      for (const [id, created, a, b] of [
+        ["z", "2024-12-30T00:00:00Z", "B", "C"],
+        ["a", "2024-12-30T01:00:00Z", "C", "D"],
+      ] as const) {
+        await group
+          .collection("dayduty_records")
+          .doc(id)
+          .set({
+            created_by: "teacher",
+            created_at: new Date(created),
+            ops: [
+              {
+                date: "2025-01-02",
+                kind: "swap",
+                a: { member: a, turn: 0 },
+                b: { member: b, turn: 0 },
+              },
+            ],
+          });
+      }
+
+      const days = await getDayduty(GROUP_ID, "2025-01-01", "2025-01-04");
+      expect(namesOf(days)).toEqual(["A", "C", "D", "B"]);
+    });
+
     it("その日の日直でない人とは入れ替えられないこと", async () => {
       await expect(swap("2025-01-02", "B", "2025-01-04", "C")).rejects.toThrow(
         DaydutyMemberMismatchError,

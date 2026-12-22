@@ -130,7 +130,7 @@ export const dayduty_records = define({
       description: "操作した人の Firebase Auth の uid",
     }),
     created_at: timestamp().register(fieldMeta, {
-      description: "操作した日時。同じ日の変更のうち最後のものを選ぶのに使う",
+      description: "操作した日時。変更は、この順に効かせる",
     }),
     ops: z
       .array(
