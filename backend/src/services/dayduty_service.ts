@@ -23,6 +23,7 @@ import {
   type DaydutyRule,
   type DaydutyTurn,
   fillTurns,
+  isNoDutyDay,
   isoDate,
   turnKey,
 } from "./dayduty_calc.js";
@@ -279,10 +280,11 @@ const createdOrder = (a: DaydutyRecord, b: DaydutyRecord) =>
 
 /**
  * その日に効いた変更のうち、最後に加えたもの。スキップはその名札の番が来た日に、入れ替えは
- * 入れ替えた場所の番が来た日に効く
+ * 入れ替えた場所の番が来た日に、置いた日直はその日に効く
  */
 const lastChangeOn = (
-  records: readonly DaydutyRecord[],
+  plan: Plan,
+  date: string,
   day: ComputedDay,
 ): DaydutyRecord | undefined => {
   const turns = [...day.served, ...day.skipped];
@@ -291,8 +293,11 @@ const lastChangeOn = (
   const applies = (op: DaydutyOp) =>
     op.kind === "skip"
       ? tags.has(turnKey(op))
-      : places.has(turnKey(op.a)) || places.has(turnKey(op.b));
-  return records
+      : op.kind === "swap"
+        ? places.has(turnKey(op.a)) || places.has(turnKey(op.b))
+        : // 決まりが変わって日直のない日でなくなれば、置いた日直は効いていない
+          op.date === date && isNoDutyDay(plan.inputs.rules, date);
+  return plan.inputs.records
     .filter((record) => record.ops.some(applies))
     .toSorted(createdOrder)
     .at(-1);
@@ -332,7 +337,11 @@ const isPassed = (plan: Plan, record: DaydutyRecord): boolean => {
   const passed = (place: DaydutyTurn) =>
     came.has(turnKey(place)) || finalized(place);
   return record.ops.some((op) =>
-    op.kind === "skip" ? passed(placeOfTag(op)) : passed(op.a) || passed(op.b),
+    op.kind === "skip"
+      ? passed(placeOfTag(op))
+      : op.kind === "swap"
+        ? passed(op.a) || passed(op.b)
+        : op.date < plan.editableFrom,
   );
 };
 
@@ -411,7 +420,7 @@ export const getDaydutyDetails = async (
               tagOf.get(member.id) as DaydutyTurn,
             ),
           }));
-          const change = lastChangeOn(records, day);
+          const change = lastChangeOn(plan, date, day);
           if (change === undefined) {
             return { date, editable: true, members };
           }
@@ -443,6 +452,8 @@ export class DaydutyMemberMismatchError extends Error {}
 export class DaydutyRecordNotFoundError extends Error {}
 /** 入れ替えると、どちらかがその人の日直をしない日に当たる */
 export class DaydutySwapBlockedError extends Error {}
+/** 日直を置こうとした日が、日直のない日でないか、もう日直を置いている。読んだ後に変わった */
+export class DaydutyNotNoDutyDayError extends Error {}
 
 /**
  * date の日直のうち member の番を飛ばす。記録の ID を返す
@@ -532,6 +543,37 @@ export const swapDayduty = async (
       created_by: input.createdBy,
       created_at: FieldValue.serverTimestamp(),
       ops: [op],
+    });
+    return ref.id;
+  });
+
+/**
+ * 日直のない日の date に、その日だけ日直を置く。記録の ID を返す
+ */
+export const addDayduty = async (
+  groupId: string,
+  input: { date: string; createdBy: string },
+): Promise<string> =>
+  firestore.runTransaction(async (tx) => {
+    const { date } = input;
+    const plan = await loadPlan(groupId, date, date, transactionReader(tx));
+    if (date < plan.editableFrom || date > lastEditable()) {
+      throw new DaydutyNotEditableError(`${date} は変えられません`);
+    }
+    const added = opsOf(plan.inputs.records).some(
+      (op) => op.kind === "add" && op.date === date,
+    );
+    if (added || !isNoDutyDay(plan.inputs.rules, date)) {
+      throw new DaydutyNotNoDutyDayError(
+        `${date} は日直のない日ではありません`,
+      );
+    }
+
+    const ref = groupRef(groupId).collection("dayduty_records").doc();
+    tx.create(ref, {
+      created_by: input.createdBy,
+      created_at: FieldValue.serverTimestamp(),
+      ops: [{ date, kind: "add" } satisfies DaydutyOp],
     });
     return ref.id;
   });

@@ -14,6 +14,7 @@ import {
 import { groupExists } from "../../middlewares/group_exists.js";
 import {
   DAYDUTY_DAYS_AHEAD_MAX,
+  daydutyAdditionCreateJsonSchema,
   daydutyDaysQuerySchema,
   daydutyDaysResponseSchema,
   daydutyQuerySchema,
@@ -35,7 +36,9 @@ import {
   replaceDaydutyRule,
 } from "../../services/dayduty_rule_service.js";
 import {
+  addDayduty,
   DaydutyMemberMismatchError,
+  DaydutyNotNoDutyDayError,
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
   deleteDaydutyRecord,
@@ -301,6 +304,53 @@ daydutRoutes.post(
         });
       }
       return notChangeable(err);
+    });
+
+    return c.json<z.infer<typeof daydutyRecordSchema>>({ id }, 201);
+  },
+);
+
+daydutRoutes.post(
+  "/:groupId/dayduty/additions",
+  describeRoute({
+    description: "日直のない日に、その日だけ日直を置く。続きの人が務める",
+    responses: {
+      201: {
+        description: "加えた変更",
+        content: {
+          "application/json": { schema: resolver(daydutyRecordSchema) },
+        },
+      },
+      400: { description: "指定した日が今日より前か、もう確定している" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      409: {
+        description: "指定した日が、日直のない日でないか、もう日直を置いている",
+      },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", daydutyAdditionCreateJsonSchema),
+  async (c) => {
+    const groupId = c.req.param("groupId");
+    const { date } = c.req.valid("json");
+
+    const id = await addDayduty(groupId, {
+      date,
+      createdBy: c.get("currentUserId"),
+    }).catch((err: unknown) => {
+      if (err instanceof DaydutyNotNoDutyDayError) {
+        throw new HTTPException(409, {
+          message: "日直が変わっています。読み込み直してください。",
+        });
+      }
+      return notEditable(err);
     });
 
     return c.json<z.infer<typeof daydutyRecordSchema>>({ id }, 201);

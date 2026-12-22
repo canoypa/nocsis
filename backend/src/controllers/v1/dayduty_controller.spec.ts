@@ -388,7 +388,11 @@ describe("Dayduty Controller", () => {
     const day = (days: number) =>
       DateTime.now().setZone("Asia/Tokyo").plus({ days }).toISODate();
 
-    const post = (change: "skips" | "swaps", body: unknown, idToken?: string) =>
+    const post = (
+      change: "skips" | "swaps" | "additions",
+      body: unknown,
+      idToken?: string,
+    ) =>
       app.request(`/api/v1/groups/test_group_1/dayduty/${change}`, {
         method: "POST",
         headers: {
@@ -519,6 +523,49 @@ describe("Dayduty Controller", () => {
       );
 
       expect(response.status).toBe(409);
+    });
+
+    it("日直のない日に日直を置くと201が返され、その日に日直が付き、取り消せること", async () => {
+      const rule = await firestore
+        .collection("groups/test_group_1/dayduty_rules")
+        .add({ start: { date: day(1) }, end: { date: day(2) } });
+      onTestFinished(async () => {
+        await rule.delete();
+      });
+      const [before] = await getDays(1, 1);
+      expect(before.members).toEqual([]);
+
+      const response = await post(
+        "additions",
+        { date: day(1) },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(201);
+      const { id } = (await response.json()) as { id: string };
+      const [after] = await getDays(1, 1);
+      expect(after.members).toHaveLength(1);
+
+      const again = await post(
+        "additions",
+        { date: day(1) },
+        loginResult.idToken,
+      );
+      expect(again.status).toBe(409);
+
+      expect((await remove(id, loginResult.idToken)).status).toBe(204);
+      const [restored] = await getDays(1, 1);
+      expect(restored.members).toEqual([]);
+    });
+
+    it("スキップする生徒がないと400が返されること", async () => {
+      const response = await post(
+        "skips",
+        { date: day(1) },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(400);
     });
 
     it("今日より前の日を飛ばそうとすると400が返されること", async () => {

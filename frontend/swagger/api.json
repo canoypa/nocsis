@@ -444,6 +444,22 @@
         ],
         "description": "2つの日の日直の順番を入れ替えるのに使う JSON データ"
       },
+      "DaydutyAdditionCreateJson": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "変える日 (YYYY-MM-DD)。今日から、確定していない日まで",
+            "example": "2026-12-14"
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "description": "日直のない日に日直を置くのに使う JSON データ"
+      },
       "DaydutyRule": {
         "type": "object",
         "properties": {
@@ -2247,6 +2263,68 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DaydutySwapCreateJson"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/groups/{groupId}/dayduty/additions": {
+      "post": {
+        "operationId": "postApiV1GroupsByGroupIdDaydutyAdditions",
+        "description": "日直のない日に、その日だけ日直を置く。続きの人が務める",
+        "responses": {
+          "201": {
+            "description": "加えた変更",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "指定した日が今日より前か、もう確定している"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "指定した日が、日直のない日でないか、もう日直を置いている"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DaydutyAdditionCreateJson"
               }
             }
           }

@@ -11,14 +11,16 @@ import { type Schedule, datesOf } from "../utils/schedule.js";
 export type DaydutyTurn = { member: string; turn: number };
 
 /**
- * 先生の操作。date は入れたときの日で、計算には使わない
+ * 先生の操作。skip と swap の date は入れたときの日で、計算には使わない
  *
  * - skip: 名札 (member, turn) の番をなしにする。名札がどの場所にあっても、番が来た日に効く
  * - swap: 2つの場所 a、b の名札を入れ替える。前の日が変わって番がずれても、場所ごと全員と一緒にずれる
+ * - add: 日直のない日の date に、その日だけ日直を置く。日付に効く
  */
 export type DaydutyOp =
   | ({ date: string; kind: "skip" } & DaydutyTurn)
-  | { date: string; kind: "swap"; a: DaydutyTurn; b: DaydutyTurn };
+  | { date: string; kind: "swap"; a: DaydutyTurn; b: DaydutyTurn }
+  | { date: string; kind: "add" };
 
 /** 決まり。当てはまる日は、member を選ばない。member が無ければ日直を置かない */
 export type DaydutyRule = Schedule & { member?: string; summary?: string };
@@ -59,6 +61,15 @@ const blockedDates = (
   }
   return blocked;
 };
+
+/** クラス全体の決まりで、日直を置かない日か */
+export const isNoDutyDay = (
+  rules: readonly DaydutyRule[],
+  date: string,
+): boolean =>
+  rules.some(
+    (rule) => rule.member === undefined && datesOf(rule, date, date).size > 0,
+  );
 
 /**
  * 名簿にいて使った番の数がまだない人は、いる人の最大の数から始める
@@ -197,6 +208,9 @@ export const computeDayduty = (input: {
   const skips = new Set(
     ops.flatMap((op) => (op.kind === "skip" ? [turnKey(op)] : [])),
   );
+  const added = new Set(
+    ops.flatMap((op) => (op.kind === "add" ? [op.date] : [])),
+  );
   const next = (member: string) => turnOf(member, turns[member]);
   // 次の番の場所の早い順
   const byPlace = (a: string, b: string) =>
@@ -211,8 +225,9 @@ export const computeDayduty = (input: {
     date = date.plus({ days: 1 })
   ) {
     const day = isoDate(date);
-    // 日直のない日は誰も選ばないので、誰の番も使わない
-    const noDuty = blocked.get(undefined)?.has(day) ?? false;
+    // 日直のない日は誰も選ばないので、誰の番も使わない。先生が日直を置いた日は除く
+    const noDuty =
+      (blocked.get(undefined)?.has(day) ?? false) && !added.has(day);
 
     const isBlocked = (member: string) =>
       blocked.get(member)?.has(day) ?? false;

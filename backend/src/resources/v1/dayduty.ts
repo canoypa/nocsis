@@ -150,6 +150,13 @@ export const daydutySwapCreateJsonSchema = z
     description: "2つの日の日直の順番を入れ替えるのに使う JSON データ",
   });
 
+export const daydutyAdditionCreateJsonSchema = z
+  .object({ date: recordDate() })
+  .meta({
+    $id: "DaydutyAdditionCreateJson",
+    description: "日直のない日に日直を置くのに使う JSON データ",
+  });
+
 export const daydutyRecordSchema = z
   .object({
     id: z.string().meta({ description: "変更の記録の ID" }),

@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import {
+  addDayduty,
   DaydutyMemberMismatchError,
   DaydutyNotEditableError,
+  DaydutyNotNoDutyDayError,
   DaydutyRecordNotFoundError,
   DaydutySwapBlockedError,
   deleteDaydutyRecord,
@@ -505,6 +507,133 @@ describe("getDayduty", () => {
       await expect(swap("2025-01-02", "B", "2024-12-31", "A")).rejects.toThrow(
         DaydutyNotEditableError,
       );
+    });
+
+    it("日直のない日に日直を置くと、その日は続きの人が務め、取り消せること", async () => {
+      // 1/4 (土)、1/5 (日) は日直のない日
+      await group
+        .collection("dayduty_rules")
+        .add({ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" });
+
+      const id = await addDayduty(GROUP_ID, {
+        date: "2025-01-04",
+        createdBy: "teacher",
+      });
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06")),
+      ).toEqual(["C", "D", "", "A"]);
+
+      await deleteDaydutyRecord(GROUP_ID, id);
+
+      expect(
+        namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06")),
+      ).toEqual(["C", "", "", "D"]);
+    });
+
+    it("日直のない日でない日や、もう日直を置いた日には置けないこと", async () => {
+      await group
+        .collection("dayduty_rules")
+        .add({ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" });
+      await addDayduty(GROUP_ID, { date: "2025-01-04", createdBy: "teacher" });
+
+      await expect(
+        addDayduty(GROUP_ID, { date: "2025-01-04", createdBy: "teacher" }),
+      ).rejects.toThrow(DaydutyNotNoDutyDayError);
+      await expect(
+        addDayduty(GROUP_ID, { date: "2025-01-03", createdBy: "teacher" }),
+      ).rejects.toThrow(DaydutyNotNoDutyDayError);
+      await expect(
+        addDayduty(GROUP_ID, { date: "2024-12-28", createdBy: "teacher" }),
+      ).rejects.toThrow(DaydutyNotEditableError);
+    });
+
+    describe("置いた日直の境界", () => {
+      const add = (date: string) =>
+        addDayduty(GROUP_ID, { date, createdBy: "teacher" });
+      // 1/4 (土)、1/5 (日) は日直のない日。置かなければ 1/3 は C、1/6 は D
+      const addWeekendRule = () =>
+        group
+          .collection("dayduty_rules")
+          .add({ recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" });
+      const weekend = async () =>
+        namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06"));
+
+      it("今日にも置けて、過ぎたら取り消せないこと", async () => {
+        await group.collection("dayduty_rules").add({
+          start: { date: "2025-01-01" },
+          end: { date: "2025-01-02" },
+        });
+        const id = await add("2025-01-01");
+        expect(
+          namesOf(await getDayduty(GROUP_ID, "2025-01-01", "2025-01-02")),
+        ).toEqual(["A", "B"]);
+
+        vi.setSystemTime(new Date("2025-01-01T23:00:00Z"));
+
+        await expect(deleteDaydutyRecord(GROUP_ID, id)).rejects.toThrow(
+          DaydutyNotEditableError,
+        );
+      });
+
+      it("変えられる最後の日までは置け、その次の日には置けないこと", async () => {
+        // 今日の 366 日先は 2026-01-02
+        await group.collection("dayduty_rules").add({
+          start: { date: "2026-01-02" },
+          end: { date: "2026-01-04" },
+        });
+
+        await expect(add("2026-01-03")).rejects.toThrow(
+          DaydutyNotEditableError,
+        );
+        await expect(add("2026-01-02")).resolves.toBeTypeOf("string");
+      });
+
+      it("置いた日の番をスキップした後に取り消すと、スキップはその番の来る日に効くこと", async () => {
+        await addWeekendRule();
+        const id = await add("2025-01-04");
+        await skip("2025-01-04", "D");
+        expect(await weekend()).toEqual(["C", "A", "", "B"]);
+
+        await deleteDaydutyRecord(GROUP_ID, id);
+
+        expect(await weekend()).toEqual(["C", "", "", "A"]);
+      });
+
+      it("置いた日を入れ替えた後に取り消すと、入れ替えた並びのまま後ろへずれること", async () => {
+        await addWeekendRule();
+        const id = await add("2025-01-04");
+        await swap("2025-01-04", "D", "2025-01-06", "A");
+        expect(await weekend()).toEqual(["C", "A", "", "D"]);
+
+        await deleteDaydutyRecord(GROUP_ID, id);
+
+        expect(
+          namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-07")),
+        ).toEqual(["C", "", "", "A", "D"]);
+      });
+
+      it("置いた日が番の来た人の日直をしない日なら、次の人が務めること", async () => {
+        await addWeekendRule();
+        await group
+          .collection("dayduty_rules")
+          .add({ member: "D", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA" });
+
+        await add("2025-01-04");
+
+        expect(await weekend()).toEqual(["C", "A", "", "B"]);
+      });
+
+      it("後から日直のない日の決まりを消しても、日直は1人のままで、取り消せること", async () => {
+        const rule = await addWeekendRule();
+        const id = await add("2025-01-04");
+
+        await rule.delete();
+        expect(await weekend()).toEqual(["C", "D", "A", "B"]);
+        await deleteDaydutyRecord(GROUP_ID, id);
+
+        expect(await weekend()).toEqual(["C", "D", "A", "B"]);
+      });
     });
 
     /** 1/1 から順に、その日の日直と、変わった人の使った番の数を帳簿に書く */

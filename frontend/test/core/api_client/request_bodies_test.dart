@@ -51,6 +51,8 @@ final Map<String, Object Function()> _bodies = {
       member: 's2',
     ),
   ),
+  'DaydutyAdditionCreateJson': () =>
+      DaydutyAdditionCreateJson(date: DateTime(2026, 12, 19)),
   'ClientError': () => const ClientError(
     message: 'message',
     stack: 'stack',
