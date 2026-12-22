@@ -423,7 +423,42 @@ export type DaydutyDayDetail = {
 };
 
 /**
- * その日に起きたことを、番が来た場所の順に並べる。入れ替えは、入れ替えた名札がある場所に来たときに1回だけ出す
+ * 入れ替えを、入れ替えた場所ごとに加えた順に並べる。同じ場所を続けて入れ替えると持ち主が変わるので、
+ * 入れ替えた2人 (members) と、その場所を手放した人 (before) は、その入れ替えを加えた時点の人にする
+ */
+const swapsByPlace = (records: readonly DaydutyRecord[]) => {
+  const holders = new Map<string, string>();
+  const holderOf = (place: DaydutyTurn) =>
+    holders.get(turnKey(place)) ?? place.member;
+  const swaps = new Map<
+    string,
+    {
+      op: DaydutyOp;
+      record: DaydutyRecord;
+      members: string[];
+      before: string;
+    }[]
+  >();
+  for (const record of records) {
+    for (const op of record.ops) {
+      if (op.kind !== "swap") continue;
+      const members = [holderOf(op.a), holderOf(op.b)];
+      for (const [i, place] of [op.a, op.b].entries()) {
+        const key = turnKey(place);
+        swaps.set(key, [
+          ...(swaps.get(key) ?? []),
+          { op, record, members, before: members[i] },
+        ]);
+        holders.set(key, members[1 - i]);
+      }
+    }
+  }
+  return swaps;
+};
+
+/**
+ * その日に起きたことを、番が来た場所の順に並べる。入れ替えは、入れ替えた場所に番が来たときに、加えた順に出す。
+ * 両方の場所の番が同じ日に来ても1回だけ出す
  */
 const eventsOf = (
   plan: Plan,
@@ -431,9 +466,12 @@ const eventsOf = (
   day: ComputedDay,
   named: (id: string) => DaydutyMember | undefined,
   isPassed: (record: DaydutyRecord) => boolean,
+  swaps: ReturnType<typeof swapsByPlace>,
 ): DaydutyEvent[] => {
   const { records, rules, order } = plan.inputs;
   const position = new Map(order.map((m, i) => [m.id, i]));
+  const byPosition = (a: string, b: string) =>
+    (position.get(a) ?? Infinity) - (position.get(b) ?? Infinity);
   const latest = (applies: (op: DaydutyOp) => boolean) =>
     records
       .filter((record) => record.ops.some(applies) && !isPassed(record))
@@ -468,28 +506,20 @@ const eventsOf = (
       next: "",
     });
   }
-  const shownSwaps = new Set<string>();
+  const shownSwaps = new Set<DaydutyOp>();
   for (const step of day.steps) {
     const { place, tag } = step;
-    if (place.member !== tag.member) {
-      const pair = [place.member, tag.member].toSorted(
-        (a, b) => (position.get(a) ?? Infinity) - (position.get(b) ?? Infinity),
-      );
-      if (!shownSwaps.has(pair.join("|"))) {
-        shownSwaps.add(pair.join("|"));
-        events.push({
-          event: {
-            kind: "swap",
-            members: people(...pair),
-            record_id: latest(
-              (op) =>
-                op.kind === "swap" &&
-                [op.a, op.b].some((t) => turnKey(t) === turnKey(place)),
-            ),
-          },
-          next: place.member,
-        });
-      }
+    for (const swap of swaps.get(turnKey(place)) ?? []) {
+      if (shownSwaps.has(swap.op)) continue;
+      shownSwaps.add(swap.op);
+      events.push({
+        event: {
+          kind: "swap",
+          members: people(...swap.members.toSorted(byPosition)),
+          record_id: isPassed(swap.record) ? undefined : swap.record.id,
+        },
+        next: swap.before,
+      });
     }
     if (step.kind === "skipped") {
       events.push({
@@ -543,6 +573,7 @@ export const getDaydutyDetails = async (
       const names = new Map(plan.inputs.order.map((m) => [m.id, m.name]));
       const one = (id: string) => named([id], names)[0];
       const isPassed = passedChecker(plan);
+      const swaps = swapsByPlace(records);
       // その日に op を足したとき、または rule を足したときの、その日の日直
       const memberIf = (
         date: string,
@@ -577,7 +608,7 @@ export const getDaydutyDetails = async (
               events: [],
             };
           }
-          const events = eventsOf(plan, date, day, one, isPassed);
+          const events = eventsOf(plan, date, day, one, isPassed, swaps);
           if (date < plan.editableFrom) {
             return {
               date,

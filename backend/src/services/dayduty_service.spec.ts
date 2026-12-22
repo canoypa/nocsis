@@ -646,6 +646,55 @@ describe("getDayduty", () => {
       ]);
     });
 
+    it("続けて入れ替えた日は、先生が入れ替えた2人が加えた順に出て、どちらも取り消せること", async () => {
+      // 1/2 の B と 1/3 の C を入れ替え、続けて 1/3 (今は B) と 1/4 の D を入れ替える
+      const first = await swap("2025-01-02", "B", "2025-01-03", "C");
+      const second = await swap("2025-01-03", "B", "2025-01-04", "D");
+
+      const [day] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-03",
+        "2025-01-03",
+      );
+
+      expect(day.members.map((m) => m.id)).toEqual(["D"]);
+      expect(
+        day.events.map((e) => [
+          e.members.map((m) => m.id),
+          e.result?.id,
+          e.record_id,
+        ]),
+      ).toEqual([
+        [["B", "C"], "B", first],
+        [["B", "D"], "D", second],
+      ]);
+    });
+
+    it("全員が日直をしない日には、誰も務めない理由の決まりが出て、番は次の日に残ること", async () => {
+      // 2025-01-02 は木曜
+      for (const member of ["A", "B", "C", "D"]) {
+        await group
+          .collection("dayduty_rules")
+          .add({ member, recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH" });
+      }
+
+      const [day, after] = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-02",
+        "2025-01-03",
+      );
+
+      expect(day.members).toEqual([]);
+      expect(day.events.map((e) => [e.kind, e.members[0].id])).toEqual([
+        ["unavailable", "B"],
+        ["unavailable", "C"],
+        ["unavailable", "D"],
+        ["unavailable", "A"],
+      ]);
+      expect(day.events.every((e) => e.rule !== undefined)).toBe(true);
+      expect(after.members[0].id).toBe("B");
+    });
+
     it("過ぎた日の出来事には、取り消すための記録の ID が付かないこと", async () => {
       // 1/1 は確定し、A が務めた。1/2 の確定はまだ
       await group
