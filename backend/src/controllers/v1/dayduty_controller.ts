@@ -276,7 +276,10 @@ daydutRoutes.post(
       404: { description: "Not Found" },
       409: {
         description:
-          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えると、どちらかがその人の日直をしない日に当たる",
+          "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)",
+      },
+      422: {
+        description: "入れ替えると、どちらかがその人の日直をしない日に当たる",
       },
       500: { description: "Internal Server Error" },
     },
@@ -299,7 +302,8 @@ daydutRoutes.post(
       createdBy: c.get("currentUserId"),
     }).catch((err: unknown) => {
       if (err instanceof DaydutySwapBlockedError) {
-        throw new HTTPException(409, {
+        // 読み直しても通らないので、日直が変わった 409 と分け、ほかの人を選んでもらう
+        throw new HTTPException(422, {
           message: "入れ替えると、日直をしない日に当たる人がいます。",
         });
       }
