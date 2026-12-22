@@ -23,7 +23,8 @@ class ScheduleDate extends StatelessWidget {
 
     return Container(
       constraints: const BoxConstraints(minWidth: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      // 左右は「〜12/31」が幅に収まり、隣の帯の左端がそろう分だけ空ける
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
       decoration: BoxDecoration(
         color: isToday ? colors.primary : null,
         borderRadius: BorderRadius.circular(12),
