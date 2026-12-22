@@ -465,6 +465,30 @@ void main() {
     expect(find.text('日直を追加しました'), findsOneWidget);
   });
 
+  testWidgets('シートを開いている間に、まとめた行がなくなっても、入れ替えを開ける', (tester) async {
+    app.answer(response(200, longBreak(breakDays: 8)));
+    // ほかの先生が先に追加していて、残りの日直のない日が7日より短く分かれる
+    when(add).thenAnswer((_) async {
+      app.answer(
+        response(
+          200,
+          longBreak(breakDays: 8, dutyOn: {DateTime(2026, 12, 19)}),
+        ),
+      );
+      return response(409);
+    });
+    await openDay(tester, '日直なし（8日間）');
+    await tester.tap(find.text('日直なし').at(3));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('この日に日直を追加する'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('をほかの日の人と入れ替える'));
+    await tester.pumpAndSettle();
+
+    expect(app.currentLocation, '$location/2026-12-19/swap');
+  });
+
   testWidgets('日直をしない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
     app.answer(response(200, changed()));
     await openDay(tester, 'テスト 二郎');

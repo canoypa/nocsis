@@ -194,6 +194,61 @@ DaydutyDays changed() {
   );
 }
 
+/// [from] (既定は 12/16) から [breakDays] 日が日直のない日の予定。[dutyOn] には、その中で
+/// 日直を追加した日を渡す。ほかの日は1日1人ずつ
+DaydutyDays longBreak({
+  DateTime? from,
+  int breakDays = 23,
+  Set<DateTime> dutyOn = const {},
+}) {
+  final day = schedule().days.first;
+  final breakStart = from ?? DateTime(2026, 12, 16);
+  final breakEnd = DateTime(
+    breakStart.year,
+    breakStart.month,
+    breakStart.day + breakDays,
+  );
+  var turn = 0;
+  DaydutyDays$Days$Item item(DateTime date) {
+    final inBreak = !date.isBefore(breakStart) && date.isBefore(breakEnd);
+    if (inBreak && !dutyOn.contains(date)) {
+      return day.copyWith(
+        date: date,
+        members: const [],
+        ifAdded: const DaydutyDays$Days$Item$IfAdded(id: 's5', name: 'テスト 六郎'),
+      );
+    }
+    final i = turn++ % students.length;
+    return day.copyWith(
+      date: date,
+      members: [
+        DaydutyDays$Days$Item$Members$Item(
+          id: 's$i',
+          name: students[i],
+          ifSkipped: _ifSkipped(i),
+          ifUnavailable: _ifUnavailable(i),
+        ),
+      ],
+      events: [
+        if (inBreak)
+          DaydutyDays$Days$Item$Events$Item(
+            kind: DaydutyDays$Days$Item$Events$ItemKind.add,
+            members: const [],
+            result: _result(i),
+            recordId: 'r1',
+          ),
+      ],
+    );
+  }
+
+  return DaydutyDays(
+    days: [
+      for (var i = 0; i < 100; i++)
+        item(DateTime(today.year, today.month, today.day + i)),
+    ],
+  );
+}
+
 /// 管理者として、日直の画面の URL を開くアプリ
 class DaydutyTestApp {
   final mockApi = MockApi();
@@ -242,9 +297,57 @@ class DaydutyTestApp {
         () => mockApi.apiV1GroupsGroupIdDaydutyDaysGet(
           groupId: 'g1',
           from: '2026-12-11',
-          to: '2026-12-24',
+          to: any(named: 'to'),
         ),
-      ).thenAnswer((_) => result());
+      ).thenAnswer((invocation) async {
+        final to = DateTime.parse(invocation.namedArguments[#to] as String);
+        final answer = await result();
+        final body = answer.body;
+        return body == null
+            ? answer
+            : response(
+                200,
+                DaydutyDays(
+                  days: [
+                    for (final day in body.days)
+                      if (!day.date.isAfter(to)) day,
+                  ],
+                ),
+              );
+      });
+
+  /// g2 にも入っていて、予定と生徒は g1 と同じにする
+  void answerSameInOtherGroup() {
+    when(() => mockApi.apiV1MeGet()).thenAnswer(
+      (_) async => response(
+        200,
+        Me(
+          memberships: [
+            for (final (id, name) in [('g1', '3年1組'), ('g2', '3年2組')])
+              Membership(
+                group: MembershipGroup(id: id, name: name),
+                permissions: Permission.values.skip(1).toList(),
+              ),
+          ],
+        ),
+      ),
+    );
+    when(
+      () => mockApi.apiV1GroupsGroupIdDaydutyDaysGet(
+        groupId: 'g2',
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
+    ).thenAnswer(
+      (i) => mockApi.apiV1GroupsGroupIdDaydutyDaysGet(
+        groupId: 'g1',
+        from: i.namedArguments[#from] as String?,
+        to: i.namedArguments[#to] as String?,
+      ),
+    );
+    when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g2'))
+        .thenAnswer((_) => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'));
+  }
 
   void answerStudents(List<String> names) =>
       when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))

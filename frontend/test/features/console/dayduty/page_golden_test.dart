@@ -40,6 +40,58 @@ void main() {
       );
     });
 
+    testWidgets('日直のない日が長く続くとき ($name)', (tester) async {
+      app.answer(response(200, longBreak()));
+      await app.pump(tester, size: size);
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/schedule_long_break_$name.png'),
+      );
+    });
+
+    testWidgets('まとめた日直のない日を押したとき ($name)', (tester) async {
+      app.answer(response(200, longBreak()));
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('日直なし（23日間）'));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/schedule_long_break_opened_$name.png'),
+      );
+    });
+
+    testWidgets('長い日直のない日の途中に日直を追加したとき ($name)', (tester) async {
+      app.answer(response(200, longBreak(dutyOn: {DateTime(2027, 1, 4)})));
+      await app.pump(tester, size: size);
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/schedule_long_break_duty_$name.png'),
+      );
+    });
+
+    testWidgets('今日から日直のない日が長く続くとき ($name)', (tester) async {
+      app.answer(response(200, longBreak(from: today)));
+      await app.pump(tester, size: size);
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/schedule_long_break_today_$name.png'),
+      );
+    });
+
+    testWidgets('日直のない日が長く続くときに入れ替える人を選ぶとき ($name)', (tester) async {
+      app.answer(response(200, longBreak()));
+      await app.pump(tester, size: size, path: '$location/2026-12-14/swap');
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/swap_long_break_$name.png'),
+      );
+    });
+
     testWidgets('予定を読み込んでいるとき ($name)', (tester) async {
       app.answerWith(() => Completer<chopper.Response<DaydutyDays>>().future);
       await app.pump(tester, size: size, settle: false);

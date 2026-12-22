@@ -140,7 +140,6 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
         ? null
         : '${monthDayWeekday(widget.date)}の${member.name}と順番を入れ替える人を選択してください。';
     final list = _Candidates(
-      dates: scheduleDates(start),
       today: start,
       days: days,
       source: widget.date,
@@ -283,7 +282,6 @@ class _FieldErrorState extends State<_FieldError> {
 
 /// 予定と同じ日付と帯で、入れ替える相手の日を1つ選ぶ。元の日と、同じ人が務める日は選べない
 class _Candidates extends StatelessWidget {
-  final List<DateTime> dates;
   final DateTime today;
   final List<DaydutyDays$Days$Item>? days;
   final DateTime source;
@@ -292,7 +290,6 @@ class _Candidates extends StatelessWidget {
   final ValueChanged<DaydutyDays$Days$Item>? onSelected;
 
   const _Candidates({
-    required this.dates,
     required this.today,
     required this.days,
     required this.source,
@@ -306,6 +303,14 @@ class _Candidates extends StatelessWidget {
     final days = this.days;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    // 日付、まとめた行の終わりの日、その日の日直
+    final rows = <(DateTime, String?, DaydutyDays$Days$Item?)>[
+      if (days == null)
+        for (final date in scheduleDates(today)) (date, null, null)
+      else
+        for (final row in scheduleRows(days))
+          (row.firstDate, row.untilText, row.days.first),
+    ];
 
     return RadioGroup<DateTime>(
       groupValue: selected == null ? null : dateOnly(selected!.date),
@@ -317,13 +322,17 @@ class _Candidates extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          for (final date in dates)
+          for (final (date, untilText, day) in rows)
             Row(
               spacing: 16,
               children: [
-                ScheduleDate(date: date, isToday: date == today),
+                ScheduleDate(
+                  date: date,
+                  untilText: untilText,
+                  isToday: date == today,
+                ),
                 Expanded(
-                  child: switch (days == null ? null : dayOf(days, date)) {
+                  child: switch (day) {
                     final day? when day.members.isNotEmpty => _Candidate(
                       date: date,
                       name: day.members.map((m) => m.name).join('、'),

@@ -1,13 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 日付と曜日。今日は塗る
+/// 日付と曜日。[untilText] を渡すと、曜日の代わりに出す。今日は塗る
 class ScheduleDate extends StatelessWidget {
   static const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
 
   final DateTime date;
+  final String? untilText;
   final bool isToday;
 
-  const ScheduleDate({super.key, required this.date, required this.isToday});
+  const ScheduleDate({
+    super.key,
+    required this.date,
+    required this.isToday,
+    this.untilText,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +36,7 @@ class ScheduleDate extends StatelessWidget {
             style: theme.textTheme.labelLarge?.copyWith(color: color),
           ),
           Text(
-            _weekdays[date.weekday - 1],
+            untilText ?? _weekdays[date.weekday - 1],
             style: theme.textTheme.labelSmall?.copyWith(
               color: isToday ? colors.onPrimary : colors.onSurfaceVariant,
             ),

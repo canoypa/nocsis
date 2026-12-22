@@ -90,7 +90,6 @@ class ConsoleDayDutyPage extends ConsumerWidget {
                 groupId: groupId,
                 canUpdate: canUpdate,
                 today: start,
-                dates: scheduleDates(start),
                 days: value,
               ),
             },
@@ -101,14 +100,13 @@ class ConsoleDayDutyPage extends ConsumerWidget {
   }
 }
 
-/// 日付ごとに、その日の日直を並べる。読み込む前は日付だけ出す
-class _Schedule extends StatelessWidget {
+/// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行にまとめる。読み込む前は日付だけ出す
+class _Schedule extends StatefulWidget {
   final String groupId;
 
   /// 日直を変えられる人か。変えられなければ、帯を押せない
   final bool canUpdate;
   final DateTime today;
-  final List<DateTime> dates;
 
   /// まだ読み込んでいなければ null
   final List<DaydutyDays$Days$Item>? days;
@@ -117,31 +115,138 @@ class _Schedule extends StatelessWidget {
     required this.groupId,
     required this.canUpdate,
     required this.today,
-    required this.dates,
     required this.days,
   });
 
   @override
+  State<_Schedule> createState() => _ScheduleState();
+}
+
+class _ScheduleState extends State<_Schedule> {
+  /// まとめた行を開いて見せている日。途中に日直を追加して行が2つに分かれても開いたままにするため、
+  /// 行ではなく日で覚える
+  final _opened = <DateTime>{};
+
+  @override
   Widget build(BuildContext context) {
-    final days = this.days;
-    final byDate = days == null
-        ? null
-        : {for (final day in days) dateOnly(day.date): day};
+    final days = widget.days;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        for (final date in dates)
-          _Day(
-            groupId: groupId,
-            canUpdate: canUpdate,
-            date: date,
-            isToday: date == today,
-            loaded: byDate != null,
-            day: byDate?[date],
-          ),
+        if (days == null)
+          for (final date in scheduleDates(widget.today)) _day(date, null)
+        else
+          for (final row in scheduleRows(days)) ..._row(row),
       ],
+    );
+  }
+
+  Widget _day(DateTime date, DaydutyDays$Days$Item? day) => _Day(
+    date: date,
+    isToday: date == widget.today,
+    day: day,
+    // 開いたまま日付が変わると、先頭の日はもう変えられない
+    onTap: widget.canUpdate && day?.editable == true
+        ? () => _openSheet(date)
+        : null,
+  );
+
+  // 開いている間に予定を読み直すと、押した行はなくなることがある。閉じた後に別の画面を開けるよう、
+  // 行ではなく予定の側で開く
+  Future<void> _openSheet(DateTime date) async {
+    String? next;
+    await showHistoryBottomSheet(
+      context,
+      builder: (_) => DaySheet(
+        groupId: widget.groupId,
+        date: date,
+        onOpen: (location) => next = location,
+      ),
+    );
+    // シートの履歴を戻し終えてから開く。シートの上には画面を積まない
+    if (next case final location? when mounted) {
+      context.go(location, extra: openedInApp);
+    }
+  }
+
+  Iterable<Widget> _row(ScheduleRow row) {
+    if (!row.isMerged) return [_day(row.firstDate, row.days.single)];
+
+    final dates = [for (final day in row.days) dateOnly(day.date)];
+    final opened = dates.any(_opened.contains);
+    return [
+      _NoDutyDays(
+        row: row,
+        // 開くと、今日の行がすぐ下に出る
+        isToday: !opened && row.firstDate == widget.today,
+        opened: opened,
+        onTap: () => setState(
+          () => opened ? _opened.removeAll(dates) : _opened.addAll(dates),
+        ),
+      ),
+      if (opened)
+        for (final (i, day) in row.days.indexed) _day(dates[i], day),
+    ];
+  }
+}
+
+/// 長く続く日直のない日をまとめた1行。押すと、中の日をすぐ下に1日ずつ出す
+class _NoDutyDays extends StatelessWidget {
+  final ScheduleRow row;
+  final bool isToday;
+  final bool opened;
+  final VoidCallback onTap;
+
+  const _NoDutyDays({
+    required this.row,
+    required this.isToday,
+    required this.opened,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      spacing: 16,
+      children: [
+        ScheduleDate(
+          date: row.firstDate,
+          untilText: row.untilText,
+          isToday: isToday,
+        ),
+        Expanded(
+          child: Semantics(
+            expanded: opened,
+            child: _Band(
+              outlined: true,
+              onTap: onTap,
+              icon: opened ? Symbols.expand_less : Symbols.expand_more,
+              child: _NoDutyText(
+                '日直なし（${row.days.length}日${row.isEndUnknown ? '以上' : '間'}）',
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NoDutyText extends StatelessWidget {
+  final String text;
+
+  const _NoDutyText(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }
@@ -149,68 +254,40 @@ class _Schedule extends StatelessWidget {
 /// 1日分。日付と、その日の日直の帯。帯の2行目には、その日の変更の最初の1つと残りの件数を出す。
 /// 日直のない日は縁だけの帯にする。帯を押すと、その日に何があったかと、日直を変える操作のシートを開く
 class _Day extends StatelessWidget {
-  final String groupId;
-  final bool canUpdate;
   final DateTime date;
   final bool isToday;
-  final bool loaded;
+
+  /// まだ読み込んでいなければ null
   final DaydutyDays$Days$Item? day;
+  final VoidCallback? onTap;
 
   const _Day({
-    required this.groupId,
-    required this.canUpdate,
     required this.date,
     required this.isToday,
-    required this.loaded,
     required this.day,
+    required this.onTap,
   });
-
-  Future<void> _openSheet(BuildContext context) async {
-    String? next;
-    await showHistoryBottomSheet(
-      context,
-      builder: (_) => DaySheet(
-        groupId: groupId,
-        date: date,
-        onOpen: (location) => next = location,
-      ),
-    );
-    // シートの履歴を戻し終えてから開く。シートの上には画面を積まない
-    if (next case final location? when context.mounted) {
-      context.go(location, extra: openedInApp);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final day = this.day;
     final members = day?.members ?? const [];
-    // 開いたまま日付が変わると、先頭の日はもう変えられない
-    final onTap = canUpdate && day?.editable == true
-        ? () => _openSheet(context)
-        : null;
 
     return Row(
       spacing: 16,
       children: [
         ScheduleDate(date: date, isToday: isToday),
         Expanded(
-          child: switch ((loaded, day)) {
-            (false, _) => const Skeleton(
+          child: switch (day) {
+            null => const Skeleton(
               child: _Band(child: SkeletonBlock(width: 96, height: 16)),
             ),
-            (true, null) => const SizedBox(height: _Band.minHeight),
-            (true, _?) when members.isEmpty => _Band(
+            _ when members.isEmpty => _Band(
               outlined: true,
               onTap: onTap,
-              child: Text(
-                '日直なし',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+              child: const _NoDutyText('日直なし'),
             ),
-            (true, final day?) => _Band(
+            final day => _Band(
               onTap: onTap,
               child: _Names(
                 names: members.map((m) => m.name).join('、'),
@@ -251,16 +328,22 @@ class _Names extends StatelessWidget {
   }
 }
 
-/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾には ⋮ を置き、
-/// 押すとその場にシートが開く (先の画面へは進まない) ことを示す
+/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾には [icon] を置く。
+/// 既定の ⋮ は、押すとその場にシートが開く (先の画面へは進まない) ことを示す
 class _Band extends StatelessWidget {
   static const minHeight = 48.0;
 
   final Widget child;
   final VoidCallback? onTap;
   final bool outlined;
+  final IconData icon;
 
-  const _Band({required this.child, this.onTap, this.outlined = false});
+  const _Band({
+    required this.child,
+    this.onTap,
+    this.outlined = false,
+    this.icon = Symbols.more_vert,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +385,7 @@ class _Band extends StatelessWidget {
                     spacing: 16,
                     children: [
                       Expanded(child: child),
-                      Icon(Symbols.more_vert, color: colors.onSurfaceVariant),
+                      Icon(icon, color: colors.onSurfaceVariant),
                     ],
                   ),
           ),
