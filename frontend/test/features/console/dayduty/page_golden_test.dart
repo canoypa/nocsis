@@ -41,7 +41,7 @@ void main() {
     });
 
     testWidgets('日直のない日が長く続くとき ($name)', (tester) async {
-      app.answer(response(200, longBreak()));
+      app.answer(response(200, longBreak(from: DateTime(2026, 12, 12))));
       await app.pump(tester, size: size);
 
       await expectLater(
@@ -51,7 +51,7 @@ void main() {
     });
 
     testWidgets('まとめた日直のない日を押したとき ($name)', (tester) async {
-      app.answer(response(200, longBreak()));
+      app.answer(response(200, longBreak(from: DateTime(2026, 12, 12))));
       await app.pump(tester, size: size);
       await tester.tap(find.text('日直なし（23日間）'));
       await tester.pumpAndSettle();
@@ -63,7 +63,16 @@ void main() {
     });
 
     testWidgets('長い日直のない日の途中に日直を追加したとき ($name)', (tester) async {
-      app.answer(response(200, longBreak(dutyOn: {DateTime(2027, 1, 4)})));
+      app.answer(
+        response(
+          200,
+          longBreak(
+            from: DateTime(2026, 12, 12),
+            breakDays: 14,
+            dutyOn: {DateTime(2026, 12, 21)},
+          ),
+        ),
+      );
       await app.pump(tester, size: size);
 
       await expectLater(
