@@ -252,7 +252,12 @@ class _FieldErrorState extends State<_FieldError> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Scrollable.ensureVisible(context);
+      if (!mounted) return;
+      // 見えているときは動かさない
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
     });
   }
 
