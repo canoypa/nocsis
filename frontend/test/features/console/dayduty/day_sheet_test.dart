@@ -11,7 +11,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(
-      DaydutySkip(kind: 'skip', date: DateTime(2000), member: ''),
+      DaydutySkipCreateJson(date: DateTime(2000), member: ''),
     );
   });
   setUp(() => app = DaydutyTestApp());
@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('飛ばすと、シートを開いたまま新しい日直と変更を出す', (tester) async {
     when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
         groupId: 'g1',
         body: any(named: 'body'),
       ),
@@ -52,17 +52,13 @@ void main() {
 
     final sent =
         verify(
-              () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+              () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
                 groupId: 'g1',
                 body: captureAny(named: 'body'),
               ),
             ).captured.single
-            as DaydutySkip;
-    expect(sent.toJson(), {
-      'kind': 'skip',
-      'date': '2026-12-14',
-      'member': 's3',
-    });
+            as DaydutySkipCreateJson;
+    expect(sent.toJson(), {'date': '2026-12-14', 'member': 's3'});
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('日直 テスト 五郎'), findsOneWidget);
     expect(find.text('テスト 四郎 から変更しました'), findsOneWidget);
@@ -70,7 +66,7 @@ void main() {
 
   testWidgets('飛ばせなければ、ダイアログの見出しの直下に知らせて留まる', (tester) async {
     when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
         groupId: 'g1',
         body: any(named: 'body'),
       ),
@@ -98,7 +94,7 @@ void main() {
 
   testWidgets('通信などで飛ばせなければ、もう一度押せる', (tester) async {
     when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsPost(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
         groupId: 'g1',
         body: any(named: 'body'),
       ),
