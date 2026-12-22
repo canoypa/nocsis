@@ -216,15 +216,12 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
 
     return BasicDialog(
       title: _title,
+      supportingText: description,
       problem: _failed,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
-        children: [
-          if (description != null) BasicDialogSupportingText(description),
-          ?errorText,
-          list,
-        ],
+        children: [?errorText, list],
       ),
       actions: [
         const BasicDialogCancelButton(),

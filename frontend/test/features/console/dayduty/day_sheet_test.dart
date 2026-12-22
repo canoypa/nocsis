@@ -71,6 +71,11 @@ void main() {
     return result();
   });
 
+  final problemInSheet = find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
+  );
+
   Object? sentBy(Future<chopper.Response<DaydutyRecord>> Function() post) =>
       jsonDecode(jsonEncode(verify(post).captured.single));
 
@@ -235,6 +240,58 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('日直の変更'), findsOneWidget);
+  });
+
+  testWidgets('日直をしない日に設定できなければ、シートの見出しの直下に知らせて留まる', (tester) async {
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
+        groupId: 'g1',
+        body: any(named: 'body'),
+      ),
+    ).thenAnswer((_) async => response(500));
+    await openDay(tester, 'テスト 四郎');
+
+    await tester.tap(find.text('テスト 四郎の日直をしない日に設定する'));
+    await tester.pumpAndSettle();
+
+    expect(problemInSheet, findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('日直を追加できなければ、シートの見出しの直下に知らせて留まる', (tester) async {
+    app.answer(response(200, changed()));
+    answerPost(add, () => response(500));
+    await openDay(tester, '日直なし');
+
+    await tester.tap(find.text('この日に日直を追加する'));
+    await tester.pumpAndSettle();
+
+    expect(problemInSheet, findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('行の「取り消す」で戻せなければ、シートの見出しの直下に知らせ、変更の行を残す', (tester) async {
+    app.answer(response(200, skipped()));
+    when(
+      () => app.mockApi.apiV1GroupsGroupIdDaydutyRecordsRecordIdDelete(
+        groupId: 'g1',
+        recordId: 'r1',
+      ),
+    ).thenAnswer((_) async => response(500));
+    await openDay(tester, 'テスト 五郎');
+
+    await tester.tap(find.widgetWithText(TextButton, '取り消す'));
+    await tester.pumpAndSettle();
+
+    expect(problemInSheet, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('テスト 四郎をスキップ'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('変える操作が1つもない日は、操作の見出しを出さない', (tester) async {
@@ -583,6 +640,53 @@ void main() {
         findsOneWidget,
       );
       expect(app.currentLocation, '$location/2026-12-14/swap');
+    });
+
+    // 相手を選んで送り、返事を待つ間にダイアログを閉じようとする
+    Future<Completer<chopper.Response<DaydutyRecord>>> closeWhileSending(
+      WidgetTester tester,
+    ) async {
+      final sent = Completer<chopper.Response<DaydutyRecord>>();
+      when(swap).thenAnswer((_) => sent.future);
+      await openSwap(tester, const Size(1440, 2000));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text('テスト 六郎'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+      await tester.pumpAndSettle();
+      expect(find.text('順番の入れ替え'), findsOneWidget);
+      return sent;
+    }
+
+    testWidgets('返事を待つ間にキャンセルを押したら、入れ替えられてから閉じ、取り消せる', (tester) async {
+      final sent = await closeWhileSending(tester);
+
+      sent.complete(response(201, const DaydutyRecord(id: 'r5')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('順番の入れ替え'), findsNothing);
+      expect(app.currentLocation, location);
+      expect(find.widgetWithText(SnackBarAction, '取り消す'), findsOneWidget);
+      verify(swap).called(1);
+    });
+
+    testWidgets('返事を待つ間にキャンセルを押しても、入れ替えられなければ閉じずに知らせる', (tester) async {
+      final sent = await closeWhileSending(tester);
+
+      sent.complete(response(500));
+      await tester.pumpAndSettle();
+
+      expect(find.text('順番の入れ替え'), findsOneWidget);
+      expect(
+        find.widgetWithText(ProblemNotice, unexpectedProblemMessage),
+        findsOneWidget,
+      );
     });
 
     testWidgets('日付でない URL を開くと、問題が起きたと出す', (tester) async {

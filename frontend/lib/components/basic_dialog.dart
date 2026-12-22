@@ -10,6 +10,9 @@ class BasicDialog extends StatelessWidget {
   static const width = 560.0;
 
   final String title;
+
+  /// 補足の文。見出しと一緒に動かさない。中身を下まで送っても、何を選ぶのかが見える
+  final String? supportingText;
   final Widget content;
   final List<Widget> actions;
 
@@ -19,6 +22,7 @@ class BasicDialog extends StatelessWidget {
   const BasicDialog({
     super.key,
     required this.title,
+    this.supportingText,
     required this.content,
     required this.actions,
     this.problem = false,
@@ -27,12 +31,23 @@ class BasicDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = context.windowSizeClass < .medium;
+    final supportingText = this.supportingText;
 
     return AlertDialog(
       insetPadding: compact ? const EdgeInsets.all(16) : null,
-      title: Text(title),
-      // 見出しとボタンは動かさず、中身だけをスクロールする
-      content: SingleChildScrollView(
+      title: supportingText == null
+          ? Text(title)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                Text(title),
+                BasicDialogSupportingText(supportingText),
+              ],
+            ),
+      // 線を端から端まで引けるよう、左右の余白はスクロールする中身の側に付ける
+      contentPadding: const EdgeInsets.only(top: 16, bottom: 24),
+      content: _ScrollableContent(
         child: SizedBox(
           width: width - 48,
           // 失敗を出すときも消すときも同じ Column に入れておく。入れ物が替わると、TextField に入力中の文字が消える
@@ -47,6 +62,51 @@ class BasicDialog extends StatelessWidget {
         ),
       ),
       actions: actions,
+    );
+  }
+}
+
+/// 見出しとボタンは動かさず、中身だけをスクロールする。中身が収まらないときは、動かない所との境目に M3 の区切り線を引く
+class _ScrollableContent extends StatefulWidget {
+  final Widget child;
+
+  const _ScrollableContent({required this.child});
+
+  @override
+  State<_ScrollableContent> createState() => _ScrollableContentState();
+}
+
+class _ScrollableContentState extends State<_ScrollableContent> {
+  bool _scrolls = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = _scrolls
+        ? BorderSide(color: Theme.of(context).colorScheme.outlineVariant)
+        : BorderSide.none;
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) {
+        // 中の入力欄のスクロールは見ない
+        if (notification.depth != 0) return false;
+        final scrolls = notification.metrics.maxScrollExtent > 0;
+        if (scrolls != _scrolls) setState(() => _scrolls = scrolls);
+        return false;
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(top: line, bottom: line),
+        ),
+        child: SingleChildScrollView(
+          // 線を引くときは、中身を線から離す
+          padding: EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: _scrolls ? 16 : 0,
+          ),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
