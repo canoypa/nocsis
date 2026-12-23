@@ -10,6 +10,7 @@ import 'package:nocsis/features/console/dayduty/day_changes.dart';
 import 'package:nocsis/features/console/dayduty/folded_days_text.dart';
 import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/schedule_skeleton.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
@@ -142,19 +143,21 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
     final description = member == null
         ? null
         : '${monthDayWeekday(widget.date)}の${member.name}と順番を入れ替える人を選択してください。';
-    final list = _Candidates(
-      today: start,
-      rows: rows,
-      source: widget.date,
-      sourceMemberId: member?.id,
-      selected: _selected,
-      onSelected: _submitting
-          ? null
-          : (day) => setState(() {
-              _selected = day;
-              _error = null;
-            }),
-    );
+    final list = rows == null
+        ? const ScheduleSkeleton(rows: scheduleDays)
+        : _Candidates(
+            today: start,
+            rows: rows,
+            source: widget.date,
+            sourceMemberId: member?.id,
+            selected: _selected,
+            onSelected: _submitting
+                ? null
+                : (day) => setState(() {
+                    _selected = day;
+                    _error = null;
+                  }),
+          );
     final error = _error;
     final errorText = error == null
         ? null
@@ -286,7 +289,7 @@ class _FieldErrorState extends State<_FieldError> {
 /// 予定と同じ日付と帯で、入れ替える相手の日を1つ選ぶ。元の日と、同じ人が務める日は選べない
 class _Candidates extends StatelessWidget {
   final DateTime today;
-  final List<ScheduleRow>? rows;
+  final List<ScheduleRow> rows;
   final DateTime source;
   final String? sourceMemberId;
   final ScheduleDay? selected;
@@ -303,28 +306,21 @@ class _Candidates extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = this.rows;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final candidates = <(DateTime, ScheduleRow?)>[
-      if (rows == null)
-        for (final date in scheduleDates(today)) (date, null)
-      else
-        for (final row in rows) (row.firstDate, row),
-    ];
 
     return RadioGroup<DateTime>(
       groupValue: selected == null ? null : dateOnly(selected!.date),
       onChanged: (date) {
-        final day = date == null || rows == null ? null : dayOf(rows, date);
+        final day = date == null ? null : dayOf(rows, date);
         if (day != null) onSelected?.call(day);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          for (final (date, row) in candidates)
-            if (row != null && row.isFolded)
+          for (final row in rows)
+            if (row.isFolded)
               Container(
                 constraints: const BoxConstraints(minHeight: 48),
                 alignment: Alignment.centerLeft,
@@ -335,15 +331,18 @@ class _Candidates extends StatelessWidget {
               Row(
                 spacing: 16,
                 children: [
-                  ScheduleDate(date: date, isToday: date == today),
+                  ScheduleDate(
+                    date: row.firstDate,
+                    isToday: row.firstDate == today,
+                  ),
                   Expanded(
-                    child: switch (row?.days.single) {
-                      final day? when day.members.isNotEmpty => _Candidate(
-                        date: date,
+                    child: switch (row.days.single) {
+                      final day when day.members.isNotEmpty => _Candidate(
+                        date: row.firstDate,
                         name: day.members.map((m) => m.name).join('、'),
                         selected: selected?.date == day.date,
                         enabled:
-                            date != source &&
+                            row.firstDate != source &&
                             day.members.first.id != sourceMemberId &&
                             day.editable &&
                             onSelected != null,

@@ -28,12 +28,6 @@ DateTime scheduleStart(Ref ref) {
   return DateTime(now.year, now.month, now.day);
 }
 
-/// 読み込む前に出しておく日付
-List<DateTime> scheduleDates(DateTime start) => [
-  for (var i = 0; i < scheduleDays; i++)
-    DateTime(start.year, start.month, start.day + i),
-];
-
 /// 今日から [scheduleDays] 日分の予定
 @riverpod
 Future<List<ScheduleRow>> schedule(Ref ref, String groupId) async {
