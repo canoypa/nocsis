@@ -348,7 +348,7 @@ class DaydutyTestApp {
     container = ProviderContainer(
       overrides: [
         firebaseAuthProvider.overrideWithValue(
-          MockFirebaseAuth(signedIn: true),
+          MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
         ),
         // モックユーザーのアバターは外部の画像で、テストでは読み込めずに失敗する
         authProvider.overrideWith((ref) => const Stream.empty()),

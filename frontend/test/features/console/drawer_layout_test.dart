@@ -45,7 +45,6 @@ void main() {
           currentUidProvider.overrideWithValue('u1'),
           meProvider('u1')
               .overrideWith((ref) async => const Me(memberships: [])),
-          groupPermissionsProvider('u1', 'g1').overrideWith((ref) async => {}),
           authProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: MaterialApp.router(routerConfig: router),

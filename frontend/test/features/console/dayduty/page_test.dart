@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,19 @@ void main() {
 
     expect(app.currentLocation, location);
     expect(find.text('予定'), findsOneWidget);
+  });
+
+  // 設定が後から現れると、下の予定が動く
+  testWidgets('予定を読み込んでいる間も、開いた時点で設定を出しておく', (tester) async {
+    app.answerWith(() => Completer<Never>().future);
+    await app.pump(tester, settle: false);
+    for (var i = 0; i < 10 && find.text('予定').evaluate().isEmpty; i++) {
+      await tester.pump();
+    }
+
+    expect(find.text('予定'), findsOneWidget);
+    expect(find.text('日直のない日'), findsOneWidget);
+    expect(find.text('日直をしない日'), findsOneWidget);
   });
 
   testWidgets('今日から14日分、日付ごとにその日の日直を出す', (tester) async {
