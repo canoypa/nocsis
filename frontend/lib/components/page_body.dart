@@ -166,23 +166,27 @@ class _PageBodyState extends State<PageBody> {
         ),
       ...lead,
     ];
-    return Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 48,
-          children: [
-            if (top.isNotEmpty)
-              Column(
-                key: _headKey,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 24,
-                children: top,
-              ),
-            ...widget.children,
-          ],
+    // 画面を移る動きがページの地を塗るので、行に直に置いた InkWell の表示が地の下に隠れないよう、その上に描く
+    return Material(
+      type: MaterialType.transparency,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 48,
+            children: [
+              if (top.isNotEmpty)
+                Column(
+                  key: _headKey,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 24,
+                  children: top,
+                ),
+              ...widget.children,
+            ],
+          ),
         ),
       ),
     );

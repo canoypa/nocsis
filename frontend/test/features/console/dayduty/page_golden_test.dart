@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:chopper/chopper.dart' as chopper;
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -75,6 +76,24 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/schedule_long_break_duty_$name.png'),
       );
+    });
+
+    testWidgets('折り畳んだ日直のない日を押している間 ($name)', (tester) async {
+      app.answer(response(200, longBreak(from: DateTime(2026, 12, 12))));
+      await app.pump(tester, size: size);
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('冬休み')),
+      );
+      // スクロールではなく押したと決まってから、波紋が広がりきるまで待つ
+      await tester.pump(kPressTimeout);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/schedule_long_break_pressed_$name.png'),
+      );
+      await press.up();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('今日から日直のない日が長く続くとき ($name)', (tester) async {
@@ -257,6 +276,37 @@ void main() {
       );
     });
   }
+
+  testWidgets('折り畳んだ日直のない日にマウスを乗せたとき', (tester) async {
+    app.answer(response(200, longBreak(from: DateTime(2026, 12, 12))));
+    await app.pump(tester, size: const Size(1280, 900));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.text('冬休み')));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/schedule_long_break_hovered_expanded.png'),
+    );
+  });
+
+  testWidgets('折り畳んだ日直のない日にフォーカスしたとき', (tester) async {
+    app.answer(response(200, longBreak(from: DateTime(2026, 12, 12))));
+    await app.pump(tester, size: const Size(1280, 900));
+    final focusManager = FocusManager.instance;
+    final strategy = focusManager.highlightStrategy;
+    focusManager.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => focusManager.highlightStrategy = strategy);
+    Focus.of(tester.element(find.text('冬休み'))).requestFocus();
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/schedule_long_break_focused_expanded.png'),
+    );
+  });
 
   testWidgets('入れ替える人を選ばずに確定を押したとき (compact)', (tester) async {
     await app.pump(tester, size: const Size(412, 915));
