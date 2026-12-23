@@ -299,6 +299,44 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "if_skipped": {
+                        "description": "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "if_unavailable": {
+                        "description": "この日をこの人の日直をしない日にしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -345,12 +383,120 @@
                     "previous_members"
                   ],
                   "additionalProperties": false
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "add",
+                          "skip",
+                          "swap",
+                          "unavailable",
+                          "no_duty"
+                        ],
+                        "description": "add: 日直のない日に日直を置いた。skip: 番をスキップした。swap: 2人の順番を入れ替えた。unavailable: その人の日直をしない日に番が来た。no_duty: 日直のない日"
+                      },
+                      "members": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "生徒の ID"
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "名前"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "skip と unavailable はその人、swap は入れ替えた2人 (順番の順)。ほかは空"
+                      },
+                      "result": {
+                        "description": "これを受けて番が回った人。最後の出来事ではその日の日直。no_duty と、回る人がいないときは無い",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "生徒の ID"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "名前"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "rule": {
+                        "description": "unavailable と no_duty の、当てはまった決まり",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "日直の決まりの ID"
+                          },
+                          "summary": {
+                            "description": "決まりの名前",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "record_id": {
+                        "description": "add、skip、swap の、取り消せる変更の記録の ID。過ぎた日にもう効いた変更には無い",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "members"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない"
+                },
+                "if_added": {
+                  "description": "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日で、務める人がいるときだけ",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "生徒の ID"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "名前"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "date",
                 "editable",
-                "members"
+                "members",
+                "events"
               ],
               "additionalProperties": false
             },
@@ -2235,7 +2381,10 @@
             "description": "Not Found"
           },
           "409": {
-            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)。入れ替えると、どちらかがその人の日直をしない日に当たる"
+            "description": "指定した人が、その日の日直でない (読み込んだ後に日直が変わったときなど)"
+          },
+          "422": {
+            "description": "入れ替えると、どちらかがその人の日直をしない日に当たる"
           },
           "500": {
             "description": "Internal Server Error"

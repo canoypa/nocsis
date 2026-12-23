@@ -417,9 +417,14 @@ describe("Dayduty Controller", () => {
             date: string;
             members: {
               id: string;
-              next_date_if_skipped?: string | null;
+              if_skipped?: { id: string } | null;
             }[];
-            change?: { id: string; previous_members: { id: string }[] };
+            events: {
+              kind: string;
+              members: { id: string }[];
+              result?: { id: string };
+              record_id?: string;
+            }[];
           }[];
         }
       ).days;
@@ -461,24 +466,28 @@ describe("Dayduty Controller", () => {
       const { id } = (await response.json()) as { id: string };
       const [after] = await getDays(1, 1);
       expect(after.members[0].id).not.toBe(skipped);
-      expect(after.change).toEqual({
-        id,
-        previous_members: [expect.objectContaining({ id: skipped })],
-      });
+      expect(after.events).toEqual([
+        expect.objectContaining({
+          kind: "skip",
+          members: [expect.objectContaining({ id: skipped })],
+          record_id: id,
+        }),
+      ]);
 
       const removed = await remove(id, loginResult.idToken);
 
       expect(removed.status).toBe(204);
       const [restored] = await getDays(1, 1);
       expect(restored.members[0].id).toBe(skipped);
-      expect(restored.change).toBeUndefined();
+      expect(restored.events).toEqual([]);
     });
 
-    it("変えられる日の人には、飛ばしたときの次の番の日が返されること", async () => {
+    it("変えられる日の人には、スキップしたときのその日の日直が返されること", async () => {
       const [first] = await getDays(1, 1);
 
-      // 2人なので、1日目を飛ばすと次の番は2日後から1日後に早まる。2日目に務める
-      expect(first.members[0].next_date_if_skipped).toBe(day(2));
+      // 2人なので、スキップするともう1人が務める
+      expect(first.members[0].if_skipped?.id).not.toBe(first.members[0].id);
+      expect(first.members[0].if_skipped).toBeTruthy();
     });
 
     const changes = () =>
@@ -664,6 +673,54 @@ describe("Dayduty Controller", () => {
         second.members[0].id,
         first.members[0].id,
       ]);
+    });
+
+    it("入れ替えられないとき、日直が変わっていれば409、日直をしない日に当たれば422が返されること", async () => {
+      const [first, second] = await getDays(1, 2);
+      const swap = (member: string, partner: string) =>
+        post(
+          "swaps",
+          {
+            date: day(1),
+            member,
+            partner: { date: day(2), member: partner },
+          },
+          loginResult.idToken,
+        );
+      const [a, b] = [first.members[0].id, second.members[0].id];
+
+      // どちらの日も、その日の日直でない人
+      expect((await swap(b, a)).status).toBe(409);
+
+      // 2日目の人は、1日目に日直をしない
+      const rule = await firestore
+        .collection("groups/test_group_1/dayduty_rules")
+        .add({
+          member: b,
+          start: { date: day(1) },
+          end: { date: day(2) },
+        });
+      const blocked = await swap(a, b);
+      await rule.delete();
+
+      expect(blocked.status).toBe(422);
+    });
+
+    it("同じ人どうしを入れ替えようとすると400が返されること", async () => {
+      const [first, , third] = await getDays(1, 3);
+      expect(third.members[0].id).toBe(first.members[0].id);
+
+      const response = await post(
+        "swaps",
+        {
+          date: day(1),
+          member: first.members[0].id,
+          partner: { date: day(3), member: third.members[0].id },
+        },
+        loginResult.idToken,
+      );
+
+      expect(response.status).toBe(400);
     });
 
     it("入れ替える相手がないと400が返されること", async () => {
