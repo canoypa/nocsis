@@ -105,3 +105,39 @@ export const datesOf = (
   }
   return dates;
 };
+
+// 続く日数を数えるときに、調べる範囲の前後へ見に行く日数。これより長く続く分は数えない
+const RUN_MARGIN_DAYS = 366;
+
+/**
+ * from から to まで (両端を含む、YYYY-MM-DD) の予定に当たる日と、その日を含めて当たる日が続く日数。
+ * 範囲の外へ続く分も数える
+ */
+export const runLengthsOf = (
+  schedule: Schedule,
+  from: string,
+  to: string,
+): Map<string, number> => {
+  const dates = datesOf(
+    schedule,
+    toIsoDate(toDateTime(from).minus({ days: RUN_MARGIN_DAYS })),
+    toIsoDate(toDateTime(to).plus({ days: RUN_MARGIN_DAYS })),
+  );
+  const lengths = new Map<string, number>();
+  for (const first of dates) {
+    const before = toIsoDate(toDateTime(first).minus({ days: 1 }));
+    if (dates.has(before)) continue;
+    const run: string[] = [];
+    for (
+      let date = first;
+      dates.has(date);
+      date = toIsoDate(toDateTime(date).plus({ days: 1 }))
+    ) {
+      run.push(date);
+    }
+    for (const date of run) {
+      if (from <= date && date <= to) lengths.set(date, run.length);
+    }
+  }
+  return lengths;
+};

@@ -16,7 +16,7 @@ import { AppConfig } from "../config/app_config.js";
 import { collection } from "../firestore/collection.js";
 import { classmates } from "../firestore/schema.js";
 import { DAYDUTY_DAYS_AHEAD_MAX } from "../resources/v1/dayduty.js";
-import { datesOf } from "../utils/schedule.js";
+import { runLengthsOf } from "../utils/schedule.js";
 import {
   computeDayduty,
   type DaydutyDay,
@@ -456,6 +456,31 @@ const swapsByPlace = (records: readonly DaydutyRecord[]) => {
   return swaps;
 };
 
+type AppliedRule = {
+  rule: Inputs["rules"][number];
+  /** その日を含めて、この決まりが続く日数 */
+  length: number;
+};
+
+/**
+ * from から to までの日に当てはまる決まりを引く。重なる日は、短い決まり (土日など) より長く続く決まり
+ * (夏休みなど) のほうがその日の理由として通じるので、長く続くほうにする
+ */
+const ruleFinder = (rules: Inputs["rules"], from: string, to: string) => {
+  const lengths = rules.map((rule) => ({
+    rule,
+    lengths: runLengthsOf(rule, from, to),
+  }));
+  return (member: string | undefined, date: string): AppliedRule | undefined =>
+    lengths
+      .filter(({ rule }) => rule.member === member)
+      .flatMap(({ rule, lengths }) => {
+        const length = lengths.get(date);
+        return length === undefined ? [] : [{ rule, length }];
+      })
+      .toSorted((a, b) => b.length - a.length)[0];
+};
+
 /**
  * その日に起きたことを、番が来た場所の順に並べる。入れ替えは、入れ替えた場所に番が来たときに、加えた順に出す。
  * 両方の場所の番が同じ日に来ても1回だけ出す
@@ -467,6 +492,7 @@ const eventsOf = (
   named: (id: string) => DaydutyMember | undefined,
   isPassed: (record: DaydutyRecord) => boolean,
   swaps: ReturnType<typeof swapsByPlace>,
+  findRule: ReturnType<typeof ruleFinder>,
 ): DaydutyEvent[] => {
   const { records, rules, order } = plan.inputs;
   const position = new Map(order.map((m, i) => [m.id, i]));
@@ -477,9 +503,7 @@ const eventsOf = (
       .filter((record) => record.ops.some(applies) && !isPassed(record))
       .at(-1)?.id;
   const ruleOf = (member: string | undefined) => {
-    const rule = rules.find(
-      (r) => r.member === member && datesOf(r, date, date).size > 0,
-    );
+    const rule = findRule(member, date)?.rule;
     return rule && { id: rule.id, summary: rule.summary };
   };
   const people = (...ids: string[]) => ids.flatMap((id) => named(id) ?? []);
@@ -574,6 +598,7 @@ export const getDaydutyDetails = async (
       const one = (id: string) => named([id], names)[0];
       const isPassed = passedChecker(plan);
       const swaps = swapsByPlace(records);
+      const findRule = ruleFinder(rules, from, to);
       // その日に op を足したとき、または rule を足したときの、その日の日直
       const memberIf = (
         date: string,
@@ -608,7 +633,15 @@ export const getDaydutyDetails = async (
               events: [],
             };
           }
-          const events = eventsOf(plan, date, day, one, isPassed, swaps);
+          const events = eventsOf(
+            plan,
+            date,
+            day,
+            one,
+            isPassed,
+            swaps,
+            findRule,
+          );
           if (date < plan.editableFrom) {
             return {
               date,
