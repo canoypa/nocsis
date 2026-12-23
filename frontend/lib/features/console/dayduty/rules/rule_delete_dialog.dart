@@ -64,11 +64,11 @@ class _RuleDeleteDialogState extends State<RuleDeleteDialog> {
     final rule = widget.rule;
     final member = rule.member;
     return BasicDialog(
-      title: member == null ? '日直のない日を削除' : '除外日を削除',
+      title: member == null ? '日直のない日を削除' : '日直をしない日を削除',
       content: Text(
         member == null
             ? '「${ruleLabel(rule)}」を削除します。'
-            : '${member.name} の除外日「${ruleLabel(rule)}」を削除します。',
+            : '${member.name}の日直をしない日「${ruleLabel(rule)}」を削除します。',
       ),
       problem: _failed,
       actions: [

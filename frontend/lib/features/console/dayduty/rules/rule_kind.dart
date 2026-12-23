@@ -1,7 +1,7 @@
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/routes/router.dart';
 
-/// 日直の決まりの種類。生徒を指さない決まりは日直のない日、指す決まりは生徒ごとの除外日
+/// 日直の決まりの種類。生徒を指さない決まりは日直のない日、指す決まりは生徒ごとの日直をしない日
 enum RuleKind {
   noDuty(
     title: '日直のない日',
@@ -9,9 +9,9 @@ enum RuleKind {
     noun: '日直のない日',
   ),
   exclusion(
-    title: '生徒ごとの除外日',
+    title: '日直をしない日',
     description: '決めた日には、その生徒を日直に選びません。',
-    noun: '除外日',
+    noun: '日直をしない日',
   );
 
   /// 一覧の見出し

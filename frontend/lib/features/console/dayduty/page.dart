@@ -45,21 +45,20 @@ class ConsoleDayDutyPage extends ConsumerWidget {
             children: [
               SegmentedList(
                 children: [
+                  // 別の画面を開く行は、M3 のリストの項目として行全体を押す
                   ListTile(
-                    leading: const Icon(Symbols.event_available),
+                    leading: const Icon(Symbols.calendar_today),
                     title: const Text('日直のない日'),
-                    subtitle: const Text('土日など、日直を置かない日を決めます。'),
-                    trailing: const Icon(Symbols.chevron_right),
+                    subtitle: const Text('土日など、誰も日直に選ばない日を決めます。'),
                     onTap: () => context.go(
                       DaydutyNoDutyDaysPageRoute(groupId).location,
                       extra: openedInApp,
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(Symbols.event_busy),
-                    title: const Text('生徒ごとの除外日'),
-                    subtitle: const Text('生徒ごとに、日直に選ばない日を決めます。'),
-                    trailing: const Icon(Symbols.chevron_right),
+                    leading: const Icon(Symbols.perm_contact_calendar),
+                    title: const Text('日直をしない日'),
+                    subtitle: const Text('部活の大会など、生徒ごとに日直をしない日を決めます。'),
                     onTap: () => context.go(
                       DaydutyExclusionsPageRoute(groupId).location,
                       extra: openedInApp,
