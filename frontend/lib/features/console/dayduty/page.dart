@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -104,6 +106,8 @@ class ConsoleDayDutyPage extends ConsumerWidget {
 
 /// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行に折り畳む
 class _Schedule extends StatefulWidget {
+  static const spacing = 8.0;
+
   final String groupId;
 
   /// 日直を変えられる人か。変えられなければ、帯を押せない
@@ -131,8 +135,8 @@ class _ScheduleState extends State<_Schedule> {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [for (final row in widget.rows) ..._row(row)],
+      spacing: _Schedule.spacing,
+      children: [for (final row in widget.rows) _row(row)],
     );
   }
 
@@ -162,39 +166,78 @@ class _ScheduleState extends State<_Schedule> {
     }
   }
 
-  Iterable<Widget> _row(ScheduleRow row) {
-    if (!row.isFolded) return [_day(row.firstDate, row.days.single)];
+  Widget _row(ScheduleRow row) {
+    if (!row.isFolded) return _day(row.firstDate, row.days.single);
 
     final dates = [for (final day in row.days) dateOnly(day.date)];
     final opened = dates.any(_opened.contains);
-    return [
-      _FoldedDays(
-        row: row,
-        opened: opened,
-        onTap: () => setState(
-          () => opened ? _opened.removeAll(dates) : _opened.addAll(dates),
-        ),
+    return _FoldedDays(
+      // 予定を読み直して行が増減しても、別の行の開き具合を引き継いで動き出さない
+      key: ValueKey(row.firstDate),
+      row: row,
+      opened: opened,
+      onTap: () => setState(
+        () => opened ? _opened.removeAll(dates) : _opened.addAll(dates),
       ),
-      if (opened)
-        for (final (i, day) in row.days.indexed) _day(dates[i], day),
-    ];
+      children: [for (final (i, day) in row.days.indexed) _day(dates[i], day)],
+    );
   }
 }
 
-/// 折り畳んだ日直のない日の1行。押すと、中の日をすぐ下に1日ずつ出す
+/// 折り畳んだ日直のない日の1行。押すと、中の日 [children] をすぐ下に1日ずつ出す
 class _FoldedDays extends StatelessWidget {
   final ScheduleRow row;
   final bool opened;
   final VoidCallback onTap;
+  final List<Widget> children;
 
   const _FoldedDays({
+    super.key,
     required this.row,
     required this.opened,
     required this.onTap,
+    required this.children,
   });
 
   @override
   Widget build(BuildContext context) {
+    // M3 の、画面の中で始まり画面の中で終わる動き (emphasized)。閉じるほうを短くする
+    final duration = switch (opened) {
+      _ when MediaQuery.disableAnimationsOf(context) => Duration.zero,
+      true => Durations.long2,
+      false => Durations.short4,
+    };
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: opened ? 1 : 0),
+      duration: duration,
+      curve: Curves.easeInOutCubicEmphasized,
+      builder: (context, openness, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _header(context, openness),
+          // 中の日を上から順に見せ、下の行はその高さに沿って動かす
+          if (openness > 0)
+            ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: openness,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: _Schedule.spacing),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: _Schedule.spacing,
+                    children: children,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, double openness) {
     return Semantics(
       button: true,
       expanded: opened,
@@ -209,9 +252,12 @@ class _FoldedDays extends StatelessWidget {
             spacing: 16,
             children: [
               Expanded(child: FoldedDaysText(row)),
-              Icon(
-                opened ? Symbols.expand_less : Symbols.expand_more,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Transform.rotate(
+                angle: openness * pi,
+                child: Icon(
+                  Symbols.expand_more,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),

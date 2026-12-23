@@ -62,6 +62,53 @@ void main() {
       expect(find.text('日直なし'), findsNWidgets(1 + 23));
     });
 
+    // 1/8 は休みの次の日
+    double nextDayTop(WidgetTester tester) =>
+        tester.getTopLeft(find.text('1/8')).dy;
+
+    testWidgets('折り畳んだ行を開け閉めする間、下の行は元の場所から動いていく', (tester) async {
+      app.answer(response(200, longBreak()));
+      await app.pump(tester, size: size);
+      final closed = nextDayTop(tester);
+
+      await tester.tap(find.text('冬休み'));
+      await tester.pump();
+      expect(nextDayTop(tester), closed);
+      await tester.pump(const Duration(milliseconds: 100));
+      final opening = nextDayTop(tester);
+      await tester.pumpAndSettle();
+      final opened = nextDayTop(tester);
+      expect(opening, allOf(greaterThan(closed), lessThan(opened)));
+
+      await tester.tap(find.text('冬休み'));
+      await tester.pump();
+      expect(nextDayTop(tester), opened);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(nextDayTop(tester), allOf(greaterThan(closed), lessThan(opened)));
+      await tester.pumpAndSettle();
+      expect(nextDayTop(tester), closed);
+    });
+
+    testWidgets('動きを減らす設定では、折り畳んだ行をすぐ開く', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      app.answer(response(200, longBreak()));
+      await app.pump(tester, size: size);
+      final closed = nextDayTop(tester);
+
+      await tester.tap(find.text('冬休み'));
+      await tester.pump();
+      await tester.pump();
+      final opened = nextDayTop(tester);
+      expect(opened, greaterThan(closed));
+
+      await tester.pumpAndSettle();
+      expect(nextDayTop(tester), opened);
+    });
+
     testWidgets('折り畳んだ行を押すと中の日を出し、もう一度押すと1行に戻す', (tester) async {
       app.answer(response(200, longBreak()));
       await app.pump(tester, size: size);
