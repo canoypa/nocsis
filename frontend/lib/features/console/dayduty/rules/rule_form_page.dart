@@ -256,7 +256,8 @@ class _Form extends StatelessWidget {
   Widget build(BuildContext context) {
     final member = this.member;
     final students = this.students;
-    final enabled = !submitting && !loading;
+    // 読めなければ欄ごと消えるので、読めるまで入力させない
+    final enabled = !submitting && !loading && students != null;
     final repeats = schedule.repeat != RuleRepeat.none;
     final canSave =
         enabled &&
@@ -275,7 +276,7 @@ class _Form extends StatelessWidget {
             label: const Text('生徒'),
             trailingIcon: const Icon(Symbols.arrow_drop_down),
             selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-            enabled: enabled && students != null,
+            enabled: enabled,
             enableFilter: true,
             // 既定ではスマホで欄に入れず、打って絞り込めない
             requestFocusOnTap: true,
