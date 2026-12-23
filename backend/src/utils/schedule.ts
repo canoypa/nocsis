@@ -98,9 +98,15 @@ export const datesOf = (
 
   const dates = new Set<string>();
   for (const first of starts) {
-    for (let i = 0; i < days; i++) {
-      const date = toIsoDate(toDateTime(first).plus({ days: i }));
-      if (from <= date && date <= to) dates.add(date);
+    // 長い休みの1日ずつを調べるときに、休みの日数だけ繰り返さないよう、範囲と重なる日だけを並べる
+    const last = toIsoDate(toDateTime(first).plus({ days: days - 1 }));
+    const end = toDateTime(last < to ? last : to);
+    for (
+      let date = toDateTime(first > from ? first : from);
+      date <= end;
+      date = date.plus({ days: 1 })
+    ) {
+      dates.add(toIsoDate(date));
     }
   }
   return dates;

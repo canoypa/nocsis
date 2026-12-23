@@ -212,7 +212,13 @@ const loadPlan = async (
 const opsOf = (records: readonly DaydutyRecord[]) =>
   records.flatMap((record) => record.ops);
 
-type ComputedDay = Pick<DaydutyDay, "members" | "served" | "skipped" | "steps">;
+type ComputedDay = Pick<
+  DaydutyDay,
+  "members" | "served" | "skipped" | "steps"
+> & {
+  /** その日の前日を終えた時点の、使った番の数 */
+  turnsBefore: Turns;
+};
 
 /** 数え始めの日から until までを数える。日ごとの日直と、務めた番・スキップでなしにした番を返す */
 const computeFrom = (
@@ -232,13 +238,16 @@ const computeFrom = (
     ops,
     rules: plan.inputs.rules,
   });
+  let turns = plan.start.turns;
   for (const day of days) {
     result.set(day.date, {
       members: day.members,
       served: day.served,
       skipped: day.skipped,
       steps: day.steps,
+      turnsBefore: turns,
     });
+    turns = { ...turns, ...day.turns };
   }
   return result;
 };
@@ -536,8 +545,85 @@ const eventsOf = (
 };
 
 /**
- * from から to までの日直に、その日に起きたことと、先生が変えられる日には変えた後の日直を足したもの
+ * 日直に、その日に起きたことと、先生が変えられる日には変えた後の日直を足す
  */
+const detailsOf = (
+  plan: Plan,
+  members: ReadonlyMap<string, string[]>,
+  computed: ReadonlyMap<string, ComputedDay>,
+  findRule: ReturnType<typeof ruleFinder>,
+): DaydutyDayDetail[] => {
+  const { records, rules, order } = plan.inputs;
+  const ops = opsOf(records);
+  const names = new Map(order.map((m) => [m.id, m.name]));
+  const one = (id: string) => named([id], names)[0];
+  const isPassed = passedChecker(plan);
+  const swaps = swapsByPlace(records);
+  // その日に op を足したとき、または rule を足したときの、その日の日直。
+  // 足しても前の日までの日直は変わらないので、その日だけを数える
+  const memberIf = (
+    date: string,
+    { turnsBefore }: ComputedDay,
+    change: { op: DaydutyOp } | { rule: DaydutyRule },
+  ) => {
+    const { days } = computeDayduty({
+      order: order.map((m) => m.id),
+      turns: turnsBefore,
+      from: date,
+      to: date,
+      ops: "op" in change ? [...ops, change.op] : ops,
+      rules: "rule" in change ? [...rules, change.rule] : rules,
+    });
+    const id = days[0].members[0];
+    return id === undefined ? undefined : one(id);
+  };
+
+  return [...members].map(([date, ids]): DaydutyDayDetail => {
+    const day = computed.get(date);
+    if (day === undefined) {
+      return { date, editable: false, members: named(ids, names), events: [] };
+    }
+    const events = eventsOf(plan, date, day, one, isPassed, swaps, findRule);
+    if (date < plan.editableFrom) {
+      return { date, editable: false, members: named(ids, names), events };
+    }
+
+    const tagOf = new Map(day.served.map((t) => [t.tag.member, t.tag]));
+    const withIfs = named(ids, names).map((member) => {
+      const ifSkipped = memberIf(date, day, {
+        op: skipOp(date, tagOf.get(member.id) as DaydutyTurn),
+      });
+      // その日だけの日直をしない日。ほかにいなければ、スキップと違って同じ人に戻らない
+      const ifUnavailable = memberIf(date, day, {
+        rule: {
+          member: member.id,
+          start: { date },
+          end: { date: daysAfter(date, 1) },
+        },
+      });
+      return {
+        ...member,
+        ...(ifSkipped && { if_skipped: ifSkipped }),
+        ...(ifUnavailable && { if_unavailable: ifUnavailable }),
+      };
+    });
+    const addable =
+      isNoDutyDay(rules, date) &&
+      !ops.some((op) => op.kind === "add" && op.date === date);
+    const ifAdded = addable
+      ? memberIf(date, day, { op: { date, kind: "add" } })
+      : undefined;
+    return {
+      date,
+      editable: true,
+      members: withIfs,
+      events,
+      ...(ifAdded && { if_added: ifAdded }),
+    };
+  });
+};
+
+/** from から to までの日直を、1日ずつ */
 export const getDaydutyDetails = async (
   groupId: string,
   from: string,
@@ -546,100 +632,95 @@ export const getDaydutyDetails = async (
   firestore.runTransaction(
     async (tx) => {
       const plan = await loadPlan(groupId, from, to, transactionReader(tx));
-      const { records, rules } = plan.inputs;
-      const ops = opsOf(records);
-      const computed = computeFrom(plan, to, ops);
-      const names = new Map(plan.inputs.order.map((m) => [m.id, m.name]));
-      const one = (id: string) => named([id], names)[0];
-      const isPassed = passedChecker(plan);
-      const swaps = swapsByPlace(records);
-      const findRule = ruleFinder(rules, from, to);
-      // その日に op を足したとき、または rule を足したときの、その日の日直
-      const memberIf = (
-        date: string,
-        change: { op: DaydutyOp } | { rule: DaydutyRule },
-      ) => {
-        const changed =
-          "op" in change
-            ? computeFrom(plan, date, [...ops, change.op])
-            : computeFrom(
-                {
-                  ...plan,
-                  inputs: {
-                    ...plan.inputs,
-                    rules: [...rules, { id: "", ...change.rule }],
-                  },
-                },
-                date,
-                ops,
-              );
-        const id = changed.get(date)?.members[0];
-        return id === undefined ? undefined : one(id);
-      };
-
-      return [...membersOfRange(plan, from, to, computed)].map(
-        ([date, ids]): DaydutyDayDetail => {
-          const day = computed.get(date);
-          if (day === undefined) {
-            return {
-              date,
-              editable: false,
-              members: named(ids, names),
-              events: [],
-            };
-          }
-          const events = eventsOf(
-            plan,
-            date,
-            day,
-            one,
-            isPassed,
-            swaps,
-            findRule,
-          );
-          if (date < plan.editableFrom) {
-            return {
-              date,
-              editable: false,
-              members: named(ids, names),
-              events,
-            };
-          }
-
-          const tagOf = new Map(day.served.map((t) => [t.tag.member, t.tag]));
-          const members = named(ids, names).map((member) => {
-            const ifSkipped = memberIf(date, {
-              op: skipOp(date, tagOf.get(member.id) as DaydutyTurn),
-            });
-            // その日だけの日直をしない日。ほかにいなければ、スキップと違って同じ人に戻らない
-            const ifUnavailable = memberIf(date, {
-              rule: {
-                member: member.id,
-                start: { date },
-                end: { date: daysAfter(date, 1) },
-              },
-            });
-            return {
-              ...member,
-              ...(ifSkipped && { if_skipped: ifSkipped }),
-              ...(ifUnavailable && { if_unavailable: ifUnavailable }),
-            };
-          });
-          const addable =
-            isNoDutyDay(rules, date) &&
-            !ops.some((op) => op.kind === "add" && op.date === date);
-          const ifAdded = addable
-            ? memberIf(date, { op: { date, kind: "add" } })
-            : undefined;
-          return {
-            date,
-            editable: true,
-            members,
-            events,
-            ...(ifAdded && { if_added: ifAdded }),
-          };
-        },
+      const computed = computeFrom(plan, to, opsOf(plan.inputs.records));
+      return detailsOf(
+        plan,
+        membersOfRange(plan, from, to, computed),
+        computed,
+        ruleFinder(plan.inputs.rules, from, to),
       );
+    },
+    { readOnly: true },
+  );
+
+/** 日直のない日の決まりがこの日数以上続けば、当たる日を予定の1行に折り畳む */
+const FOLDED_RULE_DAYS_MIN = 7;
+
+/** 予定の1行。ふつうは1日分で、長く続く日直のない日の決まりに当たる日は、決まりごとに1行 */
+export type DaydutyScheduleRow = {
+  days: DaydutyDayDetail[];
+  /** 数えられる最後の日まで日直のない日が続いていて、終わりが分からない */
+  open_ended: boolean;
+};
+
+/**
+ * 日付を行に分ける。続く日直のない日が同じ決まりで折り畳まれるなら1行にし、折り畳む決まりに当たる日を除いて
+ * count 日分になるまで。当たる日は日直を追加しても数えない。数えると、追加するたびに先の日が予定から消える。
+ * foldedBy は、その日を折り畳む決まりの ID
+ */
+const rowsOf = (
+  dates: string[],
+  foldedBy: (date: string) => string | undefined,
+  hasDuty: (date: string) => boolean,
+  count: number,
+): string[][] => {
+  const rows: string[][] = [];
+  let counted = 0;
+  let previous: string | undefined;
+  for (const date of dates) {
+    const rule = foldedBy(date);
+    const folded = hasDuty(date) ? undefined : rule;
+    if (folded !== undefined && folded === previous) {
+      rows.at(-1)?.push(date);
+      continue;
+    }
+    if (counted === count) break;
+    rows.push([date]);
+    previous = folded;
+    if (rule === undefined) counted++;
+  }
+  return rows;
+};
+
+/**
+ * 今日からの日直の予定。長く続く日直のない日の決まりを1行に折り畳み、それに当たる日を除いて count 日分を返す。
+ * 変えられる最後の日まで数えてもそろわなければ、そこまでを返す
+ */
+export const getDaydutySchedule = async (
+  groupId: string,
+  count: number,
+): Promise<DaydutyScheduleRow[]> =>
+  firestore.runTransaction(
+    async (tx) => {
+      const from = todayOf();
+      const to = lastEditable();
+      const plan = await loadPlan(groupId, from, to, transactionReader(tx));
+      const computed = computeFrom(plan, to, opsOf(plan.inputs.records));
+      const members = membersOfRange(plan, from, to, computed);
+      const findRule = ruleFinder(plan.inputs.rules, from, to);
+      const rows = rowsOf(
+        [...members.keys()],
+        (date) => {
+          const found = findRule(undefined, date);
+          if (found && found.length >= FOLDED_RULE_DAYS_MIN) {
+            return found.rule.id;
+          }
+        },
+        (date) => members.get(date)?.length !== 0,
+        count,
+      );
+      const details = new Map(
+        detailsOf(
+          plan,
+          new Map(rows.flat().map((date) => [date, members.get(date) ?? []])),
+          computed,
+          findRule,
+        ).map((day) => [day.date, day]),
+      );
+      return rows.map((dates) => ({
+        days: dates.map((date) => details.get(date) as DaydutyDayDetail),
+        open_ended: dates.length > 1 && dates.at(-1) === to,
+      }));
     },
     { readOnly: true },
   );

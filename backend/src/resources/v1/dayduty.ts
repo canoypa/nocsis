@@ -65,83 +65,120 @@ const memberSchema = () =>
     name: z.string().meta({ description: "名前" }),
   });
 
-export const daydutyDaysResponseSchema = z
-  .object({
-    days: z
+/** 1日分の日直と、その日に起きたこと、変えた後の日直 */
+const daySchema = () =>
+  z.object({
+    date: z.iso.date().meta({ description: "日付 (YYYY-MM-DD)" }),
+    editable: z.boolean().meta({
+      description:
+        "先生が日直を変えられる日か。今日より前と確定した日は変えられない",
+    }),
+    members: z
       .array(
         z.object({
-          date: z.iso.date().meta({ description: "日付 (YYYY-MM-DD)" }),
-          editable: z.boolean().meta({
+          id: z.string().meta({ description: "生徒の ID" }),
+          name: z.string().meta({ description: "名前" }),
+          if_skipped: memberSchema().optional().meta({
             description:
-              "先生が日直を変えられる日か。今日より前と確定した日は変えられない",
+              "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
           }),
-          members: z
-            .array(
-              z.object({
-                id: z.string().meta({ description: "生徒の ID" }),
-                name: z.string().meta({ description: "名前" }),
-                if_skipped: memberSchema().optional().meta({
-                  description:
-                    "この日のこの人の番をスキップしたときの、この日の日直。ほかにいなければ同じ人の次の番が務める。変えられない日には無い",
-                }),
-                if_unavailable: memberSchema().optional().meta({
-                  description:
-                    "この日をこの人の日直をしない日にしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
-                }),
-              }),
-            )
-            .meta({ description: "その日の日直。いない日は空" }),
-          events: z
-            .array(
-              z.object({
-                kind: z
-                  .enum(["add", "skip", "swap", "unavailable", "no_duty"])
-                  .meta({
-                    description:
-                      "add: 日直のない日に日直を置いた。skip: 番をスキップした。swap: 2人の順番を入れ替えた。unavailable: その人の日直をしない日に番が来た。no_duty: 日直のない日",
-                  }),
-                members: z.array(memberSchema()).meta({
-                  description:
-                    "skip と unavailable はその人、swap は入れ替えた2人 (順番の順)。ほかは空",
-                }),
-                result: memberSchema().optional().meta({
-                  description:
-                    "これを受けて番が回った人。最後の出来事ではその日の日直。no_duty と、回る人がいないときは無い",
-                }),
-                rule: z
-                  .object({
-                    id: z.string().meta({ description: "日直の決まりの ID" }),
-                    summary: z
-                      .string()
-                      .optional()
-                      .meta({ description: "決まりの名前" }),
-                  })
-                  .optional()
-                  .meta({
-                    description:
-                      "unavailable と no_duty の、当てはまった決まり",
-                  }),
-                record_id: z.string().optional().meta({
-                  description:
-                    "add、skip、swap の、取り消せる変更の記録の ID。過ぎた日にもう効いた変更には無い",
-                }),
-              }),
-            )
-            .meta({
-              description:
-                "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない",
-            }),
-          if_added: memberSchema().optional().meta({
+          if_unavailable: memberSchema().optional().meta({
             description:
-              "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日で、務める人がいるときだけ",
+              "この日をこの人の日直をしない日にしたときの、この日の日直。変えられない日と、ほかに務める人がいないときは無い",
           }),
         }),
       )
+      .meta({ description: "その日の日直。いない日は空" }),
+    events: z
+      .array(
+        z.object({
+          kind: z.enum(["add", "skip", "swap", "unavailable", "no_duty"]).meta({
+            description:
+              "add: 日直のない日に日直を置いた。skip: 番をスキップした。swap: 2人の順番を入れ替えた。unavailable: その人の日直をしない日に番が来た。no_duty: 日直のない日",
+          }),
+          members: z.array(memberSchema()).meta({
+            description:
+              "skip と unavailable はその人、swap は入れ替えた2人 (順番の順)。ほかは空",
+          }),
+          result: memberSchema().optional().meta({
+            description:
+              "これを受けて番が回った人。最後の出来事ではその日の日直。no_duty と、回る人がいないときは無い",
+          }),
+          rule: z
+            .object({
+              id: z.string().meta({ description: "日直の決まりの ID" }),
+              summary: z
+                .string()
+                .optional()
+                .meta({ description: "決まりの名前" }),
+            })
+            .optional()
+            .meta({
+              description: "unavailable と no_duty の、当てはまった決まり",
+            }),
+          record_id: z.string().optional().meta({
+            description:
+              "add、skip、swap の、取り消せる変更の記録の ID。過ぎた日にもう効いた変更には無い",
+          }),
+        }),
+      )
+      .meta({
+        description:
+          "その日に起きたことを、番が来た順に。日直のない日は no_duty が先頭。前の日の変更で番がずれただけのときは何も入らない",
+      }),
+    if_added: memberSchema().optional().meta({
+      description:
+        "日直のない日に日直を置いたときの日直。変えられる、まだ日直を置いていない日直のない日で、務める人がいるときだけ",
+    }),
+  });
+
+export const daydutyDaysResponseSchema = z
+  .object({
+    days: z
+      .array(daySchema())
       .meta({ description: "最初の日から最後の日まで、1日ずつ" }),
   })
   .meta({
     $id: "DaydutyDays",
     description: "日付の範囲の日直",
+  });
+
+/** 予定に一度に出せる日数の上限 */
+export const DAYDUTY_SCHEDULE_COUNT_MAX = 31;
+
+export const daydutyScheduleQuerySchema = z.object({
+  count: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(DAYDUTY_SCHEDULE_COUNT_MAX)
+    .meta({
+      description: `今日から何日分を返すか。1行に折り畳んだ日直のない日は数えない。${DAYDUTY_SCHEDULE_COUNT_MAX} まで`,
+      example: 14,
+    }),
+});
+
+export const daydutyScheduleResponseSchema = z
+  .object({
+    rows: z
+      .array(
+        z.object({
+          days: z.array(daySchema()).meta({
+            description:
+              "この行の日を1日ずつ。ふつうは1日。7日以上続く日直のない日の決まりに当たる日は、決まりごとに1行にする",
+          }),
+          open_ended: z.boolean().meta({
+            description: `今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後まで日直のない日が続いていて、終わりの日が分からない行か`,
+          }),
+        }),
+      )
+      .meta({
+        description: `予定の行を、今日から日付の順に。今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後まで数えても count 日分に届かなければ、そこまで`,
+      }),
+  })
+  .meta({
+    $id: "DaydutySchedule",
+    description: "今日からの日直の予定",
   });
 
 const recordDate = () =>
