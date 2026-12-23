@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -243,6 +245,28 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('2026/12/22'), findsNWidgets(2));
+  });
+
+  testWidgets('変更する除外日が後から読めると、出しておいた欄に値を入れる', (tester) async {
+    final loaded = Completer<void>();
+    when(() => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
+        .thenAnswer((_) async {
+          await loaded.future;
+          return response(200, DaydutyRules(items: rules));
+        });
+    await app.pump(tester, path: '$exclusions/r1/edit');
+    expect(find.widgetWithText(TextField, '開始日'), findsOneWidget);
+    expect(find.text('なし'), findsNothing);
+    expect(find.text('毎週'), findsNothing);
+
+    loaded.complete();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'テスト 三郎'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '毎週'), findsOneWidget);
+    expect(
+      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '水')).selected,
+      isTrue,
+    );
   });
 
   testWidgets('除外日が見つからなければ、問題が起きたと出す', (tester) async {
