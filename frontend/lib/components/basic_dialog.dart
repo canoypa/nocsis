@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/core/window_size_class.dart';
@@ -31,8 +33,9 @@ class BasicDialog extends StatelessWidget {
     return AlertDialog(
       insetPadding: compact ? const EdgeInsets.all(16) : null,
       title: Text(title),
-      // 見出しとボタンは動かさず、中身だけをスクロールする
-      content: SingleChildScrollView(
+      // 線を端から端まで引けるよう、左右の余白はスクロールする中身の側に付ける
+      contentPadding: const EdgeInsets.only(top: 16, bottom: 24),
+      content: _ScrollableContent(
         child: SizedBox(
           width: width - 48,
           // 失敗を出すときも消すときも同じ Column に入れておく。入れ物が替わると、TextField に入力中の文字が消える
@@ -47,6 +50,62 @@ class BasicDialog extends StatelessWidget {
         ),
       ),
       actions: actions,
+    );
+  }
+}
+
+/// AlertDialog が文字の拡大に合わせて見出しの左右の余白を縮める割合。中身の左端を見出しとそろえるのに使う。
+/// 文字が2倍以上なら 1/3 になる
+double _paddingScale(BuildContext context) {
+  final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return lerpDouble(1, 1 / 3, clampDouble(textScale, 1, 2) - 1)!;
+}
+
+/// 見出しとボタンは動かさず、中身だけをスクロールする。中身が収まらないときは、動かない所との境目に M3 の区切り線を引く
+class _ScrollableContent extends StatefulWidget {
+  final Widget child;
+
+  const _ScrollableContent({required this.child});
+
+  @override
+  State<_ScrollableContent> createState() => _ScrollableContentState();
+}
+
+class _ScrollableContentState extends State<_ScrollableContent> {
+  /// 線を引くときに、中身を線から離す間
+  static const _gap = 16.0;
+
+  bool _scrolls = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = _scrolls
+        ? BorderSide(color: Theme.of(context).colorScheme.outlineVariant)
+        : BorderSide.none;
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) {
+        // 中の入力欄のスクロールは見ない
+        if (notification.depth != 0) return false;
+        // 自分で足した間は除き、中身そのものが収まるかで決める
+        final gaps = _scrolls ? _gap * 2 : 0;
+        final scrolls = notification.metrics.maxScrollExtent > gaps;
+        if (scrolls != _scrolls) setState(() => _scrolls = scrolls);
+        return false;
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border(top: line, bottom: line),
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: 24 * _paddingScale(context),
+            vertical: _scrolls ? _gap : 0,
+          ),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

@@ -3,6 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/browser_history.dart';
 
+/// ダイアログの後ろを暗くする色。M3 の scrim の 32%。[DialogRoute] を直接使うと、色を渡さなければ 54% になる
+Color dialogBarrierColor(BuildContext context) =>
+    Theme.of(context).colorScheme.scrim.withValues(alpha: 0.32);
+
 /// ダイアログを開く。開くときにブラウザの履歴へ今と同じ URL と状態を1つ積み、
 /// ブラウザの戻るでその履歴を戻ったら、下の画面は残したままダイアログだけを閉じる。
 /// 確認のように、それだけを URL で開くものでないダイアログに使う。フォームは URL を持つ DialogPage にする
@@ -14,10 +18,13 @@ Future<T?> showHistoryDialog<T>(
 }) => _showWithHistory(
   context,
   builder: builder,
-  show: (builder) => Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push(DialogRoute<T>(context: context, builder: builder)),
+  show: (builder) => Navigator.of(context, rootNavigator: true).push(
+    DialogRoute<T>(
+      context: context,
+      barrierColor: dialogBarrierColor(context),
+      builder: builder,
+    ),
+  ),
 );
 
 /// モーダルのボトムシートを開く。履歴と閉じ方は [showHistoryDialog] と同じで、ブラウザの戻るで
