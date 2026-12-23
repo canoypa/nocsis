@@ -121,6 +121,24 @@ void main() {
       );
     });
 
+    testWidgets('予定を読み込んでいるときに入れ替える人を選ぶとき ($name)', (tester) async {
+      app.answerWith(
+        () => Completer<chopper.Response<DaydutySchedule>>().future,
+      );
+      await app.pump(
+        tester,
+        size: size,
+        path: '$location/2026-12-14/swap',
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/swap_loading_$name.png'),
+      );
+    });
+
     testWidgets('生徒がいないとき ($name)', (tester) async {
       app
         ..answer(response(200, schedule(members: (_) => [])))

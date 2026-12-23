@@ -6,7 +6,6 @@ import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/components/segmented_list.dart';
-import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/dayduty/day_events.dart';
@@ -14,6 +13,7 @@ import 'package:nocsis/features/console/dayduty/day_sheet.dart';
 import 'package:nocsis/features/console/dayduty/folded_days_text.dart';
 import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/schedule_skeleton.dart';
 import 'package:nocsis/features/console/dayduty/undo_problem_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -87,12 +87,13 @@ class ConsoleDayDutyPage extends ConsumerWidget {
               (_, AsyncValue(value: [])) => const NoticeText(
                 '日直を決めるには、メンバーに生徒を追加してください。',
               ),
-              (AsyncValue(:final value), _) => _Schedule(
+              (AsyncValue(:final value?), _) => _Schedule(
                 groupId: groupId,
                 canUpdate: canUpdate,
                 today: start,
                 rows: value,
               ),
+              _ => const ScheduleSkeleton(rows: scheduleDays),
             },
           ],
         ),
@@ -101,16 +102,14 @@ class ConsoleDayDutyPage extends ConsumerWidget {
   }
 }
 
-/// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行に折り畳む。読み込む前は日付だけ出す
+/// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行に折り畳む
 class _Schedule extends StatefulWidget {
   final String groupId;
 
   /// 日直を変えられる人か。変えられなければ、帯を押せない
   final bool canUpdate;
   final DateTime today;
-
-  /// まだ読み込んでいなければ null
-  final List<ScheduleRow>? rows;
+  final List<ScheduleRow> rows;
 
   const _Schedule({
     required this.groupId,
@@ -130,28 +129,19 @@ class _ScheduleState extends State<_Schedule> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = widget.rows;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
-      children: [
-        if (rows == null)
-          for (final date in scheduleDates(widget.today)) _day(date, null)
-        else
-          for (final row in rows) ..._row(row),
-      ],
+      children: [for (final row in widget.rows) ..._row(row)],
     );
   }
 
-  Widget _day(DateTime date, ScheduleDay? day) => _Day(
+  Widget _day(DateTime date, ScheduleDay day) => _Day(
     date: date,
     isToday: date == widget.today,
     day: day,
     // 開いたまま日付が変わると、先頭の日はもう変えられない
-    onTap: widget.canUpdate && day?.editable == true
-        ? () => _openSheet(date)
-        : null,
+    onTap: widget.canUpdate && day.editable ? () => _openSheet(date) : null,
   );
 
   // 開いている間に予定を読み直すと、押した行はなくなることがある。閉じた後に別の画面を開けるよう、
@@ -236,9 +226,7 @@ class _FoldedDays extends StatelessWidget {
 class _Day extends StatelessWidget {
   final DateTime date;
   final bool isToday;
-
-  /// まだ読み込んでいなければ null
-  final ScheduleDay? day;
+  final ScheduleDay day;
   final VoidCallback? onTap;
 
   const _Day({
@@ -251,36 +239,31 @@ class _Day extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final day = this.day;
-    final members = day?.members ?? const [];
+    final members = day.members;
 
     return Row(
       spacing: 16,
       children: [
         ScheduleDate(date: date, isToday: isToday),
         Expanded(
-          child: switch (day) {
-            null => const Skeleton(
-              child: _Band(child: SkeletonBlock(width: 96, height: 16)),
-            ),
-            final day when members.isEmpty => _Band(
-              outlined: true,
-              onTap: onTap,
-              child: Text(
-                noDutyText(day.events),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+          child: members.isEmpty
+              ? _Band(
+                  outlined: true,
+                  onTap: onTap,
+                  child: Text(
+                    noDutyText(day.events),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : _Band(
+                  onTap: onTap,
+                  child: _Names(
+                    names: members.map((m) => m.name).join('、'),
+                    changes: dayChangesText(day.events),
+                  ),
                 ),
-              ),
-            ),
-            final day => _Band(
-              onTap: onTap,
-              child: _Names(
-                names: members.map((m) => m.name).join('、'),
-                changes: dayChangesText(day.events),
-              ),
-            ),
-          },
         ),
       ],
     );
@@ -331,7 +314,7 @@ class _Band extends StatelessWidget {
     final onTap = this.onTap;
     final radius = BorderRadius.circular(12);
 
-    // 押せる帯は Filled card と同じ色にし、押せない帯 (読み込み中) と見分ける
+    // 押せる帯は Filled card と同じ色にし、押せない帯と見分ける
     return Material(
       color: outlined
           ? colors.surface
