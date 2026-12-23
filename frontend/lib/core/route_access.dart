@@ -70,6 +70,9 @@ const routeAccess = <String, RouteAccess>{
       GroupAccess(_updateGroup),
   '${ConsoleDayDutyPageRoute.path}/${DaydutyExclusionsPageRoute.path}':
       GroupAccess(_updateGroup),
+  '${ConsoleDayDutyPageRoute.path}/${DaydutySwapDialogRoute.path}': GroupAccess(
+    _updateGroup,
+  ),
   ConsoleWeatherPageRoute.path: GroupAccess(_updateGroup),
   ConsoleSlackPageRoute.path: GroupAccess(_updateGroup),
   ConsoleDisplaysPageRoute.path: GroupAccess({

@@ -6,12 +6,14 @@ import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/components/segmented_list.dart';
-import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/dayduty/day_events.dart';
 import 'package:nocsis/features/console/dayduty/day_sheet.dart';
+import 'package:nocsis/features/console/dayduty/folded_days_text.dart';
+import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/schedule_skeleton.dart';
 import 'package:nocsis/features/console/dayduty/undo_problem_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -85,13 +87,13 @@ class ConsoleDayDutyPage extends ConsumerWidget {
               (_, AsyncValue(value: [])) => const NoticeText(
                 '日直を決めるには、メンバーに生徒を追加してください。',
               ),
-              (AsyncValue(:final value), _) => _Schedule(
+              (AsyncValue(:final value?), _) => _Schedule(
                 groupId: groupId,
                 canUpdate: canUpdate,
                 today: start,
-                dates: scheduleDates(start),
-                days: value,
+                rows: value,
               ),
+              _ => const ScheduleSkeleton(rows: scheduleDays),
             },
           ],
         ),
@@ -100,47 +102,121 @@ class ConsoleDayDutyPage extends ConsumerWidget {
   }
 }
 
-/// 日付ごとに、その日の日直を並べる。読み込む前は日付だけ出す
-class _Schedule extends StatelessWidget {
+/// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行に折り畳む
+class _Schedule extends StatefulWidget {
   final String groupId;
 
   /// 日直を変えられる人か。変えられなければ、帯を押せない
   final bool canUpdate;
   final DateTime today;
-  final List<DateTime> dates;
-
-  /// まだ読み込んでいなければ null
-  final List<DaydutyDays$Days$Item>? days;
+  final List<ScheduleRow> rows;
 
   const _Schedule({
     required this.groupId,
     required this.canUpdate,
     required this.today,
-    required this.dates,
-    required this.days,
+    required this.rows,
+  });
+
+  @override
+  State<_Schedule> createState() => _ScheduleState();
+}
+
+class _ScheduleState extends State<_Schedule> {
+  /// 折り畳んだ行を開いて見せている日。途中に日直を追加して行が2つに分かれても開いたままにするため、
+  /// 行ではなく日で覚える
+  final _opened = <DateTime>{};
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [for (final row in widget.rows) ..._row(row)],
+    );
+  }
+
+  Widget _day(DateTime date, ScheduleDay day) => _Day(
+    date: date,
+    isToday: date == widget.today,
+    day: day,
+    // 開いたまま日付が変わると、先頭の日はもう変えられない
+    onTap: widget.canUpdate && day.editable ? () => _openSheet(date) : null,
+  );
+
+  // 開いている間に予定を読み直すと、押した行はなくなることがある。閉じた後に別の画面を開けるよう、
+  // 行ではなく予定の側で開く
+  Future<void> _openSheet(DateTime date) async {
+    String? next;
+    await showHistoryBottomSheet(
+      context,
+      builder: (_) => DaySheet(
+        groupId: widget.groupId,
+        date: date,
+        onOpen: (location) => next = location,
+      ),
+    );
+    // シートの履歴を戻し終えてから開く。シートの上には画面を積まない
+    if (next case final location? when mounted) {
+      context.go(location, extra: openedInApp);
+    }
+  }
+
+  Iterable<Widget> _row(ScheduleRow row) {
+    if (!row.isFolded) return [_day(row.firstDate, row.days.single)];
+
+    final dates = [for (final day in row.days) dateOnly(day.date)];
+    final opened = dates.any(_opened.contains);
+    return [
+      _FoldedDays(
+        row: row,
+        opened: opened,
+        onTap: () => setState(
+          () => opened ? _opened.removeAll(dates) : _opened.addAll(dates),
+        ),
+      ),
+      if (opened)
+        for (final (i, day) in row.days.indexed) _day(dates[i], day),
+    ];
+  }
+}
+
+/// 折り畳んだ日直のない日の1行。押すと、中の日をすぐ下に1日ずつ出す
+class _FoldedDays extends StatelessWidget {
+  final ScheduleRow row;
+  final bool opened;
+  final VoidCallback onTap;
+
+  const _FoldedDays({
+    required this.row,
+    required this.opened,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final days = this.days;
-    final byDate = days == null
-        ? null
-        : {for (final day in days) dateOnly(day.date): day};
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        for (final date in dates)
-          _Day(
-            groupId: groupId,
-            canUpdate: canUpdate,
-            date: date,
-            isToday: date == today,
-            loaded: byDate != null,
-            day: byDate?[date],
+    return Semantics(
+      button: true,
+      expanded: opened,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: _Band.minHeight),
+          // 左は日付の列の文字に、右は帯の末尾のアイコンにそろえる
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+          child: Row(
+            spacing: 16,
+            children: [
+              Expanded(child: FoldedDaysText(row)),
+              Icon(
+                opened ? Symbols.expand_less : Symbols.expand_more,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
-      ],
+        ),
+      ),
     );
   }
 }
@@ -148,118 +224,48 @@ class _Schedule extends StatelessWidget {
 /// 1日分。日付と、その日の日直の帯。帯の2行目には、その日の変更の最初の1つと残りの件数を出す。
 /// 日直のない日は縁だけの帯にする。帯を押すと、その日に何があったかと、日直を変える操作のシートを開く
 class _Day extends StatelessWidget {
-  final String groupId;
-  final bool canUpdate;
   final DateTime date;
   final bool isToday;
-  final bool loaded;
-  final DaydutyDays$Days$Item? day;
+  final ScheduleDay day;
+  final VoidCallback? onTap;
 
   const _Day({
-    required this.groupId,
-    required this.canUpdate,
     required this.date,
     required this.isToday,
-    required this.loaded,
     required this.day,
+    required this.onTap,
   });
-
-  Future<void> _openSheet(BuildContext context) async {
-    String? next;
-    await showHistoryBottomSheet(
-      context,
-      builder: (_) => DaySheet(
-        groupId: groupId,
-        date: date,
-        onOpen: (location) => next = location,
-      ),
-    );
-    // シートの履歴を戻し終えてから開く。シートの上には画面を積まない
-    if (next case final location? when context.mounted) {
-      context.go(location, extra: openedInApp);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final day = this.day;
-    final members = day?.members ?? const [];
-    // 開いたまま日付が変わると、先頭の日はもう変えられない
-    final onTap = canUpdate && day?.editable == true
-        ? () => _openSheet(context)
-        : null;
-
-    return Row(
-      spacing: 16,
-      children: [
-        _Date(date: date, isToday: isToday),
-        Expanded(
-          child: switch ((loaded, day)) {
-            (false, _) => const Skeleton(
-              child: _Band(child: SkeletonBlock(width: 96, height: 16)),
-            ),
-            (true, null) => const SizedBox(height: _Band.minHeight),
-            (true, _?) when members.isEmpty => _Band(
-              outlined: true,
-              onTap: onTap,
-              child: Text(
-                '日直なし',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            (true, final day?) => _Band(
-              onTap: onTap,
-              child: _Names(
-                names: members.map((m) => m.name).join('、'),
-                changes: dayChangesText(day.events),
-              ),
-            ),
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// 日付と曜日。今日は塗る
-class _Date extends StatelessWidget {
-  static const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
-
-  final DateTime date;
-  final bool isToday;
-
-  const _Date({required this.date, required this.isToday});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final color = isToday ? colors.onPrimary : colors.onSurface;
+    final members = day.members;
 
-    return Container(
-      constraints: const BoxConstraints(minWidth: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      decoration: BoxDecoration(
-        color: isToday ? colors.primary : null,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '${date.month}/${date.day}',
-            style: theme.textTheme.labelLarge?.copyWith(color: color),
-          ),
-          Text(
-            _weekdays[date.weekday - 1],
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: isToday ? colors.onPrimary : colors.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
+    return Row(
+      spacing: 16,
+      children: [
+        ScheduleDate(date: date, isToday: isToday),
+        Expanded(
+          child: members.isEmpty
+              ? _Band(
+                  outlined: true,
+                  onTap: onTap,
+                  child: Text(
+                    noDutyText(day.events),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : _Band(
+                  onTap: onTap,
+                  child: _Names(
+                    names: members.map((m) => m.name).join('、'),
+                    changes: dayChangesText(day.events),
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -291,8 +297,7 @@ class _Names extends StatelessWidget {
   }
 }
 
-/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾には ⋮ を置き、
-/// 押すとその場にシートが開く (先の画面へは進まない) ことを示す
+/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾の ⋮ は、押すとその場にシートが開く (先の画面へは進まない) ことを示す
 class _Band extends StatelessWidget {
   static const minHeight = 48.0;
 
@@ -309,7 +314,7 @@ class _Band extends StatelessWidget {
     final onTap = this.onTap;
     final radius = BorderRadius.circular(12);
 
-    // 押せる帯は Filled card と同じ色にし、押せない帯 (読み込み中) と見分ける
+    // 押せる帯は Filled card と同じ色にし、押せない帯と見分ける
     return Material(
       color: outlined
           ? colors.surface

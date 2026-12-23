@@ -44,154 +44,280 @@ const students = [
 chopper.Response<T> response<T>(int status, [T? body]) =>
     chopper.Response(http.Response('', status), body);
 
-DaydutyDays$Days$Item$Members$Item$IfUnavailable _ifUnavailable(int i) =>
-    DaydutyDays$Days$Item$Members$Item$IfUnavailable(
-      id: 's${(i + 1) % students.length}',
-      name: students[(i + 1) % students.length],
-    );
+DaydutySchedule$Rows$Item$Days$Item$Members$Item$IfUnavailable _ifUnavailable(
+  int i,
+) => DaydutySchedule$Rows$Item$Days$Item$Members$Item$IfUnavailable(
+  id: 's${(i + 1) % students.length}',
+  name: students[(i + 1) % students.length],
+);
 
-DaydutyDays$Days$Item$Members$Item$IfSkipped _ifSkipped(int i) =>
-    DaydutyDays$Days$Item$Members$Item$IfSkipped(
+DaydutySchedule$Rows$Item$Days$Item$Members$Item$IfSkipped _ifSkipped(int i) =>
+    DaydutySchedule$Rows$Item$Days$Item$Members$Item$IfSkipped(
       id: 's${(i + 1) % students.length}',
       name: students[(i + 1) % students.length],
     );
 
 /// 今日から14日分、1日1人ずつ。[members] を渡すと、その日の日直を差し替える
-DaydutyDays schedule({List<String> Function(int day)? members}) => DaydutyDays(
-  days: [
-    for (var i = 0; i < 14; i++)
-      DaydutyDays$Days$Item(
-        date: DateTime(today.year, today.month, today.day + i),
-        editable: true,
-        members: [
-          for (final (j, name) in (members?.call(i) ?? [students[i]]).indexed)
-            DaydutyDays$Days$Item$Members$Item(
-              id: members == null ? 's$i' : 's$i-$j',
-              name: name,
-              // スキップしても日直をしない日にしても、次の人が務める
-              ifSkipped: _ifSkipped(i),
-              ifUnavailable: _ifUnavailable(i),
-            ),
-        ],
-        events: const [],
-      ),
-  ],
-);
+DaydutySchedule schedule({List<String> Function(int day)? members}) =>
+    _oneByOne([
+      for (var i = 0; i < 14; i++)
+        DaydutySchedule$Rows$Item$Days$Item(
+          date: DateTime(today.year, today.month, today.day + i),
+          editable: true,
+          members: [
+            for (final (j, name) in (members?.call(i) ?? [students[i]]).indexed)
+              DaydutySchedule$Rows$Item$Days$Item$Members$Item(
+                id: members == null ? 's$i' : 's$i-$j',
+                name: name,
+                // スキップしても日直をしない日にしても、次の人が務める
+                ifSkipped: _ifSkipped(i),
+                ifUnavailable: _ifUnavailable(i),
+              ),
+          ],
+          events: const [],
+        ),
+    ]);
 
-DaydutyDays$Days$Item$Events$Item$Members$Item _person(int i) =>
-    DaydutyDays$Days$Item$Events$Item$Members$Item(
+DaydutySchedule$Rows$Item$Days$Item$Events$Item$Members$Item _person(int i) =>
+    DaydutySchedule$Rows$Item$Days$Item$Events$Item$Members$Item(
       id: 's$i',
       name: students[i],
     );
 
-DaydutyDays$Days$Item$Events$Item$Result _result(int i) =>
-    DaydutyDays$Days$Item$Events$Item$Result(id: 's$i', name: students[i]);
+DaydutySchedule$Rows$Item$Days$Item$Events$Item$Result _result(int i) =>
+    DaydutySchedule$Rows$Item$Days$Item$Events$Item$Result(
+      id: 's$i',
+      name: students[i],
+    );
 
 /// 12/14 に テスト 四郎 をスキップした後の予定。テスト 五郎 が務める
-DaydutyDays skipped() {
+DaydutySchedule skipped() {
   final before = schedule();
-  return before.copyWith(
-    days: [
-      for (final day in before.days)
-        day.date == DateTime(2026, 12, 14)
-            ? day.copyWith(
-                members: [
-                  DaydutyDays$Days$Item$Members$Item(
-                    id: 's4',
-                    name: 'テスト 五郎',
-                    ifSkipped: _ifSkipped(4),
-                    ifUnavailable: _ifUnavailable(4),
-                  ),
-                ],
-                events: [
-                  DaydutyDays$Days$Item$Events$Item(
-                    kind: DaydutyDays$Days$Item$Events$ItemKind.skip,
-                    members: [_person(3)],
-                    result: _result(4),
-                    recordId: 'r1',
-                  ),
-                ],
-              )
-            : day,
-    ],
-  );
+  return before.withDays([
+    for (final day in before.days)
+      day.date == DateTime(2026, 12, 14)
+          ? day.copyWith(
+              members: [
+                DaydutySchedule$Rows$Item$Days$Item$Members$Item(
+                  id: 's4',
+                  name: 'テスト 五郎',
+                  ifSkipped: _ifSkipped(4),
+                  ifUnavailable: _ifUnavailable(4),
+                ),
+              ],
+              events: [
+                DaydutySchedule$Rows$Item$Days$Item$Events$Item(
+                  kind:
+                      DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.skip,
+                  members: [_person(3)],
+                  result: _result(4),
+                  recordId: 'r1',
+                ),
+              ],
+            )
+          : day,
+  ]);
 }
 
 /// スキップ、入れ替え、日直をしない日が重なった日 (12/11) と、日直のない日 (12/12、12/13) のある予定。
 /// 12/11 は テスト 一郎 をスキップし、テスト 二郎 と テスト 三郎 の順番を入れ替え、テスト 三郎 はこの日が日直をしない日
-DaydutyDays changed() {
+DaydutySchedule changed() {
   final before = schedule();
-  DaydutyDays$Days$Item$Events$Item event(
-    DaydutyDays$Days$Item$Events$ItemKind kind,
+  DaydutySchedule$Rows$Item$Days$Item$Events$Item event(
+    DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind kind,
     List<int> people,
     int? result, {
     String? recordId,
     String? rule,
     String? summary,
-  }) => DaydutyDays$Days$Item$Events$Item(
+  }) => DaydutySchedule$Rows$Item$Days$Item$Events$Item(
     kind: kind,
     members: [for (final i in people) _person(i)],
     result: result == null ? null : _result(result),
     recordId: recordId,
     rule: rule == null
         ? null
-        : DaydutyDays$Days$Item$Events$Item$Rule(id: rule, summary: summary),
+        : DaydutySchedule$Rows$Item$Days$Item$Events$Item$Rule(
+            id: rule,
+            summary: summary,
+          ),
   );
-  return before.copyWith(
-    days: [
-      for (final (i, day) in before.days.indexed)
-        switch (i) {
-          0 => day.copyWith(
-            members: [
-              DaydutyDays$Days$Item$Members$Item(
-                id: 's1',
-                name: students[1],
-                ifSkipped: _ifSkipped(3),
-                ifUnavailable: _ifUnavailable(3),
-              ),
-            ],
-            events: [
-              event(
-                DaydutyDays$Days$Item$Events$ItemKind.skip,
-                [0],
-                1,
-                recordId: 'r1',
-              ),
-              event(
-                DaydutyDays$Days$Item$Events$ItemKind.swap,
-                [1, 2],
-                2,
-                recordId: 'r2',
-              ),
-              event(
-                DaydutyDays$Days$Item$Events$ItemKind.unavailable,
-                [2],
-                1,
-                rule: 'x1',
-                summary: '部活の大会',
-              ),
-            ],
-          ),
-          1 || 2 => day.copyWith(
-            members: const [],
-            events: [
-              event(
-                DaydutyDays$Days$Item$Events$ItemKind.noDuty,
-                [],
-                null,
-                rule: 'n1',
-                summary: '週末',
-              ),
-            ],
-            ifAdded: DaydutyDays$Days$Item$IfAdded(
-              id: 's$i',
-              name: students[i],
+  return before.withDays([
+    for (final (i, day) in before.days.indexed)
+      switch (i) {
+        0 => day.copyWith(
+          members: [
+            DaydutySchedule$Rows$Item$Days$Item$Members$Item(
+              id: 's1',
+              name: students[1],
+              ifSkipped: _ifSkipped(3),
+              ifUnavailable: _ifUnavailable(3),
             ),
+          ],
+          events: [
+            event(
+              DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.skip,
+              [0],
+              1,
+              recordId: 'r1',
+            ),
+            event(
+              DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.swap,
+              [1, 2],
+              2,
+              recordId: 'r2',
+            ),
+            event(
+              DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.unavailable,
+              [2],
+              1,
+              rule: 'x1',
+              summary: '部活の大会',
+            ),
+          ],
+        ),
+        1 || 2 => day.copyWith(
+          members: const [],
+          events: [
+            event(
+              DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.noDuty,
+              [],
+              null,
+              rule: 'n1',
+              summary: '週末',
+            ),
+          ],
+          ifAdded: DaydutySchedule$Rows$Item$Days$Item$IfAdded(
+            id: 's$i',
+            name: students[i],
           ),
-          _ => day,
-        },
+        ),
+        _ => day,
+      },
+  ]);
+}
+
+/// 1日を1行ずつにした予定
+DaydutySchedule _oneByOne(Iterable<ScheduleDay> days) => DaydutySchedule(
+  rows: [
+    for (final day in days) ScheduleRow(days: [day], openEnded: false),
+  ],
+);
+
+extension ScheduleDaysForTest on DaydutySchedule {
+  List<ScheduleDay> get days => [for (final row in rows) ...row.days];
+
+  /// 折り畳んだ行の理由を、前の行から順に差し替える
+  DaydutySchedule withReasons(List<String> reasons) {
+    final left = [...reasons];
+    return copyWith(
+      rows: [
+        for (final row in rows)
+          if (row.isFolded) row.withReason(left.removeAt(0)) else row,
+      ],
+    );
+  }
+
+  DaydutySchedule withDays(List<ScheduleDay> days) => _oneByOne(days);
+}
+
+extension on ScheduleRow {
+  ScheduleRow withReason(String reason) => copyWith(
+    days: [
+      for (final day in days)
+        day.copyWith(
+          events: [
+            for (final event in day.events)
+              event.copyWith(rule: event.rule?.copyWith(summary: reason)),
+          ],
+        ),
     ],
   );
+}
+
+/// 日直を追加した日の行。[longBreak] に渡す
+const added = 0;
+
+/// [from] (既定は 12/16) から長い休みのある予定。[breakRows] は休みの間の行で、1行ごとの日数か [added]。
+/// 休みの名前は [name]。休みのほかに、1日1人ずつ、[added] と合わせて14日分を並べる
+DaydutySchedule longBreak({
+  DateTime? from,
+  List<int> breakRows = const [23],
+  bool openEnded = false,
+  String? name = '冬休み',
+}) {
+  final template = schedule().days.first;
+  final breakStart = from ?? DateTime(2026, 12, 16);
+  var date = today;
+  var turn = 0;
+
+  ScheduleDay next({bool noDuty = false, bool isAdded = false}) {
+    final day = date;
+    date = DateTime(day.year, day.month, day.day + 1);
+    if (noDuty) {
+      return template.copyWith(
+        date: day,
+        members: const [],
+        events: [
+          DaydutySchedule$Rows$Item$Days$Item$Events$Item(
+            kind: DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.noDuty,
+            members: const [],
+            rule: DaydutySchedule$Rows$Item$Days$Item$Events$Item$Rule(
+              id: 'n1',
+              summary: name,
+            ),
+          ),
+        ],
+        ifAdded: const DaydutySchedule$Rows$Item$Days$Item$IfAdded(
+          id: 's5',
+          name: 'テスト 六郎',
+        ),
+      );
+    }
+    final i = turn++;
+    return template.copyWith(
+      date: day,
+      members: [
+        DaydutySchedule$Rows$Item$Days$Item$Members$Item(
+          id: 's$i',
+          name: students[i],
+          ifSkipped: _ifSkipped(i),
+          ifUnavailable: _ifUnavailable(i),
+        ),
+      ],
+      events: [
+        if (isAdded)
+          DaydutySchedule$Rows$Item$Days$Item$Events$Item(
+            kind: DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.add,
+            members: const [],
+            result: _result(i),
+            recordId: 'r1',
+          ),
+      ],
+    );
+  }
+
+  ScheduleRow single(ScheduleDay day) =>
+      ScheduleRow(days: [day], openEnded: false);
+
+  final rows = <ScheduleRow>[];
+  while (date.isBefore(breakStart)) {
+    rows.add(single(next()));
+  }
+  for (final count in breakRows) {
+    rows.add(
+      count == added
+          ? single(next(isAdded: true))
+          : ScheduleRow(
+              days: [for (var i = 0; i < count; i++) next(noDuty: true)],
+              openEnded: openEnded,
+            ),
+    );
+  }
+  while (!openEnded && turn < students.length) {
+    rows.add(single(next()));
+  }
+  return DaydutySchedule(rows: rows);
 }
 
 /// 管理者として、日直の画面の URL を開くアプリ
@@ -234,17 +360,46 @@ class DaydutyTestApp {
     );
   }
 
-  void answer(chopper.Response<DaydutyDays> result) =>
+  void answer(chopper.Response<DaydutySchedule> result) =>
       answerWith(() async => result);
 
-  void answerWith(Future<chopper.Response<DaydutyDays>> Function() result) =>
-      when(
-        () => mockApi.apiV1GroupsGroupIdDaydutyDaysGet(
-          groupId: 'g1',
-          from: '2026-12-11',
-          to: '2026-12-24',
+  void answerWith(
+    Future<chopper.Response<DaydutySchedule>> Function() result,
+  ) => when(
+    () =>
+        mockApi.apiV1GroupsGroupIdDaydutyScheduleGet(groupId: 'g1', count: 14),
+  ).thenAnswer((_) => result());
+
+  /// g2 にも入っていて、予定と生徒は g1 と同じにする
+  void answerSameInOtherGroup() {
+    when(() => mockApi.apiV1MeGet()).thenAnswer(
+      (_) async => response(
+        200,
+        Me(
+          memberships: [
+            for (final (id, name) in [('g1', '3年1組'), ('g2', '3年2組')])
+              Membership(
+                group: MembershipGroup(id: id, name: name),
+                permissions: Permission.values.skip(1).toList(),
+              ),
+          ],
         ),
-      ).thenAnswer((_) => result());
+      ),
+    );
+    when(
+      () => mockApi.apiV1GroupsGroupIdDaydutyScheduleGet(
+        groupId: 'g2',
+        count: 14,
+      ),
+    ).thenAnswer(
+      (_) => mockApi.apiV1GroupsGroupIdDaydutyScheduleGet(
+        groupId: 'g1',
+        count: 14,
+      ),
+    );
+    when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g2'))
+        .thenAnswer((_) => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'));
+  }
 
   void answerStudents(List<String> names) =>
       when(() => mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))

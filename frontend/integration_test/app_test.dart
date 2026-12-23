@@ -325,6 +325,67 @@ void main() {
     await pumpUntilFound(tester, nobody);
   });
 
+  e2eTest('日直の画面で、明日の日直をほかの日の人と入れ替えて取り消せる', (tester) async {
+    // 入れ替えるには2人いるので、1人足して試し、最後に消す
+    final partner = 'E2E 入れ替え ${DateTime.now().millisecondsSinceEpoch}';
+    final client = await container.read(apiClientProvider.future);
+    addTearDown(() async {
+      await clearDayduty();
+      final members = (await client.apiV1GroupsGroupIdMembersGet(
+        groupId: _groupId,
+      )).body!.items;
+      await client.apiV1GroupsGroupIdMembersDeletePost(
+        groupId: _groupId,
+        body: MembersDeleteJson(
+          ids: [
+            for (final m in members)
+              if (m.name == partner) m.id,
+          ],
+        ),
+      );
+    });
+    final created = await client.apiV1GroupsGroupIdMembersPost(
+      groupId: _groupId,
+      body: MembersCreateJson(names: [partner]),
+    );
+    expect(created.statusCode, 201);
+    final date = tomorrow();
+    final day = DateFormat('yyyy-MM-dd').format(date);
+    final name = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
+      groupId: _groupId,
+      from: day,
+      to: day,
+    )).body!.days.single.members.single.name;
+    final other = name == partner ? _student : partner;
+    await pumpApp(tester);
+    container.read(routerProvider).go('/groups/$_groupId/console/day_duty');
+
+    // 2人が交互に務めるので、明日の人の最初の帯が明日
+    final band = find.text(name);
+    await pumpUntilFound(tester, band);
+    await tester.tap(band.first);
+    final open = find.text('$nameをほかの日の人と入れ替える').hitTestable();
+    await pumpUntilFound(tester, open);
+    await tester.tap(open);
+    final candidate = find
+        .descendant(
+          of: find.byType(RadioGroup<DateTime>),
+          matching: find.text(other),
+        )
+        .hitTestable();
+    await pumpUntilFound(tester, candidate);
+    await tester.tap(candidate.first);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
+
+    final swapped = find.textContaining('の順番を入れ替え');
+    await pumpUntilGone(tester, find.byType(RadioGroup<DateTime>));
+    await pumpUntilFound(tester, swapped);
+    await pressUndo(tester);
+
+    await pumpUntilGone(tester, swapped);
+  });
+
   e2eTest('日直のない日を追加して削除できる', (tester) async {
     addTearDown(() async {
       // 途中で落ちても、加えた決まりを残さない

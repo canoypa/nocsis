@@ -250,8 +250,6 @@ describe("getDayduty", () => {
           {
             id: "B",
             name: "B",
-            // スキップすると C、D、A が1日ずつ早まり、B は 1/6 でなく 1/5
-            next_date_if_skipped: "2025-01-05",
             if_skipped: { id: "C", name: "C" },
             if_unavailable: { id: "C", name: "C" },
           },
@@ -300,11 +298,6 @@ describe("getDayduty", () => {
       ]);
       // 前の日の変更で番がずれただけの日には、何も出さない
       expect(days[1].events).toEqual([]);
-      expect(days[0].change).toEqual({
-        id,
-        previous_members: [{ id: "B", name: "B" }],
-      });
-      expect(days[1].change).toBeUndefined();
     });
 
     it("同じ日に続けて飛ばすと、スキップが番の順に並び、それぞれ次の人に回ること", async () => {
@@ -332,10 +325,6 @@ describe("getDayduty", () => {
           record_id: id,
         },
       ]);
-      expect(day.change).toEqual({
-        id,
-        previous_members: [{ id: "C", name: "C" }],
-      });
     });
 
     it("スキップは日付でなくその番に効き、前の日が変わればその番と一緒にずれること", async () => {
@@ -481,12 +470,6 @@ describe("getDayduty", () => {
         { ...swapped, result: { id: "B", name: "B" } },
       ]);
       expect(days[2].events).toEqual([]);
-      expect(days[1].change).toEqual({
-        id,
-        previous_members: [{ id: "B", name: "B" }],
-      });
-      expect(days[3].change?.id).toBe(id);
-      expect(days[2].change).toBeUndefined();
     });
 
     it("入れ替えた後に前の日をスキップすると、入れ替えた並びのまま繰り上がること", async () => {

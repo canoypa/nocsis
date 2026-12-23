@@ -12,6 +12,9 @@ class BasicDialog extends StatelessWidget {
   static const width = 560.0;
 
   final String title;
+
+  /// 補足の文。見出しと一緒に動かさない。中身を下まで送っても、何を選ぶのかが見える
+  final String? supportingText;
   final Widget content;
   final List<Widget> actions;
 
@@ -21,6 +24,7 @@ class BasicDialog extends StatelessWidget {
   const BasicDialog({
     super.key,
     required this.title,
+    this.supportingText,
     required this.content,
     required this.actions,
     this.problem = false,
@@ -29,10 +33,20 @@ class BasicDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = context.windowSizeClass < .medium;
+    final supportingText = this.supportingText;
 
     return AlertDialog(
       insetPadding: compact ? const EdgeInsets.all(16) : null,
-      title: Text(title),
+      title: supportingText == null
+          ? Text(title)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                Text(title),
+                BasicDialogSupportingText(supportingText),
+              ],
+            ),
       // 線を端から端まで引けるよう、左右の余白はスクロールする中身の側に付ける
       contentPadding: const EdgeInsets.only(top: 16, bottom: 24),
       content: _ScrollableContent(
