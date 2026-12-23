@@ -30,6 +30,8 @@ void main() {
     ('expanded', const Size(1280, 900)),
   ]) {
     testWidgets('予定 ($name)', (tester) async {
+      // 変更が重なった日と日直のない日を含める
+      app.answer(response(200, changed()));
       await app.pump(tester, size: size);
 
       await expectLater(
@@ -82,15 +84,27 @@ void main() {
       );
     });
 
-    testWidgets('変更を加えた日を押したとき ($name)', (tester) async {
-      app.answer(response(200, skipped()));
+    testWidgets('変更が重なった日を押したとき ($name)', (tester) async {
+      app.answer(response(200, changed()));
       await app.pump(tester, size: size);
-      await tester.tap(find.text('テスト 五郎').first);
+      await tester.tap(find.text('テスト 二郎').first);
       await tester.pumpAndSettle();
 
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/day_sheet_changed_$name.png'),
+      );
+    });
+
+    testWidgets('日直のない日を押したとき ($name)', (tester) async {
+      app.answer(response(200, changed()));
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('日直なし').first);
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/day_sheet_no_duty_$name.png'),
       );
     });
 
