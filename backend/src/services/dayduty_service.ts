@@ -654,31 +654,36 @@ export type DaydutyScheduleRow = {
 };
 
 /**
- * 日付を行に分ける。続く日が同じ決まりで折り畳まれるなら1行にし、それを除いて count 日分になるまで。
+ * 日付を行に分ける。続く日直のない日が同じ決まりで折り畳まれるなら1行にし、折り畳む決まりに当たる日を除いて
+ * count 日分になるまで。当たる日は日直を追加しても数えない。数えると、追加するたびに先の日が予定から消える。
  * foldedBy は、その日を折り畳む決まりの ID
  */
 const rowsOf = (
   dates: string[],
   foldedBy: (date: string) => string | undefined,
+  hasDuty: (date: string) => boolean,
   count: number,
 ): string[][] => {
   const rows: string[][] = [];
+  let counted = 0;
   let previous: string | undefined;
   for (const date of dates) {
     const rule = foldedBy(date);
-    if (rule !== undefined && rule === previous) {
+    const folded = hasDuty(date) ? undefined : rule;
+    if (folded !== undefined && folded === previous) {
       rows.at(-1)?.push(date);
       continue;
     }
-    if (rows.filter((row) => row.length === 1).length === count) break;
+    if (counted === count) break;
     rows.push([date]);
-    previous = rule;
+    previous = folded;
+    if (rule === undefined) counted++;
   }
   return rows;
 };
 
 /**
- * 今日からの日直の予定。長く続く日直のない日の決まりを1行に折り畳み、それを除いて count 日分を返す。
+ * 今日からの日直の予定。長く続く日直のない日の決まりを1行に折り畳み、それに当たる日を除いて count 日分を返す。
  * 変えられる最後の日まで数えてもそろわなければ、そこまでを返す
  */
 export const getDaydutySchedule = async (
@@ -696,12 +701,12 @@ export const getDaydutySchedule = async (
       const rows = rowsOf(
         [...members.keys()],
         (date) => {
-          if (members.get(date)?.length !== 0) return;
           const found = findRule(undefined, date);
           if (found && found.length >= FOLDED_RULE_DAYS_MIN) {
             return found.rule.id;
           }
         },
+        (date) => members.get(date)?.length !== 0,
         count,
       );
       const details = new Map(

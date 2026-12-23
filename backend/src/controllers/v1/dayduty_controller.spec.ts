@@ -545,12 +545,13 @@ describe("Dayduty Controller", () => {
       ]);
     });
 
-    it("休みの最後の1日は、ほかの日と同じ1日分として返されること", async () => {
+    it("休みの最後の1日も、日数に数えずに返されること", async () => {
       await noDuty(-6, 7);
 
       expect(rangesOf(await rowsOf(2))).toEqual([
         [day(0), day(0)],
         [day(1), day(1)],
+        [day(2), day(2)],
       ]);
     });
 
@@ -575,28 +576,49 @@ describe("Dayduty Controller", () => {
       ]);
     });
 
-    it("途中に日直を追加した日があれば、その前後をそれぞれ折り畳んで返されること", async () => {
-      await noDuty(1, 14);
-      const response = await app.request(
-        "/api/v1/groups/test_group_1/dayduty/additions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${loginResult.idToken}`,
+    describe("休みの中の日に日直を追加したとき", () => {
+      const addDuty = async (days: number) => {
+        const response = await app.request(
+          "/api/v1/groups/test_group_1/dayduty/additions",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${loginResult.idToken}`,
+            },
+            body: JSON.stringify({ date: day(days) }),
           },
-          body: JSON.stringify({ date: day(9) }),
-        },
-      );
-      expect(response.status).toBe(201);
+        );
+        expect(response.status).toBe(201);
+      };
 
-      expect(rangesOf(await rowsOf(3))).toEqual([
-        [day(0), day(0)],
-        [day(1), day(8)],
-        [day(9), day(9)],
-        [day(10), day(14)],
-        [day(15), day(15)],
-      ]);
+      it("その前後をそれぞれ折り畳んで返されること", async () => {
+        await noDuty(1, 14);
+        await addDuty(9);
+
+        expect(rangesOf(await rowsOf(2))).toEqual([
+          [day(0), day(0)],
+          [day(1), day(8)],
+          [day(9), day(9)],
+          [day(10), day(14)],
+          [day(15), day(15)],
+        ]);
+      });
+
+      it("追加した日が続いても、休みの残りとその先まで返されること", async () => {
+        await noDuty(1, 14);
+        await addDuty(2);
+        await addDuty(3);
+
+        expect(rangesOf(await rowsOf(2))).toEqual([
+          [day(0), day(0)],
+          [day(1), day(1)],
+          [day(2), day(2)],
+          [day(3), day(3)],
+          [day(4), day(14)],
+          [day(15), day(15)],
+        ]);
+      });
     });
 
     it("日直のない日がいつまでも続けば、366日先までで止め、終わりが分からないと返されること", async () => {
