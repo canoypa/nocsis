@@ -108,7 +108,29 @@ void main() {
       );
     });
 
-    testWidgets('飛ばせなかったとき ($name)', (tester) async {
+    testWidgets('スキップしたとき ($name)', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async {
+        app.answer(response(200, skipped()));
+        return response(201, const DaydutyRecord(id: 'r1'));
+      });
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('テスト 四郎'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/skipped_$name.png'),
+      );
+    });
+
+    testWidgets('スキップできなかったとき ($name)', (tester) async {
       when(
         () => app.mockApi.apiV1GroupsGroupIdDaydutySkipsPost(
           groupId: 'g1',
@@ -118,9 +140,7 @@ void main() {
       await app.pump(tester, size: size);
       await tester.tap(find.text('テスト 四郎'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('今回の番を飛ばす'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('飛ばす'));
+      await tester.tap(find.text('テスト 四郎を今回だけスキップする'));
       await tester.pumpAndSettle();
 
       await expectLater(
