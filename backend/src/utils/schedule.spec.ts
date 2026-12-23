@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { datesOf, isExpandable } from "./schedule.js";
+import { datesOf, isExpandable, runLengthsOf } from "./schedule.js";
 
 const sorted = (dates: Set<string>) => [...dates].toSorted();
 
@@ -88,6 +88,49 @@ describe("datesOf", () => {
     );
 
     expect(sorted(dates)).toEqual(["2026-12-13", "2026-12-19"]);
+  });
+});
+
+describe("runLengthsOf", () => {
+  it("予定に当たる日に、範囲の外も含めて続く日数が付くこと", () => {
+    const summer = {
+      start: { date: "2026-08-01" },
+      end: { date: "2026-09-01" },
+    };
+
+    expect(runLengthsOf(summer, "2026-08-30", "2026-09-02")).toEqual(
+      new Map([
+        ["2026-08-30", 31],
+        ["2026-08-31", 31],
+      ]),
+    );
+  });
+
+  it("毎週の土日は2日ずつ続くこと", () => {
+    // 2026-12-12 は土曜
+    expect(
+      runLengthsOf(
+        { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU" },
+        "2026-12-11",
+        "2026-12-19",
+      ),
+    ).toEqual(
+      new Map([
+        ["2026-12-12", 2],
+        ["2026-12-13", 2],
+        ["2026-12-19", 2],
+      ]),
+    );
+  });
+
+  it("すべての曜日を選んだ毎週の繰り返しは、1日の予定でも続けて数えること", () => {
+    const lengths = runLengthsOf(
+      { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU" },
+      "2026-12-11",
+      "2026-12-11",
+    );
+
+    expect(lengths.get("2026-12-11")).toBeGreaterThan(7);
   });
 });
 
