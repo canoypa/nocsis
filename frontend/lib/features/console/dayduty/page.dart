@@ -201,17 +201,18 @@ class _FoldedDays extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // M3 の、画面の中で始まり画面の中で終わる動き (emphasized)。閉じるほうを短くする
+    // 広い範囲が動くので M3 の長めの 500ms にし、たたむ動きは短くする
     final duration = switch (opened) {
       _ when MediaQuery.disableAnimationsOf(context) => Duration.zero,
       true => Durations.long2,
-      false => Durations.short4,
+      false => Durations.medium2,
     };
 
     return TweenAnimationBuilder<double>(
       tween: Tween(end: opened ? 1 : 0),
       duration: duration,
-      curve: Curves.easeInOutCubicEmphasized,
+      // M3 が勧める emphasized は動き出しが急で、長い休みだと下の行が一瞬で画面の外へ出てしまう
+      curve: Easing.legacy,
       builder: (context, openness, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
