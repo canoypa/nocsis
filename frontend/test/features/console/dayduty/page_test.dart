@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
-import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart'
+    show scheduleProvider;
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import 'package:nocsis/routes/router.dart';
