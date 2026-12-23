@@ -153,7 +153,7 @@ export const daydutyScheduleQuerySchema = z.object({
     .min(1)
     .max(DAYDUTY_SCHEDULE_COUNT_MAX)
     .meta({
-      description: `今日から何日分を返すか。1行にまとめた日直のない日は数えない。${DAYDUTY_SCHEDULE_COUNT_MAX} まで`,
+      description: `今日から何日分を返すか。1行に折り畳んだ日直のない日は数えない。${DAYDUTY_SCHEDULE_COUNT_MAX} まで`,
       example: 14,
     }),
 });
@@ -165,7 +165,7 @@ export const daydutyScheduleResponseSchema = z
         z.object({
           days: z.array(daySchema()).meta({
             description:
-              "この行の日を1日ずつ。ふつうは1日。7日以上続く日直のない日は、全部で1行にする",
+              "この行の日を1日ずつ。ふつうは1日。7日以上続く日直のない日の決まりに当たる日は、決まりごとに1行にする",
           }),
           open_ended: z.boolean().meta({
             description: `今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後まで日直のない日が続いていて、終わりの日が分からない行か`,

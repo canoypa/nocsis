@@ -16,7 +16,7 @@ import { AppConfig } from "../config/app_config.js";
 import { collection } from "../firestore/collection.js";
 import { classmates } from "../firestore/schema.js";
 import { DAYDUTY_DAYS_AHEAD_MAX } from "../resources/v1/dayduty.js";
-import { datesOf } from "../utils/schedule.js";
+import { runLengthsOf } from "../utils/schedule.js";
 import {
   computeDayduty,
   type DaydutyDay,
@@ -420,6 +420,31 @@ const swapsByPlace = (records: readonly DaydutyRecord[]) => {
   return swaps;
 };
 
+type AppliedRule = {
+  rule: Inputs["rules"][number];
+  /** その日を含めて、この決まりが続く日数 */
+  length: number;
+};
+
+/**
+ * from から to までの日に当てはまる決まりを引く。重なる日は、短い決まり (土日など) より長く続く決まり
+ * (夏休みなど) のほうがその日の理由として通じるので、長く続くほうにする
+ */
+const ruleFinder = (rules: Inputs["rules"], from: string, to: string) => {
+  const lengths = rules.map((rule) => ({
+    rule,
+    lengths: runLengthsOf(rule, from, to),
+  }));
+  return (member: string | undefined, date: string): AppliedRule | undefined =>
+    lengths
+      .filter(({ rule }) => rule.member === member)
+      .flatMap(({ rule, lengths }) => {
+        const length = lengths.get(date);
+        return length === undefined ? [] : [{ rule, length }];
+      })
+      .toSorted((a, b) => b.length - a.length)[0];
+};
+
 /**
  * その日に起きたことを、番が来た場所の順に並べる。入れ替えは、入れ替えた場所に番が来たときに、加えた順に出す。
  * 両方の場所の番が同じ日に来ても1回だけ出す
@@ -431,6 +456,7 @@ const eventsOf = (
   named: (id: string) => DaydutyMember | undefined,
   isPassed: (record: DaydutyRecord) => boolean,
   swaps: ReturnType<typeof swapsByPlace>,
+  findRule: ReturnType<typeof ruleFinder>,
 ): DaydutyEvent[] => {
   const { records, rules, order } = plan.inputs;
   const position = new Map(order.map((m, i) => [m.id, i]));
@@ -441,9 +467,7 @@ const eventsOf = (
       .filter((record) => record.ops.some(applies) && !isPassed(record))
       .at(-1)?.id;
   const ruleOf = (member: string | undefined) => {
-    const rule = rules.find(
-      (r) => r.member === member && datesOf(r, date, date).size > 0,
-    );
+    const rule = findRule(member, date)?.rule;
     return rule && { id: rule.id, summary: rule.summary };
   };
   const people = (...ids: string[]) => ids.flatMap((id) => named(id) ?? []);
@@ -527,6 +551,7 @@ const detailsOf = (
   plan: Plan,
   members: ReadonlyMap<string, string[]>,
   computed: ReadonlyMap<string, ComputedDay>,
+  findRule: ReturnType<typeof ruleFinder>,
 ): DaydutyDayDetail[] => {
   const { records, rules, order } = plan.inputs;
   const ops = opsOf(records);
@@ -558,7 +583,7 @@ const detailsOf = (
     if (day === undefined) {
       return { date, editable: false, members: named(ids, names), events: [] };
     }
-    const events = eventsOf(plan, date, day, one, isPassed, swaps);
+    const events = eventsOf(plan, date, day, one, isPassed, swaps, findRule);
     if (date < plan.editableFrom) {
       return { date, editable: false, members: named(ids, names), events };
     }
@@ -612,47 +637,48 @@ export const getDaydutyDetails = async (
         plan,
         membersOfRange(plan, from, to, computed),
         computed,
+        ruleFinder(plan.inputs.rules, from, to),
       );
     },
     { readOnly: true },
   );
 
-/** 日直のない日がこの日数以上続けば、予定の1行にまとめる */
-const MERGED_DAYS_MIN = 7;
+/** 日直のない日の決まりがこの日数以上続けば、当たる日を予定の1行に折り畳む */
+const FOLDED_RULE_DAYS_MIN = 7;
 
-/** 予定の1行。ふつうは1日分で、長く続く日直のない日は全部で1行 */
+/** 予定の1行。ふつうは1日分で、長く続く日直のない日の決まりに当たる日は、決まりごとに1行 */
 export type DaydutyScheduleRow = {
   days: DaydutyDayDetail[];
   /** 数えられる最後の日まで日直のない日が続いていて、終わりが分からない */
   open_ended: boolean;
 };
 
-/** 日付ごとの日直を行に分ける。まとめた行を除いて count 日分になるまで */
+/**
+ * 日付を行に分ける。続く日が同じ決まりで折り畳まれるなら1行にし、それを除いて count 日分になるまで。
+ * foldedBy は、その日を折り畳む決まりの ID
+ */
 const rowsOf = (
-  members: ReadonlyMap<string, string[]>,
+  dates: string[],
+  foldedBy: (date: string) => string | undefined,
   count: number,
 ): string[][] => {
-  const dates = [...members.keys()];
   const rows: string[][] = [];
-  let shown = 0;
-  let i = 0;
-  while (i < dates.length && shown < count) {
-    let end = i;
-    while (end < dates.length && members.get(dates[end])?.length === 0) end++;
-    if (end - i >= MERGED_DAYS_MIN) {
-      rows.push(dates.slice(i, end));
-      i = end;
-    } else {
-      rows.push([dates[i]]);
-      shown++;
-      i++;
+  let previous: string | undefined;
+  for (const date of dates) {
+    const rule = foldedBy(date);
+    if (rule !== undefined && rule === previous) {
+      rows.at(-1)?.push(date);
+      continue;
     }
+    if (rows.filter((row) => row.length === 1).length === count) break;
+    rows.push([date]);
+    previous = rule;
   }
   return rows;
 };
 
 /**
- * 今日からの日直の予定。長く続く日直のない日を1行にまとめ、それを除いて count 日分を返す。
+ * 今日からの日直の予定。長く続く日直のない日の決まりを1行に折り畳み、それを除いて count 日分を返す。
  * 変えられる最後の日まで数えてもそろわなければ、そこまでを返す
  */
 export const getDaydutySchedule = async (
@@ -666,12 +692,24 @@ export const getDaydutySchedule = async (
       const plan = await loadPlan(groupId, from, to, transactionReader(tx));
       const computed = computeFrom(plan, to, opsOf(plan.inputs.records));
       const members = membersOfRange(plan, from, to, computed);
-      const rows = rowsOf(members, count);
+      const findRule = ruleFinder(plan.inputs.rules, from, to);
+      const rows = rowsOf(
+        [...members.keys()],
+        (date) => {
+          if (members.get(date)?.length !== 0) return;
+          const found = findRule(undefined, date);
+          if (found && found.length >= FOLDED_RULE_DAYS_MIN) {
+            return found.rule.id;
+          }
+        },
+        count,
+      );
       const details = new Map(
         detailsOf(
           plan,
           new Map(rows.flat().map((date) => [date, members.get(date) ?? []])),
           computed,
+          findRule,
         ).map((day) => [day.date, day]),
       );
       return rows.map((dates) => ({

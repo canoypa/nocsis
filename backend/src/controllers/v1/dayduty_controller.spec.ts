@@ -493,7 +493,7 @@ describe("Dayduty Controller", () => {
       ]);
     });
 
-    it("6日続く日直のない日は、1日ずつ数えて返されること", async () => {
+    it("6日続く日直のない日の決まりは、1日ずつ数えて返されること", async () => {
       await noDuty(1, 6);
 
       const rows = await rowsOf(8);
@@ -502,7 +502,7 @@ describe("Dayduty Controller", () => {
       expect(rows.at(-1)?.days[0].date).toBe(day(7));
     });
 
-    it("7日続く日直のない日は1行にまとめ、それを除いて count 日分が返されること", async () => {
+    it("7日続く日直のない日の決まりは1行に折り畳み、それを除いて count 日分が返されること", async () => {
       await noDuty(1, 7);
 
       const rows = await rowsOf(3);
@@ -514,10 +514,44 @@ describe("Dayduty Controller", () => {
         [day(9), day(9)],
       ]);
       expect(rows.map((row) => row.open_ended)).toEqual(Array(4).fill(false));
-      // まとめた行の中の日にも、日直を追加できる
+      // 折り畳んだ行の中の日にも、日直を追加できる
       expect(rows[1].days.map((d) => d.if_added?.id)).toEqual(
         Array(7).fill("student_1"),
       );
+    });
+
+    it("続けて並ぶ決まりは、長いものだけを決まりごとに折り畳んで返されること", async () => {
+      await noDuty(1, 7);
+      await noDuty(8, 8);
+      await noDuty(16, 2);
+
+      expect(rangesOf(await rowsOf(4))).toEqual([
+        [day(0), day(0)],
+        [day(1), day(7)],
+        [day(8), day(15)],
+        [day(16), day(16)],
+        [day(17), day(17)],
+        [day(18), day(18)],
+      ]);
+    });
+
+    it("休みの途中では、残りが7日より短くても折り畳んで返されること", async () => {
+      await noDuty(-3, 7);
+
+      expect(rangesOf(await rowsOf(2))).toEqual([
+        [day(0), day(3)],
+        [day(4), day(4)],
+        [day(5), day(5)],
+      ]);
+    });
+
+    it("休みの最後の1日は、ほかの日と同じ1日分として返されること", async () => {
+      await noDuty(-6, 7);
+
+      expect(rangesOf(await rowsOf(2))).toEqual([
+        [day(0), day(0)],
+        [day(1), day(1)],
+      ]);
     });
 
     it("最後の日から始まる長い休みは、次の日直がそろっていれば返されないこと", async () => {
@@ -541,7 +575,7 @@ describe("Dayduty Controller", () => {
       ]);
     });
 
-    it("途中に日直を追加した日があれば、その前後に分けて返されること", async () => {
+    it("途中に日直を追加した日があれば、その前後をそれぞれ折り畳んで返されること", async () => {
       await noDuty(1, 14);
       const response = await app.request(
         "/api/v1/groups/test_group_1/dayduty/additions",
@@ -560,7 +594,8 @@ describe("Dayduty Controller", () => {
         [day(0), day(0)],
         [day(1), day(8)],
         [day(9), day(9)],
-        [day(10), day(10)],
+        [day(10), day(14)],
+        [day(15), day(15)],
       ]);
     });
 
