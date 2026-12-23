@@ -808,6 +808,32 @@ describe("getDayduty", () => {
       expect(after.if_added).toBeUndefined();
     });
 
+    it("決まりが重なる日には、長く続くほうの決まりが付くこと", async () => {
+      // 決まりは ID の順に読むので、選ばれない決まりを先に読ませる
+      const rules = group.collection("dayduty_rules");
+      await rules.doc("a").set({
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU",
+        summary: "週末",
+      });
+      await rules.doc("b").set({
+        start: { date: "2025-01-02" },
+        end: { date: "2025-01-05" },
+        summary: "冬休み",
+      });
+
+      const days = await getDaydutyDetails(
+        GROUP_ID,
+        "2025-01-03",
+        "2025-01-05",
+      );
+
+      expect(days.map((day) => day.events[0].rule?.summary)).toEqual([
+        "冬休み",
+        "冬休み",
+        "週末",
+      ]);
+    });
+
     describe("置いた日直の境界", () => {
       const add = (date: string) =>
         addDayduty(GROUP_ID, { date, createdBy: "teacher" });
