@@ -490,34 +490,60 @@ describe("Dayduty Controller", () => {
       expect(first.members[0].if_skipped).toBeTruthy();
     });
 
-    it("認証なしでは401が返されること", async () => {
-      const response = await post("skips", {
-        date: day(1),
-        member: "student_1",
-      });
+    const changes = () =>
+      [
+        ["skips", { date: day(1), member: "student_1" }],
+        [
+          "swaps",
+          {
+            date: day(1),
+            member: "student_1",
+            partner: { date: day(2), member: "student_2" },
+          },
+        ],
+        ["additions", { date: day(1) }],
+      ] as const;
 
-      expect(response.status).toBe(401);
+    it("認証なしでは、どの変更も取り消しも401が返されること", async () => {
+      const responses = await Promise.all([
+        ...changes().map(([change, body]) => post(change, body)),
+        remove("any"),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([401, 401, 401, 401]);
     });
 
-    it("グループを変える権限が無いロールでは403が返されること", async () => {
+    it("グループを変える権限が無いロールでは、どの変更も取り消しも403が返され、日直が変わらないこと", async () => {
       const display = await auth.createUser({
         uid: `test_display_${Date.now()}`,
       });
       onTestFinished(() => auth.deleteUser(display.uid));
-      const displayLogin = await login(display);
+      const { idToken } = await login(display);
       await grantGroup(display.uid, "test_group_1", "roles/group.display");
+      const before = await getDays(1, 2);
 
-      const [created, removed] = await Promise.all([
-        post(
-          "skips",
-          { date: day(1), member: "student_1" },
-          displayLogin.idToken,
-        ),
-        remove("any", displayLogin.idToken),
+      const responses = await Promise.all([
+        ...changes().map(([change, body]) => post(change, body, idToken)),
+        remove("any", idToken),
       ]);
 
-      expect(created.status).toBe(403);
-      expect(removed.status).toBe(403);
+      expect(responses.map((r) => r.status)).toEqual([403, 403, 403, 403]);
+      expect(await getDays(1, 2)).toEqual(before);
+    });
+
+    it("参加していないグループの日直は、どの変更も取り消しも404が返されること", async () => {
+      const outsider = await auth.createUser({
+        uid: `test_outsider_${Date.now()}`,
+      });
+      onTestFinished(() => auth.deleteUser(outsider.uid));
+      const { idToken } = await login(outsider);
+
+      const responses = await Promise.all([
+        ...changes().map(([change, body]) => post(change, body, idToken)),
+        remove("any", idToken),
+      ]);
+
+      expect(responses.map((r) => r.status)).toEqual([404, 404, 404, 404]);
     });
 
     it("その日の日直でない人を飛ばそうとすると409が返されること", async () => {
