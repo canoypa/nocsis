@@ -7,6 +7,7 @@ import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/providers/pending_operations.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/features/console/dayduty/day_changes.dart';
+import 'package:nocsis/features/console/dayduty/folded_days_text.dart';
 import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -305,12 +306,11 @@ class _Candidates extends StatelessWidget {
     final rows = this.rows;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // 日付、まとめた行の終わりの日、その日の日直
-    final candidates = <(DateTime, String?, ScheduleDay?)>[
+    final candidates = <(DateTime, ScheduleRow?)>[
       if (rows == null)
-        for (final date in scheduleDates(today)) (date, null, null)
+        for (final date in scheduleDates(today)) (date, null)
       else
-        for (final row in rows) (row.firstDate, row.untilText, row.days.first),
+        for (final row in rows) (row.firstDate, row),
     ];
 
     return RadioGroup<DateTime>(
@@ -323,34 +323,38 @@ class _Candidates extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          for (final (date, untilText, day) in candidates)
-            Row(
-              spacing: 16,
-              children: [
-                ScheduleDate(
-                  date: date,
-                  untilText: untilText,
-                  isToday: date == today,
-                ),
-                Expanded(
-                  child: switch (day) {
-                    final day? when day.members.isNotEmpty => _Candidate(
-                      date: date,
-                      name: day.members.map((m) => m.name).join('、'),
-                      selected: selected?.date == day.date,
-                      enabled:
-                          date != source &&
-                          day.members.first.id != sourceMemberId &&
-                          day.editable &&
-                          onSelected != null,
-                      colors: colors,
-                      textStyle: theme.textTheme.bodyLarge,
-                    ),
-                    _ => const SizedBox(height: 48),
-                  },
-                ),
-              ],
-            ),
+          for (final (date, row) in candidates)
+            if (row != null && row.isFolded)
+              Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.all(4),
+                child: FoldedDaysText(row),
+              )
+            else
+              Row(
+                spacing: 16,
+                children: [
+                  ScheduleDate(date: date, isToday: date == today),
+                  Expanded(
+                    child: switch (row?.days.single) {
+                      final day? when day.members.isNotEmpty => _Candidate(
+                        date: date,
+                        name: day.members.map((m) => m.name).join('、'),
+                        selected: selected?.date == day.date,
+                        enabled:
+                            date != source &&
+                            day.members.first.id != sourceMemberId &&
+                            day.editable &&
+                            onSelected != null,
+                        colors: colors,
+                        textStyle: theme.textTheme.bodyLarge,
+                      ),
+                      _ => const SizedBox(height: 48),
+                    },
+                  ),
+                ],
+              ),
         ],
       ),
     );

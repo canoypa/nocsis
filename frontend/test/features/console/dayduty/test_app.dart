@@ -207,18 +207,44 @@ DaydutySchedule _oneByOne(Iterable<ScheduleDay> days) => DaydutySchedule(
 extension ScheduleDaysForTest on DaydutySchedule {
   List<ScheduleDay> get days => [for (final row in rows) ...row.days];
 
+  /// 折り畳んだ行の理由を、前の行から順に差し替える
+  DaydutySchedule withReasons(List<String> reasons) {
+    final left = [...reasons];
+    return copyWith(
+      rows: [
+        for (final row in rows)
+          if (row.isFolded) row.withReason(left.removeAt(0)) else row,
+      ],
+    );
+  }
+
   DaydutySchedule withDays(List<ScheduleDay> days) => _oneByOne(days);
+}
+
+extension on ScheduleRow {
+  ScheduleRow withReason(String reason) => copyWith(
+    days: [
+      for (final day in days)
+        day.copyWith(
+          events: [
+            for (final event in day.events)
+              event.copyWith(rule: event.rule?.copyWith(summary: reason)),
+          ],
+        ),
+    ],
+  );
 }
 
 /// 日直を追加した日の行。[longBreak] に渡す
 const added = 0;
 
 /// [from] (既定は 12/16) から長い休みのある予定。[breakRows] は休みの間の行で、1行ごとの日数か [added]。
-/// 休みのほかに、1日1人ずつ、[added] と合わせて14日分を並べる
+/// 休みの名前は [name]。休みのほかに、1日1人ずつ、[added] と合わせて14日分を並べる
 DaydutySchedule longBreak({
   DateTime? from,
   List<int> breakRows = const [23],
   bool openEnded = false,
+  String? name = '冬休み',
 }) {
   final template = schedule().days.first;
   final breakStart = from ?? DateTime(2026, 12, 16);
@@ -232,6 +258,16 @@ DaydutySchedule longBreak({
       return template.copyWith(
         date: day,
         members: const [],
+        events: [
+          DaydutySchedule$Rows$Item$Days$Item$Events$Item(
+            kind: DaydutySchedule$Rows$Item$Days$Item$Events$ItemKind.noDuty,
+            members: const [],
+            rule: DaydutySchedule$Rows$Item$Days$Item$Events$Item$Rule(
+              id: 'n1',
+              summary: name,
+            ),
+          ),
+        ],
         ifAdded: const DaydutySchedule$Rows$Item$Days$Item$IfAdded(
           id: 's5',
           name: 'テスト 六郎',

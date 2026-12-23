@@ -11,6 +11,7 @@ import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/dayduty/day_events.dart';
 import 'package:nocsis/features/console/dayduty/day_sheet.dart';
+import 'package:nocsis/features/console/dayduty/folded_days_text.dart';
 import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/features/console/dayduty/undo_problem_provider.dart';
@@ -100,7 +101,7 @@ class ConsoleDayDutyPage extends ConsumerWidget {
   }
 }
 
-/// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行にまとめる。読み込む前は日付だけ出す
+/// 日付ごとに、その日の日直を並べる。長く続く日直のない日は1行に折り畳む。読み込む前は日付だけ出す
 class _Schedule extends StatefulWidget {
   final String groupId;
 
@@ -123,7 +124,7 @@ class _Schedule extends StatefulWidget {
 }
 
 class _ScheduleState extends State<_Schedule> {
-  /// まとめた行を開いて見せている日。途中に日直を追加して行が2つに分かれても開いたままにするため、
+  /// 折り畳んだ行を開いて見せている日。途中に日直を追加して行が2つに分かれても開いたままにするため、
   /// 行ではなく日で覚える
   final _opened = <DateTime>{};
 
@@ -172,15 +173,13 @@ class _ScheduleState extends State<_Schedule> {
   }
 
   Iterable<Widget> _row(ScheduleRow row) {
-    if (!row.isMerged) return [_day(row.firstDate, row.days.single)];
+    if (!row.isFolded) return [_day(row.firstDate, row.days.single)];
 
     final dates = [for (final day in row.days) dateOnly(day.date)];
     final opened = dates.any(_opened.contains);
     return [
-      _NoDutyDays(
+      _FoldedDays(
         row: row,
-        // 開くと、今日の行がすぐ下に出る
-        isToday: !opened && row.firstDate == widget.today,
         opened: opened,
         onTap: () => setState(
           () => opened ? _opened.removeAll(dates) : _opened.addAll(dates),
@@ -192,60 +191,41 @@ class _ScheduleState extends State<_Schedule> {
   }
 }
 
-/// 長く続く日直のない日をまとめた1行。押すと、中の日をすぐ下に1日ずつ出す
-class _NoDutyDays extends StatelessWidget {
+/// 折り畳んだ日直のない日の1行。押すと、中の日をすぐ下に1日ずつ出す
+class _FoldedDays extends StatelessWidget {
   final ScheduleRow row;
-  final bool isToday;
   final bool opened;
   final VoidCallback onTap;
 
-  const _NoDutyDays({
+  const _FoldedDays({
     required this.row,
-    required this.isToday,
     required this.opened,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      spacing: 16,
-      children: [
-        ScheduleDate(
-          date: row.firstDate,
-          untilText: row.untilText,
-          isToday: isToday,
-        ),
-        Expanded(
-          child: Semantics(
-            expanded: opened,
-            child: _Band(
-              outlined: true,
-              onTap: onTap,
-              icon: opened ? Symbols.expand_less : Symbols.expand_more,
-              child: _NoDutyText(
-                '日直なし（${row.days.length}日${row.openEnded ? '以上' : '間'}）',
+    return Semantics(
+      button: true,
+      expanded: opened,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: _Band.minHeight),
+          // 左は日付の列の文字に、右は帯の末尾のアイコンにそろえる
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+          child: Row(
+            spacing: 16,
+            children: [
+              Expanded(child: FoldedDaysText(row)),
+              Icon(
+                opened ? Symbols.expand_less : Symbols.expand_more,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-            ),
+            ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _NoDutyText extends StatelessWidget {
-  final String text;
-
-  const _NoDutyText(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Text(
-      text,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
   }
@@ -270,6 +250,7 @@ class _Day extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final day = this.day;
     final members = day?.members ?? const [];
 
@@ -282,10 +263,15 @@ class _Day extends StatelessWidget {
             null => const Skeleton(
               child: _Band(child: SkeletonBlock(width: 96, height: 16)),
             ),
-            _ when members.isEmpty => _Band(
+            final day when members.isEmpty => _Band(
               outlined: true,
               onTap: onTap,
-              child: const _NoDutyText('日直なし'),
+              child: Text(
+                noDutyText(day.events),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
             final day => _Band(
               onTap: onTap,
@@ -328,22 +314,15 @@ class _Names extends StatelessWidget {
   }
 }
 
-/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾には [icon] を置く。
-/// 既定の ⋮ は、押すとその場にシートが開く (先の画面へは進まない) ことを示す
+/// その日の日直を載せる帯。日直のない日は縁だけにする。押せる帯の末尾の ⋮ は、押すとその場にシートが開く (先の画面へは進まない) ことを示す
 class _Band extends StatelessWidget {
   static const minHeight = 48.0;
 
   final Widget child;
   final VoidCallback? onTap;
   final bool outlined;
-  final IconData icon;
 
-  const _Band({
-    required this.child,
-    this.onTap,
-    this.outlined = false,
-    this.icon = Symbols.more_vert,
-  });
+  const _Band({required this.child, this.onTap, this.outlined = false});
 
   @override
   Widget build(BuildContext context) {
@@ -385,7 +364,7 @@ class _Band extends StatelessWidget {
                     spacing: 16,
                     children: [
                       Expanded(child: child),
-                      Icon(icon, color: colors.onSurfaceVariant),
+                      Icon(Symbols.more_vert, color: colors.onSurfaceVariant),
                     ],
                   ),
           ),

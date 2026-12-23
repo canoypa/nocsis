@@ -42,38 +42,47 @@ void main() {
   group('日直のない日が続くとき', () {
     const size = Size(1440, 3000);
 
-    testWidgets('まとめた行に、期間と日数を出す', (tester) async {
+    testWidgets('折り畳んだ行に、期間と理由を出す', (tester) async {
       app.answer(response(200, longBreak()));
       await app.pump(tester, size: size);
 
-      expect(find.text('12/16'), findsOneWidget);
-      expect(find.text('〜1/7'), findsOneWidget);
-      expect(find.text('日直なし（23日間）'), findsOneWidget);
-      expect(find.text('日直なし'), findsNothing);
+      expect(find.text('12/16 (水) – 1/7 (木)'), findsOneWidget);
+      expect(find.text('冬休み'), findsOneWidget);
+      expect(find.text('日直なし（冬休み）'), findsNothing);
     });
 
-    testWidgets('まとめた行を押すと中の日を出し、もう一度押すと1行に戻す', (tester) async {
+    testWidgets('理由に名前がなければ、折り畳んだ行にも中の日にも「日直なし」とだけ出す', (tester) async {
+      app.answer(response(200, longBreak(name: null)));
+      await app.pump(tester, size: size);
+
+      expect(find.text('日直なし'), findsOneWidget);
+
+      await tester.tap(find.text('日直なし'));
+      await tester.pumpAndSettle();
+      expect(find.text('日直なし'), findsNWidgets(1 + 23));
+    });
+
+    testWidgets('折り畳んだ行を押すと中の日を出し、もう一度押すと1行に戻す', (tester) async {
       app.answer(response(200, longBreak()));
       await app.pump(tester, size: size);
 
-      await tester.tap(find.text('日直なし（23日間）'));
+      await tester.tap(find.text('冬休み'));
       await tester.pumpAndSettle();
-      expect(find.text('日直なし'), findsNWidgets(23));
+      expect(find.text('日直なし（冬休み）'), findsNWidgets(23));
 
-      await tester.tap(find.text('日直なし（23日間）'));
+      await tester.tap(find.text('冬休み'));
       await tester.pumpAndSettle();
-      expect(find.text('日直なし'), findsNothing);
+      expect(find.text('日直なし（冬休み）'), findsNothing);
     });
 
     testWidgets('途中に日直を追加した日があれば、前後に分かれた行を出す', (tester) async {
-      app.answer(response(200, longBreak(breakRows: [19, added, 1, 1, 1])));
+      app.answer(response(200, longBreak(breakRows: [19, added, 3])));
       await app.pump(tester, size: size);
 
-      expect(find.text('日直なし（19日間）'), findsOneWidget);
-      expect(find.text('〜1/3'), findsOneWidget);
+      expect(find.text('12/16 (水) – 1/3 (日)'), findsOneWidget);
       expect(find.text('1/4'), findsOneWidget);
       expect(find.text('日直を追加'), findsOneWidget);
-      expect(find.text('日直なし'), findsNWidgets(3));
+      expect(find.text('1/5 (火) – 1/7 (木)'), findsOneWidget);
     });
 
     testWidgets('開いて中の日に日直を追加しても、残りの日を開いたままにする', (tester) async {
@@ -88,10 +97,10 @@ void main() {
         return response(201, const DaydutyRecord(id: 'r1'));
       });
       await app.pump(tester, size: size);
-      await tester.tap(find.text('日直なし（23日間）'));
+      await tester.tap(find.text('冬休み'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('日直なし').at(10));
+      await tester.tap(find.text('日直なし（冬休み）').at(10));
       await tester.pumpAndSettle();
       await tester.tap(find.text('この日に日直を追加する'));
       await tester.pumpAndSettle();
@@ -103,9 +112,9 @@ void main() {
         ),
       ).captured.single;
       expect(jsonDecode(jsonEncode(sent)), {'date': '2026-12-26'});
-      expect(find.text('日直なし（10日間）'), findsOneWidget);
-      expect(find.text('日直なし（12日間）'), findsOneWidget);
-      expect(find.text('日直なし'), findsNWidgets(22));
+      expect(find.text('12/16 (水) – 12/25 (金)'), findsOneWidget);
+      expect(find.text('12/27 (日) – 1/7 (木)'), findsOneWidget);
+      expect(find.text('日直なし（冬休み）'), findsNWidgets(22));
     });
   });
 
@@ -115,24 +124,24 @@ void main() {
     );
     await app.pump(tester);
 
-    expect(find.text('日直なし（367日以上）'), findsOneWidget);
-    expect(find.text('〜'), findsOneWidget);
+    expect(find.text('12/11 (金) から'), findsOneWidget);
+    expect(find.text('冬休み'), findsOneWidget);
   });
 
-  testWidgets('まとめた行を開いてほかのグループへ移ると、そこでは閉じている', (tester) async {
+  testWidgets('折り畳んだ行を開いてほかのグループへ移ると、そこでは閉じている', (tester) async {
     app
       ..answer(response(200, longBreak()))
       ..answerSameInOtherGroup();
     await app.pump(tester);
-    await tester.tap(find.text('日直なし（23日間）'));
+    await tester.tap(find.text('冬休み'));
     await tester.pumpAndSettle();
 
     app.container.read(routerProvider).go('/groups/g2/console/day_duty');
     await tester.pumpAndSettle();
 
     expect(app.currentLocation, '/groups/g2/console/day_duty');
-    expect(find.text('日直なし（23日間）'), findsOneWidget);
-    expect(find.text('日直なし'), findsNothing);
+    expect(find.text('冬休み'), findsOneWidget);
+    expect(find.text('日直なし（冬休み）'), findsNothing);
   });
 
   testWidgets('1日に2人いれば、読点でつないで出す', (tester) async {

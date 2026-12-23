@@ -50,10 +50,10 @@ void main() {
       );
     });
 
-    testWidgets('まとめた日直のない日を押したとき ($name)', (tester) async {
+    testWidgets('折り畳んだ日直のない日を押したとき ($name)', (tester) async {
       app.answer(response(200, longBreak(from: DateTime(2026, 12, 12))));
       await app.pump(tester, size: size);
-      await tester.tap(find.text('日直なし（23日間）'));
+      await tester.tap(find.text('冬休み'));
       await tester.pumpAndSettle();
 
       await expectLater(
@@ -66,10 +66,7 @@ void main() {
       app.answer(
         response(
           200,
-          longBreak(
-            from: DateTime(2026, 12, 12),
-            breakRows: [9, added, 1, 1, 1, 1],
-          ),
+          longBreak(from: DateTime(2026, 12, 12), breakRows: [9, added, 4]),
         ),
       );
       await app.pump(tester, size: size);
@@ -87,6 +84,17 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/schedule_long_break_today_$name.png'),
+      );
+    });
+
+    testWidgets('続けて並ぶ休みの理由が長いとき ($name)', (tester) async {
+      final rows = longBreak(from: DateTime(2026, 12, 12), breakRows: [9, 14]);
+      app.answer(response(200, rows.withReasons(['創立記念日と入学試験にともなう休み', '冬休み'])));
+      await app.pump(tester, size: size);
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/schedule_long_break_reasons_$name.png'),
       );
     });
 
@@ -161,7 +169,7 @@ void main() {
     testWidgets('日直のない日を押したとき ($name)', (tester) async {
       app.answer(response(200, changed()));
       await app.pump(tester, size: size);
-      await tester.tap(find.text('日直なし').first);
+      await tester.tap(find.text('日直なし（週末）').first);
       await tester.pumpAndSettle();
 
       await expectLater(

@@ -6,24 +6,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'schedule_provider.g.dart';
 
-/// 予定の1行。ふつうは1日分で、長く続く日直のない日は全部で1行にまとまっている
+/// 予定の1行。ふつうは1日分で、長く続く日直のない日の決まりは、決まりごとに1行に折り畳まれている
 typedef ScheduleRow = DaydutySchedule$Rows$Item;
 typedef ScheduleDay = DaydutySchedule$Rows$Item$Days$Item;
 
 extension ScheduleRowDates on ScheduleRow {
-  bool get isMerged => days.length > 1;
+  bool get isFolded => days.length > 1;
 
   DateTime get firstDate => dateOnly(days.first.date);
-
-  /// まとめた行の終わりの日。「〜1/7」。まとめていなければ null
-  String? get untilText {
-    if (!isMerged) return null;
-    final last = days.last.date;
-    return openEnded ? '〜' : '〜${last.month}/${last.day}';
-  }
 }
 
-/// 予定に出す日数。1行にまとめた日直のない日は数えない
+/// 予定に出す日数。1行に折り畳んだ日直のない日は数えない
 const scheduleDays = 14;
 
 /// 予定の最初の日。日直を決める日本の今日
@@ -79,6 +72,10 @@ String monthDay(DateTime date) => '${date.month}月${date.day}日';
 /// 「12月14日（月）」。区切りの括弧は全角で、前後に空けない
 String monthDayWeekday(DateTime date) =>
     '${monthDay(date)}（${_weekdays[date.weekday - 1]}）';
+
+/// 「12/14 (月)」。後ろに文字が続く所で使う。全角の括弧だと、その前後に隙間が空く
+String shortMonthDayWeekday(DateTime date) =>
+    '${date.month}/${date.day} (${_weekdays[date.weekday - 1]})';
 
 /// 1日分の日直を、その日の日付で探す。予定に無ければ null
 ScheduleDay? dayOf(List<ScheduleRow> rows, DateTime date) {
