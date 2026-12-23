@@ -172,8 +172,8 @@ class _ScheduleState extends State<_Schedule> {
     final dates = [for (final day in row.days) dateOnly(day.date)];
     final opened = dates.any(_opened.contains);
     return _FoldedDays(
-      // 予定を読み直して行が増減しても、別の行の開き具合を引き継いで動き出さない
-      key: ValueKey(row.firstDate),
+      // 動かすのは押したときだけ。予定を読み直して行の範囲が変わったら、前の開き具合を引き継がずに作り直す
+      key: ValueKey((dates.first, dates.last)),
       row: row,
       opened: opened,
       onTap: () => setState(

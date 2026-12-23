@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/problem_notice.dart';
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import 'package:nocsis/routes/router.dart';
@@ -162,6 +163,29 @@ void main() {
       expect(find.text('12/16 (水) – 12/25 (金)'), findsOneWidget);
       expect(find.text('12/27 (日) – 1/7 (木)'), findsOneWidget);
       expect(find.text('日直なし（冬休み）'), findsNWidgets(22));
+    });
+
+    testWidgets('予定を読み直して、閉じた行と開いた行が1つに戻っても、開いた日を開いたままにする', (tester) async {
+      app.answer(response(200, longBreak(breakRows: [10, added, 12])));
+      await app.pump(tester, size: size);
+      await tester.tap(find.text('12/27 (日) – 1/7 (木)'));
+      await tester.pumpAndSettle();
+      expect(find.text('日直なし（冬休み）'), findsNWidgets(12));
+
+      app.answer(response(200, longBreak()));
+      app.container.invalidate(scheduleProvider('g1'));
+      for (
+        var i = 0;
+        i < 10 && find.text('12/16 (水) – 1/7 (木)').evaluate().isEmpty;
+        i++
+      ) {
+        await tester.pump();
+      }
+      final merged = nextDayTop(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('日直なし（冬休み）'), findsNWidgets(23));
+      expect(merged, nextDayTop(tester));
     });
   });
 
