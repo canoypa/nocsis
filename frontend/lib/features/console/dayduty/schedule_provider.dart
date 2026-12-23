@@ -6,7 +6,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'schedule_provider.g.dart';
 
-/// 予定に出す日数
+/// 予定の1行。ふつうは1日分で、長く続く日直のない日の決まりは、決まりごとに1行に折り畳まれている
+typedef ScheduleRow = DaydutySchedule$Rows$Item;
+typedef ScheduleDay = DaydutySchedule$Rows$Item$Days$Item;
+
+extension ScheduleRowDates on ScheduleRow {
+  bool get isFolded => days.length > 1;
+
+  DateTime get firstDate => dateOnly(days.first.date);
+}
+
+/// 予定に出す日数。1行に折り畳んだ日直のない日は数えない
 const scheduleDays = 14;
 
 /// 予定の最初の日。日直を決める日本の今日
@@ -18,26 +28,23 @@ DateTime scheduleStart(Ref ref) {
   return DateTime(now.year, now.month, now.day);
 }
 
-/// 予定の日付。読み込む前から出せる
+/// 読み込む前に出しておく日付
 List<DateTime> scheduleDates(DateTime start) => [
   for (var i = 0; i < scheduleDays; i++)
     DateTime(start.year, start.month, start.day + i),
 ];
 
-/// 今日から [scheduleDays] 日分の日直
+/// 今日から [scheduleDays] 日分の予定
 @riverpod
-Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
-  final dates = scheduleDates(ref.watch(scheduleStartProvider));
-  final format = DateFormat('yyyy-MM-dd');
+Future<List<ScheduleRow>> schedule(Ref ref, String groupId) async {
   final client = await ref.watch(apiClientProvider.future);
-  final response = await client.apiV1GroupsGroupIdDaydutyDaysGet(
+  final response = await client.apiV1GroupsGroupIdDaydutyScheduleGet(
     groupId: groupId,
-    from: format.format(dates.first),
-    to: format.format(dates.last),
+    count: scheduleDays,
   );
 
   if (response.isSuccessful && response.body != null) {
-    return response.body!.days;
+    return response.body!.rows;
   }
   throw UnexpectedResponse(response);
 }
@@ -66,9 +73,13 @@ String monthDay(DateTime date) => '${date.month}月${date.day}日';
 String monthDayWeekday(DateTime date) =>
     '${monthDay(date)}（${_weekdays[date.weekday - 1]}）';
 
+/// 「12/14 (月)」。後ろに文字が続く所で使う。全角の括弧だと、その前後に隙間が空く
+String shortMonthDayWeekday(DateTime date) =>
+    '${date.month}/${date.day} (${_weekdays[date.weekday - 1]})';
+
 /// 1日分の日直を、その日の日付で探す。予定に無ければ null
-DaydutyDays$Days$Item? dayOf(List<DaydutyDays$Days$Item> days, DateTime date) {
-  for (final day in days) {
+ScheduleDay? dayOf(List<ScheduleRow> rows, DateTime date) {
+  for (final day in rows.expand((row) => row.days)) {
     if (dateOnly(day.date) == date) return day;
   }
   return null;

@@ -65,7 +65,7 @@ void main() {
   void answerPost(
     Future<chopper.Response<DaydutyRecord>> Function() post,
     chopper.Response<DaydutyRecord> Function() result, {
-    DaydutyDays? after,
+    DaydutySchedule? after,
   }) => when(post).thenAnswer((_) async {
     if (after != null) app.answer(response(200, after));
     return result();
@@ -261,7 +261,7 @@ void main() {
   testWidgets('日直を追加できなければ、シートの見出しの直下に知らせて留まる', (tester) async {
     app.answer(response(200, changed()));
     answerPost(add, () => response(500));
-    await openDay(tester, '日直なし');
+    await openDay(tester, '日直なし（週末）');
 
     await tester.tap(find.text('この日に日直を追加する'));
     await tester.pumpAndSettle();
@@ -299,15 +299,13 @@ void main() {
     app.answer(
       response(
         200,
-        before.copyWith(
-          days: [
-            before.days.first.copyWith(
-              members: const [],
-              events: changed().days.first.events.skip(2).toList(),
-            ),
-            ...before.days.skip(1),
-          ],
-        ),
+        before.withDays([
+          before.days.first.copyWith(
+            members: const [],
+            events: changed().days.first.events.skip(2).toList(),
+          ),
+          ...before.days.skip(1),
+        ]),
       ),
     );
     await openDay(tester, '日直なし');
@@ -321,12 +319,10 @@ void main() {
     app.answer(
       response(
         200,
-        before.copyWith(
-          days: [
-            before.days.first.copyWith(editable: false),
-            ...before.days.skip(1),
-          ],
-        ),
+        before.withDays([
+          before.days.first.copyWith(editable: false),
+          ...before.days.skip(1),
+        ]),
       ),
     );
     await openDay(tester, 'テスト 一郎');
@@ -339,24 +335,23 @@ void main() {
     app.answer(
       response(
         200,
-        before.copyWith(
-          days: [
-            before.days.first.copyWith(
-              members: [
-                // 1人だけなら、スキップしても同じ人の次の番が務め、日直をしない日にすると誰もいない
-                DaydutyDays$Days$Item$Members$Item(
-                  id: 's0',
-                  name: 'テスト 一郎',
-                  ifSkipped: const DaydutyDays$Days$Item$Members$Item$IfSkipped(
-                    id: 's0',
-                    name: 'テスト 一郎',
-                  ),
-                ),
-              ],
-            ),
-            ...before.days.skip(1),
-          ],
-        ),
+        before.withDays([
+          before.days.first.copyWith(
+            members: [
+              // 1人だけなら、スキップしても同じ人の次の番が務め、日直をしない日にすると誰もいない
+              DaydutySchedule$Rows$Item$Days$Item$Members$Item(
+                id: 's0',
+                name: 'テスト 一郎',
+                ifSkipped:
+                    const DaydutySchedule$Rows$Item$Days$Item$Members$Item$IfSkipped(
+                      id: 's0',
+                      name: 'テスト 一郎',
+                    ),
+              ),
+            ],
+          ),
+          ...before.days.skip(1),
+        ]),
       ),
     );
     await openDay(tester, 'テスト 一郎');
@@ -453,7 +448,7 @@ void main() {
   testWidgets('日直のない日を押すと、決まりと、日直を追加する操作を出す', (tester) async {
     app.answer(response(200, changed()));
     answerPost(add, () => response(201, const DaydutyRecord(id: 'r9')));
-    await openDay(tester, '日直なし');
+    await openDay(tester, '日直なし（週末）');
 
     expect(find.text('日直のない日（週末）'), findsOneWidget);
     expect(find.text('この日の日直はテスト 二郎になります。'), findsOneWidget);
@@ -463,6 +458,25 @@ void main() {
 
     expect(sentBy(add), {'date': '2026-12-12'});
     expect(find.text('日直を追加しました'), findsOneWidget);
+  });
+
+  testWidgets('シートを開いている間に、折り畳んだ行がなくなっても、入れ替えを開ける', (tester) async {
+    app.answer(response(200, longBreak(breakRows: [3])));
+    // ほかの先生が先に追加していて、残りの日直のない日が1日ずつに分かれる
+    when(add).thenAnswer((_) async {
+      app.answer(response(200, longBreak(breakRows: [1, added, 1])));
+      return response(409);
+    });
+    await openDay(tester, '冬休み');
+    await tester.tap(find.text('日直なし（冬休み）').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('この日に日直を追加する'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('をほかの日の人と入れ替える'));
+    await tester.pumpAndSettle();
+
+    expect(app.currentLocation, '$location/2026-12-17/swap');
   });
 
   testWidgets('日直をしない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
@@ -478,7 +492,7 @@ void main() {
 
   testWidgets('日直のない日の行を押すと、シートを閉じてその決まりを開く', (tester) async {
     app.answer(response(200, changed()));
-    await openDay(tester, '日直なし');
+    await openDay(tester, '日直なし（週末）');
 
     await tester.tap(find.text('日直のない日（週末）'));
     await tester.pumpAndSettle();
@@ -560,12 +574,10 @@ void main() {
       app.answer(
         response(
           200,
-          before.copyWith(
-            days: [
-              for (final (i, day) in before.days.indexed)
-                day.copyWith(members: before.days[i % 3].members),
-            ],
-          ),
+          before.withDays([
+            for (final (i, day) in before.days.indexed)
+              day.copyWith(members: before.days[i % 3].members),
+          ]),
         ),
       );
       await app.pump(

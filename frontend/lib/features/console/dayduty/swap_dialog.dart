@@ -7,6 +7,7 @@ import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/providers/pending_operations.dart';
 import 'package:nocsis/core/window_size_class.dart';
 import 'package:nocsis/features/console/dayduty/day_changes.dart';
+import 'package:nocsis/features/console/dayduty/folded_days_text.dart';
 import 'package:nocsis/features/console/dayduty/schedule_date.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
@@ -32,7 +33,7 @@ class DaydutySwapDialog extends ConsumerStatefulWidget {
 }
 
 class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
-  DaydutyDays$Days$Item? _selected;
+  ScheduleDay? _selected;
   bool _submitting = false;
   bool _failed = false;
 
@@ -42,7 +43,9 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
   /// 誤りを出した回数。同じ誤りをもう一度出すときも、見える所まで動かす
   int _errorCount = 0;
 
-  Future<void> _submit(DaydutyDays$Days$Item$Members$Item member) async {
+  Future<void> _submit(
+    DaydutySchedule$Rows$Item$Days$Item$Members$Item member,
+  ) async {
     final selected = _selected;
     if (selected == null) {
       setState(() {
@@ -124,12 +127,12 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
     final groupId = ref.watch(currentGroupIdProvider);
     final start = ref.watch(scheduleStartProvider);
     final schedule = ref.watch(scheduleProvider(groupId));
-    final days = schedule.value;
-    final source = days == null ? null : dayOf(days, widget.date);
+    final rows = schedule.value;
+    final source = rows == null ? null : dayOf(rows, widget.date);
     final member = source?.members.firstOrNull;
 
-    if (schedule.hasError && days == null ||
-        days != null && (member == null || !source!.editable)) {
+    if (schedule.hasError && rows == null ||
+        rows != null && (member == null || !source!.editable)) {
       return const BasicDialogNotice(
         title: _title,
         text: unexpectedProblemMessage,
@@ -140,9 +143,8 @@ class _DaydutySwapDialogState extends ConsumerState<DaydutySwapDialog> {
         ? null
         : '${monthDayWeekday(widget.date)}の${member.name}と順番を入れ替える人を選択してください。';
     final list = _Candidates(
-      dates: scheduleDates(start),
       today: start,
-      days: days,
+      rows: rows,
       source: widget.date,
       sourceMemberId: member?.id,
       selected: _selected,
@@ -283,18 +285,16 @@ class _FieldErrorState extends State<_FieldError> {
 
 /// 予定と同じ日付と帯で、入れ替える相手の日を1つ選ぶ。元の日と、同じ人が務める日は選べない
 class _Candidates extends StatelessWidget {
-  final List<DateTime> dates;
   final DateTime today;
-  final List<DaydutyDays$Days$Item>? days;
+  final List<ScheduleRow>? rows;
   final DateTime source;
   final String? sourceMemberId;
-  final DaydutyDays$Days$Item? selected;
-  final ValueChanged<DaydutyDays$Days$Item>? onSelected;
+  final ScheduleDay? selected;
+  final ValueChanged<ScheduleDay>? onSelected;
 
   const _Candidates({
-    required this.dates,
     required this.today,
-    required this.days,
+    required this.rows,
     required this.source,
     required this.sourceMemberId,
     required this.selected,
@@ -303,44 +303,58 @@ class _Candidates extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final days = this.days;
+    final rows = this.rows;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final candidates = <(DateTime, ScheduleRow?)>[
+      if (rows == null)
+        for (final date in scheduleDates(today)) (date, null)
+      else
+        for (final row in rows) (row.firstDate, row),
+    ];
 
     return RadioGroup<DateTime>(
       groupValue: selected == null ? null : dateOnly(selected!.date),
       onChanged: (date) {
-        final day = date == null || days == null ? null : dayOf(days, date);
+        final day = date == null || rows == null ? null : dayOf(rows, date);
         if (day != null) onSelected?.call(day);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          for (final date in dates)
-            Row(
-              spacing: 16,
-              children: [
-                ScheduleDate(date: date, isToday: date == today),
-                Expanded(
-                  child: switch (days == null ? null : dayOf(days, date)) {
-                    final day? when day.members.isNotEmpty => _Candidate(
-                      date: date,
-                      name: day.members.map((m) => m.name).join('、'),
-                      selected: selected?.date == day.date,
-                      enabled:
-                          date != source &&
-                          day.members.first.id != sourceMemberId &&
-                          day.editable &&
-                          onSelected != null,
-                      colors: colors,
-                      textStyle: theme.textTheme.bodyLarge,
-                    ),
-                    _ => const SizedBox(height: 48),
-                  },
-                ),
-              ],
-            ),
+          for (final (date, row) in candidates)
+            if (row != null && row.isFolded)
+              Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.all(4),
+                child: FoldedDaysText(row),
+              )
+            else
+              Row(
+                spacing: 16,
+                children: [
+                  ScheduleDate(date: date, isToday: date == today),
+                  Expanded(
+                    child: switch (row?.days.single) {
+                      final day? when day.members.isNotEmpty => _Candidate(
+                        date: date,
+                        name: day.members.map((m) => m.name).join('、'),
+                        selected: selected?.date == day.date,
+                        enabled:
+                            date != source &&
+                            day.members.first.id != sourceMemberId &&
+                            day.editable &&
+                            onSelected != null,
+                        colors: colors,
+                        textStyle: theme.textTheme.bodyLarge,
+                      ),
+                      _ => const SizedBox(height: 48),
+                    },
+                  ),
+                ],
+              ),
         ],
       ),
     );
