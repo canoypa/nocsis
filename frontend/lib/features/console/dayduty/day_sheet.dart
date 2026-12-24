@@ -88,7 +88,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final colors = theme.colorScheme;
     final schedule = ref.watch(scheduleProvider(_groupId)).value;
     final day = schedule == null ? null : dayOf(schedule, widget.date);
-    final rules = ref.watch(daydutyRulesProvider(_groupId)).value;
+    final rules = ref.watch(daydutyRuleListProvider(_groupId)).value;
     final today = ref.watch(scheduleStartProvider);
     final members = day?.members ?? const [];
     final events = day?.events ?? const [];

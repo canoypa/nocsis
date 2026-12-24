@@ -11,7 +11,6 @@ import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/core/page_operation.dart';
-import 'package:nocsis/core/pending_operations_exit.dart';
 import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
@@ -20,6 +19,7 @@ import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:nocsis/providers/current_group_id.dart';
+import 'package:nocsis/providers/pending_operations.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
@@ -48,14 +48,62 @@ class DaydutyRulesPage extends ConsumerStatefulWidget {
 }
 
 class _DaydutyRulesPageState extends ConsumerState<DaydutyRulesPage> {
-  int _asked = 0;
+  /// 保存が済むまで見せる、押した向き。決まりの ID ごと
+  final _pending = <String, bool>{};
+
+  /// 決まりの ID ごとの、最後に押した分の保存
+  final _saving = <String, Future<bool>>{};
+
+  Future<void> _change(String groupId, String ruleId, bool enabled) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    // 続けて押したときに、前の保存が後から届いて上書きしないよう、押した順に送る
+    final saving = (_saving[ruleId] ?? Future.value(true)).then(
+      (_) => _save(container, groupId, ruleId, enabled),
+    );
+    _saving[ruleId] = saving;
+    setState(() => _pending[ruleId] = enabled);
+    final succeeded = await runPageOperation(context, () => saving);
+    if (mounted && _saving[ruleId] == saving) {
+      _saving.remove(ruleId);
+      setState(() => _pending.remove(ruleId));
+    }
+    // ほかで変えられたか削除されたのかもしれないので、今の中身を見せる
+    if (!succeeded) await refreshDaydutyRules(container, groupId);
+  }
+
+  Future<bool> _save(
+    ProviderContainer container,
+    String groupId,
+    String ruleId,
+    bool enabled,
+  ) async {
+    try {
+      final client = await container.read(apiClientProvider.future);
+      final response = await client.apiV1GroupsGroupIdDaydutyRulesRuleIdPatch(
+        groupId: groupId,
+        ruleId: ruleId,
+        body: DaydutyRulePatchJson(enabled: enabled),
+      );
+      final saved = response.body;
+      if (!succeededOrReport(response) || saved == null) return false;
+      container.read(daydutyRuleListProvider(groupId).notifier).replace(saved);
+      container.invalidate(scheduleProvider(groupId));
+      return true;
+    } catch (error, stack) {
+      reportUnexpected(error, stack);
+      return false;
+    }
+  }
 
   /// 下の画面を開く。スイッチの保存中は結果を待ち、失敗していれば、知らせが見えるよう一覧に留まる。
-  /// 待つ間に続けて押されたら、最後のものだけを開く
+  /// ほかの移動がすでに待っているか、待つ間に戻ろうとしたら、開かない
   Future<void> _open(String location) async {
-    final asked = ++_asked;
-    if (!await settleBeforeExit(context)) return;
-    if (!mounted || asked != _asked || isLeavingToParent(context)) return;
+    final operations = ref.read(pendingOperationsProvider);
+    if (operations.settling) return;
+    final succeeded = operations.settle();
+    final exitRequests = operations.exitRequests;
+    if (!await succeeded || !mounted) return;
+    if (operations.exitRequests != exitRequests) return;
     context.go(location, extra: openedInApp);
   }
 
@@ -63,9 +111,9 @@ class _DaydutyRulesPageState extends ConsumerState<DaydutyRulesPage> {
   Widget build(BuildContext context) {
     final kind = widget.kind;
     final groupId = ref.watch(currentGroupIdProvider);
-    final rules = ref.watch(daydutyRulesProvider(groupId));
-    // 読み直しに失敗しても、前に読めた一覧を出したままにする
-    final shown = rules.value?.where(kind.matches).toList();
+    final rules = ref
+        .watch(daydutyRuleListProvider(groupId))
+        .whenData((rules) => rules.where(kind.matches).toList());
 
     return SubpageScaffold(
       onBack: () => leaveToParent(
@@ -85,24 +133,25 @@ class _DaydutyRulesPageState extends ConsumerState<DaydutyRulesPage> {
                 icon: const Icon(Symbols.add),
                 label: const Text('追加'),
               ),
-              switch (shown) {
-                null when rules.hasError => const NoticeText(
+              switch (rules) {
+                AsyncValue(hasError: true, hasValue: false) => const NoticeText(
                   unexpectedProblemMessage,
                 ),
-                null => const _Loading(),
-                [] => const EmptyList('まだありません。'),
-                _ => SegmentedList(
+                AsyncValue(value: []) => const EmptyList('まだありません。'),
+                AsyncValue(:final value?) => SegmentedList(
                   children: [
-                    for (final rule in shown)
+                    for (final rule in value)
                       _RuleTile(
-                        key: ValueKey(rule.id),
-                        groupId: groupId,
                         rule: rule,
+                        enabled: _pending[rule.id] ?? rule.enabled,
+                        onChanged: (enabled) =>
+                            _change(groupId, rule.id, enabled),
                         onOpen: () =>
                             _open(kind.editLocation(groupId, rule.id)),
                       ),
                   ],
                 ),
+                _ => const _Loading(),
               },
             ],
           ),
@@ -113,67 +162,23 @@ class _DaydutyRulesPageState extends ConsumerState<DaydutyRulesPage> {
 }
 
 /// 除外日は生徒を見出しに、日直のない日は名前 (なければ繰り返しか期間) を見出しにし、残りを補足に出す。
-/// スイッチは押したその場で効く
-class _RuleTile extends ConsumerStatefulWidget {
-  final String groupId;
+class _RuleTile extends ConsumerWidget {
   final DaydutyRule rule;
+
+  /// スイッチの向き
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
   final VoidCallback onOpen;
 
   const _RuleTile({
-    super.key,
-    required this.groupId,
     required this.rule,
+    required this.enabled,
+    required this.onChanged,
     required this.onOpen,
   });
 
   @override
-  ConsumerState<_RuleTile> createState() => _RuleTileState();
-}
-
-class _RuleTileState extends ConsumerState<_RuleTile> {
-  /// 保存が済むまで見せる、押した向き
-  bool? _pending;
-  int _asked = 0;
-  Future<bool> _saving = Future.value(true);
-
-  Future<void> _change(bool enabled) async {
-    final asked = ++_asked;
-    setState(() => _pending = enabled);
-    final container = ProviderScope.containerOf(context, listen: false);
-    // 続けて押したときに、前の保存が後から届いて上書きしないよう、押した順に送る
-    final saving = _saving.then((_) => _save(container, enabled));
-    _saving = saving;
-    final succeeded = await runPageOperation(context, () => saving);
-    if (!succeeded) _settle(asked);
-    // 読み直しは操作に含めない。含めると、読めない間は画面から離れられない
-    final read = await refreshDaydutyRules(container, widget.groupId);
-    // 読めなければ手元の一覧は保存の前のままなので、保存した向きを出しておく
-    if (read) _settle(asked);
-  }
-
-  /// 続けて押していなければ、読んだ向きに戻す
-  void _settle(int asked) {
-    if (mounted && asked == _asked) setState(() => _pending = null);
-  }
-
-  Future<bool> _save(ProviderContainer container, bool enabled) async {
-    try {
-      final client = await container.read(apiClientProvider.future);
-      final response = await client.apiV1GroupsGroupIdDaydutyRulesRuleIdPatch(
-        groupId: widget.groupId,
-        ruleId: widget.rule.id,
-        body: DaydutyRulePatchJson(enabled: enabled),
-      );
-      return succeededOrReport(response);
-    } catch (error, stack) {
-      reportUnexpected(error, stack);
-      return false;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final rule = widget.rule;
+  Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(scheduleStartProvider);
     final schedule = scheduleOf(rule, today: today);
     final [title, ...lines] = [
@@ -196,15 +201,12 @@ class _RuleTileState extends ConsumerState<_RuleTile> {
           MergeSemantics(
             child: Semantics(
               label: [title, ...lines].join('、'),
-              child: Switch(
-                value: _pending ?? rule.enabled,
-                onChanged: _change,
-              ),
+              child: Switch(value: enabled, onChanged: onChanged),
             ),
           ),
         ],
       ),
-      onTap: widget.onOpen,
+      onTap: onOpen,
     );
   }
 }

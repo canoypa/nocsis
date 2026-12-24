@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nocsis/components/problem_notice.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
+import 'package:nocsis/routes/router.dart';
 
 import 'exclusions_test.dart' show answerRules, choose, rules;
 import 'test_app.dart';
@@ -148,59 +149,32 @@ void main() {
       expect(find.text('問題が発生しました。'), findsOneWidget);
     });
 
-    testWidgets('読み直しも失敗しても、一覧を残して保存の失敗を知らせる', (tester) async {
-      final result = Completer<bool>();
-      answerPatch([result.future]);
+    testWidgets('失敗した後の読み直しも失敗しても、保存の失敗を知らせる', (tester) async {
+      answerPatch([Future.value(false)]);
       await app.pump(tester, path: noDutyDays);
-      await tester.tap(switchOf('冬休み'));
-      await tester.pump();
-
       when(() => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
           .thenAnswer((_) async => response(500));
-      result.complete(false);
+
+      await tester.tap(switchOf('冬休み'));
       await tester.pumpAndSettle();
 
-      expect(find.text('問題が発生しました。'), findsOneWidget);
+      expect(find.byType(ProblemNotice), findsOneWidget);
+    });
+
+    testWidgets('続けて押した後の保存だけが失敗したら、前に保存できた向きを出す', (tester) async {
+      final second = Completer<bool>();
+      answerPatch([Future.value(true), second.future]);
+      await app.pump(tester, path: noDutyDays);
+      await tester.tap(switchOf('冬休み'));
+      await tester.pumpAndSettle();
+      await tester.tap(switchOf('冬休み'));
+      await tester.pumpAndSettle();
       expect(isOn(tester, '冬休み'), isTrue);
-    });
 
-    testWidgets('保存できていれば、読み直しを待たずに戻れる', (tester) async {
-      when(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesRuleIdPatch(
-          groupId: 'g1',
-          ruleId: 'n2',
-          body: any(named: 'body'),
-        ),
-      ).thenAnswer((_) async => response(200, noDutyRules.last));
-      await app.pump(tester, path: noDutyDays);
-      when(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'),
-      ).thenAnswer((_) => Completer<chopper.Response<DaydutyRules>>().future);
-      await tester.tap(switchOf('冬休み'));
-      await tester.pump();
-
-      await tester.tap(find.byIcon(Symbols.arrow_back));
+      second.complete(false);
       await tester.pumpAndSettle();
-
-      expect(app.currentLocation, location);
-    });
-
-    testWidgets('保存できて読み直しに失敗したら、保存した向きを出す', (tester) async {
-      when(
-        () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesRuleIdPatch(
-          groupId: 'g1',
-          ruleId: 'n2',
-          body: any(named: 'body'),
-        ),
-      ).thenAnswer((_) async => response(200, noDutyRules.last));
-      await app.pump(tester, path: noDutyDays);
-      when(() => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
-          .thenAnswer((_) async => response(500));
-
-      await tester.tap(switchOf('冬休み'));
-      await tester.pumpAndSettle();
-
       expect(isOn(tester, '冬休み'), isFalse);
+      expect(find.byType(ProblemNotice), findsOneWidget);
     });
 
     testWidgets('保存中にほかの決まりが上に加わっても、失敗を知らせる', (tester) async {
@@ -214,7 +188,7 @@ void main() {
         const DaydutyRule(id: 'n0', enabled: true, summary: '面談日'),
         ...noDutyRules,
       ]);
-      app.container.invalidate(daydutyRulesProvider('g1'));
+      app.container.invalidate(daydutyRuleListProvider('g1'));
       await tester.pumpAndSettle();
       expect(find.text('面談日'), findsOneWidget);
       expect(isOn(tester, '冬休み'), isFalse);
@@ -222,6 +196,23 @@ void main() {
       result.complete(false);
       await tester.pumpAndSettle();
       expect(find.text('問題が発生しました。'), findsOneWidget);
+    });
+
+    testWidgets('保存中に行を押してからブラウザの戻るで離れると、変更の画面を開かずに戻る', (tester) async {
+      final result = Completer<bool>();
+      answerPatch([result.future]);
+      await app.pump(tester, path: noDutyDays);
+      await tester.tap(switchOf('冬休み'));
+      await tester.pump();
+
+      await tester.tap(find.text('毎週土曜日、日曜日'));
+      await tester.pump();
+      app.container.read(routerProvider).go(location);
+      await tester.pump();
+      result.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(app.currentLocation, location);
     });
 
     testWidgets('保存中に行を押してから戻ると、変更の画面を開かずに戻る', (tester) async {

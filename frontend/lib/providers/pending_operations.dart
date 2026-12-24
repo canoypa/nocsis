@@ -28,15 +28,21 @@ class PendingOperations {
   int get exitRequests => _exitRequests;
   int _exitRequests = 0;
 
+  /// [settle] で結果を待っている途中か
+  bool get settling => _settling > 0;
+  int _settling = 0;
+
   /// 処理中の操作が無くなるまで、待つ間に始まった操作も含めて結果を待つ。どれも成功したかを返す。
   /// 失敗があれば、残りを待たずに返す
   Future<bool> settle() async {
     _exitRequests++;
+    _settling++;
     // 待っている間に始まり、先に失敗して終わった操作は _running に残らないので、数の変化で見る
     final failures = _failures;
     while (busy && _failures == failures) {
       await Future.any(_running.toList());
     }
+    _settling--;
     return _failures == failures;
   }
 }

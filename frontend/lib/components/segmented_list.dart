@@ -23,8 +23,6 @@ class SegmentedList extends StatelessWidget {
       children: [
         for (final (index, child) in children.indexed)
           Material(
-            // 項目が増減しても、キーの同じ項目の State を引き継ぐ
-            key: child.key == null ? null : ValueKey(child.key),
             color: color,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(

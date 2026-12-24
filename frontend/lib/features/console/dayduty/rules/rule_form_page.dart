@@ -168,7 +168,7 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
     final ruleId = widget.ruleId;
     final rules = ruleId == null
         ? null
-        : ref.watch(daydutyRulesProvider(groupId));
+        : ref.watch(daydutyRuleListProvider(groupId));
     final rule =
         _deleted ??
         rules?.value
