@@ -7,6 +7,7 @@
     "generate-municipalities": "tsx scripts/generate_municipalities.ts",
     "generate-openapi": "tsx scripts/generate_openapi.ts",
     "grant": "tsx scripts/grant.ts",
+    "once": "tsx scripts/run_once.ts",
     "revoke": "tsx scripts/revoke.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
