@@ -17,7 +17,10 @@ import {
 } from "../../middlewares/authorize.js";
 import { groupExists } from "../../middlewares/group_exists.js";
 import { eventInputSchema, eventSchema } from "../../resources/v1/events.js";
-import { EmptyRecurrenceError } from "../../services/event_series.js";
+import {
+  EmptyRecurrenceError,
+  OffRecurrenceError,
+} from "../../services/event_series.js";
 import {
   type EventInput,
   type EventInstance,
@@ -210,6 +213,11 @@ const eventErrors = (err: unknown): never => {
       message: "繰り返しに当たる日が1日もありません。",
     });
   }
+  if (err instanceof OffRecurrenceError) {
+    throw new HTTPException(400, {
+      message: "動かした先の日が、繰り返しに当たりません。",
+    });
+  }
   if (err instanceof SingleRecurrenceError) {
     throw new HTTPException(400, {
       message: "この回だけを変えるときは、繰り返しを変えられません。",
@@ -296,7 +304,7 @@ eventsRoutes.put(
   "/:groupId/events/:eventId",
   describeRoute({
     description:
-      "イベントをまるごと置き換える。本文に無い項目は外す。繰り返すイベントの1回だけ (scope=this) を変えるときは、recurrence を付けない",
+      "イベントをまるごと置き換える。本文に無い項目は外す。繰り返すイベントの1回だけ (scope=this) を変えるときは、recurrence を付けない。これ以降とすべてを変えるとき、start の日を動かすなら、recurrence に当たる日にする。recurrence を変えると、対象の回にあった、1回だけの変更と取りやめは無くなる",
     responses: {
       200: {
         description: "置き換えたイベント。scope によって ID が変わる",

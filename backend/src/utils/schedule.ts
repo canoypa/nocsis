@@ -75,11 +75,8 @@ const partsOf = (recurrence: string): [string, string][] =>
     .split(";")
     .map((part) => part.split("=", 2) as [string, string]);
 
-const withoutParts = (recurrence: string, names: string[]): string =>
-  `RRULE:${partsOf(recurrence)
-    .filter(([name]) => !names.includes(name))
-    .map((part) => part.join("="))
-    .join(";")}`;
+const toRecurrence = (parts: [string, string][]): string =>
+  `RRULE:${parts.map((part) => part.join("=")).join(";")}`;
 
 /** 繰り返しの最後の日 (その日を含む、YYYY-MM-DD)。終わりがなければ undefined */
 export const untilOf = (recurrence: string): string | undefined => {
@@ -89,7 +86,10 @@ export const untilOf = (recurrence: string): string | undefined => {
 
 /** 繰り返しの最後の日を date (その日を含む) に変える */
 export const withUntil = (recurrence: string, date: string): string =>
-  `${withoutParts(recurrence, ["UNTIL"])};UNTIL=${date.replaceAll("-", "")}`;
+  toRecurrence([
+    ...partsOf(recurrence).filter(([name]) => name !== "UNTIL"),
+    ["UNTIL", date.replaceAll("-", "")],
+  ]);
 
 /**
  * 日付だけで決まる繰り返しか。日単位の繰り返しで、終わりは日付の UNTIL (その日を含む) で書き、
@@ -112,50 +112,64 @@ export const isDateRecurrence = (recurrence: string): boolean => {
   }
 };
 
-/** 単位と間隔が同じ繰り返しか (毎週どうし、2か月ごとどうしなど) */
-export const isSamePace = (a: string, b: string): boolean => {
-  const [x, y] = [a, b].map((recurrence) =>
-    parseRecurrence(recurrence, UNANCHORED_START).options(),
-  );
-  return x.freq === y.freq && x.interval === y.interval;
+const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+
+/** 曜日や日の指定がなく、数え始めの日で当たる日が決まる繰り返しに、その日の曜日や日を書き足す */
+export const pinRecurrence = (recurrence: string, start: string): string => {
+  const parts = new Map(partsOf(recurrence));
+  const lacks = (...names: string[]) => !names.some((name) => parts.has(name));
+  const { weekday, day, month } = toDateTime(start);
+  const freq = parts.get("FREQ");
+  if (freq === "WEEKLY" && lacks("BYDAY")) {
+    parts.set("BYDAY", WEEKDAYS[weekday - 1]);
+  }
+  if (freq === "MONTHLY" && lacks("BYDAY", "BYMONTHDAY")) {
+    parts.set("BYMONTHDAY", String(day));
+  }
+  if (
+    freq === "YEARLY" &&
+    lacks("BYDAY", "BYMONTHDAY", "BYYEARDAY", "BYWEEKNO")
+  ) {
+    if (lacks("BYMONTH")) parts.set("BYMONTH", String(month));
+    parts.set("BYMONTHDAY", String(day));
+  }
+  return toRecurrence([...parts]);
 };
 
-// 1年に1回の繰り返しでも、前後の回が入る日数
-const NEAREST_RANGE_DAYS = 366;
-
-/**
- * 間隔と終わりを除いた繰り返しに当たる日のうち、date に最も近い日。同じ近さなら前の日。
- * 数え始めの日で当たる日が決まる繰り返しでは、date から数え始めるので date
- */
-export const nearestStart = (recurrence: string, date: string): string => {
-  const pattern = withoutParts(recurrence, ["INTERVAL", "UNTIL"]);
-  if (!isUnanchored(parseRecurrence(pattern, date).options())) return date;
-  const target = toDateTime(date);
-  const shift = (days: number) => toIsoDate(target.plus({ days }));
-  const distance = (start: string) =>
-    Math.abs(toDateTime(start).diff(target, "days").days);
-  return (
-    startsOf(
-      // 数え始めの日は繰り返しに合わなくても当たるので、範囲の外に置く
-      { start: { date: shift(-NEAREST_RANGE_DAYS - 1) }, recurrence: pattern },
-      shift(-NEAREST_RANGE_DAYS),
-      shift(NEAREST_RANGE_DAYS),
-    ).reduce(
-      (nearest, start) =>
-        nearest === undefined || distance(start) < distance(nearest)
-          ? start
-          : nearest,
-      undefined as string | undefined,
-    ) ?? date
-  );
+/** 終わりを除いて、同じ繰り返しか */
+export const isSamePattern = (a: string, b: string): boolean => {
+  const [x, y] = [a, b].map((recurrence) => {
+    const parts = new Map([
+      ["INTERVAL", "1"],
+      ["WKST", "MO"],
+      ...partsOf(recurrence),
+    ]);
+    parts.delete("UNTIL");
+    return [...parts]
+      .map(([name, value]) => `${name}=${value.split(",").toSorted().join()}`)
+      .toSorted()
+      .join(";");
+  });
+  return x === y;
 };
 
-/** 終わりを除いた繰り返しに当たる日のうち、date 以降で最初の日。無ければ undefined */
-export const nextStart = (
-  recurrence: string,
-  date: string,
-): string | undefined =>
-  firstStartFrom(withoutParts(recurrence, ["UNTIL"]), date);
+/** 繰り返しの単位で date を含む期間 (週・月・年) の、最初の日。毎日なら date */
+export const periodStart = (recurrence: string, date: string): string => {
+  const parts = new Map(partsOf(recurrence));
+  const day = toDateTime(date);
+  switch (parts.get("FREQ")) {
+    case "WEEKLY": {
+      const weekStart = WEEKDAYS.indexOf(parts.get("WKST") ?? "MO") + 1;
+      return toIsoDate(day.minus({ days: (day.weekday - weekStart + 7) % 7 }));
+    }
+    case "MONTHLY":
+      return toIsoDate(day.startOf("month"));
+    case "YEARLY":
+      return toIsoDate(day.startOf("year"));
+    default:
+      return date;
+  }
+};
 
 /**
  * それぞれの回の始まりの日のうち、from から to まで (両端を含む、YYYY-MM-DD) のものを、早い順に返す

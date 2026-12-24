@@ -3668,7 +3668,7 @@
       },
       "put": {
         "operationId": "putApiV1GroupsByGroupIdEventsByEventId",
-        "description": "イベントをまるごと置き換える。本文に無い項目は外す。繰り返すイベントの1回だけ (scope=this) を変えるときは、recurrence を付けない",
+        "description": "イベントをまるごと置き換える。本文に無い項目は外す。繰り返すイベントの1回だけ (scope=this) を変えるときは、recurrence を付けない。これ以降とすべてを変えるとき、start の日を動かすなら、recurrence に当たる日にする。recurrence を変えると、対象の回にあった、1回だけの変更と取りやめは無くなる",
         "responses": {
           "200": {
             "description": "置き換えたイベント。scope によって ID が変わる",
