@@ -7,9 +7,10 @@ import { AppConfig } from "../config/app_config.js";
 import { computeDayduty, isoDate } from "./dayduty_calc.js";
 import {
   DaydutyNotConfiguredError,
+  enabledRules,
   loadOrder,
   recordsInOrder,
-  rulesInUse,
+  rulesOf,
   transactionReader,
 } from "./dayduty_service.js";
 
@@ -28,7 +29,7 @@ const readInputs = async (tx: Transaction, groupId: string) => {
     tx.get(group.collection("dayduty_days").orderBy("date", "desc").limit(1)),
     tx.get(group.collection("dayduty_members")),
     tx.get(group.collection("dayduty_records")),
-    tx.get(group.collection("dayduty_rules")),
+    tx.get(rulesOf(groupId)),
   ]);
 
   return {
@@ -38,7 +39,7 @@ const readInputs = async (tx: Transaction, groupId: string) => {
       members.docs.map((doc) => [doc.id, doc.get("turns") as number]),
     ),
     ops: recordsInOrder(records.docs).flatMap((record) => record.ops),
-    rules: rulesInUse(rules.docs),
+    rules: enabledRules(rules.docs),
   };
 };
 

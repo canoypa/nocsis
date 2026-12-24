@@ -1,9 +1,8 @@
 import { firestore } from "../clients/firebase.js";
-import { collection } from "../firestore/collection.js";
-import { dayduty_rules } from "../firestore/schema.js";
 import {
   type DaydutyMember,
   loadOrder,
+  rulesOf,
   transactionReader,
 } from "./dayduty_service.js";
 
@@ -23,11 +22,8 @@ export type DaydutyRuleInput = {
 export type DaydutyRuleView = Omit<DaydutyRuleInput, "member"> & {
   id: string;
   member?: DaydutyMember;
-  /** 日直の計算に使うか */
   enabled: boolean;
 };
-
-const rulesOf = (groupId: string) => collection(dayduty_rules, { groupId });
 
 // 項目が無いことで「付けない」を表すので、undefined の項目を書かない
 const fieldsOf = ({
@@ -107,18 +103,13 @@ export const createDaydutyRule = (
   firestore.runTransaction(async (tx) => {
     const member = await enrolledStudent(groupId, rule.member, tx);
     const ref = rulesOf(groupId).doc();
-    const stored = fieldsOf(rule);
+    const stored = { ...fieldsOf(rule), enabled: true };
     const { member: _, ...fields } = stored;
     tx.create(ref, stored);
-    return {
-      ...fields,
-      id: ref.id,
-      enabled: true,
-      ...(member && { member }),
-    };
+    return { ...fields, id: ref.id, ...(member && { member }) };
   });
 
-/** 使うかどうかを残し、ほかの中身をまるごと置き換える */
+/** 有効かどうかを残し、ほかの中身をまるごと置き換える */
 export const replaceDaydutyRule = (
   groupId: string,
   ruleId: string,
@@ -138,7 +129,7 @@ export const replaceDaydutyRule = (
     return { ...fields, id: ruleId, enabled, ...(member && { member }) };
   });
 
-/** 日直の計算に使うかどうかだけを変える */
+/** 有効かどうかだけを変える */
 export const setDaydutyRuleEnabled = (
   groupId: string,
   ruleId: string,

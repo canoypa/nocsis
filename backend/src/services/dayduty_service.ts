@@ -13,8 +13,8 @@ import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
-import { collection } from "../firestore/collection.js";
-import { classmates } from "../firestore/schema.js";
+import { collection, type Doc } from "../firestore/collection.js";
+import { classmates, dayduty_rules } from "../firestore/schema.js";
 import { DAYDUTY_DAYS_AHEAD_MAX } from "../resources/v1/dayduty.js";
 import { runLengthsOf } from "../utils/schedule.js";
 import {
@@ -110,13 +110,16 @@ export const recordsInOrder = (
     }))
     .toSorted(createdOrder);
 
-/** 日直の計算に使う決まり。使わないことにした決まりを除く */
-export const rulesInUse = (
-  docs: readonly QueryDocumentSnapshot[],
+export const rulesOf = (groupId: string) =>
+  collection(dayduty_rules, { groupId });
+
+/** 有効な決まり */
+export const enabledRules = (
+  docs: readonly QueryDocumentSnapshot<Doc<typeof dayduty_rules>>[],
 ): (DaydutyRule & { id: string })[] =>
   docs
-    .filter((doc) => doc.get("enabled") !== false)
-    .map((doc) => ({ id: doc.id, ...(doc.data() as DaydutyRule) }));
+    .map((doc) => ({ ...doc.data(), id: doc.id }))
+    .filter(({ enabled }) => enabled !== false);
 
 /**
  * 計算に使うものをまとめて読む
@@ -136,7 +139,7 @@ const loadInputs = async (
         group.collection("dayduty_days").orderBy("date", "desc").limit(1),
       ),
       read.query(group.collection("dayduty_records")),
-      read.query(group.collection("dayduty_rules")),
+      read.query(rulesOf(groupId)),
       // 最後の帳簿の日付を待ってから読むと、1往復増える。帳簿の無い範囲は空で返る
       read.query(
         group
@@ -153,7 +156,7 @@ const loadInputs = async (
     order,
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     records: recordsInOrder(records.docs),
-    rules: rulesInUse(rules.docs),
+    rules: enabledRules(rules.docs),
     finalized: finalized.docs.map((doc) => ({
       date: doc.get("date") as string,
       members: doc.get("members") as string[],
