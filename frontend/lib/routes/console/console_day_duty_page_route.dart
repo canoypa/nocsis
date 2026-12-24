@@ -26,15 +26,14 @@ const consoleDayDutyPageRoute = TypedGoRoute<ConsoleDayDutyPageRoute>(
       ],
     ),
     // 日付だけの段は決まった名前の段 (no_duty_days など) と重なりうるので、最後に置く
-    TypedGoRoute<DaydutySwapDialogRoute>(path: DaydutySwapDialogRoute.path),
+    TypedGoRoute<DaydutySwapPageRoute>(path: DaydutySwapPageRoute.path),
   ],
 );
 
-/// 予定の1日の日直と、ほかの日の日直の順番を入れ替えるダイアログ
-class DaydutySwapDialogRoute extends GoRouteData with $DaydutySwapDialogRoute {
+/// 予定の1日の日直と、ほかの日の日直の順番を入れ替える画面
+class DaydutySwapPageRoute extends GoRouteData with $DaydutySwapPageRoute {
   static const path = ':date/swap';
 
-  // コンソールのナビやグループの切り替えにも幕を掛けるので、グループの Navigator に出す
   static final GlobalKey<NavigatorState> $parentNavigatorKey =
       groupNavigatorKey;
 
@@ -43,7 +42,7 @@ class DaydutySwapDialogRoute extends GoRouteData with $DaydutySwapDialogRoute {
   /// YYYY-MM-DD
   final String date;
 
-  const DaydutySwapDialogRoute(this.groupId, this.date);
+  const DaydutySwapPageRoute(this.groupId, this.date);
 
   @override
   Future<bool> onExit(BuildContext context, GoRouterState state) =>
@@ -51,18 +50,11 @@ class DaydutySwapDialogRoute extends GoRouteData with $DaydutySwapDialogRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
-    final day = parseScheduleDateParam(date);
-    return DialogPage(
-      key: state.pageKey,
-      goParent: ConsoleDayDutyPageRoute(groupId).go,
-      child: ProviderScope(
+    return _daydutySubpage(
+      state,
+      ProviderScope(
         overrides: [currentGroupIdProvider.overrideWithValue(groupId)],
-        child: day == null
-            ? const BasicDialogNotice(
-                title: '順番の入れ替え',
-                text: unexpectedProblemMessage,
-              )
-            : DaydutySwapDialog(date: day),
+        child: DaydutySwapPage(date: parseScheduleDateParam(date)),
       ),
     );
   }
