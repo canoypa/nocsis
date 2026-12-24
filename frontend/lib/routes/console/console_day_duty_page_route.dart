@@ -114,6 +114,10 @@ class DaydutyExclusionsPageRoute extends GoRouteData
   const DaydutyExclusionsPageRoute(this.groupId);
 
   @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
+
+  @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       _daydutySubpage(
         state,
@@ -187,6 +191,10 @@ class DaydutyNoDutyDaysPageRoute extends GoRouteData
   final String groupId;
 
   const DaydutyNoDutyDaysPageRoute(this.groupId);
+
+  @override
+  Future<bool> onExit(BuildContext context, GoRouterState state) =>
+      settleBeforeExit(context);
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
