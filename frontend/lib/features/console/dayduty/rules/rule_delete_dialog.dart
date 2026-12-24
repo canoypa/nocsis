@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/basic_dialog.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_page.dart';
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 
 /// 決まりを削除するかを確かめる。削除できたら [onDeleted] を呼んで閉じる
-class RuleDeleteDialog extends StatefulWidget {
+class RuleDeleteDialog extends ConsumerStatefulWidget {
   final String groupId;
   final DaydutyRule rule;
   final VoidCallback onDeleted;
@@ -20,10 +21,10 @@ class RuleDeleteDialog extends StatefulWidget {
   });
 
   @override
-  State<RuleDeleteDialog> createState() => _RuleDeleteDialogState();
+  ConsumerState<RuleDeleteDialog> createState() => _RuleDeleteDialogState();
 }
 
-class _RuleDeleteDialogState extends State<RuleDeleteDialog> {
+class _RuleDeleteDialogState extends ConsumerState<RuleDeleteDialog> {
   bool _submitting = false;
   bool _failed = false;
 
@@ -63,12 +64,13 @@ class _RuleDeleteDialogState extends State<RuleDeleteDialog> {
   Widget build(BuildContext context) {
     final rule = widget.rule;
     final member = rule.member;
+    final label = ruleLabel(rule, today: ref.watch(scheduleStartProvider));
     return BasicDialog(
       title: member == null ? '日直のない日を削除' : '日直をしない日を削除',
       content: Text(
         member == null
-            ? '「${ruleLabel(rule)}」を削除します。'
-            : '${member.name}の日直をしない日「${ruleLabel(rule)}」を削除します。',
+            ? '「$label」を削除します。'
+            : '${member.name}の日直をしない日「$label」を削除します。',
       ),
       problem: _failed,
       actions: [

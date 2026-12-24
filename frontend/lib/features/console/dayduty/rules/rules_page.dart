@@ -13,21 +13,24 @@ import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/routes/router.dart';
 import 'package:riverpod_annotation/experimental/scope.dart';
 
 /// 決まりの日付と繰り返しを、画面の形にする
-RuleSchedule scheduleOf(DaydutyRule rule) => RuleSchedule.fromApi(
-  start: rule.start?.date,
-  end: rule.end?.date,
-  recurrence: rule.recurrence,
-  summary: rule.summary,
-);
+RuleSchedule scheduleOf(DaydutyRule rule, {required DateTime today}) =>
+    RuleSchedule.fromApi(
+      start: rule.start?.date,
+      end: rule.end?.date,
+      recurrence: rule.recurrence,
+      today: today,
+    );
 
 /// 決まりの名前。名前がなければ繰り返しか期間。確認の文などで決まりを指す
-String ruleLabel(DaydutyRule rule) => rule.summary ?? scheduleOf(rule).label;
+String ruleLabel(DaydutyRule rule, {required DateTime today}) =>
+    rule.summary ?? scheduleOf(rule, today: today).label;
 
 /// 日直の決まりの一覧。押すと変更の画面を開く
 @Dependencies([currentGroupId])
@@ -84,7 +87,7 @@ class DaydutyRulesPage extends ConsumerWidget {
 }
 
 /// 除外日は生徒を見出しに、日直のない日は名前 (なければ繰り返しか期間) を見出しにし、残りを補足に出す
-class _RuleTile extends StatelessWidget {
+class _RuleTile extends ConsumerWidget {
   final String groupId;
   final RuleKind kind;
   final DaydutyRule rule;
@@ -96,12 +99,13 @@ class _RuleTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final schedule = scheduleOf(rule);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(scheduleStartProvider);
+    final schedule = scheduleOf(rule, today: today);
     final [title, ...lines] = [
       ?rule.member?.name ?? rule.summary,
       ?schedule.recurrenceLabel,
-      ?schedule.periodLabel,
+      ?schedule.periodLabel(today: today),
     ];
 
     return ListTile(

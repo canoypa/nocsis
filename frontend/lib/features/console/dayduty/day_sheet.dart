@@ -89,12 +89,13 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final schedule = ref.watch(scheduleProvider(_groupId)).value;
     final day = schedule == null ? null : dayOf(schedule, widget.date);
     final rules = ref.watch(daydutyRulesProvider(_groupId)).value;
+    final today = ref.watch(scheduleStartProvider);
     final members = day?.members ?? const [];
     final events = day?.events ?? const [];
 
     String? noDutyLabel(DayEvent event) {
       final rule = rules?.where((r) => r.id == event.rule?.id).firstOrNull;
-      return rule == null ? event.rule?.summary : ruleLabel(rule);
+      return rule == null ? event.rule?.summary : ruleLabel(rule, today: today);
     }
 
     final actions = day != null && day.editable

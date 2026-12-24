@@ -11,7 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import '../../../helpers/app_fonts.dart';
-import 'exclusions_test.dart' show answerRules, exclusions, rules;
+import 'exclusions_test.dart' show answerRules, choose, exclusions, rules;
 import 'no_duty_days_test.dart' show noDutyDays, noDutyRules;
 import 'test_app.dart';
 
@@ -58,6 +58,27 @@ void main() {
 
       await expectGolden('exclusion_edit_$name');
     });
+
+    testWidgets('日直のない日の追加 ($name)', (tester) async {
+      await app.pump(tester, size: size, path: '$noDutyDays/new');
+
+      await expectGolden('no_duty_day_new_$name');
+    });
+
+    testWidgets('カスタムの毎週 ($name)', (tester) async {
+      await app.pump(tester, size: size, path: '$noDutyDays/new');
+      await choose(tester, '繰り返し', 'カスタム');
+
+      await expectGolden('rule_custom_week_$name');
+    });
+
+    testWidgets('カスタムの毎月 ($name)', (tester) async {
+      await app.pump(tester, size: size, path: '$noDutyDays/new');
+      await choose(tester, '繰り返し', 'カスタム');
+      await choose(tester, '週間', 'か月');
+
+      await expectGolden('rule_custom_month_$name');
+    });
   }
 
   testWidgets('除外日の一覧を読み込んでいるとき', (tester) async {
@@ -98,6 +119,32 @@ void main() {
     await app.pump(tester, size: const Size(412, 915), path: '$exclusions/new');
 
     await expectGolden('exclusion_new');
+  });
+
+  testWidgets('生徒を選ばずに除外日を保存したとき', (tester) async {
+    await app.pump(tester, size: const Size(412, 915), path: '$exclusions/new');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    await expectGolden('exclusion_student_missing');
+  });
+
+  testWidgets('間隔を空にして保存したとき', (tester) async {
+    await app.pump(tester, size: const Size(412, 915), path: '$noDutyDays/new');
+    await choose(tester, '繰り返し', 'カスタム');
+    await tester.enterText(find.widgetWithText(TextField, '繰り返す間隔'), '');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    await expectGolden('rule_interval_missing');
+  });
+
+  testWidgets('繰り返しを選ぶとき', (tester) async {
+    await app.pump(tester, size: const Size(412, 915), path: '$noDutyDays/new');
+    await tester.tap(find.widgetWithText(TextField, '繰り返し'));
+    await tester.pumpAndSettle();
+
+    await expectGolden('rule_repeat_menu');
   });
 
   testWidgets('除外日の追加で日付を選ぶとき', (tester) async {

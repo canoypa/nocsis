@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/problem_notice.dart';
-import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import 'test_app.dart';
@@ -55,7 +54,7 @@ void main() {
 
     expect(app.currentLocation, exclusions);
     expect(find.text('テスト 三郎'), findsOneWidget);
-    expect(find.text('毎週 水曜日'), findsOneWidget);
+    expect(find.text('毎週水曜日'), findsOneWidget);
     expect(find.text('テスト 五郎'), findsOneWidget);
     expect(find.text('2026年12月21日 – 12月25日'), findsOneWidget);
   });
@@ -75,71 +74,148 @@ void main() {
     expect(find.text(unexpectedProblemMessage), findsOneWidget);
   });
 
-  testWidgets('生徒と曜日を選ぶまで保存できず、保存すると一覧へ戻る', (tester) async {
-    when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
-        groupId: 'g1',
-        body: any(named: 'body'),
-      ),
-    ).thenAnswer((_) async => response(201, rules.first));
+  void answerSaved() => when(
+    () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
+      groupId: 'g1',
+      body: any(named: 'body'),
+    ),
+  ).thenAnswer((_) async => response(201, rules.first));
+
+  testWidgets('生徒を選ばずに保存すると、欄に知らせてフォーカスを移し、選べば保存できる', (tester) async {
+    answerSaved();
     await app.pump(tester, path: exclusions);
     await tester.tap(find.text('追加'));
     await tester.pumpAndSettle();
     expect(app.currentLocation, '$exclusions/new');
+    final repeatTop = tester.getTopLeft(menuOf('繰り返し'));
 
-    FilledButton save() =>
-        tester.widget(find.widgetWithText(FilledButton, '保存'));
-    expect(save().onPressed, isNull);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('生徒を選択してください。'), findsOneWidget);
+    expect(tester.getTopLeft(menuOf('繰り返し')), repeatTop);
+    expect(
+      find.descendant(
+        of: find.byType(DropdownMenu<String>),
+        matching: find.byWidget(focusedEditable(tester)),
+      ),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.byType(DropdownMenu<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('テスト 二郎').last);
-    await tester.pumpAndSettle();
-    expect(save().onPressed, isNull);
-
-    await tester.tap(find.widgetWithText(FilterChip, '金'));
-    await tester.pumpAndSettle();
+    await choose(tester, '生徒', 'テスト 二郎');
+    expect(find.text('生徒を選択してください。'), findsNothing);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
     expect(sentBody().toJson(), {
       'member': 's1',
-      'recurrence': 'RRULE:FREQ=WEEKLY;BYDAY=FR',
+      'start': {'date': '2026-12-11'},
+      'end': {'date': '2026-12-12'},
     });
     expect(app.currentLocation, exclusions);
   });
 
-  testWidgets('繰り返さないなら、開始日を選ぶと終了日も同じ日になる', (tester) async {
-    when(
-      () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
-        groupId: 'g1',
-        body: any(named: 'body'),
-      ),
-    ).thenAnswer((_) async => response(201, rules.last));
+  testWidgets('開始日を選ぶと、終了日と繰り返しも合わせて変わる', (tester) async {
+    answerSaved();
     await app.pump(tester, path: '$exclusions/new');
-    await tester.tap(find.byType(DropdownMenu<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('テスト 五郎').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownMenu<RuleRepeat>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('繰り返さない').last);
-    await tester.pumpAndSettle();
+    await choose(tester, '生徒', 'テスト 五郎');
+    await choose(tester, '繰り返し', '毎週金曜日');
 
-    await tester.tap(find.widgetWithText(TextField, '開始日'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('22'));
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('2026/12/22'), findsNWidgets(2));
+    await pickDate(tester, '開始日', '31');
+    expect(find.text('2026年12月31日（木）'), findsNWidgets(2));
+    expect(find.widgetWithText(TextField, '毎週木曜日'), findsOneWidget);
+    await choose(tester, '繰り返し', '毎月最終木曜日');
+    await pickDate(tester, '開始日', '17');
+    expect(find.widgetWithText(TextField, '毎月第3木曜日'), findsOneWidget);
+    await pickDate(tester, '開始日', '31');
+    await choose(tester, '繰り返し', '毎月末日');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
+
     expect(sentBody().toJson(), {
       'member': 's4',
-      'start': {'date': '2026-12-22'},
-      'end': {'date': '2026-12-23'},
+      'start': {'date': '2026-12-31'},
+      'end': {'date': '2027-01-01'},
+      'recurrence': 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1',
     });
+  });
+
+  testWidgets('カスタムで間隔と曜日と終わりを決めて保存できる', (tester) async {
+    answerSaved();
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '生徒', 'テスト 二郎');
+    expect(find.text('繰り返しの終了日（任意）'), findsNothing);
+    await choose(tester, '繰り返し', 'カスタム');
+    expect(chip(tester, '金').selected, isTrue);
+
+    // 最後の1つは外せない
+    await tester.tap(find.widgetWithText(FilterChip, '金'));
+    await tester.pumpAndSettle();
+    expect(chip(tester, '金').selected, isTrue);
+
+    await tester.tap(find.widgetWithText(FilterChip, '火'));
+    await tester.enterText(find.widgetWithText(TextField, '繰り返す間隔'), '2');
+    await pickDate(tester, '繰り返しの終了日（任意）', '31');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(sentBody().toJson(), {
+      'member': 's1',
+      'start': {'date': '2026-12-11'},
+      'end': {'date': '2026-12-12'},
+      'recurrence': 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,FR;UNTIL=20261231',
+    });
+  });
+
+  testWidgets('カスタムの単位を変えると、か月だけ日の決め方を選べる', (tester) async {
+    answerSaved();
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '生徒', 'テスト 二郎');
+    await choose(tester, '繰り返し', 'カスタム');
+    await tester.enterText(find.widgetWithText(TextField, '繰り返す間隔'), '3');
+
+    await choose(tester, '週間', '年');
+    expect(find.byType(FilterChip), findsNothing);
+    expect(menuOf('日'), findsNothing);
+    await choose(tester, '年', 'か月');
+    await choose(tester, '日', '第2金曜日');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(sentBody().recurrence, 'RRULE:FREQ=MONTHLY;INTERVAL=3;BYDAY=2FR');
+  });
+
+  testWidgets('間隔を空にして保存すると、欄に知らせて送らない', (tester) async {
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '生徒', 'テスト 二郎');
+    await choose(tester, '繰り返し', 'カスタム');
+    final interval = find.widgetWithText(TextField, '繰り返す間隔');
+    await tester.enterText(interval, '0');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('数字を入力してください。'), findsOneWidget);
+    expect(app.currentLocation, '$exclusions/new');
+
+    await tester.enterText(interval, '2');
+    await tester.pumpAndSettle();
+    expect(find.text('数字を入力してください。'), findsNothing);
+  });
+
+  testWidgets('開始日を繰り返しの終わりより後にして保存すると、終わりの欄に知らせて送らない', (tester) async {
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '生徒', 'テスト 二郎');
+    await choose(tester, '繰り返し', '毎週金曜日');
+    await pickDate(tester, '繰り返しの終了日（任意）', '18');
+    await pickDate(tester, '開始日', '25');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026年12月25日以降の日を選択してください。'), findsOneWidget);
+    expect(app.currentLocation, '$exclusions/new');
+
+    await tester.tap(find.byTooltip('繰り返しの終了日（任意）を消す'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026年12月25日以降の日を選択してください。'), findsNothing);
   });
 
   testWidgets('保存できなければ、見出しの直下に知らせて留まる', (tester) async {
@@ -169,11 +245,11 @@ void main() {
     ).thenAnswer((_) async => response(200, rules.first));
     await app.pump(tester, path: '$exclusions/r1/edit');
 
-    expect(find.text('日直をしない日を変更'), findsOneWidget);
-    expect(
-      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '水')).selected,
-      isTrue,
-    );
+    expect(find.text('日直をしない日の変更'), findsOneWidget);
+    // 開始日のない決まりには、最後に当たった日が入る
+    expect(find.text('2026年12月9日（水）'), findsNWidgets(2));
+    expect(find.widgetWithText(TextField, '毎週水曜日'), findsOneWidget);
+    await choose(tester, '繰り返し', 'カスタム');
     await tester.tap(find.widgetWithText(FilterChip, '木'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
@@ -190,6 +266,8 @@ void main() {
             as DaydutyRuleInput;
     expect(sent.toJson(), {
       'member': 's2',
+      'start': {'date': '2026-12-09'},
+      'end': {'date': '2026-12-10'},
       'recurrence': 'RRULE:FREQ=WEEKLY;BYDAY=WE,TH',
     });
     expect(app.currentLocation, exclusions);
@@ -209,7 +287,7 @@ void main() {
 
     await tester.tap(find.text('削除'));
     await tester.pumpAndSettle();
-    expect(find.text('テスト 三郎の日直をしない日「毎週 水曜日」を削除します。'), findsOneWidget);
+    expect(find.text('テスト 三郎の日直をしない日「毎週水曜日」を削除します。'), findsOneWidget);
     await tester.tap(find.text('削除する'));
     await tester.pumpAndSettle();
 
@@ -218,33 +296,16 @@ void main() {
     expect(find.text('テスト 五郎'), findsOneWidget);
   });
 
-  testWidgets('選んだ後に生徒の名前を打ち換えたら、選び直すまで保存できない', (tester) async {
+  testWidgets('選んだ後に生徒の名前を打ち換えたら、選び直すまで保存しない', (tester) async {
     await app.pump(tester, path: '$exclusions/r1/edit');
-    FilledButton save() =>
-        tester.widget(find.widgetWithText(FilledButton, '保存'));
-    expect(save().onPressed, isNotNull);
 
     await tester.enterText(find.byType(DropdownMenu<String>), 'テスト 四');
     await tester.pumpAndSettle();
-
-    expect(save().onPressed, isNull);
-  });
-
-  testWidgets('繰り返さないに替えると、終了日を開始日より前に残さない', (tester) async {
-    await app.pump(tester, path: '$exclusions/new');
-    await tester.tap(find.widgetWithText(TextField, '開始日'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('22'));
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    expect(find.text('この期間に当たる日がありません。'), findsNothing);
-
-    await tester.tap(find.byType(DropdownMenu<RuleRepeat>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('繰り返さない').last);
+    await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2026/12/22'), findsNWidgets(2));
+    expect(find.text('生徒を選択してください。'), findsOneWidget);
+    expect(app.currentLocation, '$exclusions/r1/edit');
   });
 
   testWidgets('変更する除外日が後から読めると、出しておいた欄に値を入れる', (tester) async {
@@ -256,17 +317,12 @@ void main() {
         });
     await app.pump(tester, path: '$exclusions/r1/edit');
     expect(find.widgetWithText(TextField, '開始日'), findsOneWidget);
-    expect(find.text('なし'), findsNothing);
-    expect(find.text('毎週'), findsNothing);
+    expect(find.text('繰り返さない'), findsNothing);
 
     loaded.complete();
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'テスト 三郎'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '毎週'), findsOneWidget);
-    expect(
-      tester.widget<FilterChip>(find.widgetWithText(FilterChip, '水')).selected,
-      isTrue,
-    );
+    expect(find.widgetWithText(TextField, '毎週水曜日'), findsOneWidget);
   });
 
   testWidgets('除外日が見つからなければ、問題が起きたと出す', (tester) async {
@@ -280,3 +336,38 @@ void main() {
 void answerRules(DaydutyTestApp app, List<DaydutyRule> items) =>
     when(() => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
         .thenAnswer((_) async => response(200, DaydutyRules(items: items)));
+
+/// [label] の欄。項目名のない欄は、入っている値で探す
+Finder menuOf(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate((widget) => widget is DropdownMenu),
+);
+
+/// [label] の欄のメニューから [option] を選ぶ
+Future<void> choose(WidgetTester tester, String label, String option) async {
+  await tester.tap(menuOf(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(MenuItemButton, option).last);
+  await tester.pumpAndSettle();
+}
+
+/// [label] の欄で、開いた月の [day] 日を選ぶ
+Future<void> pickDate(WidgetTester tester, String label, String day) async {
+  await tester.tap(find.widgetWithText(TextField, label));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(DatePickerDialog),
+      matching: find.text(day),
+    ),
+  );
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
+FilterChip chip(WidgetTester tester, String label) =>
+    tester.widget(find.widgetWithText(FilterChip, label));
+
+EditableText focusedEditable(WidgetTester tester) => tester
+    .widgetList<EditableText>(find.byType(EditableText))
+    .singleWhere((editable) => editable.focusNode.hasFocus);

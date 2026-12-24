@@ -405,12 +405,19 @@ void main() {
         .read(routerProvider)
         .go('/groups/$_groupId/console/day_duty/no_duty_days/new');
 
-    final name = find.widgetWithText(TextField, '名前 (任意)');
+    final name = find.widgetWithText(TextField, '名前（任意）');
     await pumpUntilFound(tester, name);
     registerTextInput(tester);
     await tester.enterText(name, 'E2E の休み');
-    await tester.tap(find.widgetWithText(FilterChip, '土'));
-    await tester.pump();
+    // 選択肢の文は今日の日付で変わる
+    await tester.tap(find.widgetWithText(TextField, '繰り返し'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'カスタム').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextField, '週間'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, 'か月').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
 
     // 名前は追加の画面の欄にもあり、一覧は閉じていく追加の画面の下に先に見えるので、追加の画面が消えてから押す
@@ -455,15 +462,13 @@ void main() {
     await pumpUntilFound(tester, student);
     await tester.tap(student);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(MenuItemButton).first);
+    await tester.tap(find.widgetWithText(MenuItemButton, _student).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, '水'));
-    await tester.pump();
     await tester.tap(find.text('保存'));
 
     // 一覧は閉じていく追加の画面の下に先に見えるので、追加の画面が消えてから押す
     await pumpUntilGone(tester, find.text('保存'));
-    final saved = find.text('毎週 水曜日');
+    final saved = find.text(_student);
     await pumpUntilFound(tester, saved);
     await tester.tap(saved);
     await pumpUntilFound(tester, find.text('削除'));
