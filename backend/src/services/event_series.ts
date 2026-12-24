@@ -193,9 +193,8 @@ export const changeAll = (
   const isDayMoved = dateOf(shown.start) !== contentDate;
   const newDate = isDayMoved ? contentDate : date;
   const recurrence = pinRecurrence(content.recurrence, newDate);
-  const isPatternKept =
-    isSamePattern(series.recurrence, recurrence) &&
-    !(isDayMoved && date === dateOf(series.start));
+  const isPatternKept = isSamePattern(series.recurrence, recurrence);
+  const start = dateOf(series.start);
 
   const shownThere = moveTo(shown, contentDate);
   const isTimeKept =
@@ -204,8 +203,8 @@ export const changeAll = (
   const base = startSeries({
     ...moveTo(
       isTimeKept ? series : content,
-      isPatternKept
-        ? dateOf(series.start)
+      isPatternKept && date !== start
+        ? start
         : seriesStartFrom(series, recurrence, date, newDate),
     ),
     ...changedText(shown, content, series),

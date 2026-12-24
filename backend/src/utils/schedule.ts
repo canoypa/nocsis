@@ -67,7 +67,19 @@ export const isExpandable = ({ start, recurrence }: Schedule): boolean => {
   return rule.between(first, first, true).length === 1;
 };
 
-const TIME_PARTS = new Set(["COUNT", "BYHOUR", "BYMINUTE", "BYSECOND"]);
+const listOf = (item: string): RegExp => new RegExp(`^${item}(,${item})*$`);
+
+// 範囲外の値は、エラーにならずに無視されて別の繰り返しになる。西暦でない暦 (RSCALE) は展開に時間がかかる
+const DATE_PARTS = new Map<string, RegExp>([
+  ["FREQ", /^(DAILY|WEEKLY|MONTHLY|YEARLY)$/],
+  ["INTERVAL", /^[1-9]\d{0,2}$/],
+  ["UNTIL", /^\d{8}$/],
+  ["WKST", /^(MO|TU|WE|TH|FR|SA|SU)$/],
+  ["BYDAY", listOf("([+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)")],
+  ["BYMONTHDAY", listOf("[+-]?([1-9]|[12]\\d|3[01])")],
+  ["BYMONTH", listOf("([1-9]|1[0-2])")],
+  ["BYSETPOS", listOf("[+-]?[1-9]\\d{0,2}")],
+]);
 
 const partsOf = (recurrence: string): [string, string][] =>
   recurrence
@@ -96,17 +108,26 @@ export const withUntil = (recurrence: string, date: string): string =>
  * 回数や時刻を指定しない。名前と値は大文字で書く
  */
 export const isDateRecurrence = (recurrence: string): boolean => {
-  if (!/^RRULE:[A-Z]+=[A-Z\d,+-]+(;[A-Z]+=[A-Z\d,+-]+)*$/.test(recurrence)) {
+  if (!recurrence.startsWith("RRULE:")) return false;
+  const list = recurrence.slice("RRULE:".length).split(";");
+  const parts = new Map(partsOf(recurrence));
+  const isKnown = list.every((part) => {
+    const [name, value, ...rest] = part.split("=");
+    return rest.length === 0 && DATE_PARTS.get(name)?.test(value ?? "");
+  });
+  if (!isKnown || parts.size !== list.length || !parts.has("FREQ")) {
     return false;
   }
-  const parts = new Map(partsOf(recurrence));
-  if (parts.size !== partsOf(recurrence).length) return false;
-  if ([...parts.keys()].some((name) => TIME_PARTS.has(name))) return false;
   const until = parts.get("UNTIL");
   if (until && !DateTime.fromFormat(until, "yyyyMMdd").isValid) return false;
+  // 「第3」のような順番は、月か年の中でしか決まらない
+  const isOrdinal = /\d/.test(parts.get("BYDAY") ?? "");
+  if (isOrdinal && !/^(MONTHLY|YEARLY)$/.test(parts.get("FREQ") ?? "")) {
+    return false;
+  }
   try {
-    const { freq } = parseRecurrence(recurrence, UNANCHORED_START).options();
-    return DATE_FREQUENCIES.has(freq);
+    parseRecurrence(recurrence, UNANCHORED_START);
+    return true;
   } catch {
     return false;
   }
@@ -126,10 +147,7 @@ export const pinRecurrence = (recurrence: string, start: string): string => {
   if (freq === "MONTHLY" && lacks("BYDAY", "BYMONTHDAY")) {
     parts.set("BYMONTHDAY", String(day));
   }
-  if (
-    freq === "YEARLY" &&
-    lacks("BYDAY", "BYMONTHDAY", "BYYEARDAY", "BYWEEKNO")
-  ) {
+  if (freq === "YEARLY" && lacks("BYDAY", "BYMONTHDAY")) {
     if (lacks("BYMONTH")) parts.set("BYMONTH", String(month));
     parts.set("BYMONTHDAY", String(day));
   }

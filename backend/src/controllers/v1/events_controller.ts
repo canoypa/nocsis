@@ -25,6 +25,7 @@ import {
   type EventInput,
   type EventInstance,
   EventNotFoundError,
+  EventTooLargeError,
   SingleRecurrenceError,
   createEvent,
   deleteEvent,
@@ -216,6 +217,12 @@ const eventErrors = (err: unknown): never => {
   if (err instanceof OffRecurrenceError) {
     throw new HTTPException(400, {
       message: "動かした先の日が、繰り返しに当たりません。",
+    });
+  }
+  if (err instanceof EventTooLargeError) {
+    throw new HTTPException(400, {
+      message:
+        "1回だけ変えた回が多く、これ以上は保存できません。これ以降の回を分けてください。",
     });
   }
   if (err instanceof SingleRecurrenceError) {

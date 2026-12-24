@@ -527,6 +527,22 @@ describe("Events Controller", () => {
         { ...weekly, recurrence: "RRULE:FREQ=DAILY;count=3" },
       ],
       [
+        "知らない項目のある繰り返し",
+        { ...weekly, recurrence: "RRULE:FREQ=DAILY;constructor=1" },
+      ],
+      [
+        "無い月の繰り返し",
+        { ...weekly, recurrence: "RRULE:FREQ=YEARLY;BYMONTH=13" },
+      ],
+      [
+        "西暦でない暦の繰り返し",
+        { ...weekly, recurrence: "RRULE:FREQ=YEARLY;RSCALE=CHINESE" },
+      ],
+      [
+        "週の中の順番を指定した繰り返し",
+        { ...weekly, recurrence: "RRULE:FREQ=WEEKLY;BYDAY=3WE" },
+      ],
+      [
         "年を打ち間違えた",
         { ...meeting, start: { dateTime: "0207-01-06T10:00:00+09:00" } },
       ],
@@ -545,6 +561,26 @@ describe("Events Controller", () => {
       ],
     ])("%sイベントは追加できず400が返されること", async (_, body) => {
       expect((await send("POST", events, body)).status).toBe(400);
+    });
+
+    it("1回だけの変更が保存できる大きさを超えると400が返されること", async () => {
+      const description = "あ".repeat(8192);
+      const id = await createWeekly();
+      const [eventId] = id("20270113").split("_");
+      await firestore.doc(`groups/test_group_1/events/${eventId}`).update({
+        overrides: Array.from({ length: 36 }, () => ({
+          ...meeting,
+          description,
+          date: "2027-01-20",
+        })),
+      });
+
+      const response = await send("PUT", `${events}/${id("20270113")}`, {
+        ...meeting,
+        description,
+      });
+
+      expect(response.status).toBe(400);
     });
 
     it("この回だけを変えるときに繰り返しを付けると400が返されること", async () => {

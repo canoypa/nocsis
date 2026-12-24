@@ -273,6 +273,29 @@ describe("changeAll で繰り返しを変えたとき", () => {
     ]);
   });
 
+  it("繰り返しを変えずに最初の回の日を戻しても、ほかの回の取りやめが残ること", () => {
+    const moved = cancelOn(
+      changeOn(weekly, "2027-01-06", {
+        ...weekly,
+        start: at("2027-01-07", "10:00"),
+        end: at("2027-01-07", "11:00"),
+      }),
+      "2027-01-20",
+    );
+
+    const { series: changed } = changeAll(
+      moved,
+      "2027-01-06",
+      recurring(moved, "2027-01-06", { start: weekly.start, end: weekly.end }),
+    );
+
+    expect(datesOf(changed)).toEqual([
+      "2027-01-06",
+      "2027-01-13",
+      "2027-01-27",
+    ]);
+  });
+
   it("動かした先の日が繰り返しに当たらなければ throw すること", () => {
     expect(() =>
       changeAll(

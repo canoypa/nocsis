@@ -24,6 +24,12 @@ export class EventNotFoundError extends Error {}
 /** 繰り返すイベントの1回だけは、繰り返しを変えられない */
 export class SingleRecurrenceError extends Error {}
 
+/** 1回だけの変更が多く、1つのイベントに保存できる大きさを超えた */
+export class EventTooLargeError extends Error {}
+
+// Firestore の1ドキュメントの上限 (1 MiB) から、項目名などの分を空けた大きさ
+const MAX_OVERRIDES_BYTES = 900_000;
+
 export type EventInput = EventContent & { recurrence?: string };
 
 /** イベントの1回。繰り返すイベントでは、回ごとに ID が違う */
@@ -50,6 +56,12 @@ const toStored = (event: EventInput | EventSeries): StoredEvent => {
     };
   }
   const { recurrence, overrides } = event;
+  if (
+    overrides &&
+    Buffer.byteLength(JSON.stringify(overrides)) > MAX_OVERRIDES_BYTES
+  ) {
+    throw new EventTooLargeError(`${overrides.length} overrides`);
+  }
   const end = endOfSeries(event);
   return {
     ...contentOf(event),
