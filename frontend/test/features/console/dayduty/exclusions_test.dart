@@ -139,6 +139,18 @@ void main() {
     });
   });
 
+  testWidgets('毎月の日を選んだ後に開始日を変えると、欄の日も変わる', (tester) async {
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '繰り返し', '毎月11日');
+    await pickDate(tester, '開始日', '18');
+    expect(find.widgetWithText(TextField, '毎月18日'), findsOneWidget);
+
+    await choose(tester, '繰り返し', 'カスタム');
+    await choose(tester, '週間', 'か月');
+    await pickDate(tester, '開始日', '22');
+    expect(find.widgetWithText(TextField, '22日'), findsOneWidget);
+  });
+
   testWidgets('カスタムで間隔と曜日と終わりを決めて保存できる', (tester) async {
     answerSaved();
     await app.pump(tester, path: '$exclusions/new');
@@ -196,9 +208,13 @@ void main() {
     expect(find.text('数字を入力してください。'), findsOneWidget);
     expect(app.currentLocation, '$exclusions/new');
 
-    await tester.enterText(interval, '2');
+    // 欄を押し直さなくても、続けて打てる
+    tester.testTextInput.enterText('1');
     await tester.pumpAndSettle();
     expect(find.text('数字を入力してください。'), findsNothing);
+    tester.testTextInput.enterText('12');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '12'), findsOneWidget);
   });
 
   testWidgets('開始日を繰り返しの終わりより後にして保存すると、終わりの欄に知らせて送らない', (tester) async {

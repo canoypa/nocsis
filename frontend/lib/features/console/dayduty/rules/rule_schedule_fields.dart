@@ -95,8 +95,8 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
   void _changeRepeat(RuleRepeat? repeat) =>
       widget.onChanged(widget.schedule!.withRepeat(repeat));
 
-  void _choose(_RepeatChoice? choice) {
-    if (choice == null || (choice.custom && _custom)) return;
+  void _choose(_RepeatChoice choice) {
+    if (choice.custom && _custom) return;
     setState(() => _custom = choice.custom);
     _interval.text = '1';
     _changeRepeat(
@@ -134,35 +134,22 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
       enabled: enabled,
       onChanged: (date) => widget.onChanged(schedule!.withEnd(date)),
     );
-    final repeatMenu = DropdownMenu<_RepeatChoice>(
-      expandedInsets: EdgeInsets.zero,
-      selectOnly: true,
-      label: const Text('繰り返し'),
-      leadingIcon: const Icon(Symbols.repeat),
-      trailingIcon: const Icon(Symbols.arrow_drop_down),
-      selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+    final repeatMenu = _SelectField<_RepeatChoice>(
+      label: '繰り返し',
+      icon: Symbols.repeat,
       enabled: enabled,
-      initialSelection: schedule == null
+      value: schedule == null
           ? null
           : (custom: _custom, repeat: _custom ? null : repeat),
       onSelected: _choose,
-      dropdownMenuEntries: [
-        if (schedule != null) ...[
-          const DropdownMenuEntry(
-            value: (custom: false, repeat: null),
-            label: '繰り返さない',
-          ),
+      options: {
+        if (schedule != null) ...{
+          (custom: false, repeat: null): '繰り返さない',
           for (final common in RuleRepeat.commonOf(schedule.start))
-            DropdownMenuEntry(
-              value: (custom: false, repeat: common),
-              label: common.labelOf(schedule.start),
-            ),
-          const DropdownMenuEntry(
-            value: (custom: true, repeat: null),
-            label: 'カスタム',
-          ),
-        ],
-      ],
+            (custom: false, repeat: common): common.labelOf(schedule.start),
+          (custom: true, repeat: null): 'カスタム',
+        },
+      },
     );
 
     return Column(
@@ -229,43 +216,35 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
           ),
         ),
         Expanded(
-          child: Semantics(
+          child: _SelectField<RepeatUnit>(
             label: '単位',
-            child: DropdownMenu<RepeatUnit>(
-              expandedInsets: EdgeInsets.zero,
-              selectOnly: true,
-              trailingIcon: const Icon(Symbols.arrow_drop_down),
-              selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-              enabled: widget.enabled,
-              initialSelection: repeat.unit,
-              onSelected: (unit) {
-                if (unit == null || unit == repeat.unit) return;
-                _changeRepeat(
-                  RuleRepeat.every(
-                    unit,
-                    schedule.start,
-                    interval: repeat.interval,
-                  ),
-                );
-              },
-              dropdownMenuEntries: [
-                for (final unit in RepeatUnit.values)
-                  DropdownMenuEntry(value: unit, label: unit.label),
-              ],
-            ),
+            showLabel: false,
+            enabled: widget.enabled,
+            value: repeat.unit,
+            onSelected: (unit) {
+              if (unit == repeat.unit) return;
+              _changeRepeat(
+                RuleRepeat.every(
+                  unit,
+                  schedule.start,
+                  interval: repeat.interval,
+                ),
+              );
+            },
+            options: {for (final unit in RepeatUnit.values) unit: unit.label},
           ),
         ),
       ],
     );
-    if (error == null) return fields;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         fields,
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FieldError(error),
-        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: FieldError(error),
+          ),
       ],
     );
   }
@@ -296,23 +275,95 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
   );
 
   Widget _monthlyOn(RuleSchedule schedule, RuleRepeat repeat) =>
-      DropdownMenu<MonthlyOn>(
-        expandedInsets: EdgeInsets.zero,
-        selectOnly: true,
-        label: const Text('日'),
-        trailingIcon: const Icon(Symbols.arrow_drop_down),
-        selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+      _SelectField<MonthlyOn>(
+        label: '日',
         enabled: widget.enabled,
-        initialSelection: repeat.monthlyOn,
-        onSelected: (on) {
-          if (on == null) return;
-          _changeRepeat(RuleRepeat.monthly(on, interval: repeat.interval));
-        },
-        dropdownMenuEntries: [
+        value: repeat.monthlyOn,
+        onSelected: (on) =>
+            _changeRepeat(RuleRepeat.monthly(on, interval: repeat.interval)),
+        options: {
           for (final on in MonthlyOn.of(schedule.start))
-            DropdownMenuEntry(value: on, label: on.labelOf(schedule.start)),
-        ],
+            on: on.labelOf(schedule.start),
+        },
       );
+}
+
+/// 決まった選択肢から1つを選ぶ欄
+class _SelectField<T> extends StatefulWidget {
+  final String label;
+
+  /// 項目名を見せるか。見せなくても、読み上げには使う
+  final bool showLabel;
+  final IconData? icon;
+  final bool enabled;
+  final T? value;
+
+  /// 選べる値と、その文
+  final Map<T, String> options;
+  final ValueChanged<T> onSelected;
+
+  const _SelectField({
+    required this.label,
+    this.showLabel = true,
+    this.icon,
+    required this.enabled,
+    required this.value,
+    required this.options,
+    required this.onSelected,
+  });
+
+  @override
+  State<_SelectField<T>> createState() => _SelectFieldState<T>();
+}
+
+class _SelectFieldState<T> extends State<_SelectField<T>> {
+  late final _text = TextEditingController(text: _selected);
+
+  String get _selected => widget.options[widget.value] ?? '';
+
+  @override
+  void didUpdateWidget(_SelectField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // DropdownMenu は、値が同じまま文だけ変わったときに、欄の文を変えない
+    if (_text.text != _selected) _text.text = _selected;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _SelectField(:label, :icon) = widget;
+    // Web では selectOnly の DropdownMenu が、項目名も値も読み上げに出さない
+    return MergeSemantics(
+      child: Semantics(
+        label: label,
+        value: _selected,
+        child: DropdownMenu<T>(
+          controller: _text,
+          expandedInsets: EdgeInsets.zero,
+          selectOnly: true,
+          label: widget.showLabel ? Text(label) : null,
+          leadingIcon: icon == null ? null : Icon(icon),
+          trailingIcon: const Icon(Symbols.arrow_drop_down),
+          selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+          enabled: widget.enabled,
+          initialSelection: widget.value,
+          onSelected: (value) {
+            if (value != null) widget.onSelected(value);
+          },
+          dropdownMenuEntries: [
+            for (final MapEntry(key: value, value: text)
+                in widget.options.entries)
+              DropdownMenuEntry(value: value, label: text),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 広い幅では左右に、狭い幅では上下に並べる。[second] がなくても、広い幅の左の列の幅は変えない
