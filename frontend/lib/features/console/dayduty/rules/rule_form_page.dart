@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/notice_text.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/components/problem_notice.dart';
-import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
@@ -186,13 +185,16 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
       child: PageBody(
         title: title,
         children: [
-          switch (students.value) {
-            _ when missing => const NoticeText(unexpectedProblemMessage),
-            final list? when rules == null || rule != null => _Form(
+          if (missing)
+            const NoticeText(unexpectedProblemMessage)
+          else
+            _Form(
               kind: kind,
               today: ref.watch(scheduleStartProvider),
               name: _name,
-              students: list,
+              loading:
+                  ruleId != null && (rule == null || students.value == null),
+              students: students.value,
               student: _student,
               member: _member,
               schedule: _schedule,
@@ -200,10 +202,9 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
               onMemberChanged: (member) => setState(() => _member = member),
               onScheduleChanged: _update,
               onSave: (member) => _save(groupId, member),
+              showDelete: ruleId != null,
               onDelete: rule == null ? null : () => _delete(groupId, rule),
             ),
-            _ => const _Loading(),
-          },
         ],
       ),
     );
@@ -216,7 +217,12 @@ class _Form extends StatelessWidget {
 
   /// 日直のない日の名前
   final TextEditingController name;
-  final List<Member> students;
+
+  /// 変更する決まりの中身を読んでいる。欄だけ出して、値の所を空けておく
+  final bool loading;
+
+  /// 読めるまでは null
+  final List<Member>? students;
   final TextEditingController student;
   final String? member;
   final RuleSchedule schedule;
@@ -225,13 +231,15 @@ class _Form extends StatelessWidget {
   final ValueChanged<RuleSchedule> onScheduleChanged;
   final ValueChanged<String?> onSave;
 
-  /// 変更のときだけ
+  /// 削除できるのは、変更のときだけ
+  final bool showDelete;
   final VoidCallback? onDelete;
 
   const _Form({
     required this.kind,
     required this.today,
     required this.name,
+    required this.loading,
     required this.students,
     required this.student,
     required this.member,
@@ -240,15 +248,19 @@ class _Form extends StatelessWidget {
     required this.onMemberChanged,
     required this.onScheduleChanged,
     required this.onSave,
+    required this.showDelete,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
     final member = this.member;
+    final students = this.students;
+    // 読めなければ欄ごと消えるので、読めるまで入力させない
+    final enabled = !submitting && !loading && students != null;
     final repeats = schedule.repeat != RuleRepeat.none;
     final canSave =
-        !submitting &&
+        enabled &&
         (kind == RuleKind.noDuty || member != null) &&
         schedule.isComplete &&
         !schedule.hasNoOccurrence;
@@ -264,21 +276,21 @@ class _Form extends StatelessWidget {
             label: const Text('生徒'),
             trailingIcon: const Icon(Symbols.arrow_drop_down),
             selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-            enabled: !submitting,
+            enabled: enabled,
             enableFilter: true,
             // 既定ではスマホで欄に入れず、打って絞り込めない
             requestFocusOnTap: true,
             initialSelection: member,
             onSelected: onMemberChanged,
             dropdownMenuEntries: [
-              for (final s in students)
+              for (final s in students ?? const <Member>[])
                 DropdownMenuEntry(value: s.id, label: s.name),
             ],
           ),
         if (kind == RuleKind.noDuty)
           TextField(
             controller: name,
-            enabled: !submitting,
+            enabled: enabled,
             maxLength: 50,
             decoration: const InputDecoration(labelText: '名前 (任意)'),
           ),
@@ -291,8 +303,8 @@ class _Form extends StatelessWidget {
                 label: '開始日',
                 today: today,
                 value: schedule.start,
-                optional: repeats,
-                enabled: !submitting,
+                optional: repeats && !loading,
+                enabled: enabled,
                 onChanged: (date) => onScheduleChanged(
                   schedule.copyWith(
                     start: () => date,
@@ -313,9 +325,9 @@ class _Form extends StatelessWidget {
                 label: '終了日',
                 today: today,
                 value: schedule.end,
-                optional: repeats,
+                optional: repeats && !loading,
                 firstDate: schedule.start,
-                enabled: !submitting,
+                enabled: enabled,
                 errorText: schedule.hasNoOccurrence ? 'この期間に当たる日がありません。' : null,
                 onChanged: (date) =>
                     onScheduleChanged(schedule.copyWith(end: () => date)),
@@ -328,8 +340,8 @@ class _Form extends StatelessWidget {
           label: const Text('繰り返し'),
           trailingIcon: const Icon(Symbols.arrow_drop_down),
           selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
-          enabled: !submitting,
-          initialSelection: schedule.repeat,
+          enabled: enabled,
+          initialSelection: loading ? null : schedule.repeat,
           onSelected: (repeat) {
             if (repeat == null) return;
             final RuleSchedule(:start, :end) = schedule;
@@ -350,7 +362,7 @@ class _Form extends StatelessWidget {
               DropdownMenuEntry(value: repeat, label: repeat.label),
           ],
         ),
-        if (schedule.repeat == RuleRepeat.weekly)
+        if (!loading && schedule.repeat == RuleRepeat.weekly)
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -360,7 +372,7 @@ class _Form extends StatelessWidget {
                   label: Text(weekdayNames[day - 1]),
                   tooltip: '${weekdayNames[day - 1]}曜日',
                   selected: schedule.weekdays.contains(day),
-                  onSelected: submitting
+                  onSelected: !enabled
                       ? null
                       : (selected) => onScheduleChanged(
                           schedule.copyWith(
@@ -372,7 +384,7 @@ class _Form extends StatelessWidget {
                 ),
             ],
           ),
-        if (schedule.repeat == RuleRepeat.monthly)
+        if (!loading && schedule.repeat == RuleRepeat.monthly)
           Row(
             spacing: 16,
             children: [
@@ -380,7 +392,7 @@ class _Form extends StatelessWidget {
                 child: DropdownMenu<int>(
                   expandedInsets: EdgeInsets.zero,
                   label: const Text('週'),
-                  enabled: !submitting,
+                  enabled: enabled,
                   initialSelection: schedule.ordinal,
                   onSelected: (ordinal) =>
                       onScheduleChanged(schedule.copyWith(ordinal: ordinal)),
@@ -397,7 +409,7 @@ class _Form extends StatelessWidget {
                 child: DropdownMenu<int>(
                   expandedInsets: EdgeInsets.zero,
                   label: const Text('曜日'),
-                  enabled: !submitting,
+                  enabled: enabled,
                   initialSelection: schedule.weekday,
                   onSelected: (weekday) =>
                       onScheduleChanged(schedule.copyWith(weekday: weekday)),
@@ -420,32 +432,13 @@ class _Form extends StatelessWidget {
               onPressed: canSave ? () => onSave(member) : null,
               child: const Text('保存'),
             ),
-            if (onDelete case final onDelete?)
+            if (showDelete)
               OutlinedButton(
-                onPressed: submitting ? null : onDelete,
+                onPressed: enabled ? onDelete : null,
                 child: const Text('削除'),
               ),
           ],
         ),
-      ],
-    );
-  }
-}
-
-/// 生徒と除外日を読むまで、欄の形だけ出す
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 24,
-      children: [
-        Skeleton(child: SkeletonBlock(width: double.infinity, height: 56)),
-        Skeleton(child: SkeletonBlock(width: double.infinity, height: 56)),
-        Skeleton(child: SkeletonBlock(width: double.infinity, height: 56)),
-        FilledButton(onPressed: null, child: Text('保存')),
       ],
     );
   }

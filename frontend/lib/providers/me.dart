@@ -34,18 +34,12 @@ Set<Permission> permissionsIn(Me me, String groupId) => me.memberships
     .expand((membership) => membership.permissions)
     .toSet();
 
-/// 画面の出し分けにだけ使う。操作の可否はサーバが毎回判定する
-@riverpod
-Future<Set<Permission>> groupPermissions(
-  Ref ref,
-  String uid,
-  String groupId,
-) async => permissionsIn(await ref.watch(meProvider(uid).future), groupId);
-
-/// メニューやボタンの出し分け用。取れるまでは何も持っていない扱いにする
+/// メニューやボタンの出し分け用。操作の可否はサーバが毎回判定する。取れるまでは何も持っていない扱いにする
 Set<Permission> watchGrantedPermissions(WidgetRef ref, String groupId) {
   final uid = ref.watch(currentUidProvider);
   if (uid == null) return const {};
 
-  return ref.watch(groupPermissionsProvider(uid, groupId)).value ?? const {};
+  // 権限だけの非同期の provider を挟むと、me を持っていても最初の1フレームは空になる
+  final me = ref.watch(meProvider(uid)).value;
+  return me == null ? const {} : permissionsIn(me, groupId);
 }

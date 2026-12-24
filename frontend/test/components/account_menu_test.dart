@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/components/account_menu.dart';
 import 'package:nocsis/generated/api_client/api.enums.swagger.dart';
+import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 import 'package:nocsis/providers/auth.dart';
 import 'package:nocsis/providers/current_group_id.dart';
 import 'package:nocsis/providers/me.dart';
@@ -17,10 +18,16 @@ void main() {
         overrides: [
           currentGroupIdProvider.overrideWithValue('g1'),
           currentUidProvider.overrideWithValue('u1'),
-          groupPermissionsProvider(
-            'u1',
-            'g1',
-          ).overrideWith((ref) async => granted),
+          meProvider('u1').overrideWith(
+            (ref) async => Me(
+              memberships: [
+                Membership(
+                  group: const MembershipGroup(id: 'g1', name: 'グループ'),
+                  permissions: granted.toList(),
+                ),
+              ],
+            ),
+          ),
           authProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: const MaterialApp(home: Scaffold(body: AccountMenu())),
@@ -82,10 +89,16 @@ void main() {
         overrides: [
           currentGroupIdProvider.overrideWithValue('g1'),
           currentUidProvider.overrideWithValue('u1'),
-          groupPermissionsProvider(
-            'u1',
-            'g1',
-          ).overrideWith((ref) async => {Permission.groupRead}),
+          meProvider('u1').overrideWith(
+            (ref) async => Me(
+              memberships: [
+                Membership(
+                  group: const MembershipGroup(id: 'g1', name: 'グループ'),
+                  permissions: const [Permission.groupRead],
+                ),
+              ],
+            ),
+          ),
           authProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: MaterialApp.router(routerConfig: router),
