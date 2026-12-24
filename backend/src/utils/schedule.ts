@@ -69,18 +69,41 @@ export const isExpandable = ({ start, recurrence }: Schedule): boolean => {
 
 const TIME_PARTS = new Set(["COUNT", "BYHOUR", "BYMINUTE", "BYSECOND"]);
 
-/**
- * 日付だけで決まる繰り返しか。日単位の繰り返しで、終わりは日付の UNTIL (その日を含む) で書き、
- * 回数や時刻を指定しない
- */
-export const isDateRecurrence = (recurrence: string): boolean => {
-  const parts = recurrence
+const partsOf = (recurrence: string): [string, string][] =>
+  recurrence
     .replace(/^RRULE:/, "")
     .split(";")
-    .map((part) => part.split("=", 2) as [string, string | undefined]);
-  if (parts.some(([name]) => TIME_PARTS.has(name))) return false;
-  const until = parts.find(([name]) => name === "UNTIL");
-  if (until && !/^\d{8}$/.test(until[1] ?? "")) return false;
+    .map((part) => part.split("=", 2) as [string, string]);
+
+const withoutParts = (recurrence: string, names: string[]): string =>
+  `RRULE:${partsOf(recurrence)
+    .filter(([name]) => !names.includes(name))
+    .map((part) => part.join("="))
+    .join(";")}`;
+
+/** 繰り返しの最後の日 (その日を含む、YYYY-MM-DD)。終わりがなければ undefined */
+export const untilOf = (recurrence: string): string | undefined => {
+  const until = partsOf(recurrence).find(([name]) => name === "UNTIL");
+  return until && toIsoDate(DateTime.fromFormat(until[1], "yyyyMMdd"));
+};
+
+/** 繰り返しの最後の日を date (その日を含む) に変える */
+export const withUntil = (recurrence: string, date: string): string =>
+  `${withoutParts(recurrence, ["UNTIL"])};UNTIL=${date.replaceAll("-", "")}`;
+
+/**
+ * 日付だけで決まる繰り返しか。日単位の繰り返しで、終わりは日付の UNTIL (その日を含む) で書き、
+ * 回数や時刻を指定しない。名前と値は大文字で書く
+ */
+export const isDateRecurrence = (recurrence: string): boolean => {
+  if (!/^RRULE:[A-Z]+=[A-Z\d,+-]+(;[A-Z]+=[A-Z\d,+-]+)*$/.test(recurrence)) {
+    return false;
+  }
+  const parts = new Map(partsOf(recurrence));
+  if (parts.size !== partsOf(recurrence).length) return false;
+  if ([...parts.keys()].some((name) => TIME_PARTS.has(name))) return false;
+  const until = parts.get("UNTIL");
+  if (until && !DateTime.fromFormat(until, "yyyyMMdd").isValid) return false;
   try {
     const { freq } = parseRecurrence(recurrence, UNANCHORED_START).options();
     return DATE_FREQUENCIES.has(freq);
@@ -88,6 +111,51 @@ export const isDateRecurrence = (recurrence: string): boolean => {
     return false;
   }
 };
+
+/** 単位と間隔が同じ繰り返しか (毎週どうし、2か月ごとどうしなど) */
+export const isSamePace = (a: string, b: string): boolean => {
+  const [x, y] = [a, b].map((recurrence) =>
+    parseRecurrence(recurrence, UNANCHORED_START).options(),
+  );
+  return x.freq === y.freq && x.interval === y.interval;
+};
+
+// 1年に1回の繰り返しでも、前後の回が入る日数
+const NEAREST_RANGE_DAYS = 366;
+
+/**
+ * 間隔と終わりを除いた繰り返しに当たる日のうち、date に最も近い日。同じ近さなら前の日。
+ * 数え始めの日で当たる日が決まる繰り返しでは、date から数え始めるので date
+ */
+export const nearestStart = (recurrence: string, date: string): string => {
+  const pattern = withoutParts(recurrence, ["INTERVAL", "UNTIL"]);
+  if (!isUnanchored(parseRecurrence(pattern, date).options())) return date;
+  const target = toDateTime(date);
+  const shift = (days: number) => toIsoDate(target.plus({ days }));
+  const distance = (start: string) =>
+    Math.abs(toDateTime(start).diff(target, "days").days);
+  return (
+    startsOf(
+      // 数え始めの日は繰り返しに合わなくても当たるので、範囲の外に置く
+      { start: { date: shift(-NEAREST_RANGE_DAYS - 1) }, recurrence: pattern },
+      shift(-NEAREST_RANGE_DAYS),
+      shift(NEAREST_RANGE_DAYS),
+    ).reduce(
+      (nearest, start) =>
+        nearest === undefined || distance(start) < distance(nearest)
+          ? start
+          : nearest,
+      undefined as string | undefined,
+    ) ?? date
+  );
+};
+
+/** 終わりを除いた繰り返しに当たる日のうち、date 以降で最初の日。無ければ undefined */
+export const nextStart = (
+  recurrence: string,
+  date: string,
+): string | undefined =>
+  firstStartFrom(withoutParts(recurrence, ["UNTIL"]), date);
 
 /**
  * それぞれの回の始まりの日のうち、from から to まで (両端を含む、YYYY-MM-DD) のものを、早い順に返す

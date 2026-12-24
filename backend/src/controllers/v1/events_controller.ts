@@ -219,12 +219,9 @@ const eventErrors = (err: unknown): never => {
 };
 
 const eventParamSchema = paramSchema.extend({
-  eventId: z
-    .string()
-    .regex(/^[^/_]+(_\d{8})?$/)
-    .meta({
-      description: "イベントの ID。繰り返すイベントでは、回の ID",
-    }),
+  eventId: z.string().meta({
+    description: "イベントの ID。繰り返すイベントでは、回の ID",
+  }),
 });
 
 const scopeQuerySchema = z.object({

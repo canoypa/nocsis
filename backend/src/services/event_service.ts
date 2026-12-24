@@ -64,10 +64,11 @@ const instanceId = (eventId: string, date: string) =>
 
 /** 繰り返すイベントの回の ID を、イベントの ID と、繰り返しどおりなら始まる日に分ける */
 const parseInstanceId = (id: string): { eventId: string; date?: string } => {
-  const [eventId, day] = id.split("_", 2);
-  if (day === undefined) return { eventId };
-  const date = DateTime.fromFormat(day, "yyyyMMdd").toISODate();
-  if (date === null) throw new EventNotFoundError(`${id} is not an event ID`);
+  const [, eventId, day] = /^([^/_]+)(?:_(\d{8}))?$/.exec(id) ?? [];
+  const date = day && DateTime.fromFormat(day, "yyyyMMdd").toISODate();
+  if (!eventId || date === null) {
+    throw new EventNotFoundError(`${id} is not an event ID`);
+  }
   return { eventId, date };
 };
 
@@ -171,7 +172,11 @@ export const replaceEvent = (
         throw new SingleRecurrenceError(`${id} is a single occurrence`);
       }
       save(tx, groupId, eventId, changeOn(series, date, event));
-      return { ...found.instance, ...contentOf(event) };
+      return {
+        ...contentOf(event),
+        id,
+        recurrence: series.recurrence,
+      };
     }
 
     const { before, after } =
@@ -188,10 +193,11 @@ export const replaceEvent = (
     }
     const changed = changeAll(after, date, event);
     tx.set(target, toStored(changed.series));
-    return (
-      seriesInstance(target.id, changed.series, changed.date) ??
-      firstInstance(target.id, changed.series)
-    );
+    return {
+      ...changed.instance,
+      id: instanceId(target.id, changed.date),
+      recurrence: changed.series.recurrence,
+    };
   });
 
 /** イベントを消す。scope は、繰り返すイベントのどこまでを消すか */

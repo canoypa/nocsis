@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  EmptyRecurrenceError,
   type EventSeries,
   cancelOn,
   changeAll,
@@ -140,6 +141,140 @@ describe("changeAll", () => {
 
     expect(series.overrides).toBeUndefined();
     expect(date).toBe("2027-01-06");
+  });
+});
+
+describe("changeAll で動かした回と、回ごとの変更", () => {
+  const recurring = (series: EventSeries, date: string, change: object) => ({
+    ...instanceOn(series, date)!,
+    recurrence: series.recurrence,
+    ...change,
+  });
+  const datesOf = (series: EventSeries) =>
+    seriesDates(series, "2026-01-01", "2028-12-31").filter((date) =>
+      instanceOn(series, date),
+    );
+
+  it("その回だけ変えた名前と日時を、変えていなければほかの回に広げないこと", () => {
+    const special = changeOn(weekly, "2027-01-13", {
+      ...weekly,
+      title: "特別朝礼",
+      start: at("2027-01-13", "13:00"),
+      end: at("2027-01-13", "14:00"),
+    });
+
+    const { series } = changeAll(
+      special,
+      "2027-01-13",
+      recurring(special, "2027-01-13", { location: "講堂" }),
+    );
+
+    expect(instanceOn(series, "2027-01-13")).toEqual(
+      expect.objectContaining({ title: "特別朝礼", location: "講堂" }),
+    );
+    expect(instanceOn(series, "2027-01-20")).toEqual({
+      title: "テスト朝礼",
+      location: "講堂",
+      start: at("2027-01-20", "10:00"),
+      end: at("2027-01-20", "11:00"),
+    });
+  });
+
+  it("第3水曜を第3木曜に動かすと、動く日数の違う月の回と取りやめも動くこと", () => {
+    const monthly: EventSeries = {
+      title: "テスト集会",
+      start: { date: "2027-07-21" },
+      end: { date: "2027-07-22" },
+      recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270930",
+    };
+
+    const { series, date } = changeAll(
+      cancelOn(monthly, "2027-09-15"),
+      "2027-08-18",
+      recurring(monthly, "2027-08-18", {
+        start: { date: "2027-08-19" },
+        end: { date: "2027-08-20" },
+        recurrence: "RRULE:FREQ=MONTHLY;BYDAY=3TH;UNTIL=20270930",
+      }),
+    );
+
+    expect(date).toBe("2027-08-19");
+    expect(datesOf(series)).toEqual(["2027-07-15", "2027-08-19"]);
+  });
+
+  it("週に何日もある繰り返しで1つの曜日を動かしても、ほかの曜日の回が残ること", () => {
+    const twice: EventSeries = {
+      ...weekly,
+      start: at("2027-01-04", "10:00"),
+      end: at("2027-01-04", "11:00"),
+      recurrence: "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270115",
+    };
+
+    const { series } = changeAll(
+      twice,
+      "2027-01-06",
+      recurring(twice, "2027-01-06", {
+        start: at("2027-01-07", "10:00"),
+        end: at("2027-01-07", "11:00"),
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=MO,TH;UNTIL=20270115",
+      }),
+    );
+
+    expect(datesOf(series)).toEqual([
+      "2027-01-04",
+      "2027-01-07",
+      "2027-01-11",
+      "2027-01-14",
+    ]);
+  });
+
+  it("別の日へ動かしてあった回をさらに動かしても、取りやめた回が戻らないこと", () => {
+    const moved = cancelOn(
+      changeOn(weekly, "2027-01-13", {
+        ...weekly,
+        start: at("2027-01-14", "10:00"),
+        end: at("2027-01-14", "11:00"),
+      }),
+      "2027-01-20",
+    );
+
+    const { series, date } = changeAll(
+      moved,
+      "2027-01-13",
+      recurring(moved, "2027-01-13", {
+        start: at("2027-01-15", "10:00"),
+        end: at("2027-01-15", "11:00"),
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR;UNTIL=20270129",
+      }),
+    );
+
+    expect(date).toBe("2027-01-15");
+    expect(datesOf(series)).toEqual(["2027-01-08", "2027-01-15", "2027-01-29"]);
+  });
+
+  it("変えた回が無くなれば、取りやめていない最初の回を返すこと", () => {
+    const { date, instance } = changeAll(
+      cancelOn(weekly, "2027-01-06"),
+      "2027-01-20",
+      recurring(weekly, "2027-01-20", {
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20270119",
+      }),
+    );
+
+    expect(date).toBe("2027-01-13");
+    expect(instance.start).toEqual(at("2027-01-13", "10:00"));
+  });
+
+  it("取りやめた回しか残らなければ throw すること", () => {
+    expect(() =>
+      changeAll(
+        cancelOn(weekly, "2027-01-06"),
+        "2027-01-20",
+        recurring(weekly, "2027-01-20", {
+          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20270112",
+        }),
+      ),
+    ).toThrow(EmptyRecurrenceError);
   });
 });
 

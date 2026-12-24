@@ -5,7 +5,15 @@ import {
   instantOf,
   shiftDays,
 } from "../utils/event_time.js";
-import { firstStartFrom, startsOf } from "../utils/schedule.js";
+import {
+  firstStartFrom,
+  isSamePace,
+  nearestStart,
+  nextStart,
+  startsOf,
+  untilOf,
+  withUntil,
+} from "../utils/schedule.js";
 
 /** 1回分のイベントの中身 */
 export type EventContent = {
@@ -138,47 +146,78 @@ export const changeOn = (
   content: EventContent,
 ): EventSeries => putOverride(series, { date, ...contentOf(content) });
 
+type Text = Pick<EventContent, "title" | "description" | "location">;
+
+/** shown から content で変えた項目は content に、変えていない項目は others にする */
+const changedText = (shown: Text, content: Text, others: Text): Text => {
+  const pick = <Key extends keyof Text>(key: Key): Text[Key] =>
+    content[key] === shown[key] ? others[key] : content[key];
+  return {
+    title: pick("title"),
+    description: pick("description"),
+    location: pick("location"),
+  };
+};
+
 /**
- * 全部の回を変える。content は date の回の新しい中身で、その回で変えた分だけを全部の回に当てる。
- * 変えた後の繰り返しに当たらなくなった回の変更は残さない。返す date は、変えた回の新しい日
+ * 全部の回を変える。content は date の回の新しい中身で、名前・説明・場所・日時のうち、その回で変えたものだけを
+ * 全部の回に当てる。ほかの回と、その回だけの変更は、変えた回と同じだけ動かす。変えた後の繰り返しに
+ * 当たらなくなった回の変更は残さない。返す instance は変えた回で、その回が無くなれば最初の回
  */
 export const changeAll = (
   series: EventSeries,
   date: string,
   content: EventContent & { recurrence: string },
-): { series: EventSeries; date: string } => {
+): { series: EventSeries; date: string; instance: EventContent } => {
+  const { recurrence } = content;
   const shown = instanceOn(series, date) ?? plainInstance(series, date);
-  const days = daysBetween(dateOf(shown.start), dateOf(content.start));
-  const isMoved =
-    !isSame(shown.start, content.start) || !isSame(shown.end, content.end);
-  const first = isMoved
-    ? moveTo(content, addDays(dateOf(series.start), days))
-    : series;
+  const isTimeKept =
+    isSame(shown.start, content.start) && isSame(shown.end, content.end);
+  const isDayMoved = dateOf(shown.start) !== dateOf(content.start);
+  const from = isDayMoved ? dateOf(content.start) : date;
+
+  // 第3水曜を第3木曜に変えたときのように、動く日数は回によって違うことがある
+  const isMapped = isSamePace(series.recurrence, recurrence);
+  const edited = isMapped ? (nextStart(recurrence, from) ?? from) : from;
+  const days = daysBetween(date, edited);
+  const newDateOf = (old: string): string => {
+    const moved = addDays(old, days);
+    return isMapped && days !== 0 ? nearestStart(recurrence, moved) : moved;
+  };
+
   const base = startSeries({
-    ...content,
-    start: first.start,
-    end: first.end,
+    ...moveTo(isTimeKept ? series : content, newDateOf(dateOf(series.start))),
+    ...changedText(shown, content, series),
+    recurrence,
   });
 
-  const overrides = (series.overrides ?? []).flatMap(
-    (override): EventOverride[] => {
-      const newDate = addDays(override.date, days);
-      if (!hasDate(base, newDate)) return [];
-      if ("cancelled" in override) return [{ date: newDate, cancelled: true }];
-      const after = plainInstance(base, newDate);
-      const next =
-        override.date === date
-          ? contentOf(content)
-          : rebase(override, plainInstance(series, override.date), after, days);
-      return isSameContent(next, after) ? [] : [{ date: newDate, ...next }];
-    },
-  );
-  const moved = addDays(date, days);
-  return {
-    series: withOverrides(base, overrides),
-    // 間隔を変えると、変えた回の日が繰り返しに当たらなくなることがある
-    date: hasDate(base, moved) ? moved : dateOf(base.start),
-  };
+  const overrides = new Map<string, EventOverride>();
+  for (const override of series.overrides ?? []) {
+    const newDate = newDateOf(override.date);
+    if (!hasDate(base, newDate)) continue;
+    if ("cancelled" in override) {
+      overrides.set(newDate, { date: newDate, cancelled: true });
+      continue;
+    }
+    const after = plainInstance(base, newDate);
+    const next =
+      override.date === date
+        ? contentOf(isDayMoved ? moveTo(content, edited) : content)
+        : rebase(override, plainInstance(series, override.date), after);
+    if (!isSameContent(next, after)) {
+      overrides.set(newDate, { date: newDate, ...next });
+    }
+  }
+
+  const changed = withOverrides(base, [...overrides.values()]);
+  const kept = instanceOn(changed, edited);
+  if (kept) return { series: changed, date: edited, instance: kept };
+  const first = firstDate(changed);
+  const instance = first && instanceOn(changed, first);
+  if (!instance) {
+    throw new EmptyRecurrenceError("every occurrence has been cancelled");
+  }
+  return { series: changed, date: first, instance };
 };
 
 /** その回だけ変えていた項目を残し、変えていなかった項目を新しい繰り返しに合わせる */
@@ -186,28 +225,16 @@ const rebase = (
   override: EventContent,
   before: EventContent,
   after: EventContent,
-  days: number,
 ): EventContent => {
   const isTimeKept =
     isSame(override.start, before.start) && isSame(override.end, before.end);
-  const pick = <Key extends "title" | "description" | "location">(
-    key: Key,
-  ): EventContent[Key] =>
-    override[key] === before[key] ? after[key] : override[key];
+  const days = daysBetween(dateOf(before.start), dateOf(after.start));
   return contentOf({
-    title: pick("title"),
-    description: pick("description"),
-    location: pick("location"),
+    ...changedText(before, override, after),
     start: isTimeKept ? after.start : shiftDays(override.start, days),
     end: isTimeKept ? after.end : shiftDays(override.end, days),
   });
 };
-
-const withUntil = (recurrence: string, date: string): string =>
-  [
-    ...recurrence.split(";").filter((part) => !part.startsWith("UNTIL=")),
-    `UNTIL=${date.replaceAll("-", "")}`,
-  ].join(";");
 
 /** date の回の前で2つに分ける。date が最初の回なら、前は無い */
 export const splitAt = (
@@ -230,11 +257,8 @@ export const splitAt = (
   return { before, after };
 };
 
-const untilOf = (recurrence: string): string | undefined =>
-  /UNTIL=(\d{4})(\d{2})(\d{2})/.exec(recurrence)?.slice(1).join("-");
-
-/** すべての回を取りやめたか */
-export const isEmpty = (series: EventSeries): boolean => {
+/** 取りやめていない最初の回の日。すべて取りやめていれば undefined */
+const firstDate = (series: EventSeries): string | undefined => {
   const start = dateOf(series.start);
   const cancelled = new Set(
     (series.overrides ?? []).filter((o) => "cancelled" in o).map((o) => o.date),
@@ -243,8 +267,12 @@ export const isEmpty = (series: EventSeries): boolean => {
   while (date !== undefined && cancelled.has(date)) {
     date = firstStartFrom(series.recurrence, start, addDays(date, 1));
   }
-  return date === undefined;
+  return date;
 };
+
+/** すべての回を取りやめたか */
+export const isEmpty = (series: EventSeries): boolean =>
+  firstDate(series) === undefined;
 
 /** どの回もこの日時までに終わる。終わりのない繰り返しなら undefined */
 export const endOfSeries = (series: EventSeries): Date | undefined => {

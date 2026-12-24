@@ -3659,8 +3659,7 @@
             "in": "path",
             "name": "eventId",
             "schema": {
-              "type": "string",
-              "pattern": "^[^/_]+(_\\d{8})?$"
+              "type": "string"
             },
             "required": true,
             "description": "イベントの ID。繰り返すイベントでは、回の ID"
@@ -3716,8 +3715,7 @@
             "in": "path",
             "name": "eventId",
             "schema": {
-              "type": "string",
-              "pattern": "^[^/_]+(_\\d{8})?$"
+              "type": "string"
             },
             "required": true,
             "description": "イベントの ID。繰り返すイベントでは、回の ID"
@@ -3790,8 +3788,7 @@
             "in": "path",
             "name": "eventId",
             "schema": {
-              "type": "string",
-              "pattern": "^[^/_]+(_\\d{8})?$"
+              "type": "string"
             },
             "required": true,
             "description": "イベントの ID。繰り返すイベントでは、回の ID"

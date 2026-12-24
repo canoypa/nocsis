@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { instantOf, toEventTime } from "../../utils/event_time.js";
 import { countGraphemes } from "../../utils/graphemes.js";
-import { isDateRecurrence } from "../../utils/schedule.js";
+import { isDateRecurrence, untilOf } from "../../utils/schedule.js";
 
 const eventTimeSchema = z
   .object({
@@ -53,6 +53,12 @@ export const eventSchema = z
     description: "イベント",
   });
 
+// 昔の日本時間は +09:00 と違う時差になり、保存できない。打ち間違えた年もここで断る
+const YEARS = { min: 2000, max: 2099 };
+
+const isInYears = (year: number): boolean =>
+  YEARS.min <= year && year <= YEARS.max;
+
 export const eventInputSchema = z
   .object({
     title: z
@@ -102,8 +108,22 @@ export const eventInputSchema = z
     { path: ["end"], message: "end は start より後にしてください" },
   )
   .refine(
-    ({ recurrence }) =>
-      recurrence === undefined || isDateRecurrence(recurrence),
+    ({ start, end }) =>
+      [start, end].every((time) =>
+        isInYears(instantOf(toEventTime(time)).year),
+      ),
+    {
+      path: ["start"],
+      message: `${YEARS.min}年から${YEARS.max}年までにしてください`,
+    },
+  )
+  .refine(
+    ({ recurrence }) => {
+      if (recurrence === undefined) return true;
+      if (!isDateRecurrence(recurrence)) return false;
+      const until = untilOf(recurrence);
+      return until === undefined || isInYears(Number(until.slice(0, 4)));
+    },
     {
       path: ["recurrence"],
       message: "日単位の繰り返しにし、終わりは日付の UNTIL にしてください",

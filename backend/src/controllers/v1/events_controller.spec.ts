@@ -387,13 +387,13 @@ describe("Events Controller", () => {
       const id = await createWeekly();
 
       const response = await send("PUT", `${events}/${id("20270113")}`, {
-        ...meeting,
         title: "特別保護者会",
         start: { dateTime: "2027-01-14T10:00:00+09:00" },
         end: { dateTime: "2027-01-14T11:00:00+09:00" },
       });
 
       const changed = await response.json();
+      expect(changed).not.toHaveProperty("location");
       expect(changed).toEqual(
         expect.objectContaining({
           id: id("20270113"),
@@ -522,6 +522,14 @@ describe("Events Controller", () => {
         { ...meeting, end: { date: "2027-01-07" } },
       ],
       ["回数で終わる", { ...weekly, recurrence: "RRULE:FREQ=DAILY;COUNT=3" }],
+      [
+        "小文字の回数で終わる",
+        { ...weekly, recurrence: "RRULE:FREQ=DAILY;count=3" },
+      ],
+      [
+        "年を打ち間違えた",
+        { ...meeting, start: { dateTime: "0207-01-06T10:00:00+09:00" } },
+      ],
       ["時間単位の繰り返し", { ...weekly, recurrence: "RRULE:FREQ=HOURLY" }],
       [
         "終わりが日時の繰り返し",
@@ -553,6 +561,7 @@ describe("Events Controller", () => {
         "missing",
         id("20270114"),
         id("20271399"),
+        id("99991231"),
         id("").slice(0, -1),
       ];
 
