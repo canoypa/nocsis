@@ -153,7 +153,8 @@ class _ScheduleState extends State<_Schedule> {
   Future<void> _openSheet(DateTime date) async {
     String? next;
     await showHistoryBottomSheet(
-      context,
+      // シートから開く画面と同じ Navigator に載せないと、閉じていくシートの下に画面が出る
+      groupNavigatorKey.currentContext!,
       builder: (_) => DaySheet(
         groupId: widget.groupId,
         date: date,

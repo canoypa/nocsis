@@ -156,7 +156,7 @@ describe("finalizeDayduty", () => {
     expect(await membersOf()).toEqual(["A", "B", "D", "B", "C"]);
   });
 
-  it("使わない決まりは、当てはまる日にも効かせずに確定すること", async () => {
+  it("無効な決まりは、当てはまる日にも効かせずに確定すること", async () => {
     await group
       .collection("dayduty_rules")
       .add({ recurrence: "RRULE:FREQ=DAILY", enabled: false });

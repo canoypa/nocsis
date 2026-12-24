@@ -28,7 +28,8 @@ Future<T?> showHistoryDialog<T>(
 );
 
 /// モーダルのボトムシートを開く。履歴と閉じ方は [showHistoryDialog] と同じで、ブラウザの戻るで
-/// シートだけを閉じ、[closeDialog] で閉じる
+/// シートだけを閉じ、[closeDialog] で閉じる。[context] に一番近い Navigator に載せるので、同じ Navigator に
+/// 後から載せた画面は、閉じていくシートの上に重なる
 Future<void> showHistoryBottomSheet(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -37,7 +38,6 @@ Future<void> showHistoryBottomSheet(
   builder: builder,
   show: (builder) => showModalBottomSheet<void>(
     context: context,
-    useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     builder: builder,

@@ -22,6 +22,16 @@ void main() {
     registerFallbackValue(
       DaydutySkipCreateJson(date: DateTime(2000), member: ''),
     );
+    registerFallbackValue(
+      DaydutySwapCreateJson(
+        date: DateTime(2000),
+        member: '',
+        partner: DaydutySwapCreateJson$Partner(
+          date: DateTime(2000),
+          member: '',
+        ),
+      ),
+    );
   });
   setUp(() => app = DaydutyTestApp());
   tearDown(() => app.dispose());
@@ -262,17 +272,44 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('テスト 四郎をほかの日の人と入れ替える'));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(RadioGroup<DateTime>),
-          matching: find.text('テスト 六郎'),
-        ),
-      );
-      await tester.pumpAndSettle();
 
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/swap_$name.png'),
+      );
+    });
+
+    testWidgets('入れ替えを送っているとき ($name)', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutySwapsPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) => Completer<chopper.Response<DaydutyRecord>>().future);
+      await app.pump(tester, size: size, path: '$location/2026-12-14/swap');
+      await tester.tap(find.text('テスト 六郎').last);
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/swap_sending_$name.png'),
+      );
+    });
+
+    testWidgets('入れ替えると日直をしない日に当たるとき ($name)', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutySwapsPost(
+          groupId: 'g1',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => response(422));
+      await app.pump(tester, size: size, path: '$location/2026-12-14/swap');
+      await tester.tap(find.text('テスト 六郎').last);
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/swap_blocked_$name.png'),
       );
     });
   }
@@ -305,21 +342,6 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/schedule_long_break_focused_expanded.png'),
-    );
-  });
-
-  testWidgets('入れ替える人を選ばずに確定を押したとき (compact)', (tester) async {
-    await app.pump(tester, size: const Size(412, 915));
-    await tester.tap(find.text('テスト 四郎'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('テスト 四郎をほかの日の人と入れ替える'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
-    await tester.pumpAndSettle();
-
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/swap_unselected_compact.png'),
     );
   });
 }
