@@ -4,7 +4,7 @@ import type { OneOff } from "../lib/one_off.js";
 
 const WEEKEND = { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU", enabled: false };
 
-/** 土曜日か日曜日に毎週当たる、クラス全体の決まりか */
+/** 土曜日か日曜日を選んだ週ごとの繰り返し (隔週などを含む) で、クラス全体の決まりか */
 const isWeekendRule = (rule: QueryDocumentSnapshot): boolean => {
   const recurrence = rule.get("recurrence") as unknown;
   if (rule.get("member") !== undefined || typeof recurrence !== "string") {
