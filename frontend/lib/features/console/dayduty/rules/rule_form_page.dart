@@ -131,24 +131,13 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
         return false;
       }
     });
-    if (succeeded) await _refresh(container, groupId);
+    if (succeeded) await refreshDaydutyRules(container, groupId);
     if (!mounted) return;
     if (succeeded) {
       if (!isLeavingPage(context)) _back(groupId);
       return;
     }
     setState(() => _submitting = false);
-  }
-
-  /// 一覧と予定を読み直す。戻った一覧に古い中身を出さない
-  Future<void> _refresh(ProviderContainer container, String groupId) async {
-    container.invalidate(scheduleProvider(groupId));
-    container.invalidate(daydutyRulesProvider(groupId));
-    try {
-      await container.read(daydutyRulesProvider(groupId).future);
-    } catch (_) {
-      // 読めなければ一覧が知らせる
-    }
   }
 
   Future<void> _delete(String groupId, DaydutyRule rule) async {
@@ -164,7 +153,7 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
     if (!deleted || !mounted) return;
     setState(() => _deleted = rule);
     final container = ProviderScope.containerOf(context, listen: false);
-    await _refresh(container, groupId);
+    await refreshDaydutyRules(container, groupId);
     if (mounted) _back(groupId);
   }
 

@@ -1,3 +1,4 @@
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -16,4 +17,18 @@ Future<List<DaydutyRule>> daydutyRules(Ref ref, String groupId) async {
     return response.body!.items;
   }
   throw Exception('Dayduty rules fetch failed: ${response.statusCode}');
+}
+
+/// 決まりを変えた後に、一覧と予定を読み直す。戻った一覧に古い中身を出さないよう、一覧を読み終えるまで待つ
+Future<void> refreshDaydutyRules(
+  ProviderContainer container,
+  String groupId,
+) async {
+  container.invalidate(scheduleProvider(groupId));
+  container.invalidate(daydutyRulesProvider(groupId));
+  try {
+    await container.read(daydutyRulesProvider(groupId).future);
+  } catch (_) {
+    // 読めなければ一覧が知らせる
+  }
 }
