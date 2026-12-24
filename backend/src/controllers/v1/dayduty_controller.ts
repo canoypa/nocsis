@@ -21,6 +21,7 @@ import {
   daydutyRecordSchema,
   daydutyResponseSchema,
   daydutyRuleJsonSchema,
+  daydutyRulePatchJsonSchema,
   daydutyRuleSchema,
   daydutyRulesSchema,
   daydutyScheduleQuerySchema,
@@ -36,6 +37,7 @@ import {
   deleteDaydutyRule,
   listDaydutyRules,
   replaceDaydutyRule,
+  setDaydutyRuleEnabled,
 } from "../../services/dayduty_rule_service.js";
 import {
   addDayduty,
@@ -528,7 +530,7 @@ daydutRoutes.put(
   "/:groupId/dayduty/rules/:ruleId",
   describeRoute({
     description:
-      "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
+      "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す。使うかどうかは変えない",
     responses: {
       200: {
         description: "置き換えた決まり",
@@ -559,6 +561,43 @@ daydutRoutes.put(
     );
 
     return c.json<z.infer<typeof daydutyRuleSchema>>(replaced, 200);
+  },
+);
+
+daydutRoutes.patch(
+  "/:groupId/dayduty/rules/:ruleId",
+  describeRoute({
+    description: "日直の決まりを使うかどうかを変える",
+    responses: {
+      200: {
+        description: "変えた決まり",
+        content: {
+          "application/json": { schema: resolver(daydutyRuleSchema) },
+        },
+      },
+      400: { description: "決まりの生徒がグループにいない" },
+      401: { description: "Unauthorized" },
+      403: { description: "Forbidden" },
+      404: { description: "Not Found" },
+      500: { description: "Internal Server Error" },
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", ruleParamSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", daydutyRulePatchJsonSchema),
+  async (c) => {
+    const { groupId, ruleId } = c.req.param();
+    const { enabled } = c.req.valid("json");
+
+    const rule = await setDaydutyRuleEnabled(groupId, ruleId, enabled).catch(
+      ruleErrors,
+    );
+
+    return c.json<z.infer<typeof daydutyRuleSchema>>(rule, 200);
   },
 );
 

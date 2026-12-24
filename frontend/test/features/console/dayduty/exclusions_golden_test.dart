@@ -29,6 +29,7 @@ void main() {
       ...rules,
       DaydutyRule(
         id: 'r3',
+        enabled: true,
         member: const DaydutyRule$Member(id: 's9', name: 'テスト 十郎'),
         start: DaydutyRule$Start(date: DateTime(2027, 1, 8)),
         end: DaydutyRule$End(date: DateTime(2027, 1, 9)),

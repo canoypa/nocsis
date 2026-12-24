@@ -846,10 +846,15 @@
             "example": "RRULE:FREQ=WEEKLY;BYDAY=WE",
             "type": "string",
             "pattern": "^RRULE:[^\\r\\n]+$"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "使うかどうか。false なら日直の予定に効かない"
           }
         },
         "required": [
-          "id"
+          "id",
+          "enabled"
         ],
         "additionalProperties": false,
         "description": "日直の決まり (生徒ごとの除外日か、日直のない日)"
@@ -923,6 +928,19 @@
           }
         },
         "description": "日直の決まり。生徒を指せば生徒ごとの除外日、指さなければ日直のない日。日付と繰り返しは iCalendar (RFC 5545) と同じ意味"
+      },
+      "DaydutyRulePatchJson": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "使うかどうか。false なら日直の予定に効かない"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "description": "日直の決まりを使うかどうかを変えるのに使う JSON データ"
       },
       "Display": {
         "type": "object",
@@ -2896,7 +2914,7 @@
     "/api/v1/groups/{groupId}/dayduty/rules/{ruleId}": {
       "put": {
         "operationId": "putApiV1GroupsByGroupIdDaydutyRulesByRuleId",
-        "description": "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す",
+        "description": "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す。使うかどうかは変えない",
         "responses": {
           "200": {
             "description": "置き換えた決まり",
@@ -2954,6 +2972,72 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DaydutyRuleInput"
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchApiV1GroupsByGroupIdDaydutyRulesByRuleId",
+        "description": "日直の決まりを使うかどうかを変える",
+        "responses": {
+          "200": {
+            "description": "変えた決まり",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaydutyRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "決まりの生徒がグループにいない"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "groupId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "グループのID"
+          },
+          {
+            "in": "path",
+            "name": "ruleId",
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "description": "日直の決まりの ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DaydutyRulePatchJson"
               }
             }
           }

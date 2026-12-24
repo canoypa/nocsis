@@ -23,6 +23,8 @@ export type DaydutyRuleInput = {
 export type DaydutyRuleView = Omit<DaydutyRuleInput, "member"> & {
   id: string;
   member?: DaydutyMember;
+  /** 日直の計算に使うか */
+  enabled: boolean;
 };
 
 const rulesOf = (groupId: string) => collection(dayduty_rules, { groupId });
@@ -41,6 +43,8 @@ const fieldsOf = ({
   ...(end === undefined ? {} : { end }),
   ...(recurrence === undefined ? {} : { recurrence }),
 });
+
+const isEnabled = ({ enabled }: { enabled?: boolean }) => enabled !== false;
 
 /**
  * 日直のない日を先に、続けて今いる生徒の除外日を出席番号の順に返す。
@@ -63,7 +67,8 @@ export const listDaydutyRules = async (
 
   return rules.docs
     .flatMap((doc): DaydutyRuleView[] => {
-      const { member, ...fields } = fieldsOf(doc.data());
+      const { member, ...rest } = fieldsOf(doc.data());
+      const fields = { ...rest, enabled: isEnabled(doc.data()) };
       if (member === undefined) return [{ ...fields, id: doc.id }];
       const index = position.get(member);
       return index === undefined
@@ -105,10 +110,15 @@ export const createDaydutyRule = (
     const stored = fieldsOf(rule);
     const { member: _, ...fields } = stored;
     tx.create(ref, stored);
-    return { ...fields, id: ref.id, ...(member && { member }) };
+    return {
+      ...fields,
+      id: ref.id,
+      enabled: true,
+      ...(member && { member }),
+    };
   });
 
-/** 中身をまるごと置き換える */
+/** 使うかどうかを残し、ほかの中身をまるごと置き換える */
 export const replaceDaydutyRule = (
   groupId: string,
   ruleId: string,
@@ -116,14 +126,34 @@ export const replaceDaydutyRule = (
 ): Promise<DaydutyRuleView> =>
   firestore.runTransaction(async (tx) => {
     const ref = rulesOf(groupId).doc(ruleId);
-    if (!(await tx.get(ref)).exists) {
+    const current = (await tx.get(ref)).data();
+    if (current === undefined) {
       throw new DaydutyRuleNotFoundError(`rule ${ruleId} does not exist`);
     }
     const member = await enrolledStudent(groupId, rule.member, tx);
+    const enabled = isEnabled(current);
     const stored = fieldsOf(rule);
     const { member: _, ...fields } = stored;
-    tx.set(ref, stored);
-    return { ...fields, id: ruleId, ...(member && { member }) };
+    tx.set(ref, { ...stored, enabled });
+    return { ...fields, id: ruleId, enabled, ...(member && { member }) };
+  });
+
+/** 日直の計算に使うかどうかだけを変える */
+export const setDaydutyRuleEnabled = (
+  groupId: string,
+  ruleId: string,
+  enabled: boolean,
+): Promise<DaydutyRuleView> =>
+  firestore.runTransaction(async (tx) => {
+    const ref = rulesOf(groupId).doc(ruleId);
+    const current = (await tx.get(ref)).data();
+    if (current === undefined) {
+      throw new DaydutyRuleNotFoundError(`rule ${ruleId} does not exist`);
+    }
+    const { member: memberId, ...fields } = fieldsOf(current);
+    const member = await enrolledStudent(groupId, memberId, tx);
+    tx.update(ref, { enabled });
+    return { ...fields, id: ruleId, enabled, ...(member && { member }) };
   });
 
 export const deleteDaydutyRule = (

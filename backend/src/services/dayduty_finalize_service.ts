@@ -4,11 +4,12 @@ import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
-import { computeDayduty, type DaydutyRule, isoDate } from "./dayduty_calc.js";
+import { computeDayduty, isoDate } from "./dayduty_calc.js";
 import {
   DaydutyNotConfiguredError,
   loadOrder,
   recordsInOrder,
+  rulesInUse,
   transactionReader,
 } from "./dayduty_service.js";
 
@@ -37,7 +38,7 @@ const readInputs = async (tx: Transaction, groupId: string) => {
       members.docs.map((doc) => [doc.id, doc.get("turns") as number]),
     ),
     ops: recordsInOrder(records.docs).flatMap((record) => record.ops),
-    rules: rules.docs.map((doc) => doc.data() as DaydutyRule),
+    rules: rulesInUse(rules.docs),
   };
 };
 

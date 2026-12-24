@@ -302,6 +302,17 @@ export const daydutyRuleJsonSchema = z
       "日直の決まり。生徒を指せば生徒ごとの除外日、指さなければ日直のない日。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   });
 
+export const daydutyRulePatchJsonSchema = z
+  .object({
+    enabled: z.boolean().meta({
+      description: "使うかどうか。false なら日直の予定に効かない",
+    }),
+  })
+  .meta({
+    $id: "DaydutyRulePatchJson",
+    description: "日直の決まりを使うかどうかを変えるのに使う JSON データ",
+  });
+
 export const daydutyRuleSchema = z
   .object({
     id: z.string().meta({ description: "日直の決まりの ID" }),
@@ -313,6 +324,9 @@ export const daydutyRuleSchema = z
       .optional()
       .meta({ description: "選ばない生徒。無ければクラス全体 (日直のない日)" }),
     ...ruleFields,
+    enabled: z.boolean().meta({
+      description: "使うかどうか。false なら日直の予定に効かない",
+    }),
   })
   .meta({
     $id: "DaydutyRule",

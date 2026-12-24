@@ -156,6 +156,17 @@ describe("finalizeDayduty", () => {
     expect(await membersOf()).toEqual(["A", "B", "D", "B", "C"]);
   });
 
+  it("使わない決まりは、当てはまる日にも効かせずに確定すること", async () => {
+    await group
+      .collection("dayduty_rules")
+      .add({ recurrence: "RRULE:FREQ=DAILY", enabled: false });
+
+    await finalizeDayduty(GROUP_ID, "2026-11-30");
+    await finalizeDayduty(GROUP_ID, "2026-12-01");
+
+    expect(await membersOf()).toEqual(["A", "B"]);
+  });
+
   it("続けて入れ替えた番は、加えた順に効かせて確定すること", async () => {
     // B と C を入れ替え、続けて C の場所 (今は B) と D を入れ替える
     // 記録の ID の順は、加えた順の逆にする

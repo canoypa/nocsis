@@ -110,6 +110,14 @@ export const recordsInOrder = (
     }))
     .toSorted(createdOrder);
 
+/** 日直の計算に使う決まり。使わないことにした決まりを除く */
+export const rulesInUse = (
+  docs: readonly QueryDocumentSnapshot[],
+): (DaydutyRule & { id: string })[] =>
+  docs
+    .filter((doc) => doc.get("enabled") !== false)
+    .map((doc) => ({ id: doc.id, ...(doc.data() as DaydutyRule) }));
+
 /**
  * 計算に使うものをまとめて読む
  */
@@ -145,10 +153,7 @@ const loadInputs = async (
     order,
     lastFinalized: last.docs[0]?.get("date") as string | undefined,
     records: recordsInOrder(records.docs),
-    rules: rules.docs.map((doc) => ({
-      id: doc.id,
-      ...(doc.data() as DaydutyRule),
-    })),
+    rules: rulesInUse(rules.docs),
     finalized: finalized.docs.map((doc) => ({
       date: doc.get("date") as string,
       members: doc.get("members") as string[],

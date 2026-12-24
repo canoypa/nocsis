@@ -184,6 +184,10 @@ export const dayduty_rules = define({
       recurrence: recurrence().optional().register(fieldMeta, {
         description: "繰り返し。RRULE の1行 (`RRULE:...`) で、終わりは UNTIL",
       }),
+      enabled: z.boolean().optional().register(fieldMeta, {
+        description:
+          "使うかどうか。false なら日直の計算に使わない。無ければ使う",
+      }),
     })
     .refine(({ start, end, recurrence }) =>
       recurrence ? !start === !end : Boolean(start && end),
