@@ -396,13 +396,11 @@ describe("Dayduty Controller", () => {
 
     /** 今日の from 日後から count 日間を、日直のない日にする */
     const noDuty = (from: number, count: number) =>
-      firestore
-        .collection("groups/test_group_1/dayduty_rules")
-        .add({
-          enabled: true,
-          start: { date: day(from) },
-          end: { date: day(from + count) },
-        });
+      firestore.collection("groups/test_group_1/dayduty_rules").add({
+        enabled: true,
+        start: { date: day(from) },
+        end: { date: day(from + count) },
+      });
 
     const rowsOf = async (count: number) => {
       const response = await get(`count=${count}`, loginResult.idToken);

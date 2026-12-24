@@ -196,13 +196,11 @@ describe("getDayduty", () => {
 
     it("選ばれない日に回ってきた番は、なくなること", async () => {
       // 2026-12-03 は木曜
-      await group
-        .collection("dayduty_rules")
-        .add({
-          enabled: true,
-          member: "C",
-          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
-        });
+      await group.collection("dayduty_rules").add({
+        enabled: true,
+        member: "C",
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+      });
 
       const days = await getDayduty(GROUP_ID, "2026-12-03", "2026-12-05");
 
@@ -370,13 +368,11 @@ describe("getDayduty", () => {
     it("ほかに入れる人がいない日に続けて飛ばすと、そのたびに次の番を使うこと", async () => {
       // 2025-01-02 は木曜。B のほかは選べない
       for (const member of ["A", "C", "D"]) {
-        await group
-          .collection("dayduty_rules")
-          .add({
-            enabled: true,
-            member,
-            recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
-          });
+        await group.collection("dayduty_rules").add({
+          enabled: true,
+          member,
+          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+        });
       }
       const first = await skip("2025-01-02", "B");
       const second = await skip("2025-01-02", "B");
@@ -533,13 +529,11 @@ describe("getDayduty", () => {
 
     it("入れ替えた先がその人の日直をしない日なら、入れ替えられないこと", async () => {
       // D は 1/2 (木) にできない
-      await group
-        .collection("dayduty_rules")
-        .add({
-          enabled: true,
-          member: "D",
-          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
-        });
+      await group.collection("dayduty_rules").add({
+        enabled: true,
+        member: "D",
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+      });
 
       await expect(swap("2025-01-02", "B", "2025-01-04", "D")).rejects.toThrow(
         DaydutySwapBlockedError,
@@ -619,14 +613,12 @@ describe("getDayduty", () => {
 
     it("日直をしない日に番が来た人は、決まりと一緒に出ること", async () => {
       // B は 1/2 (木) にできない
-      const rule = await group
-        .collection("dayduty_rules")
-        .add({
-          enabled: true,
-          member: "B",
-          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
-          summary: "部活",
-        });
+      const rule = await group.collection("dayduty_rules").add({
+        enabled: true,
+        member: "B",
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+        summary: "部活",
+      });
 
       const [day] = await getDaydutyDetails(
         GROUP_ID,
@@ -671,13 +663,11 @@ describe("getDayduty", () => {
     it("全員が日直をしない日には、誰も務めない理由の決まりが出て、番は次の日に残ること", async () => {
       // 2025-01-02 は木曜
       for (const member of ["A", "B", "C", "D"]) {
-        await group
-          .collection("dayduty_rules")
-          .add({
-            enabled: true,
-            member,
-            recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
-          });
+        await group.collection("dayduty_rules").add({
+          enabled: true,
+          member,
+          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+        });
       }
 
       const [day, after] = await getDaydutyDetails(
@@ -733,13 +723,11 @@ describe("getDayduty", () => {
     it("ほかに務める人がいないと、スキップしても同じ人が務め、日直をしない日にすると誰も付かないこと", async () => {
       // 2025-01-02 は木曜。B のほかは選べない
       for (const member of ["A", "C", "D"]) {
-        await group
-          .collection("dayduty_rules")
-          .add({
-            enabled: true,
-            member,
-            recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
-          });
+        await group.collection("dayduty_rules").add({
+          enabled: true,
+          member,
+          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+        });
       }
 
       const [day] = await getDaydutyDetails(
@@ -755,14 +743,12 @@ describe("getDayduty", () => {
 
     it("スキップ、入れ替え、日直をしない日が重なった日は、番が来た順に並ぶこと", async () => {
       // C は 1/1 にできない。1/2 と 1/3 を入れ替え、1/1 の A をスキップ
-      await group
-        .collection("dayduty_rules")
-        .add({
-          enabled: true,
-          member: "C",
-          start: { date: "2025-01-01" },
-          end: { date: "2025-01-02" },
-        });
+      await group.collection("dayduty_rules").add({
+        enabled: true,
+        member: "C",
+        start: { date: "2025-01-01" },
+        end: { date: "2025-01-02" },
+      });
       const swapped = await swap("2025-01-02", "B", "2025-01-03", "C");
       const skipped = await skip("2025-01-01", "A");
 
@@ -785,13 +771,11 @@ describe("getDayduty", () => {
 
     it("日直のない日には決まりと、日直を置いたときの日直が付くこと", async () => {
       // 1/4 (土) は日直のない日
-      const rule = await group
-        .collection("dayduty_rules")
-        .add({
-          enabled: true,
-          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU",
-          summary: "週末",
-        });
+      const rule = await group.collection("dayduty_rules").add({
+        enabled: true,
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU",
+        summary: "週末",
+      });
 
       const [before] = await getDaydutyDetails(
         GROUP_ID,
@@ -840,21 +824,17 @@ describe("getDayduty", () => {
     it("決まりが重なる日には、長く続くほうの決まりが付くこと", async () => {
       // 決まりは ID の順に読むので、選ばれない決まりを先に読ませる
       const rules = group.collection("dayduty_rules");
-      await rules
-        .doc("a")
-        .set({
-          enabled: true,
-          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU",
-          summary: "週末",
-        });
-      await rules
-        .doc("b")
-        .set({
-          enabled: true,
-          start: { date: "2025-01-02" },
-          end: { date: "2025-01-05" },
-          summary: "冬休み",
-        });
+      await rules.doc("a").set({
+        enabled: true,
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU",
+        summary: "週末",
+      });
+      await rules.doc("b").set({
+        enabled: true,
+        start: { date: "2025-01-02" },
+        end: { date: "2025-01-05" },
+        summary: "冬休み",
+      });
 
       const days = await getDaydutyDetails(
         GROUP_ID,
@@ -881,13 +861,11 @@ describe("getDayduty", () => {
         namesOf(await getDayduty(GROUP_ID, "2025-01-03", "2025-01-06"));
 
       it("今日にも置けて、過ぎたら取り消せないこと", async () => {
-        await group
-          .collection("dayduty_rules")
-          .add({
-            enabled: true,
-            start: { date: "2025-01-01" },
-            end: { date: "2025-01-02" },
-          });
+        await group.collection("dayduty_rules").add({
+          enabled: true,
+          start: { date: "2025-01-01" },
+          end: { date: "2025-01-02" },
+        });
         const id = await add("2025-01-01");
         expect(
           namesOf(await getDayduty(GROUP_ID, "2025-01-01", "2025-01-02")),
@@ -902,13 +880,11 @@ describe("getDayduty", () => {
 
       it("変えられる最後の日までは置け、その次の日には置けないこと", async () => {
         // 今日の 366 日先は 2026-01-02
-        await group
-          .collection("dayduty_rules")
-          .add({
-            enabled: true,
-            start: { date: "2026-01-02" },
-            end: { date: "2026-01-04" },
-          });
+        await group.collection("dayduty_rules").add({
+          enabled: true,
+          start: { date: "2026-01-02" },
+          end: { date: "2026-01-04" },
+        });
 
         await expect(add("2026-01-03")).rejects.toThrow(
           DaydutyNotEditableError,
@@ -942,13 +918,11 @@ describe("getDayduty", () => {
 
       it("置いた日が番の来た人の日直をしない日なら、次の人が務めること", async () => {
         await addWeekendRule();
-        await group
-          .collection("dayduty_rules")
-          .add({
-            enabled: true,
-            member: "D",
-            recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA",
-          });
+        await group.collection("dayduty_rules").add({
+          enabled: true,
+          member: "D",
+          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA",
+        });
 
         await add("2025-01-04");
 
