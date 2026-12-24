@@ -672,11 +672,13 @@ void main() {
     });
 
     testWidgets('描き直す前に続けて押しても、1回だけ送る', (tester) async {
-      answerPost(swap, () => response(201, const DaydutyRecord(id: 'r5')));
+      final sent = Completer<chopper.Response<DaydutyRecord>>();
+      when(swap).thenAnswer((_) => sent.future);
       await openSwap(tester, const Size(1440, 2000));
 
       await tester.tap(candidate('テスト 六郎'));
       await tester.tap(candidate('テスト 五郎'));
+      sent.complete(response(201, const DaydutyRecord(id: 'r5')));
       await tester.pumpAndSettle();
 
       verify(swap).called(1);
