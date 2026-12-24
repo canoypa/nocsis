@@ -216,7 +216,7 @@ importers:
         specifier: ^4.13.27
         version: 4.13.27
       hono-openapi:
-        specifier: ^1.6.1
+        specifier: ^1.7.0
         version: 1.7.0(hono@4.13.27)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
       luxon:
         specifier: ^3.7.2
