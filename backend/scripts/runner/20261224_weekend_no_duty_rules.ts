@@ -1,6 +1,6 @@
 import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 
-import type { OneOff } from "../lib/one_off.js";
+import type { RunnerTask } from "../lib/runner_task.js";
 
 const WEEKEND = { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU", enabled: false };
 
@@ -27,7 +27,7 @@ const isWeekendRule = (rule: QueryDocumentSnapshot): boolean => {
  * 土日の日直のない日を、無効な状態で各グループに入れる。
  * すでに土日の決まりがあるグループには、同じものが2つ並ばないよう入れない
  */
-export const run: OneOff = async ({ firestore, apply }) => {
+export const run: RunnerTask = async ({ firestore, apply }) => {
   const counts = { scanned: 0, matched: 0, written: 0 };
   const groups = await firestore.collection("groups").select("name").get();
 
