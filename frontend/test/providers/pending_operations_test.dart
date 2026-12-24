@@ -23,6 +23,21 @@ void main() {
     expect(settled, isTrue);
   });
 
+  test('待っている間に始まった操作の結果も待つ', () async {
+    final operations = PendingOperations();
+    final first = Completer<bool>();
+    final second = Completer<bool>();
+    unawaited(operations.run(() => first.future));
+    final settled = operations.settle();
+    unawaited(operations.run(() => second.future));
+
+    first.complete(true);
+    await Future<void>.delayed(Duration.zero);
+    second.complete(false);
+
+    expect(await settled, isFalse);
+  });
+
   test('どれかが失敗していたら、失敗を返す', () async {
     final operations = PendingOperations();
     unawaited(operations.run(() async => true));

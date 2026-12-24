@@ -23,11 +23,15 @@ class PendingOperations {
   int get exitRequests => _exitRequests;
   int _exitRequests = 0;
 
-  /// 処理中の操作の結果を待つ。どれも成功したかを返す
+  /// 処理中の操作が無くなるまで、待つ間に始まった操作も含めて結果を待つ。どれも成功したかを返す。
+  /// 失敗があれば、残りを待たずに返す
   Future<bool> settle() async {
     _exitRequests++;
-    final results = await Future.wait(_running.toList());
-    return results.every((succeeded) => succeeded);
+    while (busy) {
+      final results = await Future.wait(_running.toList());
+      if (results.contains(false)) return false;
+    }
+    return true;
   }
 }
 
