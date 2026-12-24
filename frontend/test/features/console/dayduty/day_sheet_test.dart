@@ -500,6 +500,33 @@ void main() {
     expect(app.currentLocation, '$location/no_duty_days/n1/edit');
   });
 
+  for (final (name, day, row, title) in [
+    ('入れ替え', 'テスト 四郎', 'テスト 四郎をほかの日の人と入れ替える', '順番の入れ替え'),
+    ('日直をしない日', 'テスト 二郎', 'テスト 三郎の日直をしない日（部活の大会）', '日直をしない日の変更'),
+    ('日直のない日', '日直なし（週末）', '日直のない日（週末）', '日直のない日の変更'),
+  ]) {
+    testWidgets('$nameへ移る間、開いた画面が閉じていくシートの上に重なる', (tester) async {
+      if (name != '入れ替え') app.answer(response(200, changed()));
+      await openDay(tester, day);
+      await tester.tap(find.text(row));
+      final sheet = find.byType(BottomSheet);
+      final page = find.text(title);
+      while (page.evaluate().isEmpty) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await tester.pump(const Duration(milliseconds: 10));
+
+      // Overlay は後ろに並ぶものほど上に描く
+      final painted = tester.allElements.toList();
+      expect(sheet, findsOneWidget);
+      expect(
+        painted.indexOf(tester.element(page)),
+        greaterThan(painted.indexOf(tester.element(sheet))),
+      );
+      await tester.pumpAndSettle();
+    });
+  }
+
   group('入れ替え', () {
     Future<void> openSwap(WidgetTester tester, Size size) async {
       await openDay(tester, 'テスト 四郎', size: size);
