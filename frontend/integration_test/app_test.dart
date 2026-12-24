@@ -383,7 +383,7 @@ void main() {
     await pumpUntilGone(tester, swapped);
   });
 
-  e2eTest('日直のない日を追加して削除できる', (tester) async {
+  e2eTest('日直のない日を追加し、無効にして、削除できる', (tester) async {
     addTearDown(() async {
       // 途中で落ちても、加えた決まりを残さない
       final client = await container.read(apiClientProvider.future);
@@ -421,6 +421,20 @@ void main() {
     await pumpUntilGone(tester, find.text('保存'));
     final saved = find.text('E2E の休み');
     await pumpUntilFound(tester, saved);
+
+    // スイッチは押した向きを先に見せるので、保存できたかは backend に聞く
+    await tester.tap(find.byType(Switch));
+    final client = await container.read(apiClientProvider.future);
+    var enabled = true;
+    for (var i = 0; enabled && i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+      final rules = await client.apiV1GroupsGroupIdDaydutyRulesGet(
+        groupId: _groupId,
+      );
+      enabled = rules.body!.items.single.enabled;
+    }
+    expect(enabled, isFalse);
+
     await tester.tap(saved);
     final delete = find.byWidgetPredicate(
       (w) => w is OutlinedButton && w.enabled,

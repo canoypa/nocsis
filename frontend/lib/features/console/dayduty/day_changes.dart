@@ -26,7 +26,7 @@ Future<chopper.Response<T>?> sendDaydutyChange<T>(
   final schedule = scheduleProvider(groupId);
   void reload() => container
     ..invalidate(schedule)
-    ..invalidate(daydutyRulesProvider(groupId));
+    ..invalidate(daydutyRuleListProvider(groupId));
   try {
     final client = await container.read(apiClientProvider.future);
     final response = await send(client);
