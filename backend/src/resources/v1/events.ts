@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { instantOf, toEventTime } from "../../utils/event_time.js";
+import { countGraphemes } from "../../utils/graphemes.js";
+import { isDateRecurrence } from "../../utils/schedule.js";
+
 const eventTimeSchema = z
   .object({
     date: z
@@ -39,8 +43,74 @@ export const eventSchema = z
     description: z.string().optional().meta({ description: "説明" }),
     location: z.string().optional().meta({ description: "場所" }),
     isAllDay: z.boolean().meta({ description: "終日イベントかどうか" }),
+    recurrence: z.string().optional().meta({
+      description:
+        "繰り返し (RFC 5545 の RRULE の1行)。繰り返すイベントの1回のときだけ入る",
+    }),
   })
   .meta({
     $id: "Event",
     description: "イベント",
+  });
+
+export const eventInputSchema = z
+  .object({
+    title: z
+      .string()
+      .min(1)
+      .refine((value) => countGraphemes(value) <= 50, {
+        message: "50文字までにしてください",
+      })
+      .meta({ description: "名前。50文字まで", example: "テスト保護者会" }),
+    description: z
+      .string()
+      .min(1)
+      .max(8192)
+      .optional()
+      .meta({ description: "説明" }),
+    location: z
+      .string()
+      .min(1)
+      .max(1024)
+      .optional()
+      .meta({ description: "場所" }),
+    start: eventTimeSchema.meta({
+      description:
+        "始まり。繰り返しに当たらない日なら、その後の最初の回から始める",
+    }),
+    end: eventTimeSchema.meta({
+      description:
+        "終わり。start と同じ種類で入れる。終日のイベントは翌日の日付で、その日を含まない",
+    }),
+    recurrence: z
+      .string()
+      .regex(/^RRULE:[^\r\n]+$/)
+      .optional()
+      .meta({
+        description:
+          "繰り返し (RFC 5545 の RRULE の1行)。日・週・月・年の単位で、終わりは UNTIL。時刻のあるイベントでも、UNTIL は日付 (その日を含む) で書く",
+        example: "RRULE:FREQ=MONTHLY;BYDAY=3WE;UNTIL=20270319",
+      }),
+  })
+  .refine(
+    ({ start, end }) => (start.date === undefined) === (end.date === undefined),
+    { path: ["end"], message: "start と end は、同じ種類にしてください" },
+  )
+  .refine(
+    ({ start, end }) =>
+      instantOf(toEventTime(start)) < instantOf(toEventTime(end)),
+    { path: ["end"], message: "end は start より後にしてください" },
+  )
+  .refine(
+    ({ recurrence }) =>
+      recurrence === undefined || isDateRecurrence(recurrence),
+    {
+      path: ["recurrence"],
+      message: "日単位の繰り返しにし、終わりは日付の UNTIL にしてください",
+    },
+  )
+  .meta({
+    $id: "EventInput",
+    description:
+      "イベントの追加と変更に使う JSON データ。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   });

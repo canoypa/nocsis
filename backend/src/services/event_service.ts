@@ -1,0 +1,213 @@
+import { Timestamp, type Transaction } from "firebase-admin/firestore";
+import { DateTime } from "luxon";
+
+import { firestore } from "../clients/firebase.js";
+import { type Doc, collection } from "../firestore/collection.js";
+import { events } from "../firestore/schema.js";
+import { dateOf, instantOf } from "../utils/event_time.js";
+import {
+  type EventContent,
+  type EventSeries,
+  cancelOn,
+  changeAll,
+  changeOn,
+  contentOf,
+  endOfSeries,
+  instanceOn,
+  isEmpty,
+  splitAt,
+  startSeries,
+} from "./event_series.js";
+
+export class EventNotFoundError extends Error {}
+
+/** 繰り返すイベントの1回だけは、繰り返しを変えられない */
+export class SingleRecurrenceError extends Error {}
+
+export type EventInput = EventContent & { recurrence?: string };
+
+/** イベントの1回。繰り返すイベントでは、回ごとに ID が違う */
+export type EventInstance = EventInput & { id: string };
+
+/** 繰り返すイベントの、どこまでに当てるか (この回だけ / これ以降 / すべて) */
+export type EventScope = "this" | "following" | "all";
+
+type StoredEvent = Doc<typeof events>;
+
+const eventsOf = (groupId: string) => collection(events, { groupId });
+
+const NEVER_ENDS = Timestamp.fromDate(new Date("9999-12-31T00:00:00Z"));
+
+const isSeries = <Event extends EventInput>(
+  event: Event,
+): event is Event & EventSeries => event.recurrence !== undefined;
+
+const toStored = (event: EventInput | EventSeries): StoredEvent => {
+  if (!isSeries(event)) {
+    return {
+      ...contentOf(event),
+      ends_at: Timestamp.fromDate(instantOf(event.end).toJSDate()),
+    };
+  }
+  const { recurrence, overrides } = event;
+  const end = endOfSeries(event);
+  return {
+    ...contentOf(event),
+    recurrence,
+    ...(overrides === undefined ? {} : { overrides }),
+    ends_at: end === undefined ? NEVER_ENDS : Timestamp.fromDate(end),
+  };
+};
+
+const instanceId = (eventId: string, date: string) =>
+  `${eventId}_${date.replaceAll("-", "")}`;
+
+/** 繰り返すイベントの回の ID を、イベントの ID と、繰り返しどおりなら始まる日に分ける */
+const parseInstanceId = (id: string): { eventId: string; date?: string } => {
+  const [eventId, day] = id.split("_", 2);
+  if (day === undefined) return { eventId };
+  const date = DateTime.fromFormat(day, "yyyyMMdd").toISODate();
+  if (date === null) throw new EventNotFoundError(`${id} is not an event ID`);
+  return { eventId, date };
+};
+
+const seriesInstance = (
+  eventId: string,
+  series: EventSeries,
+  date: string,
+): EventInstance | undefined => {
+  const content = instanceOn(series, date);
+  return (
+    content && {
+      ...content,
+      id: instanceId(eventId, date),
+      recurrence: series.recurrence,
+    }
+  );
+};
+
+const firstInstance = (eventId: string, event: EventInput): EventInstance =>
+  isSeries(event)
+    ? {
+        ...contentOf(event),
+        id: instanceId(eventId, dateOf(event.start)),
+        recurrence: event.recurrence,
+      }
+    : { ...contentOf(event), id: eventId };
+
+type Found = { eventId: string; instance: EventInstance } & (
+  | { series: EventSeries; date: string }
+  | { series?: undefined }
+);
+
+const find = async (
+  groupId: string,
+  id: string,
+  tx: Transaction,
+): Promise<Found> => {
+  const { eventId, date } = parseInstanceId(id);
+  const event = (await tx.get(eventsOf(groupId).doc(eventId))).data();
+  if (event !== undefined) {
+    if (date === undefined && !isSeries(event)) {
+      return { eventId, instance: { ...contentOf(event), id } };
+    }
+    if (date !== undefined && isSeries(event)) {
+      const instance = seriesInstance(eventId, event, date);
+      if (instance) return { eventId, instance, series: event, date };
+    }
+  }
+  throw new EventNotFoundError(`event ${id} does not exist`);
+};
+
+export const getEvent = (groupId: string, id: string): Promise<EventInstance> =>
+  firestore.runTransaction(
+    async (tx) => (await find(groupId, id, tx)).instance,
+    { readOnly: true },
+  );
+
+export const createEvent = async (
+  groupId: string,
+  event: EventInput,
+): Promise<EventInstance> => {
+  const ref = eventsOf(groupId).doc();
+  const created = isSeries(event) ? startSeries(event) : event;
+  await ref.create(toStored(created));
+  return firstInstance(ref.id, created);
+};
+
+const save = (
+  tx: Transaction,
+  groupId: string,
+  eventId: string,
+  series: EventSeries,
+): void => {
+  const ref = eventsOf(groupId).doc(eventId);
+  // 1回も残らないイベントは、どこからも消せなくなる
+  if (isEmpty(series)) tx.delete(ref);
+  else tx.set(ref, toStored(series));
+};
+
+/**
+ * イベントを置き換える。scope は、繰り返すイベントのどこまでを変えるか。
+ * event は変えた回の新しい中身
+ */
+export const replaceEvent = (
+  groupId: string,
+  id: string,
+  event: EventInput,
+  scope: EventScope,
+): Promise<EventInstance> =>
+  firestore.runTransaction(async (tx) => {
+    const found = await find(groupId, id, tx);
+    const { eventId } = found;
+    if (found.series === undefined) {
+      const replaced = isSeries(event) ? startSeries(event) : event;
+      tx.set(eventsOf(groupId).doc(eventId), toStored(replaced));
+      return firstInstance(eventId, replaced);
+    }
+    const { series, date } = found;
+    if (scope === "this") {
+      if (isSeries(event)) {
+        throw new SingleRecurrenceError(`${id} is a single occurrence`);
+      }
+      save(tx, groupId, eventId, changeOn(series, date, event));
+      return { ...found.instance, ...contentOf(event) };
+    }
+
+    const { before, after } =
+      scope === "following"
+        ? splitAt(series, date)
+        : { before: undefined, after: series };
+    const target = before
+      ? eventsOf(groupId).doc()
+      : eventsOf(groupId).doc(eventId);
+    if (before) save(tx, groupId, eventId, before);
+    if (!isSeries(event)) {
+      tx.set(target, toStored(event));
+      return firstInstance(target.id, event);
+    }
+    const changed = changeAll(after, date, event);
+    tx.set(target, toStored(changed.series));
+    return (
+      seriesInstance(target.id, changed.series, changed.date) ??
+      firstInstance(target.id, changed.series)
+    );
+  });
+
+/** イベントを消す。scope は、繰り返すイベントのどこまでを消すか */
+export const deleteEvent = (
+  groupId: string,
+  id: string,
+  scope: EventScope,
+): Promise<void> =>
+  firestore.runTransaction(async (tx) => {
+    const found = await find(groupId, id, tx);
+    const rest =
+      found.series === undefined || scope === "all"
+        ? undefined
+        : scope === "this"
+          ? cancelOn(found.series, found.date)
+          : splitAt(found.series, found.date).before;
+    if (rest) save(tx, groupId, found.eventId, rest);
+    else tx.delete(eventsOf(groupId).doc(found.eventId));
+  });

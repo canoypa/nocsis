@@ -15,8 +15,21 @@ import {
   authorize,
   groupOf,
 } from "../../middlewares/authorize.js";
-import { eventSchema } from "../../resources/v1/events.js";
+import { groupExists } from "../../middlewares/group_exists.js";
+import { eventInputSchema, eventSchema } from "../../resources/v1/events.js";
+import { EmptyRecurrenceError } from "../../services/event_series.js";
+import {
+  type EventInput,
+  type EventInstance,
+  EventNotFoundError,
+  SingleRecurrenceError,
+  createEvent,
+  deleteEvent,
+  getEvent,
+  replaceEvent,
+} from "../../services/event_service.js";
 import { fetchGoogleCalendarEvents } from "../../services/google_calendar_service.js";
+import { toEventTime as parseEventTime } from "../../utils/event_time.js";
 
 const toEventTime = (time: CalendarV3.Schema$EventDateTime | undefined) =>
   time?.dateTime
@@ -165,5 +178,173 @@ eventsRoutes.get(
     return c.json<EventsResponse>({
       items: eventItems,
     });
+  },
+);
+
+const toResource = (event: EventInstance): z.infer<typeof eventSchema> => {
+  const { start, end } = event;
+  return {
+    ...event,
+    startAt: "date" in start ? start.date : start.dateTime,
+    endAt: "date" in end ? end.date : end.dateTime,
+    isAllDay: "date" in start,
+  };
+};
+
+const toInput = ({
+  start,
+  end,
+  ...rest
+}: z.infer<typeof eventInputSchema>): EventInput => ({
+  ...rest,
+  start: parseEventTime(start),
+  end: parseEventTime(end),
+});
+
+const eventErrors = (err: unknown): never => {
+  if (err instanceof EventNotFoundError) {
+    throw new HTTPException(404, { message: "イベントがありません。" });
+  }
+  if (err instanceof EmptyRecurrenceError) {
+    throw new HTTPException(400, {
+      message: "繰り返しに当たる日が1日もありません。",
+    });
+  }
+  if (err instanceof SingleRecurrenceError) {
+    throw new HTTPException(400, {
+      message: "この回だけを変えるときは、繰り返しを変えられません。",
+    });
+  }
+  throw err;
+};
+
+const eventParamSchema = paramSchema.extend({
+  eventId: z
+    .string()
+    .regex(/^[^/_]+(_\d{8})?$/)
+    .meta({
+      description: "イベントの ID。繰り返すイベントでは、回の ID",
+    }),
+});
+
+const scopeQuerySchema = z.object({
+  scope: z.enum(["this", "following", "all"]).default("this").meta({
+    description:
+      "繰り返すイベントのどこまでに当てるか。this: この回だけ。following: この回とこれ以降。all: すべての回",
+  }),
+});
+
+const eventContent = {
+  "application/json": { schema: resolver(eventSchema) },
+};
+
+const errorResponses = {
+  400: { description: "Bad Request" },
+  401: { description: "Unauthorized" },
+  403: { description: "Forbidden" },
+  404: { description: "Not Found" },
+  500: { description: "Internal Server Error" },
+};
+
+eventsRoutes.post(
+  "/:groupId/events",
+  describeRoute({
+    description: "イベントを追加する",
+    responses: {
+      201: {
+        description: "追加したイベント。繰り返すときは最初の回",
+        content: eventContent,
+      },
+      ...errorResponses,
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", paramSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  // 権限の無い相手に、本文の検証結果 (400) を先に返さない
+  validator("json", eventInputSchema),
+  async (c) => {
+    const created = await createEvent(
+      c.req.param("groupId"),
+      toInput(c.req.valid("json")),
+    ).catch(eventErrors);
+    return c.json<z.infer<typeof eventSchema>>(toResource(created), 201);
+  },
+);
+
+eventsRoutes.get(
+  "/:groupId/events/:eventId",
+  describeRoute({
+    description: "イベントを1件取得する。繰り返すイベントでは、その回の中身",
+    responses: {
+      200: { description: "イベント", content: eventContent },
+      ...errorResponses,
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", eventParamSchema),
+  authentication,
+  authorize("group.read", groupOf("groupId")),
+  groupExists("groupId"),
+  async (c) => {
+    const { groupId, eventId } = c.req.param();
+    const event = await getEvent(groupId, eventId).catch(eventErrors);
+    return c.json<z.infer<typeof eventSchema>>(toResource(event), 200);
+  },
+);
+
+eventsRoutes.put(
+  "/:groupId/events/:eventId",
+  describeRoute({
+    description:
+      "イベントをまるごと置き換える。本文に無い項目は外す。繰り返すイベントの1回だけ (scope=this) を変えるときは、recurrence を付けない",
+    responses: {
+      200: {
+        description: "置き換えたイベント。scope によって ID が変わる",
+        content: eventContent,
+      },
+      ...errorResponses,
+    },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", eventParamSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  // 権限の無い相手に、クエリと本文の検証結果 (400) を先に返さない
+  validator("query", scopeQuerySchema),
+  validator("json", eventInputSchema),
+  async (c) => {
+    const { groupId, eventId } = c.req.param();
+    const replaced = await replaceEvent(
+      groupId,
+      eventId,
+      toInput(c.req.valid("json")),
+      c.req.valid("query").scope,
+    ).catch(eventErrors);
+    return c.json<z.infer<typeof eventSchema>>(toResource(replaced), 200);
+  },
+);
+
+eventsRoutes.delete(
+  "/:groupId/events/:eventId",
+  describeRoute({
+    description: "イベントを削除する",
+    responses: { 204: { description: "削除した" }, ...errorResponses },
+    security: [{ bearer: [] }],
+  }),
+  validator("param", eventParamSchema),
+  authentication,
+  authorize("group.update", groupOf("groupId")),
+  groupExists("groupId"),
+  validator("query", scopeQuerySchema),
+  async (c) => {
+    const { groupId, eventId } = c.req.param();
+    await deleteEvent(groupId, eventId, c.req.valid("query").scope).catch(
+      eventErrors,
+    );
+    return c.body(null, 204);
   },
 );
