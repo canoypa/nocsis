@@ -67,6 +67,60 @@ export const isExpandable = ({ start, recurrence }: Schedule): boolean => {
   return rule.between(first, first, true).length === 1;
 };
 
+const TIME_PARTS = new Set(["COUNT", "BYHOUR", "BYMINUTE", "BYSECOND"]);
+
+/**
+ * 日付だけで決まる繰り返しか。日単位の繰り返しで、終わりは日付の UNTIL (その日を含む) で書き、
+ * 回数や時刻を指定しない
+ */
+export const isDateRecurrence = (recurrence: string): boolean => {
+  const parts = recurrence
+    .replace(/^RRULE:/, "")
+    .split(";")
+    .map((part) => part.split("=", 2) as [string, string | undefined]);
+  if (parts.some(([name]) => TIME_PARTS.has(name))) return false;
+  const until = parts.find(([name]) => name === "UNTIL");
+  if (until && !/^\d{8}$/.test(until[1] ?? "")) return false;
+  try {
+    const { freq } = parseRecurrence(recurrence, UNANCHORED_START).options();
+    return DATE_FREQUENCIES.has(freq);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * それぞれの回の始まりの日のうち、from から to まで (両端を含む、YYYY-MM-DD) のものを、早い順に返す
+ */
+export const startsOf = (
+  { start, recurrence }: Pick<Schedule, "start" | "recurrence">,
+  from: string,
+  to: string,
+): string[] => {
+  if (!recurrence) {
+    return start && from <= start.date && start.date <= to ? [start.date] : [];
+  }
+  return parseRecurrence(recurrence, start?.date ?? UNANCHORED_START)
+    .between(toDateTime(from).toJSDate(), toDateTime(to).toJSDate(), true)
+    .map((occurrence) => occurrence.toPlainDate().toString());
+};
+
+/** start から数え始めた繰り返しの、from 以降で最初の回の日。もう無ければ undefined */
+export const firstStartFrom = (
+  recurrence: string,
+  start: string,
+  from = start,
+): string | undefined => {
+  const rule = parseRecurrence(recurrence, start);
+  try {
+    const next = rule.next(toDateTime(from).toJSDate(), true);
+    return next?.toPlainDate().toString();
+  } catch {
+    // 2月30日のように一度も当たらない繰り返しは、null でなく、調べる回数の上限で throw される
+    return undefined;
+  }
+};
+
 /**
  * from から to まで (両端を含む、YYYY-MM-DD) のうち、予定に当たる日を返す
  */
@@ -81,20 +135,12 @@ export const datesOf = (
       ? toDateTime(schedule.end.date).diff(toDateTime(start), "days").days
       : 1;
 
-  const starts = schedule.recurrence
-    ? parseRecurrence(schedule.recurrence, start ?? UNANCHORED_START)
-        .between(
-          // 範囲より前に始まり、範囲にかかる回も拾う
-          toDateTime(from)
-            .minus({ days: days - 1 })
-            .toJSDate(),
-          toDateTime(to).toJSDate(),
-          true,
-        )
-        .map((occurrence) => occurrence.toPlainDate().toString())
-    : start
-      ? [start]
-      : [];
+  // 範囲より前に始まり、範囲にかかる回も拾う
+  const starts = startsOf(
+    schedule,
+    toIsoDate(toDateTime(from).minus({ days: days - 1 })),
+    to,
+  );
 
   const dates = new Set<string>();
   for (const first of starts) {
