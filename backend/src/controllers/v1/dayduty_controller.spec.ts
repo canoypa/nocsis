@@ -1123,7 +1123,7 @@ describe("Dayduty Controller", () => {
       expect(rest[2]).not.toEqual(today);
     });
 
-    it("使わない決まりは当てはまる日にも効かず、使うように戻すとまた効くこと", async () => {
+    it("無効にした決まりは当てはまる日にも効かず、有効に戻すとまた効くこと", async () => {
       const created = await send("POST", rules, {
         start: { date: day(1) },
         end: { date: day(3) },
@@ -1162,7 +1162,7 @@ describe("Dayduty Controller", () => {
       expect(await dutyCounts()).toEqual([0, 0, 1]);
     });
 
-    it("使わない決まりは、中身を置き換えても使わないままなこと", async () => {
+    it("無効な決まりは、中身を置き換えても無効なままなこと", async () => {
       const created = await send("POST", rules, everyWednesday);
       const { id } = (await created.json()) as { id: string };
       await send("PATCH", `${rules}/${id}`, { enabled: false });

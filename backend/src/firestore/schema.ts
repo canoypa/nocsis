@@ -186,7 +186,7 @@ export const dayduty_rules = define({
       }),
       enabled: z.boolean().optional().register(fieldMeta, {
         description:
-          "使うかどうか。false なら日直の計算に使わない。無ければ使う",
+          "有効かどうか。false なら日直の計算に使わない。無ければ有効",
       }),
     })
     .refine(({ start, end, recurrence }) =>

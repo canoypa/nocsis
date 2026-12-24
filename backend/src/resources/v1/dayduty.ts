@@ -305,12 +305,12 @@ export const daydutyRuleJsonSchema = z
 export const daydutyRulePatchJsonSchema = z
   .object({
     enabled: z.boolean().meta({
-      description: "使うかどうか。false なら日直の予定に効かない",
+      description: "有効かどうか。false なら日直の予定に効かない",
     }),
   })
   .meta({
     $id: "DaydutyRulePatchJson",
-    description: "日直の決まりを使うかどうかを変えるのに使う JSON データ",
+    description: "日直の決まりを有効にするか無効にするのに使う JSON データ",
   });
 
 export const daydutyRuleSchema = z
@@ -325,7 +325,7 @@ export const daydutyRuleSchema = z
       .meta({ description: "選ばない生徒。無ければクラス全体 (日直のない日)" }),
     ...ruleFields,
     enabled: z.boolean().meta({
-      description: "使うかどうか。false なら日直の予定に効かない",
+      description: "有効かどうか。false なら日直の予定に効かない",
     }),
   })
   .meta({

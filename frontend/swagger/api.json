@@ -849,7 +849,7 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "使うかどうか。false なら日直の予定に効かない"
+            "description": "有効かどうか。false なら日直の予定に効かない"
           }
         },
         "required": [
@@ -934,13 +934,13 @@
         "properties": {
           "enabled": {
             "type": "boolean",
-            "description": "使うかどうか。false なら日直の予定に効かない"
+            "description": "有効かどうか。false なら日直の予定に効かない"
           }
         },
         "required": [
           "enabled"
         ],
-        "description": "日直の決まりを使うかどうかを変えるのに使う JSON データ"
+        "description": "日直の決まりを有効にするか無効にするのに使う JSON データ"
       },
       "Display": {
         "type": "object",
@@ -2914,7 +2914,7 @@
     "/api/v1/groups/{groupId}/dayduty/rules/{ruleId}": {
       "put": {
         "operationId": "putApiV1GroupsByGroupIdDaydutyRulesByRuleId",
-        "description": "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す。使うかどうかは変えない",
+        "description": "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す。有効かどうかは変えない",
         "responses": {
           "200": {
             "description": "置き換えた決まり",
@@ -2979,7 +2979,7 @@
       },
       "patch": {
         "operationId": "patchApiV1GroupsByGroupIdDaydutyRulesByRuleId",
-        "description": "日直の決まりを使うかどうかを変える",
+        "description": "日直の決まりを有効にするか無効にする",
         "responses": {
           "200": {
             "description": "変えた決まり",
