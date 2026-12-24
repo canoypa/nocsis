@@ -212,6 +212,23 @@ void main() {
     expect(find.text('曜日を選択してください。'), findsNothing);
   });
 
+  testWidgets('曜日が画面の外にあるときに選ばずに保存すると、曜日まで戻る', (tester) async {
+    await app.pump(tester, size: const Size(412, 915), path: '$exclusions/new');
+    await choose(tester, '生徒', 'テスト 二郎');
+    await choose(tester, '繰り返し', 'カスタム');
+    // 低い画面で、下まで送ったところ
+    tester.view.physicalSize = const Size(412, 260);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存'));
+    await tester.pumpAndSettle();
+    final monday = find.widgetWithText(FilterChip, '月');
+    expect(tester.getTopLeft(monday).dy, isNegative);
+
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(monday).dy, isNonNegative);
+  });
+
   testWidgets('カスタムで選んだ曜日は、開始日を変えても変わらない', (tester) async {
     await app.pump(tester, path: '$exclusions/new');
     await choose(tester, '繰り返し', 'カスタム');

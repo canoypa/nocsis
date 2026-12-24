@@ -99,7 +99,16 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
         ? _untilFocus
         : null;
     setState(() => _showErrors = invalid != null);
-    if (focus) invalid?.requestFocus();
+    if (focus) {
+      invalid?.requestFocus();
+      // 曜日のチップは、入力欄と違ってフォーカスを移しただけではスクロールされない
+      if (invalid?.context case final context?) {
+        Scrollable.ensureVisible(
+          context,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      }
+    }
     return invalid == null;
   }
 
