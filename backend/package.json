@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "build": "tsup",
+    "add-weekend-rules": "tsx scripts/add_weekend_rules.ts",
     "generate-municipalities": "tsx scripts/generate_municipalities.ts",
     "generate-openapi": "tsx scripts/generate_openapi.ts",
     "grant": "tsx scripts/grant.ts",

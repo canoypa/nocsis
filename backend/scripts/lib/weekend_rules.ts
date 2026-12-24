@@ -1,6 +1,7 @@
-import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
-
-import type { Migration } from "../services/migration_service.js";
+import type {
+  Firestore,
+  QueryDocumentSnapshot,
+} from "firebase-admin/firestore";
 
 const WEEKEND = { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU", enabled: false };
 
@@ -23,27 +24,33 @@ const isWeekendRule = (rule: QueryDocumentSnapshot): boolean => {
   );
 };
 
+export type WeekendRuleTarget = { id: string; name: unknown; missing: boolean };
+
 /**
  * 土日の日直のない日を、無効な状態で各グループに入れる。
- * すでに土日の決まりがあるグループには、同じものが2つ並ばないよう入れない
+ * すでに土日の決まりがあるグループには入れない。apply が false なら、入れるグループを調べるだけで書かない
  */
-export const migrate: Migration = async ({ firestore, apply }) => {
-  const counts = { scanned: 0, matched: 0, written: 0 };
-  const groups = await firestore.collection("groups").select().get();
+export const addWeekendRules = async (
+  firestore: Firestore,
+  { apply }: { apply: boolean },
+): Promise<WeekendRuleTarget[]> => {
+  const targets: WeekendRuleTarget[] = [];
+  const groups = await firestore.collection("groups").select("name").get();
 
-  for (const { ref } of groups.docs) {
-    counts.scanned++;
+  for (const group of groups.docs) {
+    const { id, ref } = group;
     const rules = ref.collection("dayduty_rules");
     // 読んでから書くまでの間に先生が土日の決まりを加えても、二重にしない
     const missing = await firestore.runTransaction(async (tx) => {
-      const [group, { docs }] = await Promise.all([tx.get(ref), tx.get(rules)]);
-      if (!group.exists || docs.some(isWeekendRule)) return false;
+      const [current, { docs }] = await Promise.all([
+        tx.get(ref),
+        tx.get(rules),
+      ]);
+      if (!current.exists || docs.some(isWeekendRule)) return false;
       if (apply) tx.create(rules.doc(), WEEKEND);
       return true;
     });
-    if (!missing) continue;
-    counts.matched++;
-    if (apply) counts.written++;
+    targets.push({ id, name: group.get("name"), missing });
   }
-  return counts;
+  return targets;
 };
