@@ -94,7 +94,8 @@ describe("classmates", () => {
 });
 
 describe("dayduty_rules", () => {
-  const parse = (data: unknown) => schema.dayduty_rules.fields.safeParse(data);
+  const parse = (data: object) =>
+    schema.dayduty_rules.fields.safeParse({ enabled: true, ...data });
   const day = (date: string) => ({ date });
 
   it.each([
@@ -129,6 +130,10 @@ describe("dayduty_rules", () => {
   });
 
   it.each([
+    [
+      "有効かどうかのない決まり",
+      { recurrence: "RRULE:FREQ=DAILY", enabled: undefined },
+    ],
     ["日付も繰り返しもない決まり", { member: "m1" }],
     ["終わりのない期間", { member: "m1", start: day("2026-12-24") }],
     [

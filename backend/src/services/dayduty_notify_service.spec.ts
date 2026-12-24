@@ -303,7 +303,7 @@ describe("日直の通知", () => {
       for (const member of ["notify_A", "notify_B"]) {
         await group
           .collection("dayduty_rules")
-          .add({ member, recurrence: "RRULE:FREQ=DAILY" });
+          .add({ enabled: true, member, recurrence: "RRULE:FREQ=DAILY" });
       }
 
       await notifyDayduty(GROUP_ID, jst("2025-01-02"));
