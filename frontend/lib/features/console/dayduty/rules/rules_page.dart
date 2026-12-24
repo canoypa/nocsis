@@ -62,7 +62,11 @@ class _DaydutyRulesPageState extends ConsumerState<DaydutyRulesPage> {
     );
     _saving[ruleId] = saving;
     setState(() => _pending[ruleId] = enabled);
-    final succeeded = await runPageOperation(context, () => saving);
+    final succeeded = await runPageOperation(
+      context,
+      // 続けて押していれば、失敗したかは最後の保存で決まる
+      () async => await saving || _saving[ruleId] != saving,
+    );
     if (mounted && _saving[ruleId] == saving) {
       _saving.remove(ruleId);
       setState(() => _pending.remove(ruleId));

@@ -161,6 +161,22 @@ void main() {
       expect(find.byType(ProblemNotice), findsOneWidget);
     });
 
+    testWidgets('続けて押した前の保存だけが失敗したら、最後の向きになり、失敗を知らせない', (tester) async {
+      final first = Completer<bool>();
+      answerPatch([first.future, Future.value(true)]);
+      await app.pump(tester, path: noDutyDays);
+      await tester.tap(switchOf('冬休み'));
+      await tester.pump();
+      await tester.tap(switchOf('冬休み'));
+      await tester.pump();
+
+      first.complete(false);
+      await tester.pumpAndSettle();
+
+      expect(isOn(tester, '冬休み'), isTrue);
+      expect(find.byType(ProblemNotice), findsNothing);
+    });
+
     testWidgets('続けて押した後の保存だけが失敗したら、前に保存できた向きを出す', (tester) async {
       final second = Completer<bool>();
       answerPatch([Future.value(true), second.future]);
