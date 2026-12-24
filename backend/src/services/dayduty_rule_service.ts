@@ -40,8 +40,6 @@ const fieldsOf = ({
   ...(recurrence === undefined ? {} : { recurrence }),
 });
 
-const isEnabled = ({ enabled }: { enabled?: boolean }) => enabled !== false;
-
 /**
  * 日直のない日を先に、続けて今いる生徒の除外日を出席番号の順に返す。
  * 抜けた生徒の除外日は、日直の計算でも使わないので出さない
@@ -63,8 +61,9 @@ export const listDaydutyRules = async (
 
   return rules.docs
     .flatMap((doc): DaydutyRuleView[] => {
-      const { member, ...rest } = fieldsOf(doc.data());
-      const fields = { ...rest, enabled: isEnabled(doc.data()) };
+      const rule = doc.data();
+      const { member, ...rest } = fieldsOf(rule);
+      const fields = { ...rest, enabled: rule.enabled };
       if (member === undefined) return [{ ...fields, id: doc.id }];
       const index = position.get(member);
       return index === undefined
@@ -122,7 +121,7 @@ export const replaceDaydutyRule = (
       throw new DaydutyRuleNotFoundError(`rule ${ruleId} does not exist`);
     }
     const member = await enrolledStudent(groupId, rule.member, tx);
-    const enabled = isEnabled(current);
+    const { enabled } = current;
     const stored = fieldsOf(rule);
     const { member: _, ...fields } = stored;
     tx.set(ref, { ...stored, enabled });

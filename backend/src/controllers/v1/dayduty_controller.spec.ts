@@ -189,7 +189,7 @@ describe("Dayduty Controller", () => {
           .collection("groups")
           .doc("test_group_1")
           .collection("dayduty_rules")
-          .add({ recurrence: "RRULE:FREQ=DAILY" });
+          .add({ enabled: true, recurrence: "RRULE:FREQ=DAILY" });
 
         const response = await app.request(
           "/api/v1/groups/test_group_1/dayduty",
@@ -396,10 +396,13 @@ describe("Dayduty Controller", () => {
 
     /** 今日の from 日後から count 日間を、日直のない日にする */
     const noDuty = (from: number, count: number) =>
-      firestore.collection("groups/test_group_1/dayduty_rules").add({
-        start: { date: day(from) },
-        end: { date: day(from + count) },
-      });
+      firestore
+        .collection("groups/test_group_1/dayduty_rules")
+        .add({
+          enabled: true,
+          start: { date: day(from) },
+          end: { date: day(from + count) },
+        });
 
     const rowsOf = async (count: number) => {
       const response = await get(`count=${count}`, loginResult.idToken);
@@ -814,7 +817,7 @@ describe("Dayduty Controller", () => {
     it("日直のない日に日直を置くと201が返され、その日に日直が付き、取り消せること", async () => {
       const rule = await firestore
         .collection("groups/test_group_1/dayduty_rules")
-        .add({ start: { date: day(1) }, end: { date: day(2) } });
+        .add({ enabled: true, start: { date: day(1) }, end: { date: day(2) } });
       onTestFinished(async () => {
         await rule.delete();
       });
@@ -947,6 +950,7 @@ describe("Dayduty Controller", () => {
       const rule = await firestore
         .collection("groups/test_group_1/dayduty_rules")
         .add({
+          enabled: true,
           member: b,
           start: { date: day(1) },
           end: { date: day(2) },

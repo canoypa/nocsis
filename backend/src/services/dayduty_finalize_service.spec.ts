@@ -148,7 +148,11 @@ describe("finalizeDayduty", () => {
     // 2026-12-03 は木曜
     await group
       .collection("dayduty_rules")
-      .add({ member: "A", recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH" });
+      .add({
+        enabled: true,
+        member: "A",
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=TH",
+      });
     await finalizeDayduty(GROUP_ID, "2026-11-30");
 
     await finalizeDayduty(GROUP_ID, "2026-12-04");

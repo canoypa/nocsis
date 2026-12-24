@@ -119,7 +119,7 @@ export const enabledRules = (
 ): (DaydutyRule & { id: string })[] =>
   docs
     .map((doc) => ({ ...doc.data(), id: doc.id }))
-    .filter(({ enabled }) => enabled !== false);
+    .filter(({ enabled }) => enabled);
 
 /**
  * 計算に使うものをまとめて読む
