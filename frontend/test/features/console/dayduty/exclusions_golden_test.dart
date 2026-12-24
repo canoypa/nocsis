@@ -74,6 +74,26 @@ void main() {
     await expectGolden('exclusions_loading');
   });
 
+  testWidgets('除外日の変更を読み込んでいるとき', (tester) async {
+    when(() => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
+        .thenAnswer((_) => Completer<chopper.Response<DaydutyRules>>().future);
+    await app.pump(
+      tester,
+      size: const Size(412, 915),
+      path: '$exclusions/r3/edit',
+    );
+
+    await expectGolden('exclusion_edit_loading');
+  });
+
+  testWidgets('除外日の追加で生徒を読み込んでいるとき', (tester) async {
+    when(() => app.mockApi.apiV1GroupsGroupIdMembersGet(groupId: 'g1'))
+        .thenAnswer((_) => Completer<chopper.Response<Members>>().future);
+    await app.pump(tester, size: const Size(412, 915), path: '$exclusions/new');
+
+    await expectGolden('exclusion_new_loading');
+  });
+
   testWidgets('除外日の追加 (まだ選んでいない)', (tester) async {
     await app.pump(tester, size: const Size(412, 915), path: '$exclusions/new');
 

@@ -418,8 +418,11 @@ void main() {
     final saved = find.text('E2E の休み');
     await pumpUntilFound(tester, saved);
     await tester.tap(saved);
-    await pumpUntilFound(tester, find.text('削除'));
-    await tester.tap(find.text('削除'));
+    final delete = find.byWidgetPredicate(
+      (w) => w is OutlinedButton && w.enabled,
+    );
+    await pumpUntilFound(tester, delete);
+    await tester.tap(delete);
     await pumpUntilFound(tester, find.text('削除する'));
     await tester.tap(find.text('削除する'));
 
@@ -445,7 +448,10 @@ void main() {
         .read(routerProvider)
         .go('/groups/$_groupId/console/day_duty/exclusions/new');
 
-    final student = find.byType(DropdownMenu<String>);
+    // 欄は読み込み中も出ているので、押せるようになるのを待つ
+    final student = find.byWidgetPredicate(
+      (w) => w is DropdownMenu<String> && w.enabled,
+    );
     await pumpUntilFound(tester, student);
     await tester.tap(student);
     await tester.pumpAndSettle();
