@@ -36,21 +36,32 @@ RuleSchedule scheduleOf(DaydutyRule rule, {required DateTime today}) =>
 String ruleLabel(DaydutyRule rule, {required DateTime today}) =>
     rule.summary ?? scheduleOf(rule, today: today).label;
 
-/// 下の画面を開く。スイッチの保存中は結果を待ち、失敗していれば、知らせが見えるよう一覧に留まる
-Future<void> _open(BuildContext context, String location) async {
-  if (!await settleBeforeExit(context) || !context.mounted) return;
-  context.go(location, extra: openedInApp);
-}
-
 /// 日直の決まりの一覧。行を押すと変更の画面を開き、スイッチで使うかどうかを切り替える
 @Dependencies([currentGroupId])
-class DaydutyRulesPage extends ConsumerWidget {
+class DaydutyRulesPage extends ConsumerStatefulWidget {
   final RuleKind kind;
 
   const DaydutyRulesPage({super.key, required this.kind});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DaydutyRulesPage> createState() => _DaydutyRulesPageState();
+}
+
+class _DaydutyRulesPageState extends ConsumerState<DaydutyRulesPage> {
+  int _asked = 0;
+
+  /// 下の画面を開く。スイッチの保存中は結果を待ち、失敗していれば、知らせが見えるよう一覧に留まる。
+  /// 待つ間に続けて押されたら、最後のものだけを開く
+  Future<void> _open(String location) async {
+    final asked = ++_asked;
+    if (!await settleBeforeExit(context)) return;
+    if (!mounted || asked != _asked || isLeavingToParent(context)) return;
+    context.go(location, extra: openedInApp);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = widget.kind;
     final groupId = ref.watch(currentGroupIdProvider);
     final rules = ref.watch(daydutyRulesProvider(groupId));
     // 読み直しに失敗しても、前に読めた一覧を出したままにする
@@ -70,7 +81,7 @@ class DaydutyRulesPage extends ConsumerWidget {
             spacing: 16,
             children: [
               FilledButton.tonalIcon(
-                onPressed: () => _open(context, kind.newLocation(groupId)),
+                onPressed: () => _open(kind.newLocation(groupId)),
                 icon: const Icon(Symbols.add),
                 label: const Text('追加'),
               ),
@@ -86,8 +97,9 @@ class DaydutyRulesPage extends ConsumerWidget {
                       _RuleTile(
                         key: ValueKey(rule.id),
                         groupId: groupId,
-                        kind: kind,
                         rule: rule,
+                        onOpen: () =>
+                            _open(kind.editLocation(groupId, rule.id)),
                       ),
                   ],
                 ),
@@ -104,14 +116,14 @@ class DaydutyRulesPage extends ConsumerWidget {
 /// スイッチは押したその場で効く
 class _RuleTile extends ConsumerStatefulWidget {
   final String groupId;
-  final RuleKind kind;
   final DaydutyRule rule;
+  final VoidCallback onOpen;
 
   const _RuleTile({
     super.key,
     required this.groupId,
-    required this.kind,
     required this.rule,
+    required this.onOpen,
   });
 
   @override
@@ -134,8 +146,9 @@ class _RuleTileState extends ConsumerState<_RuleTile> {
     final succeeded = await runPageOperation(context, () => saving);
     if (!succeeded) _settle(asked);
     // 読み直しは操作に含めない。含めると、読めない間は画面から離れられない
-    await refreshDaydutyRules(container, widget.groupId);
-    _settle(asked);
+    final read = await refreshDaydutyRules(container, widget.groupId);
+    // 読めなければ手元の一覧は保存の前のままなので、保存した向きを出しておく
+    if (read) _settle(asked);
   }
 
   /// 続けて押していなければ、読んだ向きに戻す
@@ -191,8 +204,7 @@ class _RuleTileState extends ConsumerState<_RuleTile> {
           ),
         ],
       ),
-      onTap: () =>
-          _open(context, widget.kind.editLocation(widget.groupId, rule.id)),
+      onTap: widget.onOpen,
     );
   }
 }

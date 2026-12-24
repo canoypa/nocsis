@@ -19,8 +19,9 @@ Future<List<DaydutyRule>> daydutyRules(Ref ref, String groupId) async {
   throw Exception('Dayduty rules fetch failed: ${response.statusCode}');
 }
 
-/// 決まりを変えた後に、一覧と予定を読み直す。戻った一覧に古い中身を出さないよう、一覧を読み終えるまで待つ
-Future<void> refreshDaydutyRules(
+/// 決まりを変えた後に、一覧と予定を読み直す。戻った一覧に古い中身を出さないよう、一覧を読み終えるまで待つ。
+/// 一覧を読めたかを返す
+Future<bool> refreshDaydutyRules(
   ProviderContainer container,
   String groupId,
 ) async {
@@ -28,7 +29,9 @@ Future<void> refreshDaydutyRules(
   container.invalidate(daydutyRulesProvider(groupId));
   try {
     await container.read(daydutyRulesProvider(groupId).future);
+    return true;
   } catch (_) {
     // 読めなければ一覧が知らせる
+    return false;
   }
 }
