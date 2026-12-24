@@ -10,11 +10,12 @@ import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/core/page_operation.dart';
-import 'package:nocsis/features/console/dayduty/rules/date_field.dart';
+import 'package:nocsis/features/console/dayduty/rules/field_error.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_delete_dialog.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_page.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_schedule_fields.dart';
 import 'package:nocsis/features/console/dayduty/rules/rules_provider.dart';
 import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
@@ -38,12 +39,18 @@ class DaydutyRuleFormPage extends ConsumerStatefulWidget {
 
 class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
   final _student = TextEditingController();
+  final _studentFocus = FocusNode();
+  final _fields = GlobalKey<RuleScheduleFieldsState>();
 
-  /// 日直のない日の名前
+  /// 名前。欄のない種類でも、置き換えで消さないよう持ち回る
   final _name = TextEditingController();
   String? _member;
-  RuleSchedule _schedule = const RuleSchedule();
-  bool _filled = false;
+
+  /// 変更する決まりを読めるまでは null
+  RuleSchedule? _schedule;
+
+  /// 生徒を選ばずに保存を押した。選ぶまでエラーを出す
+  bool _studentMissing = false;
   bool _submitting = false;
 
   /// 削除した。読み直した一覧には無いが、離れるまでは消す前の中身を出しておく
@@ -52,6 +59,9 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.ruleId == null) {
+      _schedule = RuleSchedule.oneDay(ref.read(scheduleStartProvider));
+    }
     _student.addListener(_forgetUnmatchedStudent);
   }
 
@@ -71,6 +81,7 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
   @override
   void dispose() {
     _student.dispose();
+    _studentFocus.dispose();
     _name.dispose();
     super.dispose();
   }
@@ -82,14 +93,24 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
 
   void _update(RuleSchedule schedule) => setState(() => _schedule = schedule);
 
-  Future<void> _save(String groupId, String? member) async {
-    if (_submitting) return;
+  /// 誤りのある欄にエラーを出し、上から最初の欄へフォーカスを移す
+  bool _validate() {
+    final studentMissing = widget.kind == RuleKind.exclusion && _member == null;
+    setState(() => _studentMissing = studentMissing);
+    if (studentMissing) _studentFocus.requestFocus();
+    final valid = _fields.currentState!.validate(focus: !studentMissing);
+    return !studentMissing && valid;
+  }
+
+  Future<void> _save(String groupId) async {
+    if (_submitting || !_validate()) return;
     setState(() => _submitting = true);
     final container = ProviderScope.containerOf(context, listen: false);
-    final schedule = widget.kind == RuleKind.noDuty
-        ? _schedule.withSummary(_name.text)
-        : _schedule;
-    final body = schedule.toApi(member: member);
+    final summary = _name.text.trim();
+    final body = _schedule!.toApi(
+      member: _member,
+      summary: summary.isEmpty ? null : summary,
+    );
     final ruleId = widget.ruleId;
 
     final succeeded = await runPageOperation(context, () async {
@@ -165,15 +186,15 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
             ?.where((r) => r.id == ruleId && kind.matches(r))
             .firstOrNull;
 
-    if (!_filled && rule != null) {
-      _filled = true;
+    final today = ref.watch(scheduleStartProvider);
+    if (_schedule == null && rule != null) {
       _member = rule.member?.id;
       _student.text = rule.member?.name ?? '';
       _name.text = rule.summary ?? '';
-      _schedule = scheduleOf(rule);
+      _schedule = scheduleOf(rule, today: today);
     }
 
-    final title = '${kind.noun}を${ruleId == null ? '追加' : '変更'}';
+    final title = '${kind.noun}の${ruleId == null ? '追加' : '変更'}';
     final missing =
         (students.hasError && !students.hasValue) ||
         (rules != null &&
@@ -188,253 +209,87 @@ class _DaydutyRuleFormPageState extends ConsumerState<DaydutyRuleFormPage> {
           if (missing)
             const NoticeText(unexpectedProblemMessage)
           else
-            _Form(
-              kind: kind,
-              today: ref.watch(scheduleStartProvider),
-              name: _name,
-              loading:
-                  ruleId != null && (rule == null || students.value == null),
-              students: students.value,
-              student: _student,
-              member: _member,
-              schedule: _schedule,
-              submitting: _submitting,
-              onMemberChanged: (member) => setState(() => _member = member),
-              onScheduleChanged: _update,
-              onSave: (member) => _save(groupId, member),
-              showDelete: ruleId != null,
-              onDelete: rule == null ? null : () => _delete(groupId, rule),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: _form(groupId, students.value, rule, today),
             ),
         ],
       ),
     );
   }
-}
 
-class _Form extends StatelessWidget {
-  final RuleKind kind;
-  final DateTime today;
-
-  /// 日直のない日の名前
-  final TextEditingController name;
-
-  /// 変更する決まりの中身を読んでいる。欄だけ出して、値の所を空けておく
-  final bool loading;
-
-  /// 読めるまでは null
-  final List<Member>? students;
-  final TextEditingController student;
-  final String? member;
-  final RuleSchedule schedule;
-  final bool submitting;
-  final ValueChanged<String?> onMemberChanged;
-  final ValueChanged<RuleSchedule> onScheduleChanged;
-  final ValueChanged<String?> onSave;
-
-  /// 削除できるのは、変更のときだけ
-  final bool showDelete;
-  final VoidCallback? onDelete;
-
-  const _Form({
-    required this.kind,
-    required this.today,
-    required this.name,
-    required this.loading,
-    required this.students,
-    required this.student,
-    required this.member,
-    required this.schedule,
-    required this.submitting,
-    required this.onMemberChanged,
-    required this.onScheduleChanged,
-    required this.onSave,
-    required this.showDelete,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final member = this.member;
-    final students = this.students;
+  Widget _form(
+    String groupId,
+    List<Member>? students,
+    DaydutyRule? rule,
+    DateTime today,
+  ) {
+    final kind = widget.kind;
     // 読めなければ欄ごと消えるので、読めるまで入力させない
-    final enabled = !submitting && !loading && students != null;
-    final repeats = schedule.repeat != RuleRepeat.none;
-    final canSave =
-        enabled &&
-        (kind == RuleKind.noDuty || member != null) &&
-        schedule.isComplete &&
-        !schedule.hasNoOccurrence;
+    final enabled = !_submitting && _schedule != null && students != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 24,
       children: [
-        if (kind == RuleKind.exclusion)
-          DropdownMenu<String>(
-            controller: student,
+        switch (kind) {
+          RuleKind.exclusion => DropdownMenu<String>(
+            controller: _student,
+            focusNode: _studentFocus,
             expandedInsets: EdgeInsets.zero,
-            label: const Text('生徒'),
             trailingIcon: const Icon(Symbols.arrow_drop_down),
             selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+            decorationBuilder: (context, controller) => InputDecoration(
+              labelText: '生徒',
+              prefixIcon: const Icon(Symbols.person),
+              // エラーを出したときに下の欄が動かないよう、行を先に空けておく
+              helperText: ' ',
+              error: _studentMissing ? const FieldError('生徒を選択してください。') : null,
+            ),
             enabled: enabled,
             enableFilter: true,
             // 既定ではスマホで欄に入れず、打って絞り込めない
             requestFocusOnTap: true,
-            initialSelection: member,
-            onSelected: onMemberChanged,
+            initialSelection: _member,
+            onSelected: (member) => setState(() {
+              _member = member;
+              _studentMissing = _studentMissing && member == null;
+            }),
             dropdownMenuEntries: [
               for (final s in students ?? const <Member>[])
                 DropdownMenuEntry(value: s.id, label: s.name),
             ],
           ),
-        if (kind == RuleKind.noDuty)
-          TextField(
-            controller: name,
+          RuleKind.noDuty => TextField(
+            controller: _name,
             enabled: enabled,
             maxLength: 50,
-            decoration: const InputDecoration(labelText: '名前 (任意)'),
+            decoration: const InputDecoration(
+              labelText: '名前（任意）',
+              prefixIcon: Icon(Symbols.edit),
+            ),
           ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Expanded(
-              child: DateField(
-                label: '開始日',
-                today: today,
-                value: schedule.start,
-                optional: repeats && !loading,
-                enabled: enabled,
-                onChanged: (date) => onScheduleChanged(
-                  schedule.copyWith(
-                    start: () => date,
-                    // 繰り返さないなら、1日だけのときに終了日を選ばずに済むよう、同じ日にそろえる
-                    end:
-                        !repeats &&
-                            date != null &&
-                            (schedule.end == null ||
-                                schedule.end!.isBefore(date))
-                        ? () => date
-                        : null,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: DateField(
-                label: '終了日',
-                today: today,
-                value: schedule.end,
-                optional: repeats && !loading,
-                firstDate: schedule.start,
-                enabled: enabled,
-                errorText: schedule.hasNoOccurrence ? 'この期間に当たる日がありません。' : null,
-                onChanged: (date) =>
-                    onScheduleChanged(schedule.copyWith(end: () => date)),
-              ),
-            ),
-          ],
-        ),
-        DropdownMenu<RuleRepeat>(
-          expandedInsets: EdgeInsets.zero,
-          label: const Text('繰り返し'),
-          trailingIcon: const Icon(Symbols.arrow_drop_down),
-          selectedTrailingIcon: const Icon(Symbols.arrow_drop_up),
+        },
+        RuleScheduleFields(
+          key: _fields,
+          schedule: _schedule,
+          today: today,
           enabled: enabled,
-          initialSelection: loading ? null : schedule.repeat,
-          onSelected: (repeat) {
-            if (repeat == null) return;
-            final RuleSchedule(:start, :end) = schedule;
-            // 繰り返さないなら終了日は開始日より前にできないので、そろえる
-            final clamp =
-                repeat == RuleRepeat.none &&
-                start != null &&
-                (end == null || end.isBefore(start));
-            onScheduleChanged(
-              schedule.copyWith(
-                repeat: repeat,
-                end: clamp ? () => start : null,
-              ),
-            );
-          },
-          dropdownMenuEntries: [
-            for (final repeat in RuleRepeat.values)
-              DropdownMenuEntry(value: repeat, label: repeat.label),
-          ],
+          onChanged: _update,
         ),
-        if (!loading && schedule.repeat == RuleRepeat.weekly)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (var day = 1; day <= 7; day++)
-                FilterChip(
-                  label: Text(weekdayNames[day - 1]),
-                  tooltip: '${weekdayNames[day - 1]}曜日',
-                  selected: schedule.weekdays.contains(day),
-                  onSelected: !enabled
-                      ? null
-                      : (selected) => onScheduleChanged(
-                          schedule.copyWith(
-                            weekdays: selected
-                                ? {...schedule.weekdays, day}
-                                : schedule.weekdays.difference({day}),
-                          ),
-                        ),
-                ),
-            ],
-          ),
-        if (!loading && schedule.repeat == RuleRepeat.monthly)
-          Row(
-            spacing: 16,
-            children: [
-              Expanded(
-                child: DropdownMenu<int>(
-                  expandedInsets: EdgeInsets.zero,
-                  label: const Text('週'),
-                  enabled: enabled,
-                  initialSelection: schedule.ordinal,
-                  onSelected: (ordinal) =>
-                      onScheduleChanged(schedule.copyWith(ordinal: ordinal)),
-                  dropdownMenuEntries: [
-                    for (final ordinal in monthlyOrdinals)
-                      DropdownMenuEntry(
-                        value: ordinal,
-                        label: ordinalLabel(ordinal),
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: DropdownMenu<int>(
-                  expandedInsets: EdgeInsets.zero,
-                  label: const Text('曜日'),
-                  enabled: enabled,
-                  initialSelection: schedule.weekday,
-                  onSelected: (weekday) =>
-                      onScheduleChanged(schedule.copyWith(weekday: weekday)),
-                  dropdownMenuEntries: [
-                    for (var day = 1; day <= 7; day++)
-                      DropdownMenuEntry(
-                        value: day,
-                        label: '${weekdayNames[day - 1]}曜日',
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             FilledButton(
-              onPressed: canSave ? () => onSave(member) : null,
+              onPressed: enabled ? () => _save(groupId) : null,
               child: const Text('保存'),
             ),
-            if (showDelete)
+            if (widget.ruleId != null)
               OutlinedButton(
-                onPressed: enabled ? onDelete : null,
+                onPressed: enabled && rule != null
+                    ? () => _delete(groupId, rule)
+                    : null,
                 child: const Text('削除'),
               ),
           ],

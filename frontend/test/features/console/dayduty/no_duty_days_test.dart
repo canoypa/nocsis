@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
-import 'exclusions_test.dart' show answerRules, rules;
+import 'exclusions_test.dart' show answerRules, choose, rules;
 import 'test_app.dart';
 
 const noDutyDays = '$location/no_duty_days';
@@ -38,13 +38,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.currentLocation, noDutyDays);
-    expect(find.text('毎週 土曜日、日曜日'), findsOneWidget);
+    expect(find.text('毎週土曜日、日曜日'), findsOneWidget);
     expect(find.text('冬休み'), findsOneWidget);
     expect(find.text('2026年12月24日 – 2027年1月7日'), findsOneWidget);
     expect(find.text('テスト 三郎'), findsNothing);
   });
 
-  testWidgets('名前と曜日を入れて追加すると、生徒を指さずに送る', (tester) async {
+  testWidgets('名前を入れて毎月の日にちを選ぶと、生徒を指さずに送る', (tester) async {
     when(
       () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesPost(
         groupId: 'g1',
@@ -55,16 +55,10 @@ void main() {
     await tester.tap(find.text('追加'));
     await tester.pumpAndSettle();
 
-    expect(find.text('日直のない日を追加'), findsOneWidget);
+    expect(find.text('日直のない日の追加'), findsOneWidget);
     expect(find.byType(DropdownMenu<String>), findsNothing);
-    await tester.enterText(
-      find.widgetWithText(TextField, '名前 (任意)'),
-      ' 学校の休み ',
-    );
-    await tester.tap(find.widgetWithText(FilterChip, '土'));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilterChip, '日'));
-    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), ' 学校の休み ');
+    await choose(tester, '繰り返し', '毎月11日');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
@@ -78,7 +72,9 @@ void main() {
             as DaydutyRuleInput;
     expect(sent.toJson(), {
       'summary': '学校の休み',
-      'recurrence': 'RRULE:FREQ=WEEKLY;BYDAY=SA,SU',
+      'start': {'date': '2026-12-11'},
+      'end': {'date': '2026-12-12'},
+      'recurrence': 'RRULE:FREQ=MONTHLY;BYMONTHDAY=11',
     });
     expect(app.currentLocation, noDutyDays);
   });
@@ -93,7 +89,7 @@ void main() {
     ).thenAnswer((_) async => response(200, noDutyRules.last));
     await app.pump(tester, path: '$noDutyDays/n2/edit');
 
-    await tester.enterText(find.widgetWithText(TextField, '名前 (任意)'), '');
+    await tester.enterText(find.widgetWithText(TextField, '名前（任意）'), '');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 

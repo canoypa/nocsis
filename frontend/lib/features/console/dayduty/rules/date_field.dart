@@ -1,23 +1,29 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/core/dialog.dart';
+import 'package:nocsis/features/console/dayduty/rules/field_error.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_repeat.dart';
 
 String _format(DateTime date) =>
-    '${date.year}/${date.month.toString().padLeft(2, '0')}/'
-    '${date.day.toString().padLeft(2, '0')}';
+    '${date.year}年${date.month}月${date.day}日'
+    '（${weekdayNames[date.weekday - 1]}）';
 
-/// 押すと日付を選ぶダイアログを開く欄。[optional] なら、空のとき「なし」と出し、選んだ日を消せる
+/// 押すと日付を選ぶダイアログを開く欄。[onCleared] があれば、選んだ日を消せる
 class DateField extends StatefulWidget {
   final String label;
   final DateTime? value;
-  final bool optional;
   final DateTime? firstDate;
 
   /// 日本の今日。何も選んでいなければ、この日の月を開く
   final DateTime today;
   final String? errorText;
+
+  /// エラーを出したときに下が動かないよう、エラーの行をいつも空けておく
+  final bool reservesError;
   final bool enabled;
-  final ValueChanged<DateTime?> onChanged;
+  final FocusNode? focusNode;
+  final ValueChanged<DateTime> onChanged;
+  final VoidCallback? onCleared;
 
   const DateField({
     super.key,
@@ -25,9 +31,11 @@ class DateField extends StatefulWidget {
     required this.value,
     required this.onChanged,
     required this.today,
-    this.optional = false,
+    this.onCleared,
     this.firstDate,
     this.errorText,
+    this.reservesError = false,
+    this.focusNode,
     this.enabled = true,
   });
 
@@ -54,7 +62,7 @@ class _DateFieldState extends State<DateField> {
 
   Future<void> _pick() async {
     final first = widget.firstDate ?? DateTime(2000);
-    final initial = widget.value ?? widget.firstDate ?? widget.today;
+    final initial = widget.value ?? widget.today;
     final picked = await showHistoryDialog<DateTime>(
       context,
       builder: (context) => DatePickerDialog(
@@ -69,24 +77,25 @@ class _DateFieldState extends State<DateField> {
 
   @override
   Widget build(BuildContext context) {
-    final DateField(:label, :optional, :enabled, :value) = widget;
+    final DateField(:label, :enabled, :value, :errorText, :onCleared) = widget;
     return TextField(
       controller: _text,
+      focusNode: widget.focusNode,
       readOnly: true,
       enabled: enabled,
       onTap: _pick,
       decoration: InputDecoration(
         labelText: label,
-        hintText: optional ? 'なし' : null,
-        floatingLabelBehavior: optional ? FloatingLabelBehavior.always : null,
-        errorText: widget.errorText,
-        suffixIcon: optional && value != null
+        helperText: widget.reservesError ? ' ' : null,
+        error: errorText == null ? null : FieldError(errorText),
+        prefixIcon: const Icon(Symbols.calendar_today),
+        suffixIcon: onCleared != null && value != null
             ? IconButton(
                 icon: const Icon(Symbols.close),
                 tooltip: '$labelを消す',
-                onPressed: enabled ? () => widget.onChanged(null) : null,
+                onPressed: enabled ? onCleared : null,
               )
-            : const Icon(Symbols.calendar_today),
+            : null,
       ),
     );
   }
