@@ -10,6 +10,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/features/console/displays/register/code_field.dart';
 import 'package:nocsis/features/console/members/members_provider.dart';
 import 'package:nocsis/features/console/members/slack_provider.dart';
@@ -367,19 +368,15 @@ void main() {
     final open = find.text('$nameをほかの日の人と入れ替える').hitTestable();
     await pumpUntilFound(tester, open);
     await tester.tap(open);
+    final swapPage = find.widgetWithText(PageBody, '順番の入れ替え');
     final candidate = find
-        .descendant(
-          of: find.byType(RadioGroup<DateTime>),
-          matching: find.text(other),
-        )
+        .descendant(of: swapPage, matching: find.text(other))
         .hitTestable();
     await pumpUntilFound(tester, candidate);
     await tester.tap(candidate.first);
-    await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '入れ替える'));
 
     final swapped = find.textContaining('の順番を入れ替え');
-    await pumpUntilGone(tester, find.byType(RadioGroup<DateTime>));
+    await pumpUntilGone(tester, swapPage);
     await pumpUntilFound(tester, swapped);
     await pressUndo(tester);
 

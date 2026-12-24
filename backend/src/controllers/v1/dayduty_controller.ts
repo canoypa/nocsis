@@ -530,7 +530,7 @@ daydutRoutes.put(
   "/:groupId/dayduty/rules/:ruleId",
   describeRoute({
     description:
-      "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す。使うかどうかは変えない",
+      "日直の決まりをまるごと置き換える。本文に無い項目 (繰り返しなど) は外す。有効かどうかは変えない",
     responses: {
       200: {
         description: "置き換えた決まり",
@@ -567,7 +567,7 @@ daydutRoutes.put(
 daydutRoutes.patch(
   "/:groupId/dayduty/rules/:ruleId",
   describeRoute({
-    description: "日直の決まりを使うかどうかを変える",
+    description: "日直の決まりを有効にするか無効にする",
     responses: {
       200: {
         description: "変えた決まり",
