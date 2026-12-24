@@ -671,6 +671,17 @@ void main() {
       expect(app.currentLocation, location);
     });
 
+    testWidgets('描き直す前に続けて押しても、1回だけ送る', (tester) async {
+      answerPost(swap, () => response(201, const DaydutyRecord(id: 'r5')));
+      await openSwap(tester, const Size(1440, 2000));
+
+      await tester.tap(candidate('テスト 六郎'));
+      await tester.tap(candidate('テスト 五郎'));
+      await tester.pumpAndSettle();
+
+      verify(swap).called(1);
+    });
+
     // 相手を押し、返事を待つ間に、ほかの人と ← を押す
     Future<Completer<chopper.Response<DaydutyRecord>>> leaveWhileSending(
       WidgetTester tester,

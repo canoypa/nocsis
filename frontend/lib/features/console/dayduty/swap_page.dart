@@ -46,6 +46,8 @@ class _DaydutySwapPageState extends ConsumerState<DaydutySwapPage> {
     required ScheduleDay partnerDay,
     required List<ScheduleRow> rows,
   }) async {
+    // 描き直すまでは、続けて押したことがまだ届く
+    if (_sending != null) return;
     final partner = partnerDay.members.first;
     setState(() => _sending = (partner: partnerDay, rows: rows));
     final groupId = ref.read(currentGroupIdProvider);
