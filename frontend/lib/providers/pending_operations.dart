@@ -10,11 +10,16 @@ class PendingOperations {
   /// [operation] を処理中として数える。成功したかを返す
   Future<bool> run(Future<bool> Function() operation) {
     final future = operation();
-    final settled = future.then((s) => s, onError: (_) => false);
+    final settled = future.then((s) => s, onError: (_) => false).then((s) {
+      if (!s) _failures++;
+      return s;
+    });
     _running.add(settled);
     settled.whenComplete(() => _running.remove(settled));
     return future;
   }
+
+  int _failures = 0;
 
   /// 処理中の操作があるか
   bool get busy => _running.isNotEmpty;
@@ -27,11 +32,12 @@ class PendingOperations {
   /// 失敗があれば、残りを待たずに返す
   Future<bool> settle() async {
     _exitRequests++;
-    while (busy) {
-      final results = await Future.wait(_running.toList());
-      if (results.contains(false)) return false;
+    // 待っている間に始まり、先に失敗して終わった操作は _running に残らないので、数の変化で見る
+    final failures = _failures;
+    while (busy && _failures == failures) {
+      await Future.any(_running.toList());
     }
-    return true;
+    return _failures == failures;
   }
 }
 

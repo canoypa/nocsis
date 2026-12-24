@@ -38,6 +38,18 @@ void main() {
     expect(await settled, isFalse);
   });
 
+  test('待っている間に始まった操作が先に失敗しても、失敗を返す', () async {
+    final operations = PendingOperations();
+    final first = Completer<bool>();
+    unawaited(operations.run(() => first.future));
+    final settled = operations.settle();
+
+    await operations.run(() async => false);
+    first.complete(true);
+
+    expect(await settled, isFalse);
+  });
+
   test('どれかが失敗していたら、失敗を返す', () async {
     final operations = PendingOperations();
     unawaited(operations.run(() async => true));
