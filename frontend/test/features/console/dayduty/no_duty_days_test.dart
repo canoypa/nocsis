@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,6 +138,60 @@ void main() {
       await tester.tap(switchOf('冬休み'));
       await tester.pump();
       await tester.tap(find.byIcon(Symbols.arrow_back));
+      await tester.pump(const Duration(seconds: 1));
+      expect(app.currentLocation, noDutyDays);
+
+      result.complete(false);
+      await tester.pumpAndSettle();
+      expect(app.currentLocation, noDutyDays);
+      expect(find.text('問題が発生しました。'), findsOneWidget);
+    });
+
+    testWidgets('読み直しも失敗しても、一覧を残して保存の失敗を知らせる', (tester) async {
+      final result = Completer<bool>();
+      answerPatch([result.future]);
+      await app.pump(tester, path: noDutyDays);
+      await tester.tap(switchOf('冬休み'));
+      await tester.pump();
+
+      when(() => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'))
+          .thenAnswer((_) async => response(500));
+      result.complete(false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('問題が発生しました。'), findsOneWidget);
+      expect(isOn(tester, '冬休み'), isTrue);
+    });
+
+    testWidgets('保存できていれば、読み直しを待たずに戻れる', (tester) async {
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesRuleIdPatch(
+          groupId: 'g1',
+          ruleId: 'n2',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => response(200, noDutyRules.last));
+      await app.pump(tester, path: noDutyDays);
+      when(
+        () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesGet(groupId: 'g1'),
+      ).thenAnswer((_) => Completer<chopper.Response<DaydutyRules>>().future);
+      await tester.tap(switchOf('冬休み'));
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Symbols.arrow_back));
+      await tester.pumpAndSettle();
+
+      expect(app.currentLocation, location);
+    });
+
+    testWidgets('保存中に行を押すと、結果を待ち、失敗していれば変更の画面を開かない', (tester) async {
+      final result = Completer<bool>();
+      answerPatch([result.future]);
+      await app.pump(tester, path: noDutyDays);
+      await tester.tap(switchOf('冬休み'));
+      await tester.pump();
+
+      await tester.tap(find.text('毎週土曜日、日曜日'));
       await tester.pump(const Duration(seconds: 1));
       expect(app.currentLocation, noDutyDays);
 

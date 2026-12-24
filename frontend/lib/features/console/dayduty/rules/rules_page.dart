@@ -11,6 +11,7 @@ import 'package:nocsis/components/skeleton.dart';
 import 'package:nocsis/components/subpage_scaffold.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/core/page_operation.dart';
+import 'package:nocsis/core/pending_operations_exit.dart';
 import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
 import 'package:nocsis/features/console/dayduty/rules/rule_schedule.dart';
@@ -35,6 +36,12 @@ RuleSchedule scheduleOf(DaydutyRule rule, {required DateTime today}) =>
 String ruleLabel(DaydutyRule rule, {required DateTime today}) =>
     rule.summary ?? scheduleOf(rule, today: today).label;
 
+/// 下の画面を開く。スイッチの保存中は結果を待ち、失敗していれば、知らせが見えるよう一覧に留まる
+Future<void> _open(BuildContext context, String location) async {
+  if (!await settleBeforeExit(context) || !context.mounted) return;
+  context.go(location, extra: openedInApp);
+}
+
 /// 日直の決まりの一覧。行を押すと変更の画面を開き、スイッチで使うかどうかを切り替える
 @Dependencies([currentGroupId])
 class DaydutyRulesPage extends ConsumerWidget {
@@ -45,9 +52,9 @@ class DaydutyRulesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupId = ref.watch(currentGroupIdProvider);
-    final rules = ref
-        .watch(daydutyRulesProvider(groupId))
-        .whenData((rules) => rules.where(kind.matches).toList());
+    final rules = ref.watch(daydutyRulesProvider(groupId));
+    // 読み直しに失敗しても、前に読めた一覧を出したままにする
+    final shown = rules.value?.where(kind.matches).toList();
 
     return SubpageScaffold(
       onBack: () => leaveToParent(
@@ -63,19 +70,19 @@ class DaydutyRulesPage extends ConsumerWidget {
             spacing: 16,
             children: [
               FilledButton.tonalIcon(
-                onPressed: () =>
-                    context.go(kind.newLocation(groupId), extra: openedInApp),
+                onPressed: () => _open(context, kind.newLocation(groupId)),
                 icon: const Icon(Symbols.add),
                 label: const Text('追加'),
               ),
-              switch (rules) {
-                AsyncValue(hasError: true, hasValue: false) => const NoticeText(
+              switch (shown) {
+                null when rules.hasError => const NoticeText(
                   unexpectedProblemMessage,
                 ),
-                AsyncValue(value: []) => const EmptyList('まだありません。'),
-                AsyncValue(:final value?) => SegmentedList(
+                null => const _Loading(),
+                [] => const EmptyList('まだありません。'),
+                _ => SegmentedList(
                   children: [
-                    for (final rule in value)
+                    for (final rule in shown)
                       _RuleTile(
                         key: ValueKey(rule.id),
                         groupId: groupId,
@@ -84,7 +91,6 @@ class DaydutyRulesPage extends ConsumerWidget {
                       ),
                   ],
                 ),
-                _ => const _Loading(),
               },
             ],
           ),
@@ -125,12 +131,19 @@ class _RuleTileState extends ConsumerState<_RuleTile> {
     // 続けて押したときに、前の保存が後から届いて上書きしないよう、押した順に送る
     final saving = _saving.then((_) => _save(container, enabled));
     _saving = saving;
-    await runPageOperation(context, () => saving);
+    final succeeded = await runPageOperation(context, () => saving);
+    if (!succeeded) _settle(asked);
+    // 読み直しは操作に含めない。含めると、読めない間は画面から離れられない
+    await refreshDaydutyRules(container, widget.groupId);
+    _settle(asked);
+  }
+
+  /// 続けて押していなければ、読んだ向きに戻す
+  void _settle(int asked) {
     if (mounted && asked == _asked) setState(() => _pending = null);
   }
 
   Future<bool> _save(ProviderContainer container, bool enabled) async {
-    bool succeeded;
     try {
       final client = await container.read(apiClientProvider.future);
       final response = await client.apiV1GroupsGroupIdDaydutyRulesRuleIdPatch(
@@ -138,13 +151,11 @@ class _RuleTileState extends ConsumerState<_RuleTile> {
         ruleId: widget.rule.id,
         body: DaydutyRulePatchJson(enabled: enabled),
       );
-      succeeded = succeededOrReport(response);
+      return succeededOrReport(response);
     } catch (error, stack) {
       reportUnexpected(error, stack);
-      succeeded = false;
+      return false;
     }
-    await refreshDaydutyRules(container, widget.groupId);
-    return succeeded;
   }
 
   @override
@@ -180,10 +191,8 @@ class _RuleTileState extends ConsumerState<_RuleTile> {
           ),
         ],
       ),
-      onTap: () => context.go(
-        widget.kind.editLocation(widget.groupId, rule.id),
-        extra: openedInApp,
-      ),
+      onTap: () =>
+          _open(context, widget.kind.editLocation(widget.groupId, rule.id)),
     );
   }
 }
