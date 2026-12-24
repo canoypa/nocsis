@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nocsis/features/console/members/member_form_dialog.dart';
@@ -36,8 +37,9 @@ class EditTeacherDialog extends ConsumerWidget {
                 teacherId: teacherId,
                 body: TeacherPatchJson(name: name),
               );
-          succeeded = response.isSuccessful;
-        } catch (_) {
+          succeeded = succeededOrReport(response, expected: {404});
+        } catch (error, stack) {
+          reportUnexpected(error, stack);
           // 送れたかどうか分からないときも、失敗として送り直せるようにする
         }
         // 失敗したのは、ほかの人が消したなど一覧が古いせいかもしれないので、どちらでも読み直す

@@ -1,3 +1,4 @@
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:intl/intl.dart';
 import 'package:nocsis/generated/api_client/api.swagger.dart';
 import 'package:nocsis/providers/api_client.dart';
@@ -5,7 +6,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'schedule_provider.g.dart';
 
-/// 予定に出す日数
+/// 予定の1行。ふつうは1日分で、長く続く日直のない日の決まりは、決まりごとに1行に折り畳まれている
+typedef ScheduleRow = DaydutySchedule$Rows$Item;
+typedef ScheduleDay = DaydutySchedule$Rows$Item$Days$Item;
+
+extension ScheduleRowDates on ScheduleRow {
+  bool get isFolded => days.length > 1;
+
+  DateTime get firstDate => dateOnly(days.first.date);
+}
+
+/// 予定に出す日数。1行に折り畳んだ日直のない日は数えない
 const scheduleDays = 14;
 
 /// 予定の最初の日。日直を決める日本の今日
@@ -17,26 +28,53 @@ DateTime scheduleStart(Ref ref) {
   return DateTime(now.year, now.month, now.day);
 }
 
-/// 予定の日付。読み込む前から出せる
-List<DateTime> scheduleDates(DateTime start) => [
-  for (var i = 0; i < scheduleDays; i++)
-    DateTime(start.year, start.month, start.day + i),
-];
-
-/// 今日から [scheduleDays] 日分の日直
+/// 今日から [scheduleDays] 日分の予定
 @riverpod
-Future<List<DaydutyDays$Days$Item>> schedule(Ref ref, String groupId) async {
-  final dates = scheduleDates(ref.watch(scheduleStartProvider));
-  final format = DateFormat('yyyy-MM-dd');
+Future<List<ScheduleRow>> schedule(Ref ref, String groupId) async {
   final client = await ref.watch(apiClientProvider.future);
-  final response = await client.apiV1GroupsGroupIdDaydutyDaysGet(
+  final response = await client.apiV1GroupsGroupIdDaydutyScheduleGet(
     groupId: groupId,
-    from: format.format(dates.first),
-    to: format.format(dates.last),
+    count: scheduleDays,
   );
 
   if (response.isSuccessful && response.body != null) {
-    return response.body!.days;
+    return response.body!.rows;
   }
-  throw Exception('Dayduty schedule fetch failed: ${response.statusCode}');
+  throw UnexpectedResponse(response);
+}
+
+/// URL に入れる日付 (YYYY-MM-DD)
+String scheduleDateParam(DateTime date) =>
+    DateFormat('yyyy-MM-dd').format(date);
+
+/// URL の日付を読む。読めなければ null
+DateTime? parseScheduleDateParam(String value) {
+  final date = DateTime.tryParse(value);
+  return date == null || scheduleDateParam(date) != value
+      ? null
+      : dateOnly(date);
+}
+
+/// 日付だけにする。API の日付と予定の日付を突き合わせる
+DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+const _weekdays = ['月', '火', '水', '木', '金', '土', '日'];
+
+/// 「12月14日」
+String monthDay(DateTime date) => '${date.month}月${date.day}日';
+
+/// 「12月14日（月）」。区切りの括弧は全角で、前後に空けない
+String monthDayWeekday(DateTime date) =>
+    '${monthDay(date)}（${_weekdays[date.weekday - 1]}）';
+
+/// 「12/14 (月)」。後ろに文字が続く所で使う。全角の括弧だと、その前後に隙間が空く
+String shortMonthDayWeekday(DateTime date) =>
+    '${date.month}/${date.day} (${_weekdays[date.weekday - 1]})';
+
+/// 1日分の日直を、その日の日付で探す。予定に無ければ null
+ScheduleDay? dayOf(List<ScheduleRow> rows, DateTime date) {
+  for (final day in rows.expand((row) => row.days)) {
+    if (dateOnly(day.date) == date) return day;
+  }
+  return null;
 }

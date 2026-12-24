@@ -126,6 +126,12 @@ export const dayduty_records = define({
   description: "先生が日直に加えた操作。取り消しはドキュメントを消す",
   id: id().register(fieldMeta, { description: "Firestore が振る ID" }),
   fields: z.object({
+    created_by: id().register(fieldMeta, {
+      description: "操作した人の Firebase Auth の uid",
+    }),
+    created_at: timestamp().register(fieldMeta, {
+      description: "操作した日時。変更は、この順に効かせる",
+    }),
     ops: z
       .array(
         z.object({
@@ -156,11 +162,13 @@ const recurrence = () => z.string().regex(/^RRULE:[^\r\n]+$/);
 export const dayduty_rules = define({
   path: "groups/{groupId}/dayduty_rules",
   description:
-    "日直の人ごとの決まり。当てはまる日はその人を選ばない。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
+    "日直の決まり。生徒を指せば、当てはまる日はその生徒を選ばない (生徒ごとの除外日)。指さなければ、当てはまる日は日直を置かず、誰の番も使わない (日直のない日)。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
   id: id().register(fieldMeta, { description: "Firestore が振る ID" }),
   fields: z
     .object({
-      member: id().register(fieldMeta, { description: "名簿の ID" }),
+      member: id().optional().register(fieldMeta, {
+        description: "名簿の ID。無ければクラス全体",
+      }),
       summary: z
         .string()
         .optional()
@@ -175,6 +183,11 @@ export const dayduty_rules = define({
       }),
       recurrence: recurrence().optional().register(fieldMeta, {
         description: "繰り返し。RRULE の1行 (`RRULE:...`) で、終わりは UNTIL",
+      }),
+      // TODO(#2381): 既存の dayduty_rules のドキュメントすべてに enabled が入ったら、必須にする
+      enabled: z.boolean().optional().register(fieldMeta, {
+        description:
+          "有効かどうか。false なら日直の計算に使わない。無ければ有効",
       }),
     })
     .refine(({ start, end, recurrence }) =>

@@ -40,6 +40,20 @@ final Map<String, Object Function()> _bodies = {
   'TeacherPatchJson': () => const TeacherPatchJson(name: 'テスト 先生'),
   'GoogleAccountPutJson': () =>
       const GoogleAccountPutJson(accessToken: 'token'),
+  'DaydutyRuleInput': () => const DaydutyRuleInput(member: 's1'),
+  'DaydutyRulePatchJson': () => const DaydutyRulePatchJson(enabled: false),
+  'DaydutySkipCreateJson': () =>
+      DaydutySkipCreateJson(date: DateTime(2026, 12, 14), member: 's1'),
+  'DaydutySwapCreateJson': () => DaydutySwapCreateJson(
+    date: DateTime(2026, 12, 14),
+    member: 's1',
+    partner: DaydutySwapCreateJson$Partner(
+      date: DateTime(2026, 12, 16),
+      member: 's2',
+    ),
+  ),
+  'DaydutyAdditionCreateJson': () =>
+      DaydutyAdditionCreateJson(date: DateTime(2026, 12, 19)),
   'ClientError': () => const ClientError(
     message: 'message',
     stack: 'stack',

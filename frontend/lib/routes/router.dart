@@ -14,6 +14,11 @@ import 'package:nocsis/features/console/calendar/calendar_id/page.dart';
 import 'package:nocsis/features/console/calendar/calendar_kind.dart';
 import 'package:nocsis/features/console/calendar/page.dart';
 import 'package:nocsis/features/console/dayduty/page.dart';
+import 'package:nocsis/features/console/dayduty/schedule_provider.dart';
+import 'package:nocsis/features/console/dayduty/swap_page.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_form_page.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_kind.dart';
+import 'package:nocsis/features/console/dayduty/rules/rules_page.dart';
 import 'package:nocsis/features/console/displays/page.dart';
 import 'package:nocsis/features/console/displays/register/page.dart';
 import 'package:nocsis/features/console/displays/rename_dialog.dart';
@@ -105,13 +110,17 @@ GoRouter router(Ref ref) {
   final refresher = _RouterRefresher();
   ref.listen(authProvider, (_, _) => refresher.refresh());
 
-  // 読む画面が無いと meProvider は取得中に破棄され得るので、読み終わるまで購読しておく
+  // 読む画面が無いと meProvider は取得中に破棄され得るので、読み終わるまで購読しておく。
+  // 読めたら次のフレームまで持つ。これから開く画面が同じ値を使え、権限で出し分ける部品が遅れて現れない
   Future<Me> readMe(String uid) async {
     final subscription = ref.listen(meProvider(uid), (_, _) {});
     try {
-      return await ref.read(meProvider(uid).future);
-    } finally {
+      final me = await ref.read(meProvider(uid).future);
+      WidgetsBinding.instance.addPostFrameCallback((_) => subscription.close());
+      return me;
+    } catch (_) {
       subscription.close();
+      rethrow;
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:nocsis/core/dialog.dart';
 import 'package:nocsis/core/in_app_navigation.dart';
 import 'package:nocsis/core/pending_operations_exit.dart';
 
@@ -18,6 +19,7 @@ class DialogPage<T> extends Page<T> {
     return DialogRoute<T>(
       context: context,
       settings: this,
+      barrierColor: dialogBarrierColor(context),
       builder: (context) => PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) async {

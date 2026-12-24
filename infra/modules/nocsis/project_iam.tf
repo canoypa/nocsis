@@ -11,6 +11,8 @@ locals {
       "roles/firebaserules.admin",
       "roles/run.developer",
       "roles/secretmanager.viewer",
+      # firebase deploy は、デプロイの前に Firestore などの API が有効かを Service Usage に聞く。
+      "roles/serviceusage.serviceUsageViewer",
       "roles/storage.bucketViewer",
     ]
     "serviceAccount:backend-runtime@${var.project_id}.iam.gserviceaccount.com" = [

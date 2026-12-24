@@ -98,10 +98,52 @@ export const datesOf = (
 
   const dates = new Set<string>();
   for (const first of starts) {
-    for (let i = 0; i < days; i++) {
-      const date = toIsoDate(toDateTime(first).plus({ days: i }));
-      if (from <= date && date <= to) dates.add(date);
+    // 長い休みの1日ずつを調べるときに、休みの日数だけ繰り返さないよう、範囲と重なる日だけを並べる
+    const last = toIsoDate(toDateTime(first).plus({ days: days - 1 }));
+    const end = toDateTime(last < to ? last : to);
+    for (
+      let date = toDateTime(first > from ? first : from);
+      date <= end;
+      date = date.plus({ days: 1 })
+    ) {
+      dates.add(toIsoDate(date));
     }
   }
   return dates;
+};
+
+// 続く日数を数えるときに、調べる範囲の前後へ見に行く日数。これより長く続く分は数えない
+const RUN_MARGIN_DAYS = 366;
+
+/**
+ * from から to まで (両端を含む、YYYY-MM-DD) の予定に当たる日と、その日を含めて当たる日が続く日数。
+ * 範囲の外へ続く分も数える
+ */
+export const runLengthsOf = (
+  schedule: Schedule,
+  from: string,
+  to: string,
+): Map<string, number> => {
+  const dates = datesOf(
+    schedule,
+    toIsoDate(toDateTime(from).minus({ days: RUN_MARGIN_DAYS })),
+    toIsoDate(toDateTime(to).plus({ days: RUN_MARGIN_DAYS })),
+  );
+  const lengths = new Map<string, number>();
+  for (const first of dates) {
+    const before = toIsoDate(toDateTime(first).minus({ days: 1 }));
+    if (dates.has(before)) continue;
+    const run: string[] = [];
+    for (
+      let date = first;
+      dates.has(date);
+      date = toIsoDate(toDateTime(date).plus({ days: 1 }))
+    ) {
+      run.push(date);
+    }
+    for (const date of run) {
+      if (from <= date && date <= to) lengths.set(date, run.length);
+    }
+  }
+  return lengths;
 };

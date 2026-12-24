@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nocsis/core/unexpected_failure.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -72,6 +73,8 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
   Future<void> _poll() =>
       _polling ??= _pollOnce().whenComplete(() => _polling = null);
 
+  final _reportedFailures = <String>{};
+
   Future<void> _pollOnce() async {
     if (!mounted || _leaving) return;
 
@@ -102,7 +105,9 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
           });
         }
       }
-    } catch (_) {
+    } catch (error, stack) {
+      // 続く失敗を問い合わせのたびに送ると、1回の起動で送れる数を使い切る
+      if (_reportedFailures.add('$error')) reportUnexpected(error, stack);
       // 通信が戻れば次の問い合わせで続きから進む
     }
   }
@@ -139,7 +144,9 @@ class _DisplayPairingPageState extends ConsumerState<DisplayPairingPage> {
     int? status;
     try {
       status = (await (await client).apiV1DisplayPairingsDelete()).statusCode;
-    } catch (_) {}
+    } catch (error, stack) {
+      reportUnexpected(error, stack);
+    }
     if (!mounted) return;
 
     // 409 は押したのと同時に登録されたとき。問い合わせを続ければ教室の画面へ進む。

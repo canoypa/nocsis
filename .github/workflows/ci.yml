@@ -101,6 +101,7 @@ jobs:
       contents: read
     env:
       GH_TOKEN: ${{ github.token }}
+      # renovate: datasource=github-releases depName=github/gh-actions-lock
       GH_ACTIONS_LOCK_VERSION: v0.5.1
     steps:
       - name: Checkout code
