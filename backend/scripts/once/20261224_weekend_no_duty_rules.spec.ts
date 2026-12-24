@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { firestore } from "../../src/clients/firebase.js";
-import { addWeekendRules } from "./weekend_rules.js";
+import { run } from "./20261224_weekend_no_duty_rules.js";
 
 const clear = () => firestore.recursiveDelete(firestore.collection("groups"));
 
@@ -23,9 +23,9 @@ afterEach(clear);
 
 describe("土日の日直のない日を入れる", () => {
   it("決まりの無いグループに、無効な状態で入れる", async () => {
-    const targets = await addWeekendRules(firestore, { apply: true });
+    const counts = await run({ firestore, apply: true });
 
-    expect(targets).toEqual([{ id: "g1", name: "1組", missing: true }]);
+    expect(counts).toEqual({ scanned: 1, matched: 1, written: 1 });
     expect(await rules("g1")).toEqual([weekend]);
   });
 
@@ -36,9 +36,9 @@ describe("土日の日直のない日を入れる", () => {
   ])("すでに %s の決まりがあるグループには入れない", async (recurrence) => {
     await rulesOf("g1").add({ recurrence });
 
-    const targets = await addWeekendRules(firestore, { apply: true });
+    const counts = await run({ firestore, apply: true });
 
-    expect(targets).toEqual([{ id: "g1", name: "1組", missing: false }]);
+    expect(counts).toEqual({ scanned: 1, matched: 0, written: 0 });
     expect(await rules("g1")).toEqual([{ recurrence }]);
   });
 
@@ -52,7 +52,7 @@ describe("土日の日直のない日を入れる", () => {
   ])("%sが土日に当たっていても入れる", async (_, rule) => {
     await rulesOf("g1").add(rule);
 
-    await addWeekendRules(firestore, { apply: true });
+    await run({ firestore, apply: true });
 
     const stored = await rules("g1");
     expect(stored).toHaveLength(2);
@@ -60,18 +60,18 @@ describe("土日の日直のない日を入れる", () => {
   });
 
   it("流し直しても増やさない", async () => {
-    await addWeekendRules(firestore, { apply: true });
+    await run({ firestore, apply: true });
 
-    const targets = await addWeekendRules(firestore, { apply: true });
+    const counts = await run({ firestore, apply: true });
 
-    expect(targets).toMatchObject([{ id: "g1", missing: false }]);
+    expect(counts).toMatchObject({ matched: 0, written: 0 });
     expect(await rules("g1")).toHaveLength(1);
   });
 
-  it("apply でなければ、対象を返すだけで書かない", async () => {
-    const targets = await addWeekendRules(firestore, { apply: false });
+  it("apply でなければ、数えるだけで書かない", async () => {
+    const counts = await run({ firestore, apply: false });
 
-    expect(targets).toEqual([{ id: "g1", name: "1組", missing: true }]);
+    expect(counts).toEqual({ scanned: 1, matched: 1, written: 0 });
     expect(await rules("g1")).toEqual([]);
   });
 });

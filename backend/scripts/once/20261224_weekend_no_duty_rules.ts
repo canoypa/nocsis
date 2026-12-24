@@ -1,7 +1,6 @@
-import type {
-  Firestore,
-  QueryDocumentSnapshot,
-} from "firebase-admin/firestore";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
+
+import type { OneOff } from "../lib/one_off.js";
 
 const WEEKEND = { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=SA,SU", enabled: false };
 
@@ -24,20 +23,16 @@ const isWeekendRule = (rule: QueryDocumentSnapshot): boolean => {
   );
 };
 
-export type WeekendRuleTarget = { id: string; name: unknown; missing: boolean };
-
 /**
  * 土日の日直のない日を、無効な状態で各グループに入れる。
- * すでに土日の決まりがあるグループには入れない。apply が false なら、入れるグループを調べるだけで書かない
+ * すでに土日の決まりがあるグループには、同じものが2つ並ばないよう入れない
  */
-export const addWeekendRules = async (
-  firestore: Firestore,
-  { apply }: { apply: boolean },
-): Promise<WeekendRuleTarget[]> => {
-  const targets: WeekendRuleTarget[] = [];
+export const run: OneOff = async ({ firestore, apply }) => {
+  const counts = { scanned: 0, matched: 0, written: 0 };
   const groups = await firestore.collection("groups").select("name").get();
 
   for (const group of groups.docs) {
+    counts.scanned++;
     const { id, ref } = group;
     const rules = ref.collection("dayduty_rules");
     // 読んでから書くまでの間に先生が土日の決まりを加えても、二重にしない
@@ -50,7 +45,12 @@ export const addWeekendRules = async (
       if (apply) tx.create(rules.doc(), WEEKEND);
       return true;
     });
-    targets.push({ id, name: group.get("name"), missing });
+    console.info(
+      `${group.get("name")} (${id}): ${missing ? "入れる" : "すでに土日の決まりがあるので入れない"}`,
+    );
+    if (!missing) continue;
+    counts.matched++;
+    if (apply) counts.written++;
   }
-  return targets;
+  return counts;
 };
