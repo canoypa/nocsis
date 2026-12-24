@@ -246,7 +246,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
           subtitle: '選んだ人と順番が入れ替わります。',
           onTap: enabled
               ? () => _open(
-                  DaydutySwapDialogRoute(
+                  DaydutySwapPageRoute(
                     _groupId,
                     scheduleDateParam(widget.date),
                   ).location,
