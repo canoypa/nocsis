@@ -1044,6 +1044,7 @@ describe("Dayduty Controller", () => {
         id: expect.any(String),
         member: { id: "student_1", name: "Test Student" },
         recurrence: "RRULE:FREQ=WEEKLY;BYDAY=WE",
+        enabled: true,
       });
       expect(await list()).toEqual([rule]);
 
@@ -1059,6 +1060,7 @@ describe("Dayduty Controller", () => {
         ...replacement,
         id: rule.id,
         member: { id: "student_2", name: "Second Student" },
+        enabled: true,
       });
       expect(await list()).toEqual([
         expect.objectContaining({ id: rule.id, start: replacement.start }),
@@ -1103,6 +1105,7 @@ describe("Dayduty Controller", () => {
         summary: "冬休み",
         start: { date: day(1) },
         end: { date: day(3) },
+        enabled: true,
       });
       const response = await send(
         "GET",
@@ -1118,6 +1121,66 @@ describe("Dayduty Controller", () => {
       expect(rest.slice(0, 2)).toEqual([[], []]);
       expect(rest[2]).toHaveLength(1);
       expect(rest[2]).not.toEqual(today);
+    });
+
+    it("無効にした決まりは当てはまる日にも効かず、有効に戻すとまた効くこと", async () => {
+      const created = await send("POST", rules, {
+        start: { date: day(1) },
+        end: { date: day(3) },
+      });
+      const { id } = (await created.json()) as { id: string };
+      const dutyCounts = async () => {
+        const response = await send(
+          "GET",
+          `/api/v1/groups/test_group_1/dayduty/days?from=${day(1)}&to=${day(3)}`,
+        );
+        const { days } = (await response.json()) as {
+          days: { members: unknown[] }[];
+        };
+        return days.map(({ members }) => members.length);
+      };
+
+      const off = await send("PATCH", `${rules}/${id}`, { enabled: false });
+
+      expect(off.status).toBe(200);
+      expect(await off.json()).toEqual({
+        id,
+        start: { date: day(1) },
+        end: { date: day(3) },
+        enabled: false,
+      });
+      expect(await list()).toEqual([
+        expect.objectContaining({ id, enabled: false }),
+      ]);
+      expect(await dutyCounts()).toEqual([1, 1, 1]);
+
+      const on = await send("PATCH", `${rules}/${id}`, { enabled: true });
+
+      expect(await on.json()).toEqual(
+        expect.objectContaining({ id, enabled: true }),
+      );
+      expect(await dutyCounts()).toEqual([0, 0, 1]);
+    });
+
+    it("無効な決まりは、中身を置き換えても無効なままなこと", async () => {
+      const created = await send("POST", rules, everyWednesday);
+      const { id } = (await created.json()) as { id: string };
+      await send("PATCH", `${rules}/${id}`, { enabled: false });
+
+      const replaced = await send("PUT", `${rules}/${id}`, {
+        member: "student_1",
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR",
+      });
+
+      expect(await replaced.json()).toEqual(
+        expect.objectContaining({
+          recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR",
+          enabled: false,
+        }),
+      );
+      expect(await list()).toEqual([
+        expect.objectContaining({ id, enabled: false }),
+      ]);
     });
 
     it("日直のない日は、生徒ごとの除外日より先に並ぶこと", async () => {
@@ -1238,13 +1301,15 @@ describe("Dayduty Controller", () => {
       expect(created.status).toBe(400);
     });
 
-    it("ない除外日を置き換え・削除しようとすると404が返されること", async () => {
-      const [replaced, removed] = await Promise.all([
+    it("ない除外日を置き換え・切り替え・削除しようとすると404が返されること", async () => {
+      const [replaced, patched, removed] = await Promise.all([
         send("PUT", `${rules}/missing`, everyWednesday),
+        send("PATCH", `${rules}/missing`, { enabled: false }),
         send("DELETE", `${rules}/missing`),
       ]);
 
       expect(replaced.status).toBe(404);
+      expect(patched.status).toBe(404);
       expect(removed.status).toBe(404);
     });
 
@@ -1274,16 +1339,18 @@ describe("Dayduty Controller", () => {
       const { idToken } = await login(display);
       await grantGroup(display.uid, "test_group_1", "roles/group.display");
 
-      const [listed, created, replaced, removed] = await Promise.all([
+      const [listed, created, replaced, patched, removed] = await Promise.all([
         send("GET", rules, undefined, idToken),
         send("POST", rules, everyWednesday, idToken),
         send("PUT", `${rules}/any`, everyWednesday, idToken),
+        send("PATCH", `${rules}/any`, { enabled: false }, idToken),
         send("DELETE", `${rules}/any`, undefined, idToken),
       ]);
 
       expect(listed.status).toBe(200);
       expect(created.status).toBe(403);
       expect(replaced.status).toBe(403);
+      expect(patched.status).toBe(403);
       expect(removed.status).toBe(403);
     });
   });

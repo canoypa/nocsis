@@ -408,7 +408,9 @@ void main() {
         groupId: 'g1',
         body: any(named: 'body'),
       ),
-    ).thenAnswer((_) async => response(201, const DaydutyRule(id: 'x9')));
+    ).thenAnswer(
+      (_) async => response(201, const DaydutyRule(id: 'x9', enabled: true)),
+    );
     when(
       () => app.mockApi.apiV1GroupsGroupIdDaydutyRulesRuleIdDelete(
         groupId: 'g1',

@@ -10,9 +10,14 @@ const noDutyDays = '$location/no_duty_days';
 
 /// 土日と冬休み。生徒ごとの除外日 [rules] も混ぜて返す
 final noDutyRules = [
-  const DaydutyRule(id: 'n1', recurrence: 'RRULE:FREQ=WEEKLY;BYDAY=SA,SU'),
+  const DaydutyRule(
+    id: 'n1',
+    enabled: true,
+    recurrence: 'RRULE:FREQ=WEEKLY;BYDAY=SA,SU',
+  ),
   DaydutyRule(
     id: 'n2',
+    enabled: true,
     summary: '冬休み',
     start: DaydutyRule$Start(date: DateTime(2026, 12, 24)),
     end: DaydutyRule$End(date: DateTime(2027, 1, 8)),

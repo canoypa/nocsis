@@ -15,11 +15,13 @@ const exclusions = '$location/exclusions';
 final rules = [
   const DaydutyRule(
     id: 'r1',
+    enabled: true,
     member: DaydutyRule$Member(id: 's2', name: 'テスト 三郎'),
     recurrence: 'RRULE:FREQ=WEEKLY;BYDAY=WE',
   ),
   DaydutyRule(
     id: 'r2',
+    enabled: true,
     member: const DaydutyRule$Member(id: 's4', name: 'テスト 五郎'),
     start: DaydutyRule$Start(date: DateTime(2026, 12, 21)),
     end: DaydutyRule$End(date: DateTime(2026, 12, 26)),
