@@ -24,7 +24,7 @@ const isWeekendRule = (rule: QueryDocumentSnapshot): boolean => {
 };
 
 /**
- * 土日の日直のない日を、使わない状態で各グループに入れる。
+ * 土日の日直のない日を、無効な状態で各グループに入れる。
  * すでに土日の決まりがあるグループには、同じものが2つ並ばないよう入れない
  */
 export const migrate: Migration = async ({ firestore, apply }) => {

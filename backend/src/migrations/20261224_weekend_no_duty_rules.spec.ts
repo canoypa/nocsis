@@ -22,7 +22,7 @@ beforeEach(async () => {
 afterEach(clear);
 
 describe("土日の日直のない日を入れる", () => {
-  it("決まりの無いグループに、使わない状態で入れる", async () => {
+  it("決まりの無いグループに、無効な状態で入れる", async () => {
     const counts = await migrate({ firestore, apply: true });
 
     expect(counts).toEqual({ scanned: 1, matched: 1, written: 1 });
