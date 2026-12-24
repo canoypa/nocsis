@@ -17,6 +17,9 @@ class DateField extends StatefulWidget {
   /// 日本の今日。何も選んでいなければ、この日の月を開く
   final DateTime today;
   final String? errorText;
+
+  /// エラーを出したときに下が動かないよう、エラーの行をいつも空けておく
+  final bool reservesError;
   final bool enabled;
   final FocusNode? focusNode;
   final ValueChanged<DateTime> onChanged;
@@ -31,6 +34,7 @@ class DateField extends StatefulWidget {
     this.onCleared,
     this.firstDate,
     this.errorText,
+    this.reservesError = false,
     this.focusNode,
     this.enabled = true,
   });
@@ -82,6 +86,7 @@ class _DateFieldState extends State<DateField> {
       onTap: _pick,
       decoration: InputDecoration(
         labelText: label,
+        helperText: widget.reservesError ? ' ' : null,
         error: errorText == null ? null : FieldError(errorText),
         prefixIcon: const Icon(Symbols.calendar_today),
         suffixIcon: onCleared != null && value != null

@@ -100,14 +100,14 @@ class RuleRepeat {
       weekdays = const {},
       monthlyOn = null;
 
-  /// [unit] ごとに [start] から繰り返す、初めの形
+  /// [unit] ごとに [start] から繰り返す、初めの形。曜日はまだ選んでいない
   factory RuleRepeat.every(
     RepeatUnit unit,
     DateTime start, {
     int interval = 1,
   }) => switch (unit) {
     .day => .daily(interval: interval),
-    .week => .weekly({start.weekday}, interval: interval),
+    .week => .weekly(const {}, interval: interval),
     .month => .monthly(MonthlyOn.of(start).first, interval: interval),
     .year => .yearly(interval: interval),
   };

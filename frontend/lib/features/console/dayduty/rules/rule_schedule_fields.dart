@@ -35,6 +35,7 @@ class RuleScheduleFields extends StatefulWidget {
 class RuleScheduleFieldsState extends State<RuleScheduleFields> {
   final _interval = TextEditingController();
   final _intervalFocus = FocusNode();
+  final _weekdayFocus = FocusNode();
   final _untilFocus = FocusNode();
   late bool _custom;
   bool _showErrors = false;
@@ -66,6 +67,7 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
   void dispose() {
     _interval.dispose();
     _intervalFocus.dispose();
+    _weekdayFocus.dispose();
     _untilFocus.dispose();
     super.dispose();
   }
@@ -73,17 +75,26 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
   String? get _intervalError =>
       _custom && _interval.text.isEmpty ? '数字を入力してください。' : null;
 
+  String? get _weekdayError {
+    final repeat = widget.schedule?.repeat;
+    return repeat?.unit == RepeatUnit.week && repeat!.weekdays.isEmpty
+        ? '曜日を選択してください。'
+        : null;
+  }
+
   String? get _untilError {
     final schedule = widget.schedule;
     if (schedule == null || !schedule.endsBeforeFirst) return null;
     final first = schedule.firstOccurrence;
-    return '${first.year}年${first.month}月${first.day}日以降の日を選択してください。';
+    return '${first.year}年${first.month}月${first.day}日以降にしてください。';
   }
 
   /// 入力に誤りがなければ true。あれば欄に出し、[focus] ならその欄へフォーカスを移す
   bool validate({required bool focus}) {
     final invalid = _intervalError != null
         ? _intervalFocus
+        : _weekdayError != null
+        ? _weekdayFocus
         : _untilError != null
         ? _untilFocus
         : null;
@@ -100,10 +111,19 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
     setState(() => _custom = choice.custom);
     _interval.text = '1';
     _changeRepeat(
+      // 選んでいた繰り返しから細かく決められるよう、引き継ぐ
       choice.custom
-          ? RuleRepeat.every(RepeatUnit.week, widget.schedule!.start)
+          ? widget.schedule!.repeat ?? const RuleRepeat.weekly({})
           : choice.repeat,
     );
+  }
+
+  void _changeStart(DateTime date) {
+    final schedule = widget.schedule!;
+    final moved = schedule.withStart(date);
+    // カスタムの曜日は自分で選んだものなので、開始日に合わせて変えない
+    final keepsWeekdays = _custom && schedule.repeat?.unit == RepeatUnit.week;
+    widget.onChanged(keepsWeekdays ? moved.withRepeat(schedule.repeat) : moved);
   }
 
   void _changeInterval(String text) {
@@ -124,7 +144,7 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
       today: today,
       value: schedule?.start,
       enabled: enabled,
-      onChanged: (date) => widget.onChanged(schedule!.withStart(date)),
+      onChanged: _changeStart,
     );
     final end = DateField(
       label: '終了日',
@@ -178,6 +198,7 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
                   firstDate: schedule.firstOccurrence,
                   enabled: enabled,
                   focusNode: _untilFocus,
+                  reservesError: true,
                   errorText: _showErrors ? _untilError : null,
                   onChanged: (date) =>
                       widget.onChanged(schedule.withUntil(date)),
@@ -211,6 +232,7 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
             decoration: InputDecoration(
               labelText: '繰り返す間隔',
               // 文は欄の幅に収まらないので、欄は色だけ変えて、文は単位の欄の下まで使う
+              helper: const SizedBox.shrink(),
               error: error == null ? null : const SizedBox.shrink(),
             ),
           ),
@@ -236,42 +258,34 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
         ),
       ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        fields,
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: FieldError(error),
-          ),
-      ],
-    );
+    return _WithError(error: error, child: fields);
   }
 
-  Widget _weekdays(RuleRepeat repeat) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (var day = 1; day <= 7; day++)
-        FilterChip(
-          label: Text(weekdayNames[day - 1]),
-          tooltip: weekdayName(day),
-          selected: repeat.weekdays.contains(day),
-          onSelected: !widget.enabled
-              ? null
-              : (selected) {
-                  final weekdays = selected
-                      ? {...repeat.weekdays, day}
-                      : repeat.weekdays.difference({day});
-                  // 曜日が1つもない毎週は無いので、最後の1つは外さない
-                  if (weekdays.isEmpty) return;
-                  _changeRepeat(
-                    RuleRepeat.weekly(weekdays, interval: repeat.interval),
-                  );
-                },
-        ),
-    ],
+  Widget _weekdays(RuleRepeat repeat) => _WithError(
+    error: _showErrors ? _weekdayError : null,
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (var day = 1; day <= 7; day++)
+          FilterChip(
+            label: Text(weekdayNames[day - 1]),
+            tooltip: weekdayName(day),
+            focusNode: day == 1 ? _weekdayFocus : null,
+            selected: repeat.weekdays.contains(day),
+            onSelected: !widget.enabled
+                ? null
+                : (selected) => _changeRepeat(
+                    RuleRepeat.weekly(
+                      selected
+                          ? {...repeat.weekdays, day}
+                          : repeat.weekdays.difference({day}),
+                      interval: repeat.interval,
+                    ),
+                  ),
+          ),
+      ],
+    ),
   );
 
   Widget _monthlyOn(RuleSchedule schedule, RuleRepeat repeat) =>
@@ -286,6 +300,30 @@ class RuleScheduleFieldsState extends State<RuleScheduleFields> {
             on: on.labelOf(schedule.start),
         },
       );
+}
+
+/// 欄のまとまりの下に [error] を出す。出したときに下が動かないよう、行はいつも空けておく
+class _WithError extends StatelessWidget {
+  final String? error;
+  final Widget child;
+
+  const _WithError({required this.error, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      child,
+      Visibility.maintain(
+        visible: error != null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: FieldError(error ?? ''),
+        ),
+      ),
+    ],
+  );
 }
 
 /// 決まった選択肢から1つを選ぶ欄

@@ -68,6 +68,10 @@ void main() {
     testWidgets('カスタムの毎週 ($name)', (tester) async {
       await app.pump(tester, size: size, path: '$noDutyDays/new');
       await choose(tester, '繰り返し', 'カスタム');
+      await tester.tap(find.widgetWithText(FilterChip, '火'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilterChip, '木'));
+      await tester.pumpAndSettle();
 
       await expectGolden('rule_custom_week_$name');
     });
@@ -129,14 +133,14 @@ void main() {
     await expectGolden('exclusion_student_missing');
   });
 
-  testWidgets('間隔を空にして保存したとき', (tester) async {
+  testWidgets('間隔と曜日を入れずに保存したとき', (tester) async {
     await app.pump(tester, size: const Size(412, 915), path: '$noDutyDays/new');
     await choose(tester, '繰り返し', 'カスタム');
     await tester.enterText(find.widgetWithText(TextField, '繰り返す間隔'), '');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    await expectGolden('rule_interval_missing');
+    await expectGolden('rule_custom_missing');
   });
 
   testWidgets('繰り返しを選ぶとき', (tester) async {

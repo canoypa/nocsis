@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nocsis/components/problem_notice.dart';
+import 'package:nocsis/features/console/dayduty/rules/rule_repeat.dart';
 import 'package:nocsis/generated/api_client/api.models.swagger.dart';
 
 import 'test_app.dart';
@@ -146,7 +147,6 @@ void main() {
     expect(find.widgetWithText(TextField, '毎月18日'), findsOneWidget);
 
     await choose(tester, '繰り返し', 'カスタム');
-    await choose(tester, '週間', 'か月');
     await pickDate(tester, '開始日', '22');
     expect(find.widgetWithText(TextField, '22日'), findsOneWidget);
   });
@@ -157,13 +157,12 @@ void main() {
     await choose(tester, '生徒', 'テスト 二郎');
     expect(find.text('繰り返しの終了日（任意）'), findsNothing);
     await choose(tester, '繰り返し', 'カスタム');
-    expect(chip(tester, '金').selected, isTrue);
+    expect([
+      for (final day in weekdayNames) chip(tester, day).selected,
+    ], everyElement(isFalse));
 
-    // 最後の1つは外せない
     await tester.tap(find.widgetWithText(FilterChip, '金'));
-    await tester.pumpAndSettle();
-    expect(chip(tester, '金').selected, isTrue);
-
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilterChip, '火'));
     await tester.enterText(find.widgetWithText(TextField, '繰り返す間隔'), '2');
     await pickDate(tester, '繰り返しの終了日（任意）', '31');
@@ -196,16 +195,47 @@ void main() {
     expect(sentBody().recurrence, 'RRULE:FREQ=MONTHLY;INTERVAL=3;BYDAY=2FR');
   });
 
+  testWidgets('曜日を選ばずに保存すると、曜日の下に知らせて送らない', (tester) async {
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '生徒', 'テスト 二郎');
+    await choose(tester, '繰り返し', 'カスタム');
+    final untilTop = tester.getTopLeft(find.text('繰り返しの終了日（任意）'));
+
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('曜日を選択してください。'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('繰り返しの終了日（任意）')), untilTop);
+    expect(app.currentLocation, '$exclusions/new');
+
+    await tester.tap(find.widgetWithText(FilterChip, '月'));
+    await tester.pumpAndSettle();
+    expect(find.text('曜日を選択してください。'), findsNothing);
+  });
+
+  testWidgets('カスタムで選んだ曜日は、開始日を変えても変わらない', (tester) async {
+    await app.pump(tester, path: '$exclusions/new');
+    await choose(tester, '繰り返し', 'カスタム');
+    await tester.tap(find.widgetWithText(FilterChip, '金'));
+    await tester.pumpAndSettle();
+    await pickDate(tester, '開始日', '17');
+
+    expect(chip(tester, '金').selected, isTrue);
+    expect(chip(tester, '木').selected, isFalse);
+  });
+
   testWidgets('間隔を空にして保存すると、欄に知らせて送らない', (tester) async {
     await app.pump(tester, path: '$exclusions/new');
     await choose(tester, '生徒', 'テスト 二郎');
     await choose(tester, '繰り返し', 'カスタム');
     final interval = find.widgetWithText(TextField, '繰り返す間隔');
     await tester.enterText(interval, '0');
+    await tester.pumpAndSettle();
+    final chipTop = tester.getTopLeft(find.widgetWithText(FilterChip, '月'));
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
     expect(find.text('数字を入力してください。'), findsOneWidget);
+    expect(tester.getTopLeft(find.widgetWithText(FilterChip, '月')), chipTop);
     expect(app.currentLocation, '$exclusions/new');
 
     // 欄を押し直さなくても、続けて打てる
@@ -223,15 +253,17 @@ void main() {
     await choose(tester, '繰り返し', '毎週金曜日');
     await pickDate(tester, '繰り返しの終了日（任意）', '18');
     await pickDate(tester, '開始日', '25');
+    final saveTop = tester.getTopLeft(find.text('保存'));
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2026年12月25日以降の日を選択してください。'), findsOneWidget);
+    expect(find.text('2026年12月25日以降にしてください。'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('保存')), saveTop);
     expect(app.currentLocation, '$exclusions/new');
 
     await tester.tap(find.byTooltip('繰り返しの終了日（任意）を消す'));
     await tester.pumpAndSettle();
-    expect(find.text('2026年12月25日以降の日を選択してください。'), findsNothing);
+    expect(find.text('2026年12月25日以降にしてください。'), findsNothing);
   });
 
   testWidgets('保存できなければ、見出しの直下に知らせて留まる', (tester) async {
