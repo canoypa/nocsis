@@ -25,7 +25,7 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  group('groupPermissionsProvider', () {
+  group('meProvider', () {
     test('そのグループの権限だけを返す', () async {
       when(() => mockApi.apiV1MeGet()).thenAnswer(
         (_) async => chopper.Response(
@@ -45,14 +45,9 @@ void main() {
         ),
       );
 
-      expect(
-        await container.read(groupPermissionsProvider('u1', 'g2').future),
-        {Permission.groupRead},
-      );
-      expect(
-        await container.read(groupPermissionsProvider('u1', 'g3').future),
-        isEmpty,
-      );
+      final me = await container.read(meProvider('u1').future);
+      expect(permissionsIn(me, 'g2'), {Permission.groupRead});
+      expect(permissionsIn(me, 'g3'), isEmpty);
     });
 
     test('API が失敗を返したら例外を投げる', () async {
@@ -61,7 +56,7 @@ void main() {
       );
 
       await expectLater(
-        container.read(groupPermissionsProvider('u1', 'g1').future),
+        container.read(meProvider('u1').future),
         throwsException,
       );
     });
