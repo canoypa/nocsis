@@ -89,7 +89,7 @@ void main() {
       return sent;
     }
 
-    testWidgets('押すと、変更の画面を開かずに使うかどうかだけを送る', (tester) async {
+    testWidgets('押すと、変更の画面を開かずに有効かどうかだけを送る', (tester) async {
       final sent = answerPatch([Future.value(true)]);
       await app.pump(tester, path: noDutyDays);
       expect(isOn(tester, '冬休み'), isTrue);

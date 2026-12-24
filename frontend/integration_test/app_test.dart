@@ -383,7 +383,7 @@ void main() {
     await pumpUntilGone(tester, swapped);
   });
 
-  e2eTest('日直のない日を追加し、使わないようにして、削除できる', (tester) async {
+  e2eTest('日直のない日を追加し、無効にして、削除できる', (tester) async {
     addTearDown(() async {
       // 途中で落ちても、加えた決まりを残さない
       final client = await container.read(apiClientProvider.future);

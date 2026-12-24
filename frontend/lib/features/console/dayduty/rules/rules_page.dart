@@ -36,7 +36,7 @@ RuleSchedule scheduleOf(DaydutyRule rule, {required DateTime today}) =>
 String ruleLabel(DaydutyRule rule, {required DateTime today}) =>
     rule.summary ?? scheduleOf(rule, today: today).label;
 
-/// 日直の決まりの一覧。行を押すと変更の画面を開き、スイッチで使うかどうかを切り替える
+/// 日直の決まりの一覧。行を押すと変更の画面を開き、スイッチで有効と無効を切り替える
 @Dependencies([currentGroupId])
 class DaydutyRulesPage extends ConsumerStatefulWidget {
   final RuleKind kind;
