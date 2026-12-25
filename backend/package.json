@@ -27,7 +27,7 @@
     "@slack/web-api": "^8.10.0",
     "firebase-admin": "^14.7.0",
     "google-auth-library": "^11.4.1",
-    "hono": "^4.13.27",
+    "hono": "^4.13.28",
     "hono-openapi": "^1.7.0",
     "luxon": "^3.7.2",
     "rrule-temporal": "^2.3.2",
