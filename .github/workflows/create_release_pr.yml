@@ -22,7 +22,7 @@ jobs:
       # GITHUB_TOKEN で作った PR では CI が流れない。
       - name: Create token
         id: token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
