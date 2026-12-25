@@ -1031,7 +1031,7 @@
         ],
         "description": "教室ディスプレイの更新に使う JSON データ"
       },
-      "EventTimeOutput": {
+      "EventTime": {
         "type": "object",
         "properties": {
           "date": {
@@ -1087,11 +1087,11 @@
             "description": "終了日時"
           },
           "start": {
-            "$ref": "#/components/schemas/EventTimeOutput",
+            "$ref": "#/components/schemas/EventTime",
             "description": "イベントの日付か日時。どちらか一方だけが入る"
           },
           "end": {
-            "$ref": "#/components/schemas/EventTimeOutput",
+            "$ref": "#/components/schemas/EventTime",
             "description": "終了。終日の予定は翌日の日付で、その日を含まない"
           },
           "title": {
@@ -1127,7 +1127,7 @@
         "additionalProperties": false,
         "description": "イベント"
       },
-      "EventTime": {
+      "EventTimeInput": {
         "type": "object",
         "properties": {
           "date": {
@@ -1166,11 +1166,11 @@
             "maxLength": 1024
           },
           "start": {
-            "$ref": "#/components/schemas/EventTime",
+            "$ref": "#/components/schemas/EventTimeInput",
             "description": "始まり。繰り返しに当たらない日なら、その後の最初の回から始める"
           },
           "end": {
-            "$ref": "#/components/schemas/EventTime",
+            "$ref": "#/components/schemas/EventTimeInput",
             "description": "終わり。start と同じ種類で入れる。終日のイベントは翌日の日付で、その日を含まない"
           },
           "recurrence": {
