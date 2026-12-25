@@ -48,7 +48,8 @@ const isSeries = <Event extends EventInput>(
   event: Event,
 ): event is Event & EventSeries => event.recurrence !== undefined;
 
-const toStored = (event: EventInput | EventSeries): StoredEvent => {
+/** 保存する形にする。1件の大きさの上限を超えるときは EventTooLargeError */
+export const toStored = (event: EventInput | EventSeries): StoredEvent => {
   if (!isSeries(event)) {
     return {
       ...contentOf(event),
