@@ -24,8 +24,8 @@
     "@hono/standard-validator": "^0.4.3",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@scalar/hono-api-reference": "^0.12.34",
-    "@slack/web-api": "^8.7.0",
-    "firebase-admin": "^14.6.0",
+    "@slack/web-api": "^8.10.0",
+    "firebase-admin": "^14.7.0",
     "google-auth-library": "^11.4.1",
     "hono": "^4.13.27",
     "hono-openapi": "^1.7.0",
@@ -50,7 +50,7 @@
     "read-excel-file": "^9.3.31",
     "tsup": "^9.0.0",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.0",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.28.0"
