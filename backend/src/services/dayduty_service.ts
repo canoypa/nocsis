@@ -592,10 +592,6 @@ const detailsOf = (
       return { date, editable: false, members: named(ids, names), events: [] };
     }
     const events = eventsOf(plan, date, day, one, isPassed, swaps, findRule);
-    if (date < plan.editableFrom) {
-      return { date, editable: false, members: named(ids, names), events };
-    }
-
     const tagOf = new Map(day.served.map((t) => [t.tag.member, t.tag]));
     const withIfs = named(ids, names).map((member) => {
       const ifSkipped = memberIf(date, day, {
@@ -630,26 +626,6 @@ const detailsOf = (
     };
   });
 };
-
-/** from から to までの日直を、1日ずつ */
-export const getDaydutyDetails = async (
-  groupId: string,
-  from: string,
-  to: string,
-): Promise<DaydutyDayDetail[]> =>
-  firestore.runTransaction(
-    async (tx) => {
-      const plan = await loadPlan(groupId, from, to, transactionReader(tx));
-      const computed = computeFrom(plan, to, opsOf(plan.inputs.records));
-      return detailsOf(
-        plan,
-        membersOfRange(plan, from, to, computed),
-        computed,
-        ruleFinder(plan.inputs.rules, from, to),
-      );
-    },
-    { readOnly: true },
-  );
 
 /** 日直のない日の決まりがこの日数以上続けば、当たる日を予定の1行に折り畳む */
 const FOLDED_RULE_DAYS_MIN = 7;

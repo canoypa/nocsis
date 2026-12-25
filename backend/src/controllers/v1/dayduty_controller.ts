@@ -13,10 +13,7 @@ import {
 } from "../../middlewares/authorize.js";
 import { groupExists } from "../../middlewares/group_exists.js";
 import {
-  DAYDUTY_DAYS_AHEAD_MAX,
   daydutyAdditionCreateJsonSchema,
-  daydutyDaysQuerySchema,
-  daydutyDaysResponseSchema,
   daydutyQuerySchema,
   daydutyRecordSchema,
   daydutyResponseSchema,
@@ -29,7 +26,6 @@ import {
   daydutySkipCreateJsonSchema,
   daydutySwapCreateJsonSchema,
 } from "../../resources/v1/dayduty.js";
-import { isoDate } from "../../services/dayduty_calc.js";
 import {
   createDaydutyRule,
   DaydutyRuleMemberNotFoundError,
@@ -46,7 +42,6 @@ import {
   DaydutyNotEditableError,
   DaydutyRecordNotFoundError,
   deleteDaydutyRecord,
-  getDaydutyDetails,
   getDaydutyOfDay,
   getDaydutySchedule,
   GroupNotFoundError,
@@ -63,7 +58,6 @@ const paramSchema = z
   })
   .meta({ description: "日直情報を取得する際のパラメータ" });
 type DaydutyResponse = z.infer<typeof daydutyResponseSchema>;
-type DaydutyDaysResponse = z.infer<typeof daydutyDaysResponseSchema>;
 type DaydutyScheduleResponse = z.infer<typeof daydutyScheduleResponseSchema>;
 
 // binding が残ったまま、グループが消えていることがある
@@ -133,66 +127,6 @@ daydutRoutes.get(
     });
 
     return c.json<DaydutyResponse>(validatedResponse, 200);
-  },
-);
-
-daydutRoutes.get(
-  "/:groupId/dayduty/days",
-  describeRoute({
-    description: "日付の範囲の日直を取得する",
-    responses: {
-      200: {
-        description: "Successful response",
-        content: {
-          "application/json": { schema: resolver(daydutyDaysResponseSchema) },
-        },
-      },
-      400: {
-        description: "Bad Request",
-      },
-      401: {
-        description: "Unauthorized",
-      },
-      403: {
-        description: "Forbidden",
-      },
-      404: {
-        description: "Not Found",
-      },
-      500: {
-        description: "Internal Server Error",
-      },
-    },
-    security: [{ bearer: [] }],
-  }),
-  validator("param", paramSchema),
-  authentication,
-  authorize("member.read", groupOf("groupId")),
-  // 権限の無い相手に、クエリの検証結果 (400) を先に返さない
-  validator("query", daydutyDaysQuerySchema),
-  async (c) => {
-    const groupId = c.req.param("groupId");
-    const { from, to } = c.req.valid("query");
-
-    const last = isoDate(
-      DateTime.now()
-        .setZone(AppConfig.TIMEZONE)
-        .plus({ days: DAYDUTY_DAYS_AHEAD_MAX }),
-    );
-    if (to > last) {
-      throw new HTTPException(400, {
-        message: `to は今日から ${DAYDUTY_DAYS_AHEAD_MAX} 日後までにしてください`,
-      });
-    }
-
-    const days = await getDaydutyDetails(groupId, from, to).catch(
-      groupNotFound,
-    );
-
-    return c.json<DaydutyDaysResponse>(
-      daydutyDaysResponseSchema.parse({ days }),
-      200,
-    );
   },
 );
 

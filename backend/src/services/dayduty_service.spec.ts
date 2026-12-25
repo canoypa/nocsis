@@ -10,7 +10,7 @@ import {
   DaydutySwapBlockedError,
   deleteDaydutyRecord,
   getDayduty,
-  getDaydutyDetails,
+  getDaydutySchedule,
   GroupNotFoundError,
   skipDayduty,
   swapDayduty,
@@ -235,15 +235,17 @@ describe("getDayduty", () => {
       };
     });
 
+    /** 予定から、from から to までの日 */
+    const detailsOf = async (from: string, to: string) =>
+      (await getDaydutySchedule(GROUP_ID, 14))
+        .flatMap(({ days }) => days)
+        .filter(({ date }) => from <= date && date <= to);
+
     const skip = (date: string, member: string) =>
       skipDayduty(GROUP_ID, { date, member, createdBy: "teacher" });
 
     it("変えられる日の人には、スキップしたときと日直をしない日にしたときの、その日の日直が付くこと", async () => {
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-02",
-      );
+      const [day] = await detailsOf("2025-01-02", "2025-01-02");
 
       expect(day).toEqual({
         date: "2025-01-02",
@@ -260,17 +262,18 @@ describe("getDayduty", () => {
       });
     });
 
-    it("今日より前の日には、変えるための情報が付かないこと", async () => {
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2024-12-31",
-        "2024-12-31",
-      );
+    it("確定した今日の日直には、変えるための情報が付かないこと", async () => {
+      await group
+        .collection("dayduty_days")
+        .doc("2025-01-01")
+        .set({ date: "2025-01-01", members: ["A"], turns: { A: 1 } });
+
+      const [day] = await detailsOf("2025-01-01", "2025-01-01");
 
       expect(day).toEqual({
-        date: "2024-12-31",
+        date: "2025-01-01",
         editable: false,
-        members: [],
+        members: [{ id: "A", name: "A" }],
         events: [],
       });
     });
@@ -278,11 +281,7 @@ describe("getDayduty", () => {
     it("飛ばすと、その日の日直が次の人になり、変更と元の日直が付くこと", async () => {
       const id = await skip("2025-01-02", "B");
 
-      const days = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-05",
-      );
+      const days = await detailsOf("2025-01-02", "2025-01-05");
 
       expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
         "C",
@@ -306,11 +305,7 @@ describe("getDayduty", () => {
       const first = await skip("2025-01-02", "B");
       const id = await skip("2025-01-02", "C");
 
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-02",
-      );
+      const [day] = await detailsOf("2025-01-02", "2025-01-02");
 
       expect(day.members.map((m) => m.id)).toEqual(["D"]);
       expect(day.events).toEqual([
@@ -334,11 +329,7 @@ describe("getDayduty", () => {
       await skip("2025-01-03", "C");
       await skip("2025-01-01", "A");
 
-      const days = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-01",
-        "2025-01-04",
-      );
+      const days = await detailsOf("2025-01-01", "2025-01-04");
 
       expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
         "B",
@@ -447,11 +438,7 @@ describe("getDayduty", () => {
     it("入れ替えると2人の順番が入れ替わり、両方の日に変更が付くこと", async () => {
       const id = await swap("2025-01-02", "B", "2025-01-04", "D");
 
-      const days = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-01",
-        "2025-01-04",
-      );
+      const days = await detailsOf("2025-01-01", "2025-01-04");
 
       expect(days.map((d) => d.members.map((m) => m.id).join(""))).toEqual([
         "A",
@@ -620,11 +607,7 @@ describe("getDayduty", () => {
         summary: "部活",
       });
 
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-02",
-      );
+      const [day] = await detailsOf("2025-01-02", "2025-01-02");
 
       expect(day.events).toEqual([
         {
@@ -641,11 +624,7 @@ describe("getDayduty", () => {
       const first = await swap("2025-01-02", "B", "2025-01-03", "C");
       const second = await swap("2025-01-03", "B", "2025-01-04", "D");
 
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-03",
-        "2025-01-03",
-      );
+      const [day] = await detailsOf("2025-01-03", "2025-01-03");
 
       expect(day.members.map((m) => m.id)).toEqual(["D"]);
       expect(
@@ -670,11 +649,7 @@ describe("getDayduty", () => {
         });
       }
 
-      const [day, after] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-03",
-      );
+      const [day, after] = await detailsOf("2025-01-02", "2025-01-03");
 
       expect(day.members).toEqual([]);
       expect(day.events.map((e) => [e.kind, e.members[0].id])).toEqual([
@@ -687,8 +662,8 @@ describe("getDayduty", () => {
       expect(after.members[0].id).toBe("B");
     });
 
-    it("過ぎた日の出来事には、取り消すための記録の ID が付かないこと", async () => {
-      // 1/1 は確定し、A が務めた。1/2 の確定はまだ
+    it("片方の番が過ぎた入れ替えには、取り消すための記録の ID が付かないこと", async () => {
+      // 1/1 は確定し、A が務めた。入れ替えた 1/2 の確定はまだ
       await group
         .collection("dayduty_days")
         .doc("2025-01-01")
@@ -701,21 +676,20 @@ describe("getDayduty", () => {
       ] as const) {
         await group.collection("dayduty_members").doc(id).set({ turns });
       }
-      await skip("2025-01-02", "B");
+      await swap("2025-01-02", "B", "2025-01-04", "D");
       vi.setSystemTime(new Date("2025-01-02T23:00:00Z"));
 
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-02",
-      );
+      const [day] = await detailsOf("2025-01-04", "2025-01-04");
 
-      expect(day.editable).toBe(false);
+      expect(day.editable).toBe(true);
       expect(day.events).toEqual([
         {
-          kind: "skip",
-          members: [{ id: "B", name: "B" }],
-          result: { id: "C", name: "C" },
+          kind: "swap",
+          members: [
+            { id: "B", name: "B" },
+            { id: "D", name: "D" },
+          ],
+          result: { id: "B", name: "B" },
         },
       ]);
     });
@@ -730,11 +704,7 @@ describe("getDayduty", () => {
         });
       }
 
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-02",
-        "2025-01-02",
-      );
+      const [day] = await detailsOf("2025-01-02", "2025-01-02");
 
       expect(day.members[0].id).toBe("B");
       expect(day.members[0].if_skipped).toEqual({ id: "B", name: "B" });
@@ -752,11 +722,7 @@ describe("getDayduty", () => {
       const swapped = await swap("2025-01-02", "B", "2025-01-03", "C");
       const skipped = await skip("2025-01-01", "A");
 
-      const [day] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-01",
-        "2025-01-01",
-      );
+      const [day] = await detailsOf("2025-01-01", "2025-01-01");
 
       // A の次の場所は C の名札なので C に回り、C はできないので B に回る
       expect(day.members.map((m) => m.id)).toEqual(["B"]);
@@ -777,11 +743,7 @@ describe("getDayduty", () => {
         summary: "週末",
       });
 
-      const [before] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-04",
-        "2025-01-04",
-      );
+      const [before] = await detailsOf("2025-01-04", "2025-01-04");
       expect(before).toEqual({
         date: "2025-01-04",
         editable: true,
@@ -800,11 +762,7 @@ describe("getDayduty", () => {
         date: "2025-01-04",
         createdBy: "teacher",
       });
-      const [after] = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-04",
-        "2025-01-04",
-      );
+      const [after] = await detailsOf("2025-01-04", "2025-01-04");
       expect(after.events).toEqual([
         {
           kind: "no_duty",
@@ -836,11 +794,7 @@ describe("getDayduty", () => {
         summary: "冬休み",
       });
 
-      const days = await getDaydutyDetails(
-        GROUP_ID,
-        "2025-01-03",
-        "2025-01-05",
-      );
+      const days = await detailsOf("2025-01-03", "2025-01-05");
 
       expect(days.map((day) => day.events[0].rule?.summary)).toEqual([
         "冬休み",
