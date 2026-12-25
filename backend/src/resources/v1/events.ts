@@ -59,6 +59,12 @@ const YEARS = { min: 2000, max: 2099 };
 const isInYears = (year: number): boolean =>
   YEARS.min <= year && year <= YEARS.max;
 
+// 応答と同じ $id にすると、書き出しで応答のモデルの名前が変わる
+const eventTimeInputSchema = eventTimeSchema.meta({
+  $id: "EventTimeInput",
+  description: "イベントの日付か日時。どちらか一方だけを入れる",
+});
+
 export const eventInputSchema = z
   .object({
     title: z
@@ -80,11 +86,11 @@ export const eventInputSchema = z
       .max(1024)
       .optional()
       .meta({ description: "場所" }),
-    start: eventTimeSchema.meta({
+    start: eventTimeInputSchema.meta({
       description:
         "始まり。繰り返しに当たらない日なら、その後の最初の回から始める",
     }),
-    end: eventTimeSchema.meta({
+    end: eventTimeInputSchema.meta({
       description:
         "終わり。start と同じ種類で入れる。終日のイベントは翌日の日付で、その日を含まない",
     }),
