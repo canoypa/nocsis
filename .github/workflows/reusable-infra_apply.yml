@@ -44,7 +44,7 @@ jobs:
       - name: Create GitHub token
         id: github_token
         if: ${{ inputs.github }}
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
