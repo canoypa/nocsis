@@ -205,6 +205,19 @@ export const startsOf = (
     .map((occurrence) => occurrence.toPlainDate().toString());
 };
 
+/** start から数え始めた、終わりのない繰り返しの、count 回目の日 */
+export const nthStart = (
+  recurrence: string,
+  start: string,
+  count: number,
+): string => {
+  const last = parseRecurrence(`${recurrence};COUNT=${count}`, start)
+    .all()
+    .at(-1);
+  if (!last) throw new Error(`${recurrence} has no occurrences`);
+  return last.toPlainDate().toString();
+};
+
 /** start から数え始めた繰り返しの、from 以降で最初の回の日。もう無ければ undefined */
 export const firstStartFrom = (
   recurrence: string,
