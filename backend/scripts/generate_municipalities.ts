@@ -65,7 +65,9 @@ const areaCode = (code: unknown) => String(code).padStart(6, "0").slice(0, 5);
 
 async function readMunicipalities() {
   // 1枚目が今の団体で、1行目は見出し。市区町村名が空の行は都道府県
-  const [current] = await download(MUNICIPALITY_CODES_URL, readExcelFile);
+  const [current] = await download(MUNICIPALITY_CODES_URL, (body) =>
+    readExcelFile(body),
+  );
   return current.data.slice(1).flatMap(([code, prefecture, name]) =>
     typeof name === "string"
       ? [
@@ -82,7 +84,9 @@ async function readMunicipalities() {
 async function readPopulationCenters() {
   // 全国と都道府県ごとのシートがあり、どれも2行目までが見出し。
   // 列は5桁のコード、名称、経度、緯度。人口の無い市区町村は経度と緯度が空
-  const sheets = await download(POPULATION_CENTERS_URL, readExcelFile);
+  const sheets = await download(POPULATION_CENTERS_URL, (body) =>
+    readExcelFile(body),
+  );
   const centers = new Map<string, Coordinates>();
   for (const { data } of sheets) {
     for (const [code, , longitude, latitude] of data.slice(2)) {
