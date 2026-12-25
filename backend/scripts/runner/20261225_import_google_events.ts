@@ -4,7 +4,10 @@ import type { calendar_v3 as CalendarV3 } from "@googleapis/calendar";
 
 import { collection } from "../../src/firestore/collection.js";
 import { events, groups } from "../../src/firestore/schema.js";
-import { toStored } from "../../src/services/event_service.js";
+import {
+  EventTooLargeError,
+  toStored,
+} from "../../src/services/event_service.js";
 import { fetchGoogleCalendarEvents } from "../../src/services/google_calendar_service.js";
 import { convertGoogleEvents } from "../../src/services/google_event_conversion.js";
 import type { RunnerTask } from "../lib/runner_task.js";
@@ -27,6 +30,10 @@ const fetchAll = async (
       maxResults: 2500,
       pageToken,
     });
+    // 空き時間だけの共有では、名前の無いイベントが返る
+    if (!["reader", "writer", "owner"].includes(page.accessRole ?? "")) {
+      throw new Error(`カレンダーの共有が ${page.accessRole} になっている`);
+    }
     items.push(...(page.items ?? []));
     pageToken = page.nextPageToken ?? undefined;
   } while (pageToken);
@@ -36,6 +43,7 @@ const fetchAll = async (
 /**
  * 各グループの Google カレンダーのイベントを、過去のものも含めて Nocsis に取り込む。流し直すと、前に取り込んだ分を
  * 今の Google カレンダーに合わせ、Google カレンダーで消えたものは消す。Nocsis で追加したイベントには触れない。
+ * 取り込んだイベントを Nocsis で変え始めた後に流すと、変えた分が戻るか二重になる。
  *
  * events-reader になりすましてカレンダーを読むので、流す人に、そのサービスアカウントの
  * roles/iam.serviceAccountTokenCreator が要る
@@ -51,23 +59,29 @@ export const run: RunnerTask = async ({ apply }) => {
   };
 
   for (const group of (await collection(groups).get()).docs) {
-    const { name, events_calendar_id: calendarId } = group.data();
-    const label = `${name} (${group.id})`;
-
+    let label = group.id;
     let items: CalendarV3.Schema$Event[];
     try {
+      const { name, events_calendar_id: calendarId } = group.data();
+      label = `${name} (${group.id})`;
       items = await fetchAll(calendarId);
     } catch (err) {
       counts.failed++;
-      console.error(`${label}: カレンダーを読めない`, err);
+      console.error(`${label}: 読めないので取り込まない`, err);
       continue;
     }
     const { converted, unsupported } = convertGoogleEvents(items);
     const target = collection(events, { groupId: group.id });
-    const writes = converted.map(({ id, event }) => ({
-      ref: target.doc(documentId(id)),
-      data: toStored(event),
-    }));
+    const writes = converted.flatMap(({ id, event }) => {
+      try {
+        return [{ ref: target.doc(documentId(id)), data: toStored(event) }];
+      } catch (err) {
+        if (!(err instanceof EventTooLargeError)) throw err;
+        const reason = `1回だけの変更が多すぎる: ${err.message}`;
+        unsupported.push({ id, title: event.title, reason });
+        return [];
+      }
+    });
 
     const kept = new Set([
       ...writes.map(({ ref }) => ref.id),

@@ -145,6 +145,66 @@ describe("convertGoogleEvents", () => {
     ]);
   });
 
+  it("同じ日でも時刻の違う回の取りやめと変更を、今の回に当てないこと", () => {
+    const at13 = { ...at("2027-01-06", "13:00"), timeZone: "Asia/Tokyo" };
+    const items = [
+      {
+        ...recurring(
+          "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20270127",
+          "EXDATE;TZID=Asia/Tokyo:20270127T100000",
+        ),
+        start: at13,
+        end: at("2027-01-06", "14:00"),
+      },
+      exception("2027-01-13", { status: "cancelled" }),
+      exception("2027-01-20", { summary: "残った回" }),
+    ];
+
+    expect(datesOf(items)).toEqual([
+      "2027-01-06",
+      "2027-01-13",
+      "2027-01-20",
+      "2027-01-27",
+    ]);
+    expect(convertGoogleEvents(items).converted[1].event.title).toBe(
+      "残った回",
+    );
+  });
+
+  it("ほかの時差で書いた、除いた日を引き継ぐこと", () => {
+    expect(
+      datesOf([
+        recurring(
+          "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20270120",
+          "EXDATE;TZID=UTC:20270113T010000",
+        ),
+      ]),
+    ).toEqual(["2027-01-06", "2027-01-20"]);
+  });
+
+  it("終わりが始まりと同じ日の終日のイベントを、1日のイベントにすること", () => {
+    const { converted } = convertGoogleEvents([
+      {
+        id: "allday",
+        summary: "文化祭",
+        start: { date: "2027-01-09" },
+        end: { date: "2027-01-09" },
+      },
+    ]);
+
+    expect(converted[0].event.end).toEqual({ date: "2027-01-10" });
+  });
+
+  it("すべての回を取りやめたイベントを取り込まないこと", () => {
+    expect(
+      convertGoogleEvents([
+        recurring("RRULE:FREQ=WEEKLY;COUNT=2"),
+        exception("2027-01-06", { status: "cancelled" }),
+        exception("2027-01-13", { status: "cancelled" }),
+      ]).converted,
+    ).toEqual([]);
+  });
+
   it("消したイベントを取り込まないこと", () => {
     expect(convertGoogleEvents([{ id: "gone", status: "cancelled" }])).toEqual({
       converted: [],
@@ -156,6 +216,10 @@ describe("convertGoogleEvents", () => {
     ["日を足した繰り返し", recurring("RRULE:FREQ=DAILY", "RDATE:20270301")],
     ["時間単位の繰り返し", recurring("RRULE:FREQ=HOURLY")],
     ["最初の日が当たらない繰り返し", recurring("RRULE:FREQ=WEEKLY;BYDAY=FR")],
+    [
+      "始まりより前に終わるイベント",
+      { ...recurring("RRULE:FREQ=DAILY"), end: at("2027-01-05", "10:00") },
+    ],
     [
       "夏時間のある地域の繰り返し",
       {
@@ -176,6 +240,11 @@ describe("convertGoogleEvents", () => {
         id: "series",
         title: "テスト保護者会",
         reason: expect.any(String),
+      },
+      {
+        id: "series_2027-01-13",
+        title: "特別保護者会",
+        reason: "元の繰り返しを取り込めない",
       },
     ]);
   });

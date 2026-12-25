@@ -5,6 +5,7 @@ import { AppConfig } from "../config/app_config.js";
 import {
   type EventTime,
   dateOf,
+  daysBetween,
   instantOf,
   shiftDays,
   toEventDateTime,
@@ -20,6 +21,7 @@ import {
   type EventSeries,
   cancelOn,
   changeOn,
+  isEmpty,
   seriesDates,
   startSeries,
 } from "./event_series.js";
@@ -51,17 +53,35 @@ const timeOf = (
   throw new UnsupportedError("日時がない");
 };
 
-const contentOf = (event: GoogleEvent): EventContent => ({
-  title: event.summary || NO_TITLE,
-  ...(event.description ? { description: event.description } : {}),
-  ...(event.location ? { location: event.location } : {}),
-  start: timeOf(event.start),
-  end: timeOf(event.end),
-});
+/** 終日のイベントの終わりが始まりより後でなければ、始まりの日だけのイベントにする */
+const endOf = (event: GoogleEvent, start: EventTime): EventTime => {
+  const end = timeOf(event.end);
+  if ("date" in start && "date" in end) {
+    return start.date < end.date ? end : shiftDays(start, 1);
+  }
+  if ("date" in start || "date" in end || instantOf(end) < instantOf(start)) {
+    throw new UnsupportedError("終わりが始まりより前か、種類が違う");
+  }
+  return end;
+};
+
+const contentOf = (event: GoogleEvent): EventContent => {
+  const start = timeOf(event.start);
+  return {
+    title: event.summary || NO_TITLE,
+    ...(event.description ? { description: event.description } : {}),
+    ...(event.location ? { location: event.location } : {}),
+    start,
+    end: endOf(event, start),
+  };
+};
 
 /** iCalendar の日付か日時 (`20270113`、`20270113T100000`、`20270113T010000Z`) */
-const parseIcalTime = (value: string): DateTime => {
-  const time = DateTime.fromISO(value, { zone: AppConfig.TIMEZONE });
+const parseIcalTime = (
+  value: string,
+  zone: string = AppConfig.TIMEZONE,
+): DateTime => {
+  const time = DateTime.fromISO(value, { zone }).setZone(AppConfig.TIMEZONE);
   if (!time.isValid) throw new UnsupportedError(`日時を読めない: ${value}`);
   return time;
 };
@@ -109,6 +129,34 @@ const isJapanTime = (timeZone: string): boolean =>
       DateTime.fromObject({ month }, { zone: timeZone }).offset === 540,
   );
 
+/** EXDATE の1行 (`EXDATE;TZID=Asia/Tokyo:20270113T100000,...`) */
+const parseExcluded = (line: string): EventTime[] => {
+  const separator = line.lastIndexOf(":");
+  const zone = /;TZID=([^;:]+)/.exec(line.slice(0, separator))?.[1];
+  return line
+    .slice(separator + 1)
+    .split(",")
+    .map((value) => {
+      const time = parseIcalTime(value, zone);
+      return value.includes("T")
+        ? toEventDateTime(time.toISO() as string)
+        : { date: time.toISODate() as string };
+    });
+};
+
+/** time に始まる回が、繰り返しどおりにあるか。同じ日でも、時刻が違えば別の回 */
+const hasStart = (series: EventSeries, time: EventTime): boolean => {
+  const date = dateOf(time);
+  const [expected] = seriesDates(series, date, date).map((day) =>
+    shiftDays(series.start, daysBetween(dateOf(series.start), day)),
+  );
+  return (
+    expected !== undefined &&
+    "date" in expected === "date" in time &&
+    instantOf(expected).equals(instantOf(time))
+  );
+};
+
 const convertSeries = (master: GoogleEvent): EventSeries => {
   const lines = master.recurrence ?? [];
   const rules = lines.filter((line) => line.startsWith("RRULE:"));
@@ -131,9 +179,9 @@ const convertSeries = (master: GoogleEvent): EventSeries => {
     throw new UnsupportedError("最初の日が繰り返しに当たらない");
   }
   return excluded
-    .flatMap((line) => line.slice(line.lastIndexOf(":") + 1).split(","))
-    .map((value) => parseIcalTime(value).toISODate() as string)
-    .filter((date) => seriesDates(series, date, date).length > 0)
+    .flatMap(parseExcluded)
+    .filter((time) => hasStart(series, time))
+    .map(dateOf)
     .reduce(cancelOn, series);
 };
 
@@ -172,17 +220,17 @@ export const convertGoogleEvents = (
 
   for (const item of items) {
     const { recurringEventId: masterId } = item;
-    // 表せない繰り返しの、一部の回だけを取り込まない
-    if (!masterId || unsupported.some(({ id }) => id === masterId)) continue;
+    if (!masterId) continue;
     attempt(item, (id) => {
+      // 表せない繰り返しの、一部の回だけを取り込まない
+      if (unsupported.some((event) => event.id === masterId)) {
+        throw new UnsupportedError("元の繰り返しを取り込めない");
+      }
       const master = converted.get(masterId);
-      const date = dateOf(timeOf(item.originalStartTime));
+      const originalStart = timeOf(item.originalStartTime);
+      const date = dateOf(originalStart);
       const isCancelled = item.status === "cancelled";
-      if (
-        master &&
-        "recurrence" in master &&
-        seriesDates(master, date, date).length > 0
-      ) {
+      if (master && "recurrence" in master && hasStart(master, originalStart)) {
         converted.set(
           masterId,
           isCancelled
@@ -197,7 +245,10 @@ export const convertGoogleEvents = (
   }
 
   return {
-    converted: [...converted].map(([id, event]) => ({ id, event })),
+    converted: [...converted]
+      // すべての回を取りやめたイベントは、Google カレンダーにも出ない
+      .filter(([, event]) => !("recurrence" in event && isEmpty(event)))
+      .map(([id, event]) => ({ id, event })),
     unsupported,
   };
 };

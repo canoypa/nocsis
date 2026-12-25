@@ -45,10 +45,14 @@ describe("Google カレンダーからイベントを取り込む", () => {
   it("続きのページまで取り込むこと", async () => {
     fetchEvents
       .mockResolvedValueOnce({
+        accessRole: "reader",
         items: [allDay("a_R1", "文化祭")],
         nextPageToken: "next",
       })
-      .mockResolvedValueOnce({ items: [allDay("b", "体育祭")] });
+      .mockResolvedValueOnce({
+        accessRole: "reader",
+        items: [allDay("b", "体育祭")],
+      });
 
     const counts = await run({ firestore, apply: true });
 
@@ -61,11 +65,15 @@ describe("Google カレンダーからイベントを取り込む", () => {
 
   it("流し直すと今のカレンダーに合わせ、Nocsis で追加したイベントは残すこと", async () => {
     fetchEvents.mockResolvedValueOnce({
+      accessRole: "reader",
       items: [allDay("a", "文化祭"), allDay("b", "体育祭")],
     });
     await run({ firestore, apply: true });
     await eventsOf("g1").doc("manual").set({ title: "手で追加" });
-    fetchEvents.mockResolvedValueOnce({ items: [allDay("a", "学園祭")] });
+    fetchEvents.mockResolvedValueOnce({
+      accessRole: "reader",
+      items: [allDay("a", "学園祭")],
+    });
 
     const counts = await run({ firestore, apply: true });
 
@@ -73,20 +81,74 @@ describe("Google カレンダーからイベントを取り込む", () => {
     expect(await titles("g1")).toEqual(["学園祭", "手で追加"].toSorted());
   });
 
-  it("カレンダーを読めないグループの、前に取り込んだ分を消さないこと", async () => {
-    await setGroup("g2", "calendar-2");
-    fetchEvents.mockResolvedValue({ items: [allDay("a", "文化祭")] });
-    await run({ firestore, apply: true });
-    fetchEvents.mockRejectedValueOnce(new Error("forbidden"));
+  it.each([
+    ["読めない", () => fetchEvents.mockRejectedValueOnce(new Error("403"))],
+    [
+      "空き時間だけを共有している",
+      () =>
+        fetchEvents.mockResolvedValueOnce({
+          accessRole: "freeBusyReader",
+          items: [allDay("a", "")],
+        }),
+    ],
+  ])(
+    "カレンダーを%sグループの、前に取り込んだ分を変えず、ほかのグループを取り込むこと",
+    async (_, failOnce) => {
+      await setGroup("g2", "calendar-2");
+      fetchEvents.mockResolvedValue({
+        accessRole: "reader",
+        items: [allDay("a", "文化祭")],
+      });
+      await run({ firestore, apply: true });
+      failOnce();
+
+      const counts = await run({ firestore, apply: true });
+
+      expect(counts).toMatchObject({ groups: 1, failed: 1, deleted: 0 });
+      expect(await titles("g1")).toEqual(["文化祭"]);
+    },
+  );
+
+  it("定義と合わないグループがあっても、ほかのグループを取り込むこと", async () => {
+    await firestore.doc("groups/g0").set({ name: "壊れたグループ" });
+    fetchEvents.mockResolvedValue({
+      accessRole: "reader",
+      items: [allDay("a", "文化祭")],
+    });
 
     const counts = await run({ firestore, apply: true });
 
-    expect(counts).toMatchObject({ groups: 1, failed: 1, deleted: 0 });
+    expect(counts).toMatchObject({ groups: 1, failed: 1 });
+    expect(await titles("g1")).toEqual(["文化祭"]);
+  });
+
+  it("大きすぎるイベントは飛ばし、ほかを取り込むこと", async () => {
+    const description = "あ".repeat(400_000);
+    fetchEvents.mockResolvedValue({
+      accessRole: "reader",
+      items: [
+        allDay("a", "文化祭"),
+        { ...allDay("b", "朝礼"), recurrence: ["RRULE:FREQ=DAILY"] },
+        {
+          ...allDay("b_1", "特別朝礼"),
+          description,
+          recurringEventId: "b",
+          originalStartTime: { date: "2027-01-06" },
+        },
+      ],
+    });
+
+    const counts = await run({ firestore, apply: true });
+
+    expect(counts).toMatchObject({ written: 1, unsupported: 1 });
     expect(await titles("g1")).toEqual(["文化祭"]);
   });
 
   it("apply でなければ、数えるだけで書かないこと", async () => {
-    fetchEvents.mockResolvedValue({ items: [allDay("a", "文化祭")] });
+    fetchEvents.mockResolvedValue({
+      accessRole: "reader",
+      items: [allDay("a", "文化祭")],
+    });
 
     const counts = await run({ firestore, apply: false });
 
