@@ -60,7 +60,7 @@ jobs:
         with:
           install_args: terraform
       - name: Auth
-        uses: google-github-actions/auth@v3.0.0
+        uses: google-github-actions/auth@v3.1.0
         with:
           workload_identity_provider: projects/${{ env.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-action/providers/deploy-nocsis
           service_account: tf-plan@${{ env.PROJECT_ID }}.iam.gserviceaccount.com
