@@ -592,6 +592,10 @@ const detailsOf = (
       return { date, editable: false, members: named(ids, names), events: [] };
     }
     const events = eventsOf(plan, date, day, one, isPassed, swaps, findRule);
+    if (date < plan.editableFrom) {
+      return { date, editable: false, members: named(ids, names), events };
+    }
+
     const tagOf = new Map(day.served.map((t) => [t.tag.member, t.tag]));
     const withIfs = named(ids, names).map((member) => {
       const ifSkipped = memberIf(date, day, {
