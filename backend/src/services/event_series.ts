@@ -1,3 +1,6 @@
+import type { DateTime } from "luxon";
+
+import { AppConfig } from "../config/app_config.js";
 import {
   type EventTime,
   dateOf,
@@ -149,6 +152,38 @@ export const changeOn = (
   date: string,
   content: EventContent,
 ): EventSeries => putOverride(series, { date, ...contentOf(content) });
+
+const dayOf = (time: DateTime): string =>
+  time.setZone(AppConfig.TIMEZONE).toISODate() as string;
+
+/** from から to までに少しでもかかるか。ちょうど from に終わるものと、to に始まるものは含まない */
+export const overlaps = (
+  { start, end }: EventContent,
+  from: DateTime,
+  to: DateTime,
+): boolean => instantOf(start) < to && instantOf(end) > from;
+
+/** from から to までに少しでもかかる回。date は、繰り返しどおりなら始まる日 */
+export const instancesIn = (
+  series: EventSeries,
+  from: DateTime,
+  to: DateTime,
+): { date: string; content: EventContent }[] => {
+  const overrides = series.overrides ?? [];
+  const overridden = new Set(overrides.map((o) => o.date));
+  // 期間より前に始まり、期間にかかる回も拾う
+  const days = daysBetween(dateOf(series.start), dateOf(series.end));
+  const plain = seriesDates(series, dayOf(from.minus({ days })), dayOf(to))
+    .filter((date) => !overridden.has(date))
+    .map((date) => ({ date, content: plainInstance(series, date) }));
+  // その回だけ日を動かしていることがあるので、繰り返しどおりの日が期間の外でも調べる
+  const changed = overrides.flatMap((o) =>
+    "cancelled" in o ? [] : [{ date: o.date, content: contentOf(o) }],
+  );
+  return [...plain, ...changed].filter(({ content }) =>
+    overlaps(content, from, to),
+  );
+};
 
 type Text = Pick<EventContent, "title" | "description" | "location">;
 
