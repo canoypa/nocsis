@@ -1,5 +1,5 @@
 import type { UserRecord } from "firebase-admin/auth";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { clearBindings, grantGroup } from "../../../tests/helpers/bindings.js";
 import type { LoginResult } from "../../../tests/helpers/users.js";
@@ -7,23 +7,14 @@ import { login } from "../../../tests/helpers/users.js";
 import { weatherPoint } from "../../../tests/helpers/weather_point.js";
 import { auth, firestore } from "../../clients/firebase.js";
 import { app } from "../../routes.js";
-import { fetchGoogleCalendarEvents } from "../../services/google_calendar_service.js";
 
 afterEach(clearBindings);
-
-vi.mock("../../services/google_calendar_service.js", () => ({
-  fetchGoogleCalendarEvents: vi.fn(),
-}));
-
-const mockFetchGoogleCalendarEvents = vi.mocked(fetchGoogleCalendarEvents);
 
 describe("Events Controller", () => {
   let user: UserRecord;
   let loginResult: LoginResult;
 
   beforeEach(async () => {
-    mockFetchGoogleCalendarEvents.mockResolvedValue({ items: [] });
-
     user = await auth.createUser({ uid: "test_user_1" });
     loginResult = await login(user);
 
@@ -88,32 +79,6 @@ describe("Events Controller", () => {
       await auth.deleteUser(unauthorizedUser.uid);
     });
 
-    it("カレンダーIDが設定されていない場合は500が返されること", async () => {
-      await firestore.collection("groups").doc("test_group_2").set({
-        name: "Test Group without Calendar",
-        classes_calendar_id: "",
-        events_calendar_id: "",
-        slack_event_channel_id: "",
-        weather_point: weatherPoint,
-      });
-
-      await grantGroup(user.uid, "test_group_2");
-
-      const response = await app.request(
-        "/api/v1/groups/test_group_2/events?from=2024-01-01T00:00:00%2B09:00&limit=10",
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${loginResult.idToken}`,
-          },
-        },
-      );
-
-      expect(response.status).toBe(500);
-
-      await firestore.collection("groups").doc("test_group_2").delete();
-    });
-
     it("不正な日付フォーマットの場合は400が返されること", async () => {
       const response = await app.request(
         "/api/v1/groups/test_group_1/events?from=invalid-date&limit=10",
@@ -155,129 +120,9 @@ describe("Events Controller", () => {
 
       expect(response.status).toBe(400);
     });
-
-    it("正常にイベント一覧を取得できること", async () => {
-      const response = await app.request(
-        "/api/v1/groups/test_group_1/events?from=2024-01-01T00:00:00%2B09:00&limit=10",
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${loginResult.idToken}`,
-          },
-        },
-      );
-
-      expect(response.status).toBe(200);
-      const json = await response.json();
-      expect(json).toHaveProperty("items");
-      expect(Array.isArray(json.items)).toBe(true);
-    });
-
-    it.each([
-      {
-        start: "2024-01-01T10:00:00+05:30",
-        end: "2024-01-01T11:30:00+09:00",
-      },
-      { start: "2024-01-01T01:00:00Z", end: "2024-01-01T02:30:00Z" },
-    ])(
-      "時刻のあるイベントは、Google の日時 ($start) を書き換えずに返すこと",
-      async ({ start, end }) => {
-        mockFetchGoogleCalendarEvents.mockResolvedValueOnce({
-          items: [
-            {
-              id: "meeting",
-              summary: "説明会",
-              start: { dateTime: start },
-              end: { dateTime: end },
-            },
-          ],
-        });
-
-        const response = await app.request(
-          "/api/v1/groups/test_group_1/events?from=2024-01-01T00:00:00%2B09:00&limit=10",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${loginResult.idToken}`,
-            },
-          },
-        );
-
-        expect(response.status).toBe(200);
-        expect(await response.json()).toEqual({
-          items: [
-            {
-              id: "meeting",
-              startAt: start,
-              endAt: end,
-              start: { dateTime: start },
-              end: { dateTime: end },
-              title: "説明会",
-              isAllDay: false,
-            },
-          ],
-        });
-      },
-    );
-
-    it("日時のないイベントがあっても、ほかのイベントを返すこと", async () => {
-      mockFetchGoogleCalendarEvents.mockResolvedValueOnce({
-        items: [
-          { id: "no-date", summary: "日時なし" },
-          {
-            id: "festival",
-            summary: "文化祭",
-            start: { date: "2024-01-01" },
-            end: { date: "2024-01-02" },
-          },
-        ],
-      });
-
-      const response = await app.request(
-        "/api/v1/groups/test_group_1/events?from=2024-01-01T00:00:00%2B09:00&limit=10",
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${loginResult.idToken}`,
-          },
-        },
-      );
-
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        items: [
-          {
-            id: "festival",
-            startAt: "2024-01-01",
-            endAt: "2024-01-02",
-            start: { date: "2024-01-01" },
-            end: { date: "2024-01-02" },
-            title: "文化祭",
-            isAllDay: true,
-          },
-        ],
-      });
-    });
-
-    it("toパラメータありで正常にイベント一覧を取得できること", async () => {
-      const response = await app.request(
-        "/api/v1/groups/test_group_1/events?from=2024-01-01T00:00:00%2B09:00&to=2024-01-02T00:00:00%2B09:00&limit=10",
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${loginResult.idToken}`,
-          },
-        },
-      );
-
-      expect(response.status).toBe(200);
-      const json = await response.json();
-      expect(json).toHaveProperty("items");
-      expect(Array.isArray(json.items)).toBe(true);
-    });
   });
 
-  describe("イベントの追加・変更・削除", () => {
+  describe("イベントの追加・変更・削除と一覧", () => {
     const events = "/api/v1/groups/test_group_1/events";
 
     beforeEach(() => grantGroup(user.uid, "test_group_1", "roles/group.admin"));
@@ -329,6 +174,172 @@ describe("Events Controller", () => {
       const [eventId] = id.split("_");
       return (day: string) => `${eventId}_${day}`;
     };
+
+    const list = async (query: Record<string, string>) => {
+      const response = await send(
+        "GET",
+        `${events}?${new URLSearchParams(query)}`,
+      );
+      expect(response.status).toBe(200);
+      const { items } = (await response.json()) as {
+        items: { id: string; title: string; startAt: string }[];
+      };
+      return items;
+    };
+    const startsIn = async (query: Record<string, string>) =>
+      (await list(query)).map(({ startAt }) => startAt);
+
+    it("期間にかかるイベントを、始まりの早い順に返すこと", async () => {
+      await create({
+        ...meeting,
+        title: "午後の会",
+        start: { dateTime: "2027-01-06T13:00:00+09:00" },
+        end: { dateTime: "2027-01-06T14:00:00+09:00" },
+      });
+      const { id } = await create(meeting);
+      await create({
+        title: "冬休み",
+        start: { date: "2026-12-25" },
+        end: { date: "2027-01-07" },
+      });
+
+      const items = await list({
+        from: "2027-01-06T00:00:00+09:00",
+        to: "2027-01-07T00:00:00+09:00",
+      });
+
+      expect(items.map(({ title }) => title)).toEqual([
+        "冬休み",
+        "テスト保護者会",
+        "午後の会",
+      ]);
+      expect(items[1]).toEqual({
+        ...meeting,
+        id,
+        startAt: "2027-01-06T10:00:00+09:00",
+        endAt: "2027-01-06T11:00:00+09:00",
+        isAllDay: false,
+      });
+    });
+
+    it("ちょうど from に終わるイベントと、to に始まるイベントを返さないこと", async () => {
+      await create({
+        title: "前日",
+        start: { date: "2027-01-05" },
+        end: { date: "2027-01-06" },
+      });
+      await create({
+        title: "翌日",
+        start: { date: "2027-01-07" },
+        end: { date: "2027-01-08" },
+      });
+
+      expect(
+        await list({
+          from: "2027-01-06T00:00:00+09:00",
+          to: "2027-01-07T00:00:00+09:00",
+        }),
+      ).toEqual([]);
+    });
+
+    it("繰り返すイベントを1回ずつに分け、変えた回と取りやめた回を当てて返すこと", async () => {
+      const idOf = await createWeekly();
+      await send("PUT", `${events}/${idOf("20270113")}`, {
+        ...meeting,
+        title: "延期した会",
+        start: { dateTime: "2027-01-14T10:00:00+09:00" },
+        end: { dateTime: "2027-01-14T11:00:00+09:00" },
+      });
+      await send("DELETE", `${events}/${idOf("20270120")}`);
+
+      const items = await list({
+        from: "2027-01-07T00:00:00+09:00",
+        to: "2027-02-28T00:00:00+09:00",
+      });
+
+      expect(
+        items.map(({ id, title, startAt }) => [id, title, startAt]),
+      ).toEqual([
+        [idOf("20270113"), "延期した会", "2027-01-14T10:00:00+09:00"],
+        [idOf("20270127"), "テスト保護者会", "2027-01-27T10:00:00+09:00"],
+      ]);
+    });
+
+    it("期間の外から中へ動かした回を返し、中から外へ動かした回を返さないこと", async () => {
+      const idOf = await createWeekly();
+      const moveTo = (day: string) => ({
+        ...meeting,
+        start: { dateTime: `${day}T10:00:00+09:00` },
+        end: { dateTime: `${day}T11:00:00+09:00` },
+      });
+      await send("PUT", `${events}/${idOf("20270106")}`, moveTo("2027-01-21"));
+      await send("PUT", `${events}/${idOf("20270120")}`, moveTo("2027-01-29"));
+
+      expect(
+        await startsIn({
+          from: "2027-01-18T00:00:00+09:00",
+          to: "2027-01-25T00:00:00+09:00",
+        }),
+      ).toEqual(["2027-01-21T10:00:00+09:00"]);
+    });
+
+    it("前の日から続いている回も返すこと", async () => {
+      await create({
+        title: "毎週の合宿",
+        start: { date: "2027-01-08" },
+        end: { date: "2027-01-11" },
+        recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR",
+      });
+
+      expect(
+        await startsIn({
+          from: "2027-01-17T12:00:00+09:00",
+          to: "2027-01-18T00:00:00+09:00",
+        }),
+      ).toEqual(["2027-01-15"]);
+    });
+
+    it("to を省くと、終わりのない繰り返しでも limit 件まで返すこと", async () => {
+      await create({
+        title: "閏日の会",
+        start: { date: "2028-02-29" },
+        end: { date: "2028-03-01" },
+        recurrence: "RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29",
+      });
+
+      expect(
+        await startsIn({ from: "2027-01-01T00:00:00+09:00", limit: "3" }),
+      ).toEqual(["2028-02-29", "2032-02-29", "2036-02-29"]);
+    });
+
+    it.each([
+      { from: "0001-01-01T00:00:00Z", to: "9999-12-31T00:00:00Z", count: 250 },
+      { from: "2100-06-01T00:00:00Z", to: "9999-12-31T00:00:00Z", count: 0 },
+      { from: "2027-01-10T00:00:00Z", to: "2027-01-05T00:00:00Z", count: 0 },
+    ])(
+      "極端な期間 ($from から $to) でも、$count 件を返すこと",
+      async ({ from, to, count }) => {
+        await create({ ...meeting, recurrence: "RRULE:FREQ=DAILY" });
+
+        expect(await list({ from, to })).toHaveLength(count);
+      },
+    );
+
+    it("大きすぎる limit は、2500件までにして返すこと", async () => {
+      await create({ ...meeting, recurrence: "RRULE:FREQ=DAILY" });
+
+      expect(
+        await list({ from: "2027-01-01T00:00:00+09:00", limit: "100000" }),
+      ).toHaveLength(2500);
+    });
+
+    it("Google カレンダーの ID が無いグループでも、一覧を返すこと", async () => {
+      await firestore
+        .doc("groups/test_group_1")
+        .update({ events_calendar_id: "" });
+
+      expect(await list({ from: "2027-01-01T00:00:00+09:00" })).toEqual([]);
+    });
 
     it("時刻のあるイベントを追加し、日本時間にそろえて返すこと", async () => {
       const created = await create({

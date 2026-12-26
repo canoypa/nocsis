@@ -70,7 +70,6 @@ const googleAccessToken = "e2e-google-access-token";
 /** scripts/seed.ts のグループが指すカレンダー ID ごとの予定名 */
 const calendarTitles: Record<string, string[]> = {
   classes: ["E2E 国語", "E2E 数学"],
-  events: ["E2E 遠足"],
 };
 
 // 期間内の毎日に予定を置く。日付を固定しないのは、画面が「今日」を基準に表示するため。

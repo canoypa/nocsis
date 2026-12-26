@@ -52,7 +52,7 @@ const parseEmails = (value: string) =>
 
 const config = emulated
   ? {
-      // e2e/fake_external_apis.ts がこの ID ごとに偽の予定を返す。
+      // e2e/fake_external_apis.ts がこの ID の偽の予定を返す。
       classesCalendarId: "classes",
       eventsCalendarId: "events",
       slackEventChannelId: "slack",
@@ -79,6 +79,7 @@ const firestore = getFirestore(app);
 const { COLLECTION: BINDINGS, grant } = await import("../src/authz/binding.js");
 const { subject, user } = await import("../src/authz/principal.js");
 const { group, serialize } = await import("../src/authz/resource.js");
+const { toStored } = await import("../src/services/event_service.js");
 
 // 所属ありのユーザーで、編集を含むすべての画面を確かめられるようにする。
 const MEMBER_ROLE = "roles/group.admin";
@@ -171,6 +172,22 @@ await firestore
       municipality: { code: "131016", prefecture: "東京都", name: "千代田区" },
     },
   });
+
+if (emulated) {
+  // 日付を固定した1件にしないのは、画面が「今日」を基準に表示するため。
+  // frontend/integration_test/app_test.dart がこの名前を探す
+  await firestore
+    .collection(`groups/${GROUP_ID}/events`)
+    .doc("e2e-excursion")
+    .set(
+      toStored({
+        title: "E2E 遠足",
+        start: { dateTime: "2026-01-01T09:00:00+09:00" },
+        end: { dateTime: "2026-01-01T09:50:00+09:00" },
+        recurrence: "RRULE:FREQ=DAILY",
+      }),
+    );
+}
 
 // 1人にしている。日直は日付で回るので、増やすと e2e が表示を確かめる生徒が日によって変わる。
 const classmates = [{ stuNo: 1, name: "テスト 太郎" }];
