@@ -202,7 +202,21 @@ const eventsEndingFrom = async (
   const { docs } = await eventsOf(groupId)
     .where("ends_at", ">=", Timestamp.fromDate(from.toJSDate()))
     .get();
-  return docs.map((doc) => ({ id: doc.id, event: doc.data() }));
+  // 1件の不備で、ほかのイベントまで見えなくしない
+  return docs.flatMap((doc) => {
+    try {
+      return [{ id: doc.id, event: doc.data() }];
+    } catch (err) {
+      console.warn(
+        JSON.stringify({
+          severity: "WARNING",
+          message: `イベントを読めないので除きます: ${doc.ref.path}`,
+          error: String(err),
+        }),
+      );
+      return [];
+    }
+  });
 };
 
 const DEFAULT_LIMIT = 250;

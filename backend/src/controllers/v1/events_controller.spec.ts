@@ -266,6 +266,18 @@ describe("Events Controller", () => {
       ).toEqual([]);
     });
 
+    it("保存の形に合わないイベントがあっても、ほかのイベントを返すこと", async () => {
+      await create(meeting);
+      await firestore.doc("groups/test_group_1/events/broken").set({
+        title: "",
+        ends_at: new Date("2027-02-01T00:00:00+09:00"),
+      });
+
+      const items = await list({ from: "2027-01-01T00:00:00+09:00" });
+
+      expect(items.map(({ title }) => title)).toEqual(["テスト保護者会"]);
+    });
+
     it("繰り返すイベントを1回ずつに分け、変えた回と取りやめた回を当てて返すこと", async () => {
       const idOf = await createWeekly();
       await send("PUT", `${events}/${idOf("20270113")}`, {
