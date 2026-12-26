@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { firestore } from "../clients/firebase.js";
 import { notifyAllEvents, notifyEvents } from "./event_notify_service.js";
-import { fetchGoogleCalendarEvents } from "./google_calendar_service.js";
+import { type EventInput, createEvent, replaceEvent } from "./event_service.js";
 import { readIntegrationToken } from "./token_vault_service.js";
 
 const { postMessage } = vi.hoisted(() => ({ postMessage: vi.fn() }));
 
-// Slack・Google カレンダーは外のサービス。トークンの復号に要る鍵も外 (Secret Manager) にあるので、
+// Slack は外のサービス。トークンの復号に要る鍵も外 (Secret Manager) にあるので、
 // 画面で登録したトークンを読むところを差し替える
 vi.mock("@slack/web-api", () => ({
   WebClient: class {
@@ -21,15 +21,11 @@ vi.mock("@slack/web-api", () => ({
 vi.mock("./token_vault_service.js", () => ({
   readIntegrationToken: vi.fn(),
 }));
-vi.mock("./google_calendar_service.js", () => ({
-  fetchGoogleCalendarEvents: vi.fn(),
-}));
 
 const GROUP_ID = "test_group_events";
 const OTHER_GROUP_ID = "test_group_events_other";
 const group = {
   id: GROUP_ID,
-  events_calendar_id: "calendar_events",
   slack_event_channel_id: "channel_events",
 };
 const notification = firestore
@@ -55,30 +51,22 @@ const jst = (iso: string) => {
 const NOW = jst("2025-01-10T07:00:00");
 
 const sportsDay = {
-  summary: "運動会",
+  title: "運動会",
   start: { dateTime: "2025-01-10T09:00:00+09:00" },
   end: { dateTime: "2025-01-10T15:00:00+09:00" },
 };
 const graduation = {
-  summary: "卒業式",
+  title: "卒業式",
   description: "countdown",
   start: { date: "2025-01-13" },
   end: { date: "2025-01-14" },
 };
 
-/** カレンダーに、今日の行事とカウントダウンの行事を置く */
-const putCalendar = ({
-  today = [],
-  countdown = [],
-}: {
-  today?: object[];
-  countdown?: object[];
-}) =>
-  vi
-    .mocked(fetchGoogleCalendarEvents)
-    .mockImplementation(async (_calendarId, params) => ({
-      items: params.q === "countdown" ? countdown : today,
-    }));
+const putEvents = (...events: EventInput[]) =>
+  Promise.all(events.map((event) => createEvent(GROUP_ID, event)));
+
+const clearEvents = () =>
+  firestore.recursiveDelete(firestore.collection(`groups/${GROUP_ID}/events`));
 
 describe("行事の通知", () => {
   beforeEach(() => {
@@ -89,12 +77,13 @@ describe("行事の通知", () => {
   });
 
   afterEach(async () => {
+    await clearEvents();
     await notification.delete();
     await result.delete();
   });
 
   it("今日の行事とカウントダウン中の行事を、グループのチャンネルに1通で知らせること", async () => {
-    putCalendar({ today: [sportsDay], countdown: [graduation] });
+    await putEvents(graduation, sportsDay);
 
     await notifyEvents(group, NOW);
 
@@ -116,10 +105,70 @@ describe("行事の通知", () => {
     );
   });
 
-  it("今日の行事もカウントダウン中の行事もない日は送らないこと", async () => {
-    putCalendar({
-      countdown: [{ ...graduation, description: "countdown.before=1day" }],
+  it("繰り返す行事は、次の回だけをカウントダウンすること", async () => {
+    await putEvents({
+      ...sportsDay,
+      description: "countdown",
+      recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR",
     });
+
+    await notifyEvents(group, NOW);
+
+    const { text, blocks } = postMessage.mock.calls[0][1];
+    expect(text).toBe("運動会");
+    expect(JSON.stringify(blocks).match(/まであと \d+ 日/g)).toEqual([
+      "まであと 7 日",
+    ]);
+  });
+
+  it("その回だけにカウントダウンを付けたら、その回をカウントダウンすること", async () => {
+    const { id } = await createEvent(GROUP_ID, {
+      ...sportsDay,
+      recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR",
+    });
+    await replaceEvent(
+      GROUP_ID,
+      id.replace("20250110", "20250124"),
+      {
+        ...graduation,
+        start: { date: "2025-01-24" },
+        end: { date: "2025-01-25" },
+      },
+      "this",
+    );
+
+    await notifyEvents(group, NOW);
+
+    expect(JSON.stringify(postMessage.mock.calls[0][1].blocks)).toContain(
+      "*卒業式* まであと 14 日！",
+    );
+  });
+
+  it("終わりのない毎日の行事で、過ぎた回だけにカウントダウンが付いていても、今日の行事を知らせること", async () => {
+    const { id } = await createEvent(GROUP_ID, {
+      ...sportsDay,
+      start: { dateTime: "2025-01-09T09:00:00+09:00" },
+      end: { dateTime: "2025-01-09T15:00:00+09:00" },
+      recurrence: "RRULE:FREQ=DAILY",
+    });
+    await replaceEvent(
+      GROUP_ID,
+      id,
+      {
+        ...graduation,
+        start: { date: "2025-01-09" },
+        end: { date: "2025-01-10" },
+      },
+      "this",
+    );
+
+    await notifyEvents(group, NOW);
+
+    expect(postMessage.mock.calls[0][1].text).toBe("運動会");
+  });
+
+  it("今日の行事もカウントダウン中の行事もない日は送らないこと", async () => {
+    await putEvents({ ...graduation, description: "countdown.before=1day" });
 
     await notifyEvents(group, NOW);
 
@@ -128,7 +177,7 @@ describe("行事の通知", () => {
   });
 
   it("同じ日にもう一度動いても、二重に送らないこと", async () => {
-    putCalendar({ today: [sportsDay] });
+    await putEvents(sportsDay);
 
     await notifyEvents(group, NOW);
     await notifyEvents(group, NOW.plus({ minutes: 10 }));
@@ -138,7 +187,7 @@ describe("行事の通知", () => {
   });
 
   it("次の日には、また送ること", async () => {
-    putCalendar({ today: [sportsDay] });
+    await putEvents({ ...sportsDay, recurrence: "RRULE:FREQ=DAILY" });
 
     await notifyEvents(group, NOW);
     await notifyEvents(group, NOW.plus({ days: 1 }));
@@ -147,7 +196,7 @@ describe("行事の通知", () => {
   });
 
   it("届かなかったときは、送っていないことに戻し、次に動いたときに送り直すこと", async () => {
-    putCalendar({ today: [sportsDay] });
+    await putEvents(sportsDay);
     postMessage.mockRejectedValueOnce(new Error("Slack が落ちている"));
 
     await expect(notifyEvents(group, NOW)).rejects.toThrow(
@@ -160,7 +209,7 @@ describe("行事の通知", () => {
   });
 
   it("送れたことを、送った日と送り先のチャンネルとともに記録すること", async () => {
-    putCalendar({ today: [sportsDay] });
+    await putEvents(sportsDay);
 
     await notifyEvents(group, NOW);
 
@@ -180,7 +229,7 @@ describe("行事の通知", () => {
   ])(
     "Slack が %s を返して送れなかったら、理由を %s として記録すること",
     async (error, reason) => {
-      putCalendar({ today: [sportsDay] });
+      await putEvents(sportsDay);
       postMessage.mockRejectedValueOnce(slackError(error));
 
       await expect(notifyEvents(group, NOW)).rejects.toThrow(error);
@@ -195,7 +244,7 @@ describe("行事の通知", () => {
   );
 
   it("送り直して届いたら、送れなかった記録を送れた記録に替えること", async () => {
-    putCalendar({ today: [sportsDay] });
+    await putEvents(sportsDay);
     postMessage.mockRejectedValueOnce(slackError("not_in_channel"));
 
     await expect(notifyEvents(group, NOW)).rejects.toThrow();
@@ -205,11 +254,11 @@ describe("行事の通知", () => {
   });
 
   it("送らない日は、前の結果を残すこと", async () => {
-    putCalendar({ today: [sportsDay] });
+    await putEvents(sportsDay);
     postMessage.mockRejectedValueOnce(slackError("not_in_channel"));
     await expect(notifyEvents(group, NOW)).rejects.toThrow();
 
-    putCalendar({});
+    await clearEvents();
     await notifyEvents(group, NOW.plus({ days: 1 }));
 
     expect((await result.get()).get("reason")).toBe("not_in_channel");
@@ -224,22 +273,22 @@ describe("すべてのグループへの行事の通知", () => {
       async (groupId) => `token:${groupId}`,
     );
     postMessage.mockResolvedValue({ ok: true });
-    putCalendar({ today: [sportsDay] });
+    await createEvent(GROUP_ID, sportsDay);
+    await createEvent(OTHER_GROUP_ID, sportsDay);
 
     await groups.doc(GROUP_ID).set({
       name: "Test Group",
-      events_calendar_id: "calendar_events",
       slack_event_channel_id: "channel_events",
     });
     await groups.doc(OTHER_GROUP_ID).set({
       name: "Other Group",
-      events_calendar_id: "calendar_other",
       slack_event_channel_id: "channel_other",
     });
   });
 
   afterEach(async () => {
     for (const id of [GROUP_ID, OTHER_GROUP_ID]) {
+      await firestore.recursiveDelete(groups.doc(id).collection("events"));
       await groups.doc(id).collection("notifications").doc("events").delete();
       await groups.doc(id).delete();
     }
