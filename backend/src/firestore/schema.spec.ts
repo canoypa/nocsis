@@ -1,3 +1,4 @@
+import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -159,6 +160,55 @@ describe("dayduty_rules", () => {
         member: "m1",
         recurrence: "RRULE:FREQ=DAILY\nEXDATE;VALUE=DATE:20261202",
       },
+    ],
+  ])("%s は定義に合わない", (_, data) => {
+    expect(parse(data).success).toBe(false);
+  });
+});
+
+describe("events", () => {
+  const parse = (data: object) =>
+    schema.events.fields.safeParse({
+      title: "テスト保護者会",
+      start: { dateTime: "2027-01-06T10:00:00+09:00" },
+      end: { dateTime: "2027-01-06T11:00:00+09:00" },
+      ends_at: Timestamp.now(),
+      ...data,
+    });
+  const recurrence = "RRULE:FREQ=WEEKLY;BYDAY=WE;UNTIL=20270127";
+  const allDay = { start: { date: "2027-01-06" }, end: { date: "2027-01-07" } };
+
+  it.each([
+    ["時刻のあるイベント", {}],
+    ["終日のイベント", allDay],
+    [
+      "取りやめた回と変えた回のある繰り返し",
+      {
+        recurrence,
+        overrides: [
+          { date: "2027-01-13", cancelled: true },
+          { date: "2027-01-20", title: "特別保護者会", ...allDay },
+        ],
+      },
+    ],
+  ])("%s を読める", (_, data) => {
+    expect(parse(data).success).toBe(true);
+  });
+
+  it.each([
+    ["始まりと終わりの種類が違うイベント", { end: allDay.end }],
+    [
+      "日本時間で書いていない日時",
+      { end: { dateTime: "2027-01-06T02:00:00Z" } },
+    ],
+    [
+      "最初の回が当たらない繰り返し",
+      { recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR" },
+    ],
+    ["回数で終わる繰り返し", { recurrence: "RRULE:FREQ=DAILY;COUNT=3" }],
+    [
+      "繰り返さないのに取りやめた回のあるイベント",
+      { overrides: [{ date: "2027-01-06", cancelled: true }] },
     ],
   ])("%s は定義に合わない", (_, data) => {
     expect(parse(data).success).toBe(false);
