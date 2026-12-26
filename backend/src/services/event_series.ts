@@ -1,3 +1,6 @@
+import type { DateTime } from "luxon";
+
+import { AppConfig } from "../config/app_config.js";
 import {
   type EventTime,
   dateOf,
@@ -150,6 +153,42 @@ export const changeOn = (
   content: EventContent,
 ): EventSeries => putOverride(series, { date, ...contentOf(content) });
 
+const dayOf = (time: DateTime): string =>
+  time.setZone(AppConfig.TIMEZONE).toISODate() as string;
+
+/**
+ * from から to までに少しでもかかるか。ちょうど from に終わるものと、to に始まるものは含まない。
+ * 始まりと終わりが同じなら、始まる日時で決める
+ */
+export const overlaps = (
+  { start, end }: EventContent,
+  from: DateTime,
+  to: DateTime,
+): boolean =>
+  instantOf(start) < to && (instantOf(end) > from || instantOf(start) >= from);
+
+/** from から to までに少しでもかかる回。date は、繰り返しどおりなら始まる日 */
+export const instancesIn = (
+  series: EventSeries,
+  from: DateTime,
+  to: DateTime,
+): { date: string; content: EventContent }[] => {
+  const overrides = series.overrides ?? [];
+  const overridden = new Set(overrides.map((o) => o.date));
+  // 期間より前に始まり、期間にかかる回も拾う
+  const days = daysBetween(dateOf(series.start), dateOf(series.end));
+  const plain = seriesDates(series, dayOf(from.minus({ days })), dayOf(to))
+    .filter((date) => !overridden.has(date))
+    .map((date) => ({ date, content: plainInstance(series, date) }));
+  // その回だけ日を動かしていることがあるので、繰り返しどおりの日が期間の外でも調べる
+  const changed = overrides.flatMap((o) =>
+    "cancelled" in o ? [] : [{ date: o.date, content: contentOf(o) }],
+  );
+  return [...plain, ...changed].filter(({ content }) =>
+    overlaps(content, from, to),
+  );
+};
+
 type Text = Pick<EventContent, "title" | "description" | "location">;
 
 /** shown から content で変えた項目は content に、変えていない項目は others にする */
@@ -286,6 +325,29 @@ const firstDate = (
     date = next(addDays(date, 1));
   }
   return date;
+};
+
+/** 変えていない回のうち date 以降で最初のものと、その回だけ変えて date 以降に始まるもの */
+export const nextInstances = (
+  series: EventSeries,
+  date: string,
+): { date: string; content: EventContent }[] => {
+  const overrides = series.overrides ?? [];
+  const unchanged = withOverrides(
+    series,
+    overrides.map((o) => ({ date: o.date, cancelled: true })),
+  );
+  const next = firstDate(unchanged, date);
+  return [
+    ...(next === undefined
+      ? []
+      : [{ date: next, content: plainInstance(series, next) }]),
+    ...overrides.flatMap((o) =>
+      "cancelled" in o || dateOf(o.start) < date
+        ? []
+        : [{ date: o.date, content: contentOf(o) }],
+    ),
+  ];
 };
 
 /** すべての回を取りやめたか */

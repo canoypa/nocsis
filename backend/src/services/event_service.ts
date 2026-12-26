@@ -2,6 +2,7 @@ import { Timestamp, type Transaction } from "firebase-admin/firestore";
 import { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
+import { AppConfig } from "../config/app_config.js";
 import { type Doc, collection } from "../firestore/collection.js";
 import { events } from "../firestore/schema.js";
 import { dateOf, instantOf } from "../utils/event_time.js";
@@ -14,7 +15,10 @@ import {
   contentOf,
   endOfSeries,
   instanceOn,
+  instancesIn,
   isEmpty,
+  nextInstances,
+  overlaps,
   splitAt,
   startSeries,
 } from "./event_series.js";
@@ -48,7 +52,8 @@ const isSeries = <Event extends EventInput>(
   event: Event,
 ): event is Event & EventSeries => event.recurrence !== undefined;
 
-const toStored = (event: EventInput | EventSeries): StoredEvent => {
+/** 保存する形にする。1件の大きさの上限を超えるときは EventTooLargeError */
+export const toStored = (event: EventInput | EventSeries): StoredEvent => {
   if (!isSeries(event)) {
     return {
       ...contentOf(event),
@@ -137,6 +142,131 @@ export const getEvent = (groupId: string, id: string): Promise<EventInstance> =>
     async (tx) => (await find(groupId, id, tx)).instance,
     { readOnly: true },
   );
+
+const toInstance = (
+  eventId: string,
+  { recurrence }: EventSeries,
+  { date, content }: { date: string; content: EventContent },
+): EventInstance => ({
+  ...content,
+  id: instanceId(eventId, date),
+  recurrence,
+});
+
+const instancesOf = (
+  eventId: string,
+  event: StoredEvent,
+  from: DateTime,
+  to: DateTime,
+): EventInstance[] => {
+  if (!isSeries(event)) {
+    return overlaps(event, from, to) ? [firstInstance(eventId, event)] : [];
+  }
+  return instancesIn(event, from, to).map((instance) =>
+    toInstance(eventId, event, instance),
+  );
+};
+
+const byStart = (a: EventInstance, b: EventInstance): number =>
+  instantOf(a.start).toMillis() - instantOf(b.start).toMillis() ||
+  a.id.localeCompare(b.id);
+
+// イベントに付けられる最後の年の翌年。終わりのない繰り返しを、ここまでしか調べない
+const LAST = DateTime.fromISO("2100-01-01", { zone: AppConfig.TIMEZONE });
+
+/**
+ * 始まりの早い順に limit 件まで。instancesUntil は、渡した日時までにかかるものを返す。
+ * 終わりのない繰り返しの遠い先まで計算しないよう、足りるまで期間を延ばす
+ */
+const takeFirst = (
+  from: DateTime,
+  to: DateTime,
+  limit: number,
+  instancesUntil: (end: DateTime) => EventInstance[],
+): EventInstance[] => {
+  for (let years = 1; ; years *= 2) {
+    const end = DateTime.min(from.plus({ years }), to);
+    const instances = instancesUntil(end);
+    if (instances.length >= limit || end >= to) {
+      return instances.toSorted(byStart).slice(0, limit);
+    }
+  }
+};
+
+type FoundEvent = { id: string; event: StoredEvent };
+
+const eventsEndingFrom = async (
+  groupId: string,
+  from: DateTime,
+): Promise<FoundEvent[]> => {
+  const { docs } = await eventsOf(groupId)
+    .where("ends_at", ">=", Timestamp.fromDate(from.toJSDate()))
+    .get();
+  // 1件の不備で、ほかのイベントまで見えなくしない
+  return docs.flatMap((doc) => {
+    try {
+      return [{ id: doc.id, event: doc.data() }];
+    } catch (err) {
+      console.warn(
+        JSON.stringify({
+          severity: "WARNING",
+          message: `イベントを読めないので除きます: ${doc.ref.path}`,
+          error: String(err),
+        }),
+      );
+      return [];
+    }
+  });
+};
+
+const DEFAULT_LIMIT = 250;
+const MAX_LIMIT = 2500;
+
+/**
+ * from から to までに少しでもかかるイベントを、始まりの早い順に limit 件 (省けば 250 件、多くても 2500 件) まで返す。
+ * 繰り返すイベントは1回ずつに分ける
+ */
+export const listEvents = async (
+  groupId: string,
+  {
+    from,
+    to = LAST,
+    limit = DEFAULT_LIMIT,
+  }: { from: DateTime; to?: DateTime; limit?: number },
+): Promise<EventInstance[]> => {
+  const found = await eventsEndingFrom(groupId, from);
+  return takeFirst(
+    from,
+    DateTime.min(to, LAST),
+    Math.min(limit, MAX_LIMIT),
+    (end) =>
+      found.flatMap(({ id, event }) => instancesOf(id, event, from, end)),
+  );
+};
+
+/**
+ * date (YYYY-MM-DD) 以降に始まるイベントのうち、matches に合うものを、始まりの早い順に返す。
+ * 繰り返すイベントは、多くても1回だけ。その回だけ変えたものを除けば、次の回だけを matches で調べる
+ */
+export const listNextEvents = async (
+  groupId: string,
+  date: string,
+  matches: (event: EventContent) => boolean,
+): Promise<EventInstance[]> => {
+  const found = await eventsEndingFrom(groupId, instantOf({ date }));
+  return found
+    .flatMap(({ id, event }) => {
+      const next = isSeries(event)
+        ? nextInstances(event, date).map((instance) =>
+            toInstance(id, event, instance),
+          )
+        : dateOf(event.start) >= date
+          ? [firstInstance(id, event)]
+          : [];
+      return next.filter(matches).toSorted(byStart).slice(0, 1);
+    })
+    .toSorted(byStart);
+};
 
 export const createEvent = async (
   groupId: string,

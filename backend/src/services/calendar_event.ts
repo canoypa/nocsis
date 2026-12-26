@@ -1,8 +1,8 @@
-import type { calendar_v3 as CalendarV3 } from "@googleapis/calendar";
-import { DateTime } from "luxon";
+import type { DateTime } from "luxon";
 
-import { AppConfig } from "../config/app_config.js";
+import { instantOf } from "../utils/event_time.js";
 import { removeCountdownPattern } from "./countdown_event.js";
+import type { EventContent } from "./event_series.js";
 
 export type CalendarEvent = {
   startAt: DateTime;
@@ -13,41 +13,20 @@ export type CalendarEvent = {
   isAllDay: boolean;
 };
 
-/**
- * イベントの日時を DateTime に変換する
- */
-const parseEventDate = (
-  event: CalendarV3.Schema$Event,
-): { start: DateTime; end: DateTime } => {
-  const startDate = event.start?.dateTime || event.start?.date;
-  const endDate = event.end?.dateTime || event.end?.date;
-
-  if (!startDate || !endDate) {
-    throw new Error("startDate or endDate is not found");
-  }
-
-  const start = DateTime.fromISO(startDate, { zone: AppConfig.TIMEZONE });
-  const end = DateTime.fromISO(endDate, { zone: AppConfig.TIMEZONE });
-
-  return { start, end };
-};
-
-export const parseEvents = (
-  items: CalendarV3.Schema$Event[],
-): CalendarEvent[] => {
-  return items.map((v) => {
-    const date = parseEventDate(v);
-
-    return {
-      startAt: date.start,
-      endAt: date.end,
-      title: v.summary || "(No title)",
-      description: removeCountdownPattern(v.description || ""),
-      location: v.location || "",
-      isAllDay: v.start?.dateTime === undefined,
-    };
-  });
-};
+export const toCalendarEvent = ({
+  title,
+  description = "",
+  location = "",
+  start,
+  end,
+}: EventContent): CalendarEvent => ({
+  startAt: instantOf(start),
+  endAt: instantOf(end),
+  title: title || "(No title)",
+  description: removeCountdownPattern(description),
+  location,
+  isAllDay: "date" in start,
+});
 
 /** 終日イベントかどうか */
 export const isAllDay = (e: CalendarEvent): boolean => {

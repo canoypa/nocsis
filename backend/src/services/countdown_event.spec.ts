@@ -1,7 +1,7 @@
-import type { calendar_v3 } from "@googleapis/calendar";
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 
+import { toEventTime } from "../utils/event_time.js";
 import {
   isCountdownTarget,
   matchCountdownPattern,
@@ -9,38 +9,23 @@ import {
 } from "./countdown_event.js";
 
 type MakeEventOptions = {
-  summary?: string;
-  description?: string;
+  description: string;
 
   // e.g. "2024-06-10T00:00:00+09:00"
   startDateTime?: string;
-  endDateTime?: string;
 
-  // 全日イベントの場合はこっちで日付だけ
+  // 終日のイベントの場合はこっちで日付だけ
   // e.g. "2024-06-10"
   startDate?: string;
-  endDate?: string;
 };
 const makeEvent = ({
-  summary,
   description,
-  ...options
-}: MakeEventOptions): calendar_v3.Schema$Event => {
-  return {
-    summary: summary ?? "SUMMARY",
-    description: description ?? "DESCRIPTION",
-    start: {
-      dateTime: options.startDateTime,
-      date: options.startDate,
-      timeZone: "Asia/Tokyo",
-    },
-    end: {
-      dateTime: options.endDateTime,
-      date: options.endDate,
-      timeZone: "Asia/Tokyo",
-    },
-  };
-};
+  startDateTime,
+  startDate,
+}: MakeEventOptions) => ({
+  description,
+  start: toEventTime({ date: startDate, dateTime: startDateTime }),
+});
 
 describe("matchCountdownPattern", () => {
   it("should return true if the description matches the pattern", () => {
@@ -80,7 +65,6 @@ describe("isCountdownTarget", () => {
       const event = makeEvent({
         description: "countdown",
         startDate: "2024-06-15",
-        endDate: "2024-06-16",
       });
 
       it("前日は対象である", () => {
@@ -96,7 +80,6 @@ describe("isCountdownTarget", () => {
       const event = makeEvent({
         description: "countdown",
         startDateTime: "2024-06-15T10:00:00+09:00",
-        endDateTime: "2024-06-15T12:00:00+09:00",
       });
 
       it("前日は対象である", () => {
@@ -114,7 +97,6 @@ describe("isCountdownTarget", () => {
       const event = makeEvent({
         description: "countdown.before=10day",
         startDate: "2024-06-15",
-        endDate: "2024-06-16",
       });
 
       it("11日前は対象でない", () => {
@@ -138,7 +120,6 @@ describe("isCountdownTarget", () => {
       const event = makeEvent({
         description: "countdown.before=10day",
         startDateTime: "2024-06-15T10:00:00+09:00",
-        endDateTime: "2024-06-15T12:00:00+09:00",
       });
 
       it("11日前は対象でない", () => {
@@ -164,7 +145,6 @@ describe("isCountdownTarget", () => {
       const event = makeEvent({
         description: "countdown.before=1month",
         startDate: "2024-06-15",
-        endDate: "2024-06-16",
       });
 
       it("1ヶ月と1日前は対象でない", () => {
@@ -188,7 +168,6 @@ describe("isCountdownTarget", () => {
       const event = makeEvent({
         description: "countdown.before=1month",
         startDateTime: "2024-06-15T10:00:00+09:00",
-        endDateTime: "2024-06-15T12:00:00+09:00",
       });
 
       it("1ヶ月と1日前は対象でない", () => {

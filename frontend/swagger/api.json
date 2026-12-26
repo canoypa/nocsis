@@ -3547,7 +3547,7 @@
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
-            "description": "取得件数上限"
+            "description": "取得件数上限。省けば250件、多くても2500件"
           }
         ]
       },

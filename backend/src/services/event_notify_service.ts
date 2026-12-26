@@ -4,12 +4,12 @@ import type { DateTime } from "luxon";
 
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
-import { parseEvents } from "./calendar_event.js";
-import { fetchCountdownEvents, isCountdownTarget } from "./countdown_event.js";
+import { toCalendarEvent } from "./calendar_event.js";
+import { isCountdownTarget } from "./countdown_event.js";
 import { isoDate } from "./dayduty_calc.js";
 import { getDisplayTitle } from "./event_display_title.js";
+import { listEvents, listNextEvents } from "./event_service.js";
 import { eventsToSlackBlock } from "./event_slack_blocks.js";
-import { fetchGoogleCalendarEvents } from "./google_calendar_service.js";
 import {
   channelFailureReason,
   recordNotificationResult,
@@ -18,7 +18,6 @@ import { SlackNotConfiguredError, slackToken } from "./slack_service.js";
 
 type Group = {
   id: string;
-  events_calendar_id: string;
   slack_event_channel_id: string;
 };
 
@@ -53,18 +52,14 @@ export const notifyEvents = async (
   const from = now.startOf("day");
   const to = now.plus({ day: 1 }).startOf("day");
 
-  const today = await fetchGoogleCalendarEvents(group.events_calendar_id, {
-    timeMin: from,
-    timeMax: to,
-    singleEvents: true,
-    orderBy: "startTime",
-  });
-  const countdown = await fetchCountdownEvents(group.events_calendar_id);
-
-  const events = parseEvents(today.items ?? []);
-  const countdownEvents = parseEvents(
-    countdown.items?.filter((e) => isCountdownTarget(e, now)) ?? [],
-  );
+  const [today, upcoming] = await Promise.all([
+    listEvents(group.id, { from, to }),
+    listNextEvents(group.id, isoDate(to), (event) =>
+      isCountdownTarget(event, now),
+    ),
+  ]);
+  const events = today.map(toCalendarEvent);
+  const countdownEvents = upcoming.map(toCalendarEvent);
   if (events.length === 0 && countdownEvents.length === 0) return;
 
   // Job は 600 秒で打ち切るので、rate limit の解除は待たない。届かなかったときは Job の再試行で送り直す
@@ -127,7 +122,6 @@ export const notifyAllEvents = async (
         await notifyEvents(
           {
             id: group.id,
-            events_calendar_id: group.get("events_calendar_id"),
             slack_event_channel_id: group.get("slack_event_channel_id"),
           },
           today,

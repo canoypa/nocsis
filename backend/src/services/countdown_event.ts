@@ -1,19 +1,8 @@
-import type { calendar_v3 } from "@googleapis/calendar";
-import { DateTime } from "luxon";
+import type { DateTime } from "luxon";
 import { z } from "zod";
 
-import { AppConfig } from "../config/app_config.js";
-import { fetchGoogleCalendarEvents } from "./google_calendar_service.js";
-
-export const fetchCountdownEvents = async (
-  calendarId: string,
-): Promise<calendar_v3.Schema$Events> => {
-  const events = await fetchGoogleCalendarEvents(calendarId, {
-    q: "countdown",
-  });
-
-  return events;
-};
+import { instantOf } from "../utils/event_time.js";
+import type { EventContent } from "./event_series.js";
 
 /**
  * カウントダウンのパターン
@@ -42,7 +31,7 @@ export const matchCountdownPattern = (
 };
 
 export const isCountdownTarget = (
-  event: calendar_v3.Schema$Event,
+  event: Pick<EventContent, "start" | "description">,
   timestampArg: DateTime,
 ): boolean => {
   if (!event.description) return false;
@@ -52,14 +41,7 @@ export const isCountdownTarget = (
 
   const timestamp = timestampArg.startOf("day");
 
-  const startDate = event.start?.dateTime || event.start?.date;
-  if (!startDate) {
-    throw new Error("startDate or date is not found");
-  }
-
-  const eventStartDate = DateTime.fromISO(startDate, {
-    zone: AppConfig.TIMEZONE,
-  }).startOf("day");
+  const eventStartDate = instantOf(event.start).startOf("day");
 
   // オプションが指定されている場合
   if (match.before && match.unit) {

@@ -1,13 +1,9 @@
-import assert from "node:assert";
-
-import type { calendar_v3 as CalendarV3 } from "@googleapis/calendar";
 import { Hono } from "hono";
 import { describeRoute, resolver, validator } from "hono-openapi";
 import { HTTPException } from "hono/http-exception";
 import { DateTime } from "luxon";
 import { z } from "zod";
 
-import { firestore } from "../../clients/firebase.js";
 import { AppConfig } from "../../config/app_config.js";
 import { authentication } from "../../middlewares/authenticate.js";
 import {
@@ -30,15 +26,10 @@ import {
   createEvent,
   deleteEvent,
   getEvent,
+  listEvents,
   replaceEvent,
 } from "../../services/event_service.js";
-import { fetchGoogleCalendarEvents } from "../../services/google_calendar_service.js";
-import { toEventTime as parseEventTime } from "../../utils/event_time.js";
-
-const toEventTime = (time: CalendarV3.Schema$EventDateTime | undefined) =>
-  time?.dateTime
-    ? { dateTime: time.dateTime }
-    : { date: time?.date ?? undefined };
+import { toEventTime } from "../../utils/event_time.js";
 
 export const eventsRoutes = new Hono<AuthorizedEnv>();
 
@@ -64,7 +55,7 @@ const querySchema = z
       .int()
       .positive({ message: "limitは正の整数である必要があります" })
       .optional()
-      .meta({ description: "取得件数上限" }),
+      .meta({ description: "取得件数上限。省けば250件、多くても2500件" }),
   })
   .meta({ description: "イベントの一覧を取得する際のクエリパラメータ" });
 
@@ -107,6 +98,7 @@ eventsRoutes.get(
   validator("param", paramSchema),
   authentication,
   authorize("group.read", groupOf("groupId")),
+  groupExists("groupId"),
   // 権限の無い相手に、クエリの検証結果 (400) を先に返さない
   validator("query", querySchema),
   async (c) => {
@@ -124,64 +116,8 @@ eventsRoutes.get(
       });
     }
 
-    // binding が残ったまま、グループが消えていることがある
-    const groupSnapshot = await firestore
-      .collection("groups")
-      .doc(groupId)
-      .get();
-    if (!groupSnapshot.exists) {
-      throw new HTTPException(404, { message: "グループが存在しません。" });
-    }
-
-    const group = groupSnapshot.data();
-    assert(group);
-
-    const calendarId = group.events_calendar_id;
-    if (!calendarId) {
-      throw new HTTPException(500, {
-        message: "グループにカレンダーIDが設定されていません。",
-      });
-    }
-
-    const events = await fetchGoogleCalendarEvents(calendarId, {
-      singleEvents: true,
-      timeMin: from,
-      timeMax: to,
-      maxResults: limit,
-      orderBy: "startTime",
-      fields: "items(id,start,end,summary,description,location)",
-    });
-    assert(events.items, "イベントが存在しません。");
-
-    // 1件の不備で、ほかの予定まで見えなくしない
-    const eventItems = events.items.flatMap((item) => {
-      const result = eventSchema.safeParse({
-        id: item.id,
-        startAt: item.start?.dateTime || item.start?.date,
-        endAt: item.end?.dateTime || item.end?.date,
-        start: toEventTime(item.start),
-        end: toEventTime(item.end),
-        title: item.summary || "",
-        description: item.description,
-        location: item.location,
-        isAllDay: !item.start?.dateTime, // dateTimeがない場合は終日イベント
-      });
-      if (!result.success) {
-        console.warn(
-          JSON.stringify({
-            severity: "WARNING",
-            message: `イベントを返せないので除きます: ${item.id}`,
-            error: result.error.message,
-          }),
-        );
-        return [];
-      }
-      return [result.data];
-    });
-
-    return c.json<EventsResponse>({
-      items: eventItems,
-    });
+    const events = await listEvents(groupId, { from, to, limit });
+    return c.json<EventsResponse>({ items: events.map(toResource) });
   },
 );
 
@@ -201,8 +137,8 @@ const toInput = ({
   ...rest
 }: z.infer<typeof eventInputSchema>): EventInput => ({
   ...rest,
-  start: parseEventTime(start),
-  end: parseEventTime(end),
+  start: toEventTime(start),
+  end: toEventTime(end),
 });
 
 const eventErrors = (err: unknown): never => {
