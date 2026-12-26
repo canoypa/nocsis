@@ -156,12 +156,16 @@ export const changeOn = (
 const dayOf = (time: DateTime): string =>
   time.setZone(AppConfig.TIMEZONE).toISODate() as string;
 
-/** from から to までに少しでもかかるか。ちょうど from に終わるものと、to に始まるものは含まない */
+/**
+ * from から to までに少しでもかかるか。ちょうど from に終わるものと、to に始まるものは含まない。
+ * 始まりと終わりが同じなら、始まる日時で決める
+ */
 export const overlaps = (
   { start, end }: EventContent,
   from: DateTime,
   to: DateTime,
-): boolean => instantOf(start) < to && instantOf(end) > from;
+): boolean =>
+  instantOf(start) < to && (instantOf(end) > from || instantOf(start) >= from);
 
 /** from から to までに少しでもかかる回。date は、繰り返しどおりなら始まる日 */
 export const instancesIn = (

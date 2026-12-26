@@ -200,7 +200,7 @@ const eventsEndingFrom = async (
   from: DateTime,
 ): Promise<FoundEvent[]> => {
   const { docs } = await eventsOf(groupId)
-    .where("ends_at", ">", Timestamp.fromDate(from.toJSDate()))
+    .where("ends_at", ">=", Timestamp.fromDate(from.toJSDate()))
     .get();
   return docs.map((doc) => ({ id: doc.id, event: doc.data() }));
 };

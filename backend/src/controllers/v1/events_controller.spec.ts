@@ -242,6 +242,30 @@ describe("Events Controller", () => {
       ).toEqual([]);
     });
 
+    it("始まりと終わりが同じイベントを、始まる日にだけ返すこと", async () => {
+      const midnight = { dateTime: "2027-01-06T00:00:00+09:00" };
+      // API では作れないが、Google カレンダーから取り込むと入る
+      await firestore.doc("groups/test_group_1/events/deadline").set({
+        title: "締め切り",
+        start: midnight,
+        end: midnight,
+        ends_at: new Date(midnight.dateTime),
+      });
+
+      expect(
+        await startsIn({
+          from: "2027-01-06T00:00:00+09:00",
+          to: "2027-01-07T00:00:00+09:00",
+        }),
+      ).toEqual([midnight.dateTime]);
+      expect(
+        await startsIn({
+          from: "2027-01-05T00:00:00+09:00",
+          to: "2027-01-06T00:00:00+09:00",
+        }),
+      ).toEqual([]);
+    });
+
     it("繰り返すイベントを1回ずつに分け、変えた回と取りやめた回を当てて返すこと", async () => {
       const idOf = await createWeekly();
       await send("PUT", `${events}/${idOf("20270113")}`, {
