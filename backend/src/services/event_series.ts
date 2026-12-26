@@ -323,6 +323,29 @@ const firstDate = (
   return date;
 };
 
+/** 変えていない回のうち date 以降で最初のものと、その回だけ変えて date 以降に始まるもの */
+export const nextInstances = (
+  series: EventSeries,
+  date: string,
+): { date: string; content: EventContent }[] => {
+  const overrides = series.overrides ?? [];
+  const unchanged = withOverrides(
+    series,
+    overrides.map((o) => ({ date: o.date, cancelled: true })),
+  );
+  const next = firstDate(unchanged, date);
+  return [
+    ...(next === undefined
+      ? []
+      : [{ date: next, content: plainInstance(series, next) }]),
+    ...overrides.flatMap((o) =>
+      "cancelled" in o || dateOf(o.start) < date
+        ? []
+        : [{ date: o.date, content: contentOf(o) }],
+    ),
+  ];
+};
+
 /** すべての回を取りやめたか */
 export const isEmpty = (series: EventSeries): boolean =>
   firstDate(series) === undefined;

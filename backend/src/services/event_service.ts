@@ -17,6 +17,7 @@ import {
   instanceOn,
   instancesIn,
   isEmpty,
+  nextInstances,
   overlaps,
   splitAt,
   startSeries,
@@ -142,6 +143,16 @@ export const getEvent = (groupId: string, id: string): Promise<EventInstance> =>
     { readOnly: true },
   );
 
+const toInstance = (
+  eventId: string,
+  { recurrence }: EventSeries,
+  { date, content }: { date: string; content: EventContent },
+): EventInstance => ({
+  ...content,
+  id: instanceId(eventId, date),
+  recurrence,
+});
+
 const instancesOf = (
   eventId: string,
   event: StoredEvent,
@@ -151,11 +162,9 @@ const instancesOf = (
   if (!isSeries(event)) {
     return overlaps(event, from, to) ? [firstInstance(eventId, event)] : [];
   }
-  return instancesIn(event, from, to).map(({ date, content }) => ({
-    ...content,
-    id: instanceId(eventId, date),
-    recurrence: event.recurrence,
-  }));
+  return instancesIn(event, from, to).map((instance) =>
+    toInstance(eventId, event, instance),
+  );
 };
 
 const byStart = (a: EventInstance, b: EventInstance): number =>
@@ -184,12 +193,17 @@ const takeFirst = (
   }
 };
 
-const eventsEndingAfter = async (groupId: string, from: DateTime) =>
-  (
-    await eventsOf(groupId)
-      .where("ends_at", ">", Timestamp.fromDate(from.toJSDate()))
-      .get()
-  ).docs;
+type FoundEvent = { id: string; event: StoredEvent };
+
+const eventsEndingFrom = async (
+  groupId: string,
+  from: DateTime,
+): Promise<FoundEvent[]> => {
+  const { docs } = await eventsOf(groupId)
+    .where("ends_at", ">", Timestamp.fromDate(from.toJSDate()))
+    .get();
+  return docs.map((doc) => ({ id: doc.id, event: doc.data() }));
+};
 
 const DEFAULT_LIMIT = 250;
 const MAX_LIMIT = 2500;
@@ -206,44 +220,36 @@ export const listEvents = async (
     limit = DEFAULT_LIMIT,
   }: { from: DateTime; to?: DateTime; limit?: number },
 ): Promise<EventInstance[]> => {
-  const docs = await eventsEndingAfter(groupId, from);
+  const found = await eventsEndingFrom(groupId, from);
   return takeFirst(
     from,
     DateTime.min(to, LAST),
     Math.min(limit, MAX_LIMIT),
-    (end) => docs.flatMap((doc) => instancesOf(doc.id, doc.data(), from, end)),
+    (end) =>
+      found.flatMap(({ id, event }) => instancesOf(id, event, from, end)),
   );
 };
 
 /**
- * from 以降に始まるイベントのうち、matches に合うものを、始まりの早い順に返す。
- * 繰り返すイベントは、合う最初の1回だけ
+ * date (YYYY-MM-DD) 以降に始まるイベントのうち、matches に合うものを、始まりの早い順に返す。
+ * 繰り返すイベントは、多くても1回だけ。その回だけ変えたものを除けば、次の回だけを matches で調べる
  */
 export const listNextEvents = async (
   groupId: string,
-  from: DateTime,
+  date: string,
   matches: (event: EventContent) => boolean,
 ): Promise<EventInstance[]> => {
-  const docs = await eventsEndingAfter(groupId, from);
-  return docs
-    .flatMap((doc) => {
-      const event = doc.data();
-      // その回だけの変更しか合わないなら、終わりのない繰り返しを、その先まで調べない
-      const ends = [
-        ...(matches(event) ? [LAST] : []),
-        ...(event.overrides ?? []).flatMap((override) =>
-          "cancelled" in override || !matches(override)
-            ? []
-            : [instantOf(override.end)],
-        ),
-      ];
-      const to = DateTime.max(...ends);
-      if (to === undefined || to <= from) return [];
-      return takeFirst(from, to, 1, (end) =>
-        instancesOf(doc.id, event, from, end).filter(
-          (instance) => instantOf(instance.start) >= from && matches(instance),
-        ),
-      );
+  const found = await eventsEndingFrom(groupId, instantOf({ date }));
+  return found
+    .flatMap(({ id, event }) => {
+      const next = isSeries(event)
+        ? nextInstances(event, date).map((instance) =>
+            toInstance(id, event, instance),
+          )
+        : dateOf(event.start) >= date
+          ? [firstInstance(id, event)]
+          : [];
+      return next.filter(matches).toSorted(byStart).slice(0, 1);
     })
     .toSorted(byStart);
 };

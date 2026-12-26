@@ -5,7 +5,7 @@ import type { DateTime } from "luxon";
 import { firestore } from "../clients/firebase.js";
 import { AppConfig } from "../config/app_config.js";
 import { toCalendarEvent } from "./calendar_event.js";
-import { isCountdownTarget, matchCountdownPattern } from "./countdown_event.js";
+import { isCountdownTarget } from "./countdown_event.js";
 import { isoDate } from "./dayduty_calc.js";
 import { getDisplayTitle } from "./event_display_title.js";
 import { listEvents, listNextEvents } from "./event_service.js";
@@ -54,16 +54,12 @@ export const notifyEvents = async (
 
   const [today, upcoming] = await Promise.all([
     listEvents(group.id, { from, to }),
-    listNextEvents(
-      group.id,
-      to,
-      ({ description }) => matchCountdownPattern(description ?? "") !== null,
+    listNextEvents(group.id, isoDate(to), (event) =>
+      isCountdownTarget(event, now),
     ),
   ]);
   const events = today.map(toCalendarEvent);
-  const countdownEvents = upcoming
-    .filter((event) => isCountdownTarget(event, now))
-    .map(toCalendarEvent);
+  const countdownEvents = upcoming.map(toCalendarEvent);
   if (events.length === 0 && countdownEvents.length === 0) return;
 
   // Job は 600 秒で打ち切るので、rate limit の解除は待たない。届かなかったときは Job の再試行で送り直す

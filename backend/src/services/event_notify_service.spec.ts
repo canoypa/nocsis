@@ -144,6 +144,32 @@ describe("行事の通知", () => {
     );
   });
 
+  it("次の回がまだカウントダウンの期間の前でも、期間に入った後の回をカウントダウンすること", async () => {
+    const { id } = await createEvent(GROUP_ID, {
+      ...sportsDay,
+      description: "countdown.before=3day",
+      recurrence: "RRULE:FREQ=WEEKLY;BYDAY=FR",
+    });
+    await replaceEvent(
+      GROUP_ID,
+      id.replace("20250110", "20250124"),
+      {
+        ...graduation,
+        start: { date: "2025-01-24" },
+        end: { date: "2025-01-25" },
+      },
+      "this",
+    );
+
+    await notifyEvents(group, NOW);
+
+    expect(
+      JSON.stringify(postMessage.mock.calls[0][1].blocks).match(
+        /まであと \d+ 日/g,
+      ),
+    ).toEqual(["まであと 14 日"]);
+  });
+
   it("終わりのない毎日の行事で、過ぎた回だけにカウントダウンが付いていても、今日の行事を知らせること", async () => {
     const { id } = await createEvent(GROUP_ID, {
       ...sportsDay,
