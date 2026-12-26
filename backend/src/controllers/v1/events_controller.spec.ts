@@ -333,6 +333,24 @@ describe("Events Controller", () => {
       ).toHaveLength(2500);
     });
 
+    it("limit に届くまで何十年も先を調べる繰り返しも返すこと", async () => {
+      await create({
+        title: "毎月の会",
+        start: { date: "2027-01-29" },
+        end: { date: "2027-01-30" },
+        recurrence: "RRULE:FREQ=DAILY;BYMONTHDAY=29",
+      });
+
+      const starts = await startsIn({
+        from: "2027-01-01T00:00:00+09:00",
+        limit: "2500",
+      });
+
+      // 2027 年から 2099 年までの 876 か月から、29日のない2月を除いた数
+      expect(starts).toHaveLength(876 - 55);
+      expect(new Set(starts).size).toBe(starts.length);
+    });
+
     it("Google カレンダーの ID が無いグループでも、一覧を返すこと", async () => {
       await firestore
         .doc("groups/test_group_1")

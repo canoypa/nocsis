@@ -192,7 +192,6 @@ const eventsEndingAfter = async (groupId: string, from: DateTime) =>
   ).docs;
 
 const DEFAULT_LIMIT = 250;
-// 繰り返しの計算は、1つのイベントで1万回を超えると throw する
 const MAX_LIMIT = 2500;
 
 /**

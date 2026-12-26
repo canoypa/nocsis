@@ -189,6 +189,9 @@ export const periodStart = (recurrence: string, date: string): string => {
   }
 };
 
+// rrule-temporal は、1回の展開で調べる日が1万を超えると throw する
+const EXPAND_YEARS = 20;
+
 /**
  * それぞれの回の始まりの日のうち、from から to まで (両端を含む、YYYY-MM-DD) のものを、早い順に返す
  */
@@ -200,9 +203,18 @@ export const startsOf = (
   if (!recurrence) {
     return start && from <= start.date && start.date <= to ? [start.date] : [];
   }
-  return parseRecurrence(recurrence, start?.date ?? UNANCHORED_START)
-    .between(toDateTime(from).toJSDate(), toDateTime(to).toJSDate(), true)
-    .map((occurrence) => occurrence.toPlainDate().toString());
+  const rule = parseRecurrence(recurrence, start?.date ?? UNANCHORED_START);
+  const last = toDateTime(to);
+  const starts: string[] = [];
+  for (let first = toDateTime(from); first <= last;) {
+    const next = first.plus({ years: EXPAND_YEARS });
+    const end = DateTime.min(next.minus({ days: 1 }), last);
+    for (const start of rule.between(first.toJSDate(), end.toJSDate(), true)) {
+      starts.push(start.toPlainDate().toString());
+    }
+    first = next;
+  }
+  return starts;
 };
 
 /** start から数え始めた繰り返しの、from 以降で最初の回の日。もう無ければ undefined */
