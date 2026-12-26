@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:nocsis/components/page_body.dart';
 import 'package:nocsis/features/console/displays/register/code_field.dart';
@@ -217,18 +216,21 @@ void main() {
     return DateTime(now.year, now.month, now.day + 1);
   }
 
+  /// 今日から14日分の予定の日
+  Future<List<DaydutySchedule$Rows$Item$Days$Item>> scheduledDays() async {
+    final client = await container.read(apiClientProvider.future);
+    final schedule = await client.apiV1GroupsGroupIdDaydutyScheduleGet(
+      groupId: _groupId,
+      count: 14,
+    );
+    return [for (final row in schedule.body!.rows) ...row.days];
+  }
+
   /// 途中で落ちても、加えた変更と決まりを残さない
   Future<void> clearDayduty() async {
     final client = await container.read(apiClientProvider.future);
-    final format = DateFormat('yyyy-MM-dd');
-    final start = tomorrow();
-    final days = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
-      groupId: _groupId,
-      from: format.format(start),
-      to: format.format(DateTime(start.year, start.month, start.day + 13)),
-    )).body?.days;
     final recordIds = {
-      for (final day in days ?? const <DaydutyDays$Days$Item>[])
+      for (final day in await scheduledDays())
         for (final event in day.events) ?event.recordId,
     };
     for (final recordId in recordIds) {
@@ -351,12 +353,11 @@ void main() {
     );
     expect(created.statusCode, 201);
     final date = tomorrow();
-    final day = DateFormat('yyyy-MM-dd').format(date);
-    final name = (await client.apiV1GroupsGroupIdDaydutyDaysGet(
-      groupId: _groupId,
-      from: day,
-      to: day,
-    )).body!.days.single.members.single.name;
+    final name = (await scheduledDays())
+        .singleWhere((day) => DateUtils.isSameDay(day.date, date))
+        .members
+        .single
+        .name;
     final other = name == partner ? _student : partner;
     await pumpApp(tester);
     container.read(routerProvider).go('/groups/$_groupId/console/day_duty');

@@ -267,121 +267,34 @@ describe("Dayduty Controller", () => {
     });
   });
 
-  describe("GET /:groupId/dayduty/days", () => {
-    const today = DateTime.now().setZone("Asia/Tokyo");
-    const day = (days: number) => today.plus({ days }).toISODate();
-    const range = (from: number, to: number) =>
-      `from=${day(from)}&to=${day(to)}`;
-
-    const get = (query: string, idToken?: string) =>
-      app.request(`/api/v1/groups/test_group_1/dayduty/days?${query}`, {
-        method: "GET",
-        headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
-      });
-
-    it("認証なしでは401が返されること", async () => {
-      const response = await get(range(1, 3));
-
-      expect(response.status).toBe(401);
-    });
-
-    it("グループが存在しないと404が返されること", async () => {
-      const response = await app.request(
-        `/api/v1/groups/non_existent_group/dayduty/days?${range(1, 3)}`,
-        {
-          method: "GET",
-          headers: { Authorization: `Bearer ${loginResult.idToken}` },
-        },
-      );
-
-      expect(response.status).toBe(404);
-    });
-
-    it("付与が残ったままグループが消えていると404が返されること", async () => {
-      await firestore.collection("groups").doc("test_group_1").delete();
-
-      const response = await get(range(1, 3), loginResult.idToken);
-
-      expect(response.status).toBe(404);
-    });
-
-    it("グループに参加していないと、グループがあることを明かさず404が返されること", async () => {
-      const outsider = await auth.createUser({
-        uid: `test_outsider_${Date.now()}`,
-      });
-      onTestFinished(() => auth.deleteUser(outsider.uid));
-      const outsiderLogin = await login(outsider);
-
-      const response = await get(range(1, 3), outsiderLogin.idToken);
-
-      expect(response.status).toBe(404);
-    });
-
-    it("メンバーを見る権限が無いロールでは403が返されること", async () => {
-      const viewer = await auth.createUser({
-        uid: `test_viewer_${Date.now()}`,
-      });
-      onTestFinished(() => auth.deleteUser(viewer.uid));
-      const viewerLogin = await login(viewer);
-      await grantGroup(viewer.uid, "test_group_1", "roles/group.viewer");
-
-      const response = await get(range(1, 3), viewerLogin.idToken);
-
-      expect(response.status).toBe(403);
-    });
-
-    it.each([
-      [
-        "日付の形が違う",
-        () => `from=${today.toFormat("yyyy/MM/dd")}&to=${day(3)}`,
-      ],
-      ["to がない", () => `from=${day(1)}`],
-      ["to が from より前", () => range(3, 1)],
-      ["101日分", () => range(1, 101)],
-      ["to が今日から367日先", () => range(300, 367)],
-    ])("%sと400が返されること", async (_, query) => {
-      const response = await get(query(), loginResult.idToken);
-
-      expect(response.status).toBe(400);
-    });
-
-    it("from から to まで、日ごとに日直が返されること", async () => {
-      await firestore.collection("classmates").doc("student_2").set({
-        group_id: "test_group_1",
-        role: "student",
-        stuNo: 2,
-        name: "Second Student",
-        email: "second@example.com",
-      });
-
-      const response = await get(range(1, 3), loginResult.idToken);
-
-      expect(response.status).toBe(200);
-      const json = (await response.json()) as {
-        days: { date: string; members: { id: string; name: string }[] }[];
-      };
-      expect(json.days.map(({ date }) => date)).toEqual([
-        day(1),
-        day(2),
-        day(3),
-      ]);
-      for (const { members } of json.days) expect(members).toHaveLength(1);
-      // 2人を1日ずつ交互に回す
-      const [first, second, third] = json.days.map(
-        ({ members }) => members[0].id,
-      );
-      expect(first).not.toBe(second);
-      expect(third).toBe(first);
-    });
-
-    it("今日から366日先まで、100日分までは返されること", async () => {
-      const response = await get(range(267, 366), loginResult.idToken);
-
-      expect(response.status).toBe(200);
-      const json = (await response.json()) as { days: unknown[] };
-      expect(json.days).toHaveLength(100);
-    });
-  });
+  /** 予定から、今日の from 日後から to 日後までの日 */
+  const getDays = async (from: number, to: number) => {
+    const response = await app.request(
+      "/api/v1/groups/test_group_1/dayduty/schedule?count=14",
+      { headers: { Authorization: `Bearer ${loginResult.idToken}` } },
+    );
+    return (
+      (await response.json()) as {
+        rows: {
+          days: {
+            date: string;
+            members: {
+              id: string;
+              if_skipped?: { id: string } | null;
+            }[];
+            events: {
+              kind: string;
+              members: { id: string }[];
+              result?: { id: string };
+              record_id?: string;
+            }[];
+          }[];
+        }[];
+      }
+    ).rows
+      .flatMap(({ days }) => days)
+      .slice(from, to + 1);
+  };
 
   describe("GET /:groupId/dayduty/schedule", () => {
     // 日付の境目をまたいで流れても、backend が読む今日とそろうよう、使うたびに読む
@@ -658,30 +571,6 @@ describe("Dayduty Controller", () => {
         method: "DELETE",
         headers: idToken ? { Authorization: `Bearer ${idToken}` } : {},
       });
-    const getDays = async (from: number, to: number) => {
-      const response = await app.request(
-        `/api/v1/groups/test_group_1/dayduty/days?from=${day(from)}&to=${day(to)}`,
-        { headers: { Authorization: `Bearer ${loginResult.idToken}` } },
-      );
-      return (
-        (await response.json()) as {
-          days: {
-            date: string;
-            members: {
-              id: string;
-              if_skipped?: { id: string } | null;
-            }[];
-            events: {
-              kind: string;
-              members: { id: string }[];
-              result?: { id: string };
-              record_id?: string;
-            }[];
-          }[];
-        }
-      ).days;
-    };
-
     beforeEach(async () => {
       await firestore.collection("classmates").doc("student_2").set({
         group_id: "test_group_1",
@@ -1081,13 +970,7 @@ describe("Dayduty Controller", () => {
         end: { date: day(8) },
       });
 
-      const response = await send(
-        "GET",
-        `/api/v1/groups/test_group_1/dayduty/days?from=${day(1)}&to=${day(7)}`,
-      );
-      const { days } = (await response.json()) as {
-        days: { members: { id: string }[] }[];
-      };
+      const days = await getDays(1, 7);
 
       expect(
         days.flatMap(({ members }) => members.map(({ id }) => id)),
@@ -1109,13 +992,7 @@ describe("Dayduty Controller", () => {
         end: { date: day(3) },
         enabled: true,
       });
-      const response = await send(
-        "GET",
-        `/api/v1/groups/test_group_1/dayduty/days?from=${day(0)}&to=${day(3)}`,
-      );
-      const { days } = (await response.json()) as {
-        days: { members: { id: string }[] }[];
-      };
+      const days = await getDays(0, 3);
       const [today, ...rest] = days.map(({ members }) =>
         members.map(({ id }) => id),
       );
@@ -1131,16 +1008,8 @@ describe("Dayduty Controller", () => {
         end: { date: day(3) },
       });
       const { id } = (await created.json()) as { id: string };
-      const dutyCounts = async () => {
-        const response = await send(
-          "GET",
-          `/api/v1/groups/test_group_1/dayduty/days?from=${day(1)}&to=${day(3)}`,
-        );
-        const { days } = (await response.json()) as {
-          days: { members: unknown[] }[];
-        };
-        return days.map(({ members }) => members.length);
-      };
+      const dutyCounts = async () =>
+        (await getDays(1, 3)).map(({ members }) => members.length);
 
       const off = await send("PATCH", `${rules}/${id}`, { enabled: false });
 
