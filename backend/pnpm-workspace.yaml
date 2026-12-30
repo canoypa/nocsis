@@ -4,3 +4,8 @@ allowBuilds:
   msw: false
   protobufjs: false
   re2: false
+# firebase-tools 16.0.1 が使う archiver-utils 5 と exegesis 4 は glob 10 を指定し、その先に脆弱性を直した minimatch がない。
+# TODO: どちらも glob 14 に対応したら外す
+overrides:
+  archiver-utils>glob: ^14.0.9
+  exegesis>glob: ^14.0.9
