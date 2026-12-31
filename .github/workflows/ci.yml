@@ -138,12 +138,10 @@ jobs:
             echo "$BASE_REF 向けの PR なので見ない"
             exit 0
           fi
-          case "$PR_AUTHOR" in
-            "renovate[bot]" | "dependabot[bot]")
-              echo "依存更新のボットの PR なので見ない"
-              exit 0
-              ;;
-          esac
+          if [ "$PR_AUTHOR" = "renovate[bot]" ] || [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            echo "依存更新のボットの PR なので見ない"
+            exit 0
+          fi
 
           # 本文の Resolves を自分で読まない。Development の欄で手でつないだ issue も含めるため
           issues=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -F number="$PR_NUMBER" -f query='
