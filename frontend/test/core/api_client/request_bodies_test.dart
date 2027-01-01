@@ -54,6 +54,11 @@ final Map<String, Object Function()> _bodies = {
   ),
   'DaydutyAdditionCreateJson': () =>
       DaydutyAdditionCreateJson(date: DateTime(2026, 12, 19)),
+  'EventInput': () => EventInput(
+    title: 'テスト保護者会',
+    start: EventTimeInput(dateTime: DateTime.utc(2027, 1, 6, 1)),
+    end: EventTimeInput(dateTime: DateTime.utc(2027, 1, 6, 2)),
+  ),
   'ClientError': () => const ClientError(
     message: 'message',
     stack: 'stack',

@@ -67,6 +67,160 @@ export const isExpandable = ({ start, recurrence }: Schedule): boolean => {
   return rule.between(first, first, true).length === 1;
 };
 
+const listOf = (item: string): RegExp => new RegExp(`^${item}(,${item})*$`);
+
+// 範囲外の値は、エラーにならずに無視されて別の繰り返しになる。西暦でない暦 (RSCALE) は展開に時間がかかる
+const DATE_PARTS = new Map<string, RegExp>([
+  ["FREQ", /^(DAILY|WEEKLY|MONTHLY|YEARLY)$/],
+  ["INTERVAL", /^[1-9]\d{0,2}$/],
+  ["UNTIL", /^\d{8}$/],
+  ["WKST", /^(MO|TU|WE|TH|FR|SA|SU)$/],
+  ["BYDAY", listOf("([+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)")],
+  ["BYMONTHDAY", listOf("[+-]?([1-9]|[12]\\d|3[01])")],
+  ["BYMONTH", listOf("([1-9]|1[0-2])")],
+  ["BYSETPOS", listOf("[+-]?[1-9]\\d{0,2}")],
+]);
+
+const partsOf = (recurrence: string): [string, string][] =>
+  recurrence
+    .replace(/^RRULE:/, "")
+    .split(";")
+    .map((part) => part.split("=", 2) as [string, string]);
+
+const toRecurrence = (parts: [string, string][]): string =>
+  `RRULE:${parts.map((part) => part.join("=")).join(";")}`;
+
+/** 繰り返しの最後の日 (その日を含む、YYYY-MM-DD)。終わりがなければ undefined */
+export const untilOf = (recurrence: string): string | undefined => {
+  const until = partsOf(recurrence).find(([name]) => name === "UNTIL");
+  return until && toIsoDate(DateTime.fromFormat(until[1], "yyyyMMdd"));
+};
+
+/** 繰り返しの最後の日を date (その日を含む) に変える */
+export const withUntil = (recurrence: string, date: string): string =>
+  toRecurrence([
+    ...partsOf(recurrence).filter(([name]) => name !== "UNTIL"),
+    ["UNTIL", date.replaceAll("-", "")],
+  ]);
+
+/**
+ * 日付だけで決まる繰り返しか。日単位の繰り返しで、終わりは日付の UNTIL (その日を含む) で書き、
+ * 回数や時刻を指定しない。名前と値は大文字で書く
+ */
+export const isDateRecurrence = (recurrence: string): boolean => {
+  if (!recurrence.startsWith("RRULE:")) return false;
+  const list = recurrence.slice("RRULE:".length).split(";");
+  const parts = new Map(partsOf(recurrence));
+  const isKnown = list.every((part) => {
+    const [name, value, ...rest] = part.split("=");
+    return rest.length === 0 && DATE_PARTS.get(name)?.test(value ?? "");
+  });
+  if (!isKnown || parts.size !== list.length || !parts.has("FREQ")) {
+    return false;
+  }
+  const until = parts.get("UNTIL");
+  if (until && !DateTime.fromFormat(until, "yyyyMMdd").isValid) return false;
+  // 「第3」のような順番は、月か年の中でしか決まらない
+  const isOrdinal = /\d/.test(parts.get("BYDAY") ?? "");
+  if (isOrdinal && !/^(MONTHLY|YEARLY)$/.test(parts.get("FREQ") ?? "")) {
+    return false;
+  }
+  try {
+    parseRecurrence(recurrence, UNANCHORED_START);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+
+/** 曜日や日の指定がなく、数え始めの日で当たる日が決まる繰り返しに、その日の曜日や日を書き足す */
+export const pinRecurrence = (recurrence: string, start: string): string => {
+  const parts = new Map(partsOf(recurrence));
+  const lacks = (...names: string[]) => !names.some((name) => parts.has(name));
+  const { weekday, day, month } = toDateTime(start);
+  const freq = parts.get("FREQ");
+  if (freq === "WEEKLY" && lacks("BYDAY")) {
+    parts.set("BYDAY", WEEKDAYS[weekday - 1]);
+  }
+  if (freq === "MONTHLY" && lacks("BYDAY", "BYMONTHDAY")) {
+    parts.set("BYMONTHDAY", String(day));
+  }
+  if (freq === "YEARLY" && lacks("BYDAY", "BYMONTHDAY")) {
+    if (lacks("BYMONTH")) parts.set("BYMONTH", String(month));
+    parts.set("BYMONTHDAY", String(day));
+  }
+  return toRecurrence([...parts]);
+};
+
+/** 終わりを除いて、同じ繰り返しか */
+export const isSamePattern = (a: string, b: string): boolean => {
+  const [x, y] = [a, b].map((recurrence) => {
+    const parts = new Map([
+      ["INTERVAL", "1"],
+      ["WKST", "MO"],
+      ...partsOf(recurrence),
+    ]);
+    parts.delete("UNTIL");
+    return [...parts]
+      .map(([name, value]) => `${name}=${value.split(",").toSorted().join()}`)
+      .toSorted()
+      .join(";");
+  });
+  return x === y;
+};
+
+/** 繰り返しの単位で date を含む期間 (週・月・年) の、最初の日。毎日なら date */
+export const periodStart = (recurrence: string, date: string): string => {
+  const parts = new Map(partsOf(recurrence));
+  const day = toDateTime(date);
+  switch (parts.get("FREQ")) {
+    case "WEEKLY": {
+      const weekStart = WEEKDAYS.indexOf(parts.get("WKST") ?? "MO") + 1;
+      return toIsoDate(day.minus({ days: (day.weekday - weekStart + 7) % 7 }));
+    }
+    case "MONTHLY":
+      return toIsoDate(day.startOf("month"));
+    case "YEARLY":
+      return toIsoDate(day.startOf("year"));
+    default:
+      return date;
+  }
+};
+
+/**
+ * それぞれの回の始まりの日のうち、from から to まで (両端を含む、YYYY-MM-DD) のものを、早い順に返す
+ */
+export const startsOf = (
+  { start, recurrence }: Pick<Schedule, "start" | "recurrence">,
+  from: string,
+  to: string,
+): string[] => {
+  if (!recurrence) {
+    return start && from <= start.date && start.date <= to ? [start.date] : [];
+  }
+  return parseRecurrence(recurrence, start?.date ?? UNANCHORED_START)
+    .between(toDateTime(from).toJSDate(), toDateTime(to).toJSDate(), true)
+    .map((occurrence) => occurrence.toPlainDate().toString());
+};
+
+/** start から数え始めた繰り返しの、from 以降で最初の回の日。もう無ければ undefined */
+export const firstStartFrom = (
+  recurrence: string,
+  start: string,
+  from = start,
+): string | undefined => {
+  const rule = parseRecurrence(recurrence, start);
+  try {
+    const next = rule.next(toDateTime(from).toJSDate(), true);
+    return next?.toPlainDate().toString();
+  } catch {
+    // 2月30日のように一度も当たらない繰り返しは、null でなく、調べる回数の上限で throw される
+    return undefined;
+  }
+};
+
 /**
  * from から to まで (両端を含む、YYYY-MM-DD) のうち、予定に当たる日を返す
  */
@@ -81,20 +235,12 @@ export const datesOf = (
       ? toDateTime(schedule.end.date).diff(toDateTime(start), "days").days
       : 1;
 
-  const starts = schedule.recurrence
-    ? parseRecurrence(schedule.recurrence, start ?? UNANCHORED_START)
-        .between(
-          // 範囲より前に始まり、範囲にかかる回も拾う
-          toDateTime(from)
-            .minus({ days: days - 1 })
-            .toJSDate(),
-          toDateTime(to).toJSDate(),
-          true,
-        )
-        .map((occurrence) => occurrence.toPlainDate().toString())
-    : start
-      ? [start]
-      : [];
+  // 範囲より前に始まり、範囲にかかる回も拾う
+  const starts = startsOf(
+    schedule,
+    toIsoDate(toDateTime(from).minus({ days: days - 1 })),
+    to,
+  );
 
   const dates = new Set<string>();
   for (const first of starts) {

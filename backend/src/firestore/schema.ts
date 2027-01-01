@@ -1,8 +1,9 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
 
+import { type EventTime, dateOf } from "../utils/event_time.js";
 import { countGraphemes } from "../utils/graphemes.js";
-import { isExpandable } from "../utils/schedule.js";
+import { isDateRecurrence, isExpandable } from "../utils/schedule.js";
 import { define, fieldMeta } from "./collection.js";
 
 // const にして項目どうしで使い回さない。fieldMeta はスキーマ1つに説明を1つしか持てず、
@@ -195,6 +196,104 @@ export const dayduty_rules = define({
       path: ["end"],
     })
     .refine(isExpandable, { path: ["recurrence"] }),
+});
+
+const eventTime = () =>
+  z.union([
+    eventDate(),
+    z.object({
+      dateTime: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/)
+        .register(fieldMeta, {
+          description: "日時。日本時間の ISO 8601 (YYYY-MM-DDTHH:mm:ss+09:00)",
+        }),
+    }),
+  ]);
+
+const eventContent = () => ({
+  title: z.string().min(1).register(fieldMeta, { description: "名前" }),
+  description: z
+    .string()
+    .optional()
+    .register(fieldMeta, { description: "説明" }),
+  location: z.string().optional().register(fieldMeta, { description: "場所" }),
+  start: eventTime().register(fieldMeta, {
+    description: "始まり。終日は {date}、時刻のあるイベントは {dateTime}",
+  }),
+  end: eventTime().register(fieldMeta, {
+    description:
+      "終わり。start と同じ種類で持つ。終日は終わりの日の翌日で、その日を含まない",
+  }),
+});
+
+type EventTimes = { start: EventTime; end: EventTime };
+
+const isEventPeriod = ({ start, end }: EventTimes) =>
+  "date" in start
+    ? "date" in end && start.date < end.date
+    : "dateTime" in end && start.dateTime <= end.dateTime;
+
+export const events = define({
+  path: "groups/{groupId}/events",
+  description:
+    "イベント。繰り返すイベントは全部の回で1件。日付と繰り返しは iCalendar (RFC 5545) と同じ意味",
+  id: z
+    .string()
+    .regex(/^[^_/]+$/)
+    .register(fieldMeta, {
+      description:
+        "Firestore が振る ID。回の ID の区切りに使うので _ を含まない",
+    }),
+  fields: z
+    .object({
+      ...eventContent(),
+      recurrence: recurrence().optional().register(fieldMeta, {
+        description:
+          "繰り返し。RRULE の1行 (`RRULE:...`)。終わりは UNTIL で、時刻のあるイベントでも日付 (その日を含む) で書く",
+      }),
+      overrides: z
+        .array(
+          z.union([
+            z.object({
+              date: isoDate().register(fieldMeta, {
+                description: "繰り返しどおりなら始まる日 (YYYY-MM-DD)",
+              }),
+              cancelled: z.literal(true).register(fieldMeta, {
+                description: "取りやめた回",
+              }),
+            }),
+            z
+              .object({
+                date: isoDate().register(fieldMeta, {
+                  description: "繰り返しどおりなら始まる日 (YYYY-MM-DD)",
+                }),
+                ...eventContent(),
+              })
+              .refine(isEventPeriod, { path: ["end"] }),
+          ]),
+        )
+        .optional()
+        .register(fieldMeta, {
+          description:
+            "その回だけ変えたか取りやめた回。繰り返しに当たる日を、1日に1件まで",
+        }),
+      ends_at: timestamp().register(fieldMeta, {
+        description:
+          "この日時より後にはどの回もない。期間で探すためのもので、終わりのない繰り返しは 9999-12-31",
+      }),
+    })
+    .refine(isEventPeriod, { path: ["end"] })
+    .refine(
+      ({ start, recurrence }) =>
+        !recurrence ||
+        (isDateRecurrence(recurrence) &&
+          isExpandable({ start: { date: dateOf(start) }, recurrence })),
+      { path: ["recurrence"] },
+    )
+    .refine(({ recurrence, overrides }) => recurrence || !overrides, {
+      path: ["overrides"],
+    }),
 });
 
 export const notifications = define({
