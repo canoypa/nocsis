@@ -138,8 +138,8 @@ jobs:
             echo "$BASE_REF 向けの PR なので見ない"
             exit 0
           fi
-          if [ "$PR_AUTHOR" = "renovate[bot]" ]; then
-            echo "Renovate の PR なので見ない"
+          if [ "$PR_AUTHOR" = "renovate[bot]" ] || [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            echo "依存更新のボットの PR なので見ない"
             exit 0
           fi
 
