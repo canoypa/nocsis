@@ -55,6 +55,13 @@
       "groupName": "firebase (frontend)"
     },
     {
+      "description": "chopper のパッケージをまとめる",
+      // 互いの版を要求し合う
+      "matchManagers": ["pub"],
+      "matchPackageNames": ["chopper", "chopper_generator"],
+      "groupName": "chopper"
+    },
+    {
       "description": "Flutter のバージョンと Dart SDK の下限を揃えて更新する",
       "matchManagers": ["mise", "pub"],
       "matchDepNames": ["flutter", "dart"],
