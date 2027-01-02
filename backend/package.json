@@ -47,7 +47,7 @@
     "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
     "polylabel": "^2.1.0",
-    "read-excel-file": "^9.3.33",
+    "read-excel-file": "^9.3.34",
     "tsup": "^9.0.0",
     "tsx": "^4.23.18",
     "typescript": "^7.1.2",
