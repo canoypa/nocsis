@@ -20,7 +20,7 @@
   "dependencies": {
     "@google-cloud/secret-manager": "^8.1.1",
     "@googleapis/calendar": "^20.2.0",
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@hono/standard-validator": "^0.4.3",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@scalar/hono-api-reference": "^0.12.34",
@@ -43,15 +43,15 @@
     "firebase": "^13.5.1",
     "firebase-tools": "^16.0.1",
     "msw": "^3.0.13",
-    "oxfmt": "^0.84.0",
-    "oxlint": "^1.99.0",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
     "polylabel": "^2.1.0",
-    "read-excel-file": "^9.3.32",
+    "read-excel-file": "^9.3.34",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.31.0"
 }
