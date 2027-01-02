@@ -268,8 +268,8 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0
       read-excel-file:
-        specifier: ^9.3.33
-        version: 9.3.33
+        specifier: ^9.3.34
+        version: 9.3.34
       tsup:
         specifier: ^9.0.0
         version: 9.0.0(postcss@8.5.35)(tsx@4.23.18)(typescript@7.1.2)(yaml@2.9.1)
@@ -3909,8 +3909,8 @@ packages:
     resolution: {integrity: sha512-fNHfWn57KsnPeIoILk3krO9vp+ss+F4m75yrX6YjvnFfaDGFmwge3Sup78oFDNZxAL/w7BDdKuEQavwm/A3VwQ==}
     engines: {node: '>=20.0.0'}
 
-  read-excel-file@9.3.33:
-    resolution: {integrity: sha512-O49u8LG5a/q0J4m1s5uzKG42m4cbWlBhMwtnO2E6KxdVsB3fZPNZ22KnAlV0bWOjk/mGo6SsgwbdRPYRBwTQog==}
+  read-excel-file@9.3.34:
+    resolution: {integrity: sha512-rPklhFxOEEf38bGYxABMo6vs9DaHFdFfxcC1z0NiPdo68hvPkD51ogSDU0BsP6gL5WTZF/SkBp5u7qOvxzDc1w==}
     engines: {node: '>=18'}
 
   readable-stream@2.3.8:
@@ -8167,7 +8167,7 @@ snapshots:
 
   re2js@2.13.1: {}
 
-  read-excel-file@9.3.33:
+  read-excel-file@9.3.34:
     dependencies:
       fflate: 0.8.4
       saxen: 12.1.0
