@@ -24,6 +24,17 @@
       {
         "source": "**",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      },
+      // skwasm は crossOriginIsolated のときだけ複数のスレッドで描く。COOP/COEP にしないのは、
+      // Firebase Auth の /__/auth/iframe に Hosting の headers が付かず、COEP の下で読み込めないため
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Document-Isolation-Policy",
+            "value": "isolate-and-credentialless"
+          }
+        ]
       }
     ]
   },
